@@ -58,6 +58,26 @@ namespace BS
         /// Stored as given; the app clamps it when it applies it.</summary>
         private float _VoiceDistanceMultiplier = 1f;
         public float VoiceDistanceMultiplier { get { return _VoiceDistanceMultiplier; } set { _VoiceDistanceMultiplier = value; scene.events.OnVoiceDistanceMultiplierChanged.Invoke(value); } }
+        /// <summary>Scales how far megaphones and walkie-talkies carry in this space, apart from normal voices (their fade
+        /// is 40-100 m times it). 0 = unset: they follow <see cref="VoiceDistanceMultiplier"/>, as before this setting
+        /// existed. Stored as given; the app clamps it when it applies it.</summary>
+        private float _MegaphoneDistanceMultiplier = 0f;
+        public float MegaphoneDistanceMultiplier { get { return _MegaphoneDistanceMultiplier; } set { _MegaphoneDistanceMultiplier = value; scene.events.OnMegaphoneDistanceMultiplierChanged.Invoke(value); } }
+        /// <summary>A player who falls below <see cref="SafetyNetHeight"/> is put back at their spawn point (or
+        /// wherever the world last moved them). On unless the space turns it off; off, players fall as far as the world goes (one flung 100 km or
+        /// more away is still brought back while <see cref="EnableDistanceLimit"/> is on).</summary>
+        private bool _EnableSafetyNet = true;
+        public bool EnableSafetyNet { get { return _EnableSafetyNet; } set { _EnableSafetyNet = value; scene.events.OnEnableSafetyNetChanged.Invoke(value); } }
+        /// <summary>The height (world Y, metres) below which the safety net catches a falling player. -250 unless the
+        /// space sets it. Stored as given; the app ignores a value that is not a finite number.</summary>
+        private float _SafetyNetHeight = -250f;
+        public float SafetyNetHeight { get { return _SafetyNetHeight; } set { _SafetyNetHeight = value; scene.events.OnSafetyNetHeightChanged.Invoke(value); } }
+        /// <summary>A player 100 km or more from the world's origin is taken to be lost and put back at their spawn point
+        /// (or wherever the world last moved them). On unless the space turns it off; off, players may go as far as the
+        /// world takes them (fast vehicles, space flight). One whose physics breaks (not a number) or who is 10,000 km
+        /// or more out is still brought back.</summary>
+        private bool _EnableDistanceLimit = true;
+        public bool EnableDistanceLimit { get { return _EnableDistanceLimit; } set { _EnableDistanceLimit = value; scene.events.OnEnableDistanceLimitChanged.Invoke(value); } }
         /// <summary>Players can run (hold Shift on desktop, click the left stick in VR). On unless the space turns it off;
         /// off, everyone moves at the space's walking speed only.</summary>
         private bool _EnableRun = true;
@@ -163,7 +183,29 @@ namespace BS
         private Vector2 _ClippingPlane = new Vector2(0.02f, 1500.0f);
         public Vector2 ClippingPlane { get { return _ClippingPlane; } set { _ClippingPlane = value; scene.events.OnClippingPlaneChanged.Invoke(value); } }
         private Vector4 _SpawnPoint = Vector4.zero;
-        public Vector4 SpawnPoint { get { return _SpawnPoint; } set { _SpawnPoint = value; scene.events.OnSpawnPointChanged.Invoke(value); } }
+        // Large worlds: the shifts this world had made when the spawn point was set. It moves with the ones made since; a
+        // point set before its world loaded (a page sends it early) moves with all of them.
+        private GlobalPosition _spawnPointShift = WorldOrigin.ShiftSum;
+        private int _spawnPointWorld = WorldOrigin.WorldCount;
+        private GlobalPosition _spawnPointGlobal; // where those numbers were in the world then (SetPageSpawnPoint)
+        /// <summary>Where players arrive, as a Unity position now (w = Y rotation): origin shifts move it with the world.
+        /// With none chosen it is where the world's zero is now.</summary>
+        public Vector4 SpawnPoint
+        {
+            get
+            {
+                Vector3 moved = WorldOrigin.ShiftSum - (_spawnPointWorld == WorldOrigin.WorldCount ? _spawnPointShift : default);
+                return _SpawnPoint + new Vector4(moved.x, moved.y, moved.z, 0f);
+            }
+            set
+            {
+                _SpawnPoint = value;
+                _spawnPointShift = WorldOrigin.ShiftSum;
+                _spawnPointWorld = WorldOrigin.WorldCount;
+                _spawnPointGlobal = WorldOrigin.ToGlobal(value);
+                scene.events.OnSpawnPointChanged.Invoke(value);
+            }
+        }
 
         /// <summary>
         /// Whether something chose this space's spawn point: the page's settings, or the first BS Spawn arrival the client
@@ -178,9 +220,14 @@ namespace BS
         /// </summary>
         public static readonly Vector4 UnsetPageSpawnPoint = new Vector4(0, 0, 0, 1);
 
-        /// <summary>A spawn point from the page's settings. Re-sending defaults doesn't wipe one already recorded.</summary>
+        /// <summary>
+        /// A spawn point from the page's settings. Re-sending defaults doesn't wipe one already recorded, and re-sending the
+        /// same numbers after a shift (SetSettings sends every field) leaves the point where the shift took it. The same
+        /// numbers for the same place are a page keeping the point in step itself.
+        /// </summary>
         internal void SetPageSpawnPoint(Vector4 spawn)
         {
+            if (spawn.Equals(_SpawnPoint) && !WorldOrigin.ToGlobal(spawn).Equals(_spawnPointGlobal)) return;
             if (spawn != UnsetPageSpawnPoint && spawn != Vector4.zero) SpawnPoint = spawn;
         }
 
@@ -322,6 +369,10 @@ namespace BS
             EnableBirdFlight = true;
             AvatarSyncMode = AvatarSyncModes.Social;
             VoiceDistanceMultiplier = 1f;
+            MegaphoneDistanceMultiplier = 0f;
+            EnableSafetyNet = true;
+            SafetyNetHeight = -250f;
+            EnableDistanceLimit = true;
             EnableRun = true;
             TeleportMaxRange = 0f;
             EnableBrowserStreaming = true;

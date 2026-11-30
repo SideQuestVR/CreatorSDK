@@ -61,6 +61,9 @@ namespace BS
 
         static UserData s_LocalUser;
 
+        bool playerArrived;
+        bool leaving;
+
         /// <summary>The threshold as Auto Shift uses it: 32 to 1024 m (a page can write anything).</summary>
         public float EffectiveThreshold => ClampThreshold(shiftThreshold);
 
@@ -104,7 +107,15 @@ namespace BS
         void Update()
         {
             // At most one request outstanding: it is taken at the next physics step, after which the player is near zero.
-            if (!autoShift || !alreadyStarted || WorldOrigin.HasPendingShift) return;
+            if (!autoShift || !alreadyStarted || leaving || WorldOrigin.HasPendingShift) return;
+            if (!playerArrived)
+            {
+                // Until the load ends the player still stands where the last world left them: shifting for that would move
+                // this world's content before they are put on its spawn point. Once only: a later load must not stop this
+                // world shifting while it lasts.
+                if (scene != null && scene.loading) return;
+                playerArrived = true;
+            }
             var shift = WorldOrigin.SuggestShift(LocalPlayerPosition, EffectiveThreshold);
             if (shift != Vector3.zero) WorldOrigin.RequestShift(shift);
         }
@@ -161,14 +172,21 @@ namespace BS
             return Vector3.zero;
         }
 
+        // Another page is loading: this world goes, its origin is put back, and it must not shift in what is left of it.
+        void OnPageLoad() => leaving = true;
+
         internal override void StartStuff()
         {
+            scene.events.OnLoad.AddListener(OnPageLoad);
             SetLoadedIfNot();
         }
 
         internal override void UpdateStuff() { }
 
-        internal override void DestroyStuff() { }
+        internal override void DestroyStuff()
+        {
+            scene.events.OnLoad.RemoveListener(OnPageLoad);
+        }
 
         internal void UpdateCallback(List<PropertyName> changedProperties)
         {

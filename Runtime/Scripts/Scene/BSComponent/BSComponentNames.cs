@@ -88,6 +88,7 @@ namespace BS
         PhotoWall,
         GaussianSplat,
         LargeWorld,
+        VerifyGroup,
         InstanceJoin,
 
         // Deprecated aliases for the pre-rename names. Same values, so they stay
