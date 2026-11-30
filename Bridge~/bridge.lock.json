@@ -88,7 +88,8 @@
     {"id": 83, "name": "PhotoWall"},
     {"id": 84, "name": "GaussianSplat"},
     {"id": 85, "name": "LargeWorld"},
-    {"id": 86, "name": "VerifyGroup"}
+    {"id": 86, "name": "VerifyGroup"},
+    {"id": 87, "name": "InstanceJoin"}
   ],
   "propertyNames": [
     {"id": 0, "name": "hasUnity"},
@@ -429,7 +430,10 @@
     {"id": 335, "name": "megaphoneDistanceMultiplier"},
     {"id": 336, "name": "enableSafetyNet"},
     {"id": 337, "name": "safetyNetHeight"},
-    {"id": 338, "name": "enableDistanceLimit"}
+    {"id": 338, "name": "enableDistanceLimit"},
+    {"id": 339, "name": "access"},
+    {"id": 340, "name": "instanceKey"},
+    {"id": 341, "name": "joinCode"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -3474,6 +3478,23 @@
         {"name": "_Recheck", "returns": "System.Boolean", "params": []}
       ],
       "tsConstructor": ["groupId: String | any = new String()", "outcome: number = 0", "teleportPosition: Vector3 = new Vector3(0,0,0)", "worldUrl: String = new String()", "errorMessage: String = new String(\"This world is only open to members of its group.\")", "isMember: boolean = false", "checkState: String = new String(\"none\")"]
+    },
+    {
+      "name": "InstanceJoin",
+      "cs": "BS.BSInstanceJoin",
+      "base": "BS.BSComponentBase",
+      "fields": [
+        {"name": "access", "attr": "See", "type": "System.String", "wire": "String", "propId": 339},
+        {"name": "instanceKey", "attr": "See", "type": "System.String", "wire": "String", "propId": 340},
+        {"name": "joinCode", "attr": "See", "type": "System.String", "wire": "String", "propId": 341}
+      ],
+      "methods": [
+        {"name": "_Create", "returns": "System.Void", "params": []},
+        {"name": "_CreateAndJoin", "returns": "System.Void", "params": []},
+        {"name": "_Join", "returns": "System.Void", "params": []},
+        {"name": "_Leave", "returns": "System.Void", "params": []}
+      ],
+      "tsConstructor": ["access: String | any = new String()", "instanceKey: String = new String()", "joinCode: String = new String()"]
     }
   ],
   "jsAliases": [

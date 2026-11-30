@@ -341,5 +341,8 @@ namespace BS
         enableSafetyNet,
         safetyNetHeight,
         enableDistanceLimit,
+        access,
+        instanceKey,
+        joinCode,
     }
 }
