@@ -78,6 +78,13 @@ namespace BS
         /// <summary>Counts origin changes. A Unity position kept from an earlier epoch is in another frame.</summary>
         public static int Epoch { get; private set; }
 
+        /// <summary>How far this world's shifts have moved Unity positions so far. <see cref="SetOrigin"/> moves nothing,
+        /// so it doesn't count.</summary>
+        internal static GlobalPosition ShiftSum { get; private set; }
+
+        /// <summary>Counts the worlds loaded: a <see cref="ShiftSum"/> kept from an earlier one means nothing now.</summary>
+        internal static int WorldCount { get; private set; }
+
         public static bool IsZero => X == 0 && Y == 0 && Z == 0;
 
         /// <summary>
@@ -172,6 +179,7 @@ namespace BS
             X -= delta.x;
             Y -= delta.y;
             Z -= delta.z;
+            ShiftSum += delta;
             Epoch++;
             Action<Vector3> handlers = Shifted;
             if (handlers == null) return;
@@ -187,6 +195,8 @@ namespace BS
         {
             pending = Vector3.zero;
             hasPending = false;
+            ShiftSum = default;
+            WorldCount++;
             if (IsZero) return;
             X = Y = Z = 0;
             Epoch++;
@@ -208,6 +218,8 @@ namespace BS
         {
             X = Y = Z = 0;
             Epoch = 0;
+            ShiftSum = default;
+            WorldCount = 0;
             pending = Vector3.zero;
             hasPending = false;
             Shifted = null;

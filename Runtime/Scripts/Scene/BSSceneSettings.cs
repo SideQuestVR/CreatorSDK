@@ -183,7 +183,29 @@ namespace BS
         private Vector2 _ClippingPlane = new Vector2(0.02f, 1500.0f);
         public Vector2 ClippingPlane { get { return _ClippingPlane; } set { _ClippingPlane = value; scene.events.OnClippingPlaneChanged.Invoke(value); } }
         private Vector4 _SpawnPoint = Vector4.zero;
-        public Vector4 SpawnPoint { get { return _SpawnPoint; } set { _SpawnPoint = value; scene.events.OnSpawnPointChanged.Invoke(value); } }
+        // Large worlds: the shifts this world had made when the spawn point was set. It moves with the ones made since; a
+        // point set before its world loaded (a page sends it early) moves with all of them.
+        private GlobalPosition _spawnPointShift = WorldOrigin.ShiftSum;
+        private int _spawnPointWorld = WorldOrigin.WorldCount;
+        private GlobalPosition _spawnPointGlobal; // where those numbers were in the world then (SetPageSpawnPoint)
+        /// <summary>Where players arrive, as a Unity position now (w = Y rotation): origin shifts move it with the world.
+        /// With none chosen it is where the world's zero is now.</summary>
+        public Vector4 SpawnPoint
+        {
+            get
+            {
+                Vector3 moved = WorldOrigin.ShiftSum - (_spawnPointWorld == WorldOrigin.WorldCount ? _spawnPointShift : default);
+                return _SpawnPoint + new Vector4(moved.x, moved.y, moved.z, 0f);
+            }
+            set
+            {
+                _SpawnPoint = value;
+                _spawnPointShift = WorldOrigin.ShiftSum;
+                _spawnPointWorld = WorldOrigin.WorldCount;
+                _spawnPointGlobal = WorldOrigin.ToGlobal(value);
+                scene.events.OnSpawnPointChanged.Invoke(value);
+            }
+        }
 
         /// <summary>
         /// Whether something chose this space's spawn point: the page's settings, or the first BS Spawn arrival the client
@@ -198,9 +220,14 @@ namespace BS
         /// </summary>
         public static readonly Vector4 UnsetPageSpawnPoint = new Vector4(0, 0, 0, 1);
 
-        /// <summary>A spawn point from the page's settings. Re-sending defaults doesn't wipe one already recorded.</summary>
+        /// <summary>
+        /// A spawn point from the page's settings. Re-sending defaults doesn't wipe one already recorded, and re-sending the
+        /// same numbers after a shift (SetSettings sends every field) leaves the point where the shift took it. The same
+        /// numbers for the same place are a page keeping the point in step itself.
+        /// </summary>
         internal void SetPageSpawnPoint(Vector4 spawn)
         {
+            if (spawn.Equals(_SpawnPoint) && !WorldOrigin.ToGlobal(spawn).Equals(_spawnPointGlobal)) return;
             if (spawn != UnsetPageSpawnPoint && spawn != Vector4.zero) SpawnPoint = spawn;
         }
 
