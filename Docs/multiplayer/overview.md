@@ -84,7 +84,7 @@ The app reads these once, when it sets the object up (a frame after the object s
 - The other players show it about 100 ms behind the owner (longer on a slow connection), smoothed between updates.
 - On the players who don't own it, a physics object's Rigidbody is kinematic: it follows the owner instead of simulating. When ownership moves to you, it turns dynamic again and keeps its speed, so an object you catch doesn't stop dead.
 - An object without a Rigidbody, or with a kinematic one, follows the owner's Transform, so the owner's script or animation drives it.
-- If the object falls below Y = -250, its owner puts it back where it started.
+- If the object falls below Y = -250, its owner puts it back where it started, even while someone holds or rides it. See [Large Worlds](../building-in-unity/large-worlds.md#synced-objects).
 
 ### Who owns it
 
