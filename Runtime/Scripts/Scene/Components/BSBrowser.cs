@@ -89,6 +89,7 @@ namespace BS
         public string TextureAssetId => $"asset_browser_{cid}";
 
         GameObject browser;
+        PanelSettings _panelSettings;
         OraView _oraView;
         readonly SpeakerTracker _speakers = new SpeakerTracker();
         Coroutine _actionsCoroutine;
@@ -166,6 +167,16 @@ namespace BS
                 // configured before anything on the object wakes.
                 if (_oraView == null)
                     _oraView = AddWebView(browser);
+                // Its own copy of the prefab's panel settings, taken before anything wakes: documents sharing one share one
+                // UI Toolkit panel, and that has a single object its clicks go to. The last browser made took them, and
+                // hiding or removing it left every other browser in the world dead to the pointer.
+                var document = browser.GetComponent<UIDocument>();
+                if (!IsStreamingBrowser && document != null && document.panelSettings != null)
+                {
+                    _panelSettings = Instantiate(document.panelSettings);
+                    _panelSettings.name = document.panelSettings.name + " (BSBrowser)";
+                    document.panelSettings = _panelSettings;
+                }
                 if (!browser.activeSelf)
                     browser.SetActive(true);
                 if (_oraView != null)
@@ -471,6 +482,11 @@ namespace BS
             {
                 Destroy(browser);
                 browser = null;
+            }
+            if (_panelSettings != null)
+            {
+                Destroy(_panelSettings);
+                _panelSettings = null;
             }
         }
         internal void UpdateCallback(List<PropertyName> changedProperties)

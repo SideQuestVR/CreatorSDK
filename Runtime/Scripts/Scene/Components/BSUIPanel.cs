@@ -373,9 +373,11 @@ namespace BS
                 if (!asleep && uiDocument.rootVisualElement != null && uiDocument.panelSettings == panelSettings)
                 {
                     asleep = true;
-                    // The raycaster and event handler are bound to the UI Toolkit panel that is about to go: off until
-                    // the panel is back, so the input module never asks a disposed panel for a hit.
-                    SetPanelInputEnabled(false);
+                    // The raycaster and event handler are bound to the UI Toolkit panel that is about to go: unbound until
+                    // the panel is back, so the input module never asks a disposed panel for a hit. Unbound, not disabled:
+                    // a panel often hides from its own button, and a disabled handler never hears the pointer leave, so it
+                    // went on tracking a pointer that had moved to another panel.
+                    UnbindPanelInput();
                     uiDocument.panelSettings = null;
                 }
             }
@@ -394,17 +396,16 @@ namespace BS
             // handler and the panel's selectable object were bound to the old one (AddPanelStuff), so without this the
             // panel looks right and takes no input. Reset() binds them to the new panel (waiting for it if needed) and
             // announces it again (PanelReady: input lock, virtual keyboard).
-            SetPanelInputEnabled(true);
             var binder = GetComponent<AddPanelStuff>();
             if (binder != null) binder.Reset();
         }
 
-        private void SetPanelInputEnabled(bool on)
+        private void UnbindPanelInput()
         {
             var raycaster = GetComponent<PanelRaycaster>();
-            if (raycaster != null) raycaster.enabled = on;
+            if (raycaster != null) raycaster.panel = null;
             var handler = GetComponent<PanelEventHandler>();
-            if (handler != null) handler.enabled = on;
+            if (handler != null) handler.panel = null;
         }
 
         /// <summary>
