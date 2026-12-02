@@ -193,22 +193,55 @@ surplus copies so this is visible while authoring, rather than only in-world.
 
 ## Authoring a Snippet
 
-A snippet script runs once per page and serves every instance of itself, so it should find its own
-elements and set each one up:
+A snippet script runs once per page and serves every instance of itself. Register the snippet, and
+the SDK calls you once for each element, whenever one appears and whenever one goes:
+
+```js
+BS.snippets.register("video-player", {
+    async mount(el, ctx) {
+        const width = parseFloat(el.getAttribute("width") || "1.6");
+        // ctx.root is this element's own GameObject, already at its position, rotation and scale.
+        // Build under it.
+        const screen = new BS.GameObject("screen");
+        await screen.SetParent(ctx.root, false);
+        // ...
+    },
+    unmount(el, ctx) {
+        // Stop what is not an object under ctx.root: timers, listeners, sounds, network.
+    },
+});
+```
+
+- `mount` runs for every `<bs-snippet>` with that name: the ones already in the page when you
+  register, and any added later, however much later.
+- `unmount` runs when an element is removed. After it returns (or after two seconds, if it has not),
+  the SDK destroys `ctx.root` and everything parented under it, so you do not have to track what you
+  built. `unmount` is optional.
+- `ctx` is `{ element, name, root }`.
+- Each element reports its state in a `data-bs-state` attribute: `loading`, `mounted`, `legacy`,
+  `skipped` (a surplus `single` copy) or `failed`.
+
+This is what lets a snippet be added, moved and removed while a world is running, which the in-world
+editor does every time someone unpacks, packs or deletes one. Anything you build outside `ctx.root`
+is yours to remove in `unmount`.
+
+### Without registering (legacy)
+
+A script that never calls `BS.snippets.register` still works for a page that loads with its elements
+in place. It has to find them itself, once:
 
 ```js
 window.addEventListener("bs-loaded", () => {
     document.querySelectorAll('bs-snippet[name="video-player"]').forEach(el => {
-        const scene = BS.Scene.GetInstance();
-        const width = parseFloat(el.getAttribute("width") || "1.6");
-        const [x, y, z] = (el.getAttribute("position") || "0 0 0").split(/\s+/).map(Number);
-        // ...build the feature at that position, at that size
+        // ...build the feature from the element's attributes
     });
 });
 ```
 
 `bs-loaded` is latched, so a snippet script that arrives after the SDK has started still gets the
-callback immediately — load order is never a race.
+callback immediately. But the script is never told about an element added afterwards, or one that is
+removed, so in the in-world editor every change to it after the first needs the world reloaded.
+Prefer registering.
 
 Design guidance:
 
