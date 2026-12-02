@@ -751,6 +751,8 @@ namespace BS
         /// </summary>
         private void SetSkyboxToBlack()
         {
+            // Destroyed while it was loading: its world has been left, and this would blacken the next one.
+            if (this == null) return;
             try
             {
                 // Create or get black skybox material
