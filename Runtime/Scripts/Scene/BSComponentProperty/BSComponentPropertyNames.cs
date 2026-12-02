@@ -344,5 +344,11 @@ namespace BS
         access,
         instanceKey,
         joinCode,
+        enableObjectSpawning,
+        isObjectSpawningLocked,
+        customAvatarsAllowed,
+        isCustomAvatarsLocked,
+        customAvatarScriptingAllowed,
+        isCustomAvatarScriptingLocked,
     }
 }

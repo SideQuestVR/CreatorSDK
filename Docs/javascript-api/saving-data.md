@@ -17,7 +17,7 @@ Named files stored with your world. Anyone in the space can read them, but only 
 
 !> Being able to save doesn't prove a player owns the world, because staff can save too. To know who the owner is on your own server, use a [role token](world-roles.md).
 
-They live at your world's address. A file you save as `layout` is served at `https://my-world.worldspace.host/__persisted_layout.json`, and stays there through later uploads from the Builder.
+They live at your world's address. A file you save as `layout` is served at `https://my-world.worldspace.host/__persisted_layout.json`, and stays there through later uploads from the World Builder.
 
 ### Check first
 
@@ -99,7 +99,7 @@ The `.json` ending is fixed, but the contents are whatever string you save.
 - **Only the owner and SideQuest staff write.** Other players, guests, moderators and group managers can't, whatever your script does. `info()` tells you before you try.
 - **Everyone can read.** The files are public at your world's address. Never save anything secret in one.
 - **50 MB** per file.
-- **Published worlds only.** The files belong to a world published with the Builder; in a space that isn't one, every call reports that.
+- **Published worlds only.** The files belong to a world published with the World Builder; in a space that isn't one, every call reports that.
 - **Not in SDK Play Mode.** In the Editor every call reports "persisted files are not available in this build": `info()` gives it as the `reason`, and the other calls reject with it. Publish the world to try it.
 
 ### Visual Scripting

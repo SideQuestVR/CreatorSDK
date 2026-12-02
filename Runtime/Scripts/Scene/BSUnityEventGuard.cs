@@ -1317,7 +1317,7 @@ namespace BS
         }
 
         /// <summary>Replaces every UnityEvent with persistent calls under <paramref name="roots"/> by an empty one.</summary>
-        static void Scrub(IEnumerable<GameObject> roots)
+        internal static void Scrub(IEnumerable<GameObject> roots)
         {
             var walk = new Walk(_ => true, new Report("refused content"), true);
             foreach (var root in roots) walk.Root(root);

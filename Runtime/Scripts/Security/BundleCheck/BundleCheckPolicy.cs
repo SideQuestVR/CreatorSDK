@@ -102,6 +102,7 @@ namespace BS.Security
             "UserData", "AvatarRef", "FlexaPose", "NameGenerator", "LegacyUserAttachmentHelper",
             "SideQuest.FlexaBody.PhysicsHand", "SideQuest.FlexaBody.GrabHand",
             "Siccity.GLTFUtility.CoroutineRunner",
+            "Unity.VisualScripting.GraphScopeMarker",
         };
 
         /// <summary>
@@ -329,6 +330,7 @@ namespace BS.Security
                 var name = current.FullName ?? "";
                 var ns = current.Namespace ?? "";
                 if (name == "Unity.VisualScripting.BanterStubsAllowed" || name == "Unity.VisualScripting.WorldActivation"
+                    || name == "Unity.VisualScripting.GraphScope" || name == "Unity.VisualScripting.GraphScopeMarker"
                     || name == "BS.BSUnityEventGuard" || ns == "BS.Security" || ns.StartsWith("BS.Security.", StringComparison.Ordinal))
                     return true;
             }
@@ -388,6 +390,7 @@ namespace BS.Security
         internal static string Versions(BundleCheckOptions options, string environment, BundleScriptLayouts.Table layouts) =>
             "c" + CheckerVersion + "." + CheckerBuild + "/l" + ListVersion(options.EnforceAllowList) + "/s" + options.MaxScenes
             + (options.RefuseHiddenAnimationEventNames ? "h" : "") + (options.NarrowPatterns == BundleSeverity.Refuse ? "n" : "")
+            + "/k" + options.KindName + (options.ObjectRules ? "." + BundleObjectRules.ListHash : "")
             + "/t" + (layouts == null ? "-" : layouts.Fingerprint) + "/e" + (environment ?? "");
     }
 }

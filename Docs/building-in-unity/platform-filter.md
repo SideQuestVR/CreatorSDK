@@ -104,5 +104,5 @@ Platform Filter has [member nodes](../visual-scripting/overview.md#codebase-memb
 Three things to watch for:
 
 - **Follow a Set with Refresh.** Every Get and Set name appears twice in the fuzzy finder, once for the property and once for the field, and only the property's Set applies the change at once. **Refresh** applies it whichever one you picked.
-- **Only some filters reach the published world.** The Builder removes a filter when VR and Non-VR are both ticked and so are both headset boxes, so a graph finds that filter in Play mode but not in the published world.
+- **Only some filters reach the published world.** The World Builder removes a filter when VR and Non-VR are both ticked and so are both headset boxes, so a graph finds that filter in Play mode but not in the published world.
 - **A hidden object's own graph stops.** Hiding switches the object off, so change its filter from a graph on another object.

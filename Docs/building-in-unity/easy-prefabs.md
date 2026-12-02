@@ -59,10 +59,12 @@ Sets the space's settings from the scene:
 - abilities: teleport, force grab (distance grab), spider-man, bird flight, running, hand holding, radar, name tags, portals, guests. Distance grab, bird flight and running are on unless you turn them off here
 - the furthest players can teleport (Teleport Max Range, in metres; 0 leaves it to each player), and whether players may stream their menu browser into the space (on unless you turn it off)
 - the megaphone: whether anyone can turn their own on (off unless you turn it on), how far megaphones and walkie-talkies carry (Megaphone Distance Multiplier; 0 follows the voice distance), and a lock that keeps it to moderators until the player leaves
+- object spawning: whether players can spawn objects from their inventory (on unless you turn it off; moderators always can), and a lock that keeps it to moderators until the player leaves
+- custom avatars and their scripts, each with a lock: these have no effect yet
 - the fall safety net: on unless you turn it off, and the height it catches falling players below (Safety Net Height, -250 unless you change it), and the distance limit that sends players 100 km or more from the origin back to spawn (on unless you turn it off); see [Large Worlds](large-worlds.md#falling-and-getting-lost)
 - refresh rate and clipping planes
 - player physics
-- the locks (settings, physics, megaphone)
+- the locks (settings, physics, megaphone, object spawning, custom avatars and their scripts)
 
 They are applied when the space loads, again when the page reloads, and whenever a property changes. Spawn point, occupancy, avatars and dev tools are not included. Use one per scene.
 

@@ -433,7 +433,13 @@
     {"id": 338, "name": "enableDistanceLimit"},
     {"id": 339, "name": "access"},
     {"id": 340, "name": "instanceKey"},
-    {"id": 341, "name": "joinCode"}
+    {"id": 341, "name": "joinCode"},
+    {"id": 342, "name": "enableObjectSpawning"},
+    {"id": 343, "name": "isObjectSpawningLocked"},
+    {"id": 344, "name": "customAvatarsAllowed"},
+    {"id": 345, "name": "isCustomAvatarsLocked"},
+    {"id": 346, "name": "customAvatarScriptingAllowed"},
+    {"id": 347, "name": "isCustomAvatarScriptingLocked"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -3306,10 +3312,16 @@
         {"name": "megaphoneDistanceMultiplier", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 335, "initial": "0"},
         {"name": "enableSafetyNet", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 336, "initial": "true"},
         {"name": "safetyNetHeight", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 337, "initial": "-250"},
-        {"name": "enableDistanceLimit", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 338, "initial": "true"}
+        {"name": "enableDistanceLimit", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 338, "initial": "true"},
+        {"name": "enableObjectSpawning", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 342, "initial": "true"},
+        {"name": "isObjectSpawningLocked", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 343, "initial": "false"},
+        {"name": "customAvatarsAllowed", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 344, "initial": "true"},
+        {"name": "isCustomAvatarsLocked", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 345, "initial": "false"},
+        {"name": "customAvatarScriptingAllowed", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 346, "initial": "false"},
+        {"name": "isCustomAvatarScriptingLocked", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 347, "initial": "false"}
       ],
       "methods": [],
-      "tsConstructor": ["enableTeleport: boolean | any = true", "enableForceGrab: boolean = false", "enableSpiderMan: boolean = false", "enableHandHold: boolean = true", "enableRadar: boolean = true", "enableNametags: boolean = true", "enablePortals: boolean = true", "enableGuests: boolean = true", "refreshRate: number = 72", "clippingPlane: Vector2 = new Vector2(0.02,1500)", "physicsMoveSpeed: number = 3.25", "physicsMoveAcceleration: number = 4.6", "physicsAirControlSpeed: number = 2.4", "physicsAirControlAcceleration: number = 6", "physicsDrag: number = 0", "physicsFreeFallAngularDrag: number = 6", "physicsJumpStrength: number = 1", "physicsHandPositionStrength: number = 1", "physicsHandRotationStrength: number = 1", "physicsHandSpringiness: number = 10", "physicsGrappleRange: number = 512", "physicsGrappleReelSpeed: number = 1", "physicsGrappleSpringiness: number = 10", "physicsGorillaMode: boolean = false", "isSettingsLocked: boolean = false", "isPhysicsSettingsLocked: boolean = false", "enableBirdFlight: boolean = true", "avatarSyncMode: String = new String(\"social\")", "voiceDistanceMultiplier: number = 1", "enableRun: boolean = true", "teleportMaxRange: number = 0", "enableBrowserStreaming: boolean = true", "enableUserUICollider: boolean = true", "enableMegaphone: boolean = false", "isMegaphoneLocked: boolean = false", "megaphoneDistanceMultiplier: number = 0", "enableSafetyNet: boolean = true", "safetyNetHeight: number = -250", "enableDistanceLimit: boolean = true"]
+      "tsConstructor": ["enableTeleport: boolean | any = true", "enableForceGrab: boolean = false", "enableSpiderMan: boolean = false", "enableHandHold: boolean = true", "enableRadar: boolean = true", "enableNametags: boolean = true", "enablePortals: boolean = true", "enableGuests: boolean = true", "refreshRate: number = 72", "clippingPlane: Vector2 = new Vector2(0.02,1500)", "physicsMoveSpeed: number = 3.25", "physicsMoveAcceleration: number = 4.6", "physicsAirControlSpeed: number = 2.4", "physicsAirControlAcceleration: number = 6", "physicsDrag: number = 0", "physicsFreeFallAngularDrag: number = 6", "physicsJumpStrength: number = 1", "physicsHandPositionStrength: number = 1", "physicsHandRotationStrength: number = 1", "physicsHandSpringiness: number = 10", "physicsGrappleRange: number = 512", "physicsGrappleReelSpeed: number = 1", "physicsGrappleSpringiness: number = 10", "physicsGorillaMode: boolean = false", "isSettingsLocked: boolean = false", "isPhysicsSettingsLocked: boolean = false", "enableBirdFlight: boolean = true", "avatarSyncMode: String = new String(\"social\")", "voiceDistanceMultiplier: number = 1", "enableRun: boolean = true", "teleportMaxRange: number = 0", "enableBrowserStreaming: boolean = true", "enableUserUICollider: boolean = true", "enableMegaphone: boolean = false", "isMegaphoneLocked: boolean = false", "megaphoneDistanceMultiplier: number = 0", "enableSafetyNet: boolean = true", "safetyNetHeight: number = -250", "enableDistanceLimit: boolean = true", "enableObjectSpawning: boolean = true", "isObjectSpawningLocked: boolean = false", "customAvatarsAllowed: boolean = true", "isCustomAvatarsLocked: boolean = false", "customAvatarScriptingAllowed: boolean = false", "isCustomAvatarScriptingLocked: boolean = false"]
     },
     {
       "name": "Spawn",

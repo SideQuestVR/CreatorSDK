@@ -47,6 +47,12 @@ namespace BS
         public System.Boolean EnableSafetyNet { get { return enableSafetyNet; } set { enableSafetyNet = value; UpdateCallback(new List<PropertyName> { PropertyName.enableSafetyNet }); } }
         public System.Single SafetyNetHeight { get { return safetyNetHeight; } set { safetyNetHeight = value; UpdateCallback(new List<PropertyName> { PropertyName.safetyNetHeight }); } }
         public System.Boolean EnableDistanceLimit { get { return enableDistanceLimit; } set { enableDistanceLimit = value; UpdateCallback(new List<PropertyName> { PropertyName.enableDistanceLimit }); } }
+        public System.Boolean EnableObjectSpawning { get { return enableObjectSpawning; } set { enableObjectSpawning = value; UpdateCallback(new List<PropertyName> { PropertyName.enableObjectSpawning }); } }
+        public System.Boolean IsObjectSpawningLocked { get { return isObjectSpawningLocked; } set { isObjectSpawningLocked = value; UpdateCallback(new List<PropertyName> { PropertyName.isObjectSpawningLocked }); } }
+        public System.Boolean CustomAvatarsAllowed { get { return customAvatarsAllowed; } set { customAvatarsAllowed = value; UpdateCallback(new List<PropertyName> { PropertyName.customAvatarsAllowed }); } }
+        public System.Boolean IsCustomAvatarsLocked { get { return isCustomAvatarsLocked; } set { isCustomAvatarsLocked = value; UpdateCallback(new List<PropertyName> { PropertyName.isCustomAvatarsLocked }); } }
+        public System.Boolean CustomAvatarScriptingAllowed { get { return customAvatarScriptingAllowed; } set { customAvatarScriptingAllowed = value; UpdateCallback(new List<PropertyName> { PropertyName.customAvatarScriptingAllowed }); } }
+        public System.Boolean IsCustomAvatarScriptingLocked { get { return isCustomAvatarScriptingLocked; } set { isCustomAvatarScriptingLocked = value; UpdateCallback(new List<PropertyName> { PropertyName.isCustomAvatarScriptingLocked }); } }
 
         BSScene _scene;
         public BSScene scene
@@ -69,12 +75,12 @@ namespace BS
 
         internal override void ReSetup()
         {
-            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.enableTeleport, PropertyName.enableForceGrab, PropertyName.enableSpiderMan, PropertyName.enableHandHold, PropertyName.enableRadar, PropertyName.enableNametags, PropertyName.enablePortals, PropertyName.enableGuests, PropertyName.refreshRate, PropertyName.clippingPlane, PropertyName.physicsMoveSpeed, PropertyName.physicsMoveAcceleration, PropertyName.physicsAirControlSpeed, PropertyName.physicsAirControlAcceleration, PropertyName.physicsDrag, PropertyName.physicsFreeFallAngularDrag, PropertyName.physicsJumpStrength, PropertyName.physicsHandPositionStrength, PropertyName.physicsHandRotationStrength, PropertyName.physicsHandSpringiness, PropertyName.physicsGrappleRange, PropertyName.physicsGrappleReelSpeed, PropertyName.physicsGrappleSpringiness, PropertyName.physicsGorillaMode, PropertyName.isSettingsLocked, PropertyName.isPhysicsSettingsLocked, PropertyName.enableBirdFlight, PropertyName.avatarSyncMode, PropertyName.voiceDistanceMultiplier, PropertyName.enableRun, PropertyName.teleportMaxRange, PropertyName.enableBrowserStreaming, PropertyName.enableUserUICollider, PropertyName.enableMegaphone, PropertyName.isMegaphoneLocked, PropertyName.megaphoneDistanceMultiplier, PropertyName.enableSafetyNet, PropertyName.safetyNetHeight, PropertyName.enableDistanceLimit, };
+            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.enableTeleport, PropertyName.enableForceGrab, PropertyName.enableSpiderMan, PropertyName.enableHandHold, PropertyName.enableRadar, PropertyName.enableNametags, PropertyName.enablePortals, PropertyName.enableGuests, PropertyName.refreshRate, PropertyName.clippingPlane, PropertyName.physicsMoveSpeed, PropertyName.physicsMoveAcceleration, PropertyName.physicsAirControlSpeed, PropertyName.physicsAirControlAcceleration, PropertyName.physicsDrag, PropertyName.physicsFreeFallAngularDrag, PropertyName.physicsJumpStrength, PropertyName.physicsHandPositionStrength, PropertyName.physicsHandRotationStrength, PropertyName.physicsHandSpringiness, PropertyName.physicsGrappleRange, PropertyName.physicsGrappleReelSpeed, PropertyName.physicsGrappleSpringiness, PropertyName.physicsGorillaMode, PropertyName.isSettingsLocked, PropertyName.isPhysicsSettingsLocked, PropertyName.enableBirdFlight, PropertyName.avatarSyncMode, PropertyName.voiceDistanceMultiplier, PropertyName.enableRun, PropertyName.teleportMaxRange, PropertyName.enableBrowserStreaming, PropertyName.enableUserUICollider, PropertyName.enableMegaphone, PropertyName.isMegaphoneLocked, PropertyName.megaphoneDistanceMultiplier, PropertyName.enableSafetyNet, PropertyName.safetyNetHeight, PropertyName.enableDistanceLimit, PropertyName.enableObjectSpawning, PropertyName.isObjectSpawningLocked, PropertyName.customAvatarsAllowed, PropertyName.isCustomAvatarsLocked, PropertyName.customAvatarScriptingAllowed, PropertyName.isCustomAvatarScriptingLocked, };
             UpdateCallback(changedProperties);
         }
         internal override string GetSignature()
         {
-            return "Settings" +  PropertyName.enableTeleport + enableTeleport + PropertyName.enableForceGrab + enableForceGrab + PropertyName.enableSpiderMan + enableSpiderMan + PropertyName.enableHandHold + enableHandHold + PropertyName.enableRadar + enableRadar + PropertyName.enableNametags + enableNametags + PropertyName.enablePortals + enablePortals + PropertyName.enableGuests + enableGuests + PropertyName.refreshRate + refreshRate + PropertyName.clippingPlane + clippingPlane + PropertyName.physicsMoveSpeed + physicsMoveSpeed + PropertyName.physicsMoveAcceleration + physicsMoveAcceleration + PropertyName.physicsAirControlSpeed + physicsAirControlSpeed + PropertyName.physicsAirControlAcceleration + physicsAirControlAcceleration + PropertyName.physicsDrag + physicsDrag + PropertyName.physicsFreeFallAngularDrag + physicsFreeFallAngularDrag + PropertyName.physicsJumpStrength + physicsJumpStrength + PropertyName.physicsHandPositionStrength + physicsHandPositionStrength + PropertyName.physicsHandRotationStrength + physicsHandRotationStrength + PropertyName.physicsHandSpringiness + physicsHandSpringiness + PropertyName.physicsGrappleRange + physicsGrappleRange + PropertyName.physicsGrappleReelSpeed + physicsGrappleReelSpeed + PropertyName.physicsGrappleSpringiness + physicsGrappleSpringiness + PropertyName.physicsGorillaMode + physicsGorillaMode + PropertyName.isSettingsLocked + isSettingsLocked + PropertyName.isPhysicsSettingsLocked + isPhysicsSettingsLocked + PropertyName.enableBirdFlight + enableBirdFlight + PropertyName.avatarSyncMode + avatarSyncMode + PropertyName.voiceDistanceMultiplier + voiceDistanceMultiplier + PropertyName.enableRun + enableRun + PropertyName.teleportMaxRange + teleportMaxRange + PropertyName.enableBrowserStreaming + enableBrowserStreaming + PropertyName.enableUserUICollider + enableUserUICollider + PropertyName.enableMegaphone + enableMegaphone + PropertyName.isMegaphoneLocked + isMegaphoneLocked + PropertyName.megaphoneDistanceMultiplier + megaphoneDistanceMultiplier + PropertyName.enableSafetyNet + enableSafetyNet + PropertyName.safetyNetHeight + safetyNetHeight + PropertyName.enableDistanceLimit + enableDistanceLimit;
+            return "Settings" +  PropertyName.enableTeleport + enableTeleport + PropertyName.enableForceGrab + enableForceGrab + PropertyName.enableSpiderMan + enableSpiderMan + PropertyName.enableHandHold + enableHandHold + PropertyName.enableRadar + enableRadar + PropertyName.enableNametags + enableNametags + PropertyName.enablePortals + enablePortals + PropertyName.enableGuests + enableGuests + PropertyName.refreshRate + refreshRate + PropertyName.clippingPlane + clippingPlane + PropertyName.physicsMoveSpeed + physicsMoveSpeed + PropertyName.physicsMoveAcceleration + physicsMoveAcceleration + PropertyName.physicsAirControlSpeed + physicsAirControlSpeed + PropertyName.physicsAirControlAcceleration + physicsAirControlAcceleration + PropertyName.physicsDrag + physicsDrag + PropertyName.physicsFreeFallAngularDrag + physicsFreeFallAngularDrag + PropertyName.physicsJumpStrength + physicsJumpStrength + PropertyName.physicsHandPositionStrength + physicsHandPositionStrength + PropertyName.physicsHandRotationStrength + physicsHandRotationStrength + PropertyName.physicsHandSpringiness + physicsHandSpringiness + PropertyName.physicsGrappleRange + physicsGrappleRange + PropertyName.physicsGrappleReelSpeed + physicsGrappleReelSpeed + PropertyName.physicsGrappleSpringiness + physicsGrappleSpringiness + PropertyName.physicsGorillaMode + physicsGorillaMode + PropertyName.isSettingsLocked + isSettingsLocked + PropertyName.isPhysicsSettingsLocked + isPhysicsSettingsLocked + PropertyName.enableBirdFlight + enableBirdFlight + PropertyName.avatarSyncMode + avatarSyncMode + PropertyName.voiceDistanceMultiplier + voiceDistanceMultiplier + PropertyName.enableRun + enableRun + PropertyName.teleportMaxRange + teleportMaxRange + PropertyName.enableBrowserStreaming + enableBrowserStreaming + PropertyName.enableUserUICollider + enableUserUICollider + PropertyName.enableMegaphone + enableMegaphone + PropertyName.isMegaphoneLocked + isMegaphoneLocked + PropertyName.megaphoneDistanceMultiplier + megaphoneDistanceMultiplier + PropertyName.enableSafetyNet + enableSafetyNet + PropertyName.safetyNetHeight + safetyNetHeight + PropertyName.enableDistanceLimit + enableDistanceLimit + PropertyName.enableObjectSpawning + enableObjectSpawning + PropertyName.isObjectSpawningLocked + isObjectSpawningLocked + PropertyName.customAvatarsAllowed + customAvatarsAllowed + PropertyName.isCustomAvatarsLocked + isCustomAvatarsLocked + PropertyName.customAvatarScriptingAllowed + customAvatarScriptingAllowed + PropertyName.isCustomAvatarScriptingLocked + isCustomAvatarScriptingLocked;
         }
 
         internal override void Init(List<object> constructorProperties = null)
@@ -467,6 +473,60 @@ namespace BS
                     {
                         enableDistanceLimit = valenableDistanceLimit.x;
                         changedProperties.Add(PropertyName.enableDistanceLimit);
+                    }
+                }
+                if (values[i] is BSBool)
+                {
+                    var valenableObjectSpawning = (BSBool)values[i];
+                    if (valenableObjectSpawning.n == PropertyName.enableObjectSpawning)
+                    {
+                        enableObjectSpawning = valenableObjectSpawning.x;
+                        changedProperties.Add(PropertyName.enableObjectSpawning);
+                    }
+                }
+                if (values[i] is BSBool)
+                {
+                    var valisObjectSpawningLocked = (BSBool)values[i];
+                    if (valisObjectSpawningLocked.n == PropertyName.isObjectSpawningLocked)
+                    {
+                        isObjectSpawningLocked = valisObjectSpawningLocked.x;
+                        changedProperties.Add(PropertyName.isObjectSpawningLocked);
+                    }
+                }
+                if (values[i] is BSBool)
+                {
+                    var valcustomAvatarsAllowed = (BSBool)values[i];
+                    if (valcustomAvatarsAllowed.n == PropertyName.customAvatarsAllowed)
+                    {
+                        customAvatarsAllowed = valcustomAvatarsAllowed.x;
+                        changedProperties.Add(PropertyName.customAvatarsAllowed);
+                    }
+                }
+                if (values[i] is BSBool)
+                {
+                    var valisCustomAvatarsLocked = (BSBool)values[i];
+                    if (valisCustomAvatarsLocked.n == PropertyName.isCustomAvatarsLocked)
+                    {
+                        isCustomAvatarsLocked = valisCustomAvatarsLocked.x;
+                        changedProperties.Add(PropertyName.isCustomAvatarsLocked);
+                    }
+                }
+                if (values[i] is BSBool)
+                {
+                    var valcustomAvatarScriptingAllowed = (BSBool)values[i];
+                    if (valcustomAvatarScriptingAllowed.n == PropertyName.customAvatarScriptingAllowed)
+                    {
+                        customAvatarScriptingAllowed = valcustomAvatarScriptingAllowed.x;
+                        changedProperties.Add(PropertyName.customAvatarScriptingAllowed);
+                    }
+                }
+                if (values[i] is BSBool)
+                {
+                    var valisCustomAvatarScriptingLocked = (BSBool)values[i];
+                    if (valisCustomAvatarScriptingLocked.n == PropertyName.isCustomAvatarScriptingLocked)
+                    {
+                        isCustomAvatarScriptingLocked = valisCustomAvatarScriptingLocked.x;
+                        changedProperties.Add(PropertyName.isCustomAvatarScriptingLocked);
                     }
                 }
             }
@@ -939,6 +999,78 @@ namespace BS
                     name = PropertyName.enableDistanceLimit,
                     type = PropertyType.Bool,
                     value = enableDistanceLimit,
+                    componentType = ComponentType.Settings,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.enableObjectSpawning,
+                    type = PropertyType.Bool,
+                    value = enableObjectSpawning,
+                    componentType = ComponentType.Settings,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.isObjectSpawningLocked,
+                    type = PropertyType.Bool,
+                    value = isObjectSpawningLocked,
+                    componentType = ComponentType.Settings,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.customAvatarsAllowed,
+                    type = PropertyType.Bool,
+                    value = customAvatarsAllowed,
+                    componentType = ComponentType.Settings,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.isCustomAvatarsLocked,
+                    type = PropertyType.Bool,
+                    value = isCustomAvatarsLocked,
+                    componentType = ComponentType.Settings,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.customAvatarScriptingAllowed,
+                    type = PropertyType.Bool,
+                    value = customAvatarScriptingAllowed,
+                    componentType = ComponentType.Settings,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.isCustomAvatarScriptingLocked,
+                    type = PropertyType.Bool,
+                    value = isCustomAvatarScriptingLocked,
                     componentType = ComponentType.Settings,
                     oid = oid,
                     cid = cid

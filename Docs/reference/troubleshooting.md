@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Common problems, what causes them, and how to fix them. Many are caught before you publish by the Builder's [checklist](../building-in-unity/publishing.md#the-checklist): run **Re-check** in the Builder first.
+Common problems, what causes them, and how to fix them. Many are caught before you publish by the World Builder's [checklist](../building-in-unity/publishing.md#the-checklist): run **Re-check** in the World Builder first.
 
 ## Clicking and grabbing
 
@@ -71,11 +71,11 @@ Every scene in a project shares the one page, `Assets/WebRoot/index.html`, so sn
 
 ### Files work in Play mode but are missing once published
 
-Play mode serves the whole `Assets/WebRoot` folder, but the Builder uploads only two web files, `index.html` and one script file (plus the built scene). Put CSS and JavaScript inside `index.html` or `script.js`, load files from a full `https://` address, or upload them on your world's **Edit world > Assets** page on altvr.app. See [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
+Play mode serves the whole `Assets/WebRoot` folder, but the World Builder uploads only two web files, `index.html` and one script file (plus the built scene). Put CSS and JavaScript inside `index.html` or `script.js`, load files from a full `https://` address, or upload them on your world's **Edit world > Assets** page on altvr.app. See [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
 
 ### My script changes don't show, or the wrong script runs
 
-`Assets/WebRoot` has both `script.js` and `bullshcript.js`. A world has one script file, served under both names, so the Builder uploads only `script.js` (the log says so), and a page that loads `bullshcript.js` gets `script.js` too. Move what `bullshcript.js` does into `script.js` and delete `bullshcript.js`.
+`Assets/WebRoot` has both `script.js` and `bullshcript.js`. A world has one script file, served under both names, so the World Builder uploads only `script.js` (the log says so), and a page that loads `bullshcript.js` gets `script.js` too. Move what `bullshcript.js` does into `script.js` and delete `bullshcript.js`.
 
 ### My changes don't show in the app
 
@@ -92,9 +92,9 @@ The world's page made nothing within about 30 seconds. Usually the `<html>` tag 
 
 ### Nobody else can get into my world
 
-Worlds the Builder creates are Private. On altvr.app, open your world's page, choose **Edit world** and change **Who can join**. See [Visiting your world](../building-in-unity/publishing.md#visiting-your-world).
+Worlds the World Builder creates are Private. On altvr.app, open your world's page, choose **Edit world** and change **Who can join**. See [Visiting your world](../building-in-unity/publishing.md#visiting-your-world).
 
-### Builder messages
+### World Builder messages
 
 | Message | What to do |
 |---|---|
@@ -149,7 +149,7 @@ The scene has no active spawn point. Add one with **GameObject > BS > Player > S
 
 ### Players are teleported or sent away as soon as they arrive
 
-A [VerifyHost](../components/special.md#verifyhost) found the world somewhere its **Url** doesn't allow. Check that **Url** matches the address under the Builder's **World** dropdown, and that your last build is newer than your last address change. The log has a `[BS] Verify Host:` line naming the host it found.
+A [VerifyHost](../components/special.md#verifyhost) found the world somewhere its **Url** doesn't allow. Check that **Url** matches the address under the World Builder's **World** dropdown, and that your last build is newer than your last address change. The log has a `[BS] Verify Host:` line naming the host it found.
 
 Or a [VerifyGroup](../components/special.md#verifygroup) found the player isn't in its group, or couldn't find out. The log has a `[BS] Verify Group` line saying which. Check that **Group Id** is the group's number, that the player is signed in and a member, and that they aren't banned from the group.
 

@@ -261,6 +261,7 @@ namespace BS.Security
                 // Only the node layouts Unity writes. Otherwise refused, and no archive reference counts as the bundle's own.
                 var mount = BundleSerializedFile.MountOf(archive.Nodes, out var layoutProblem);
                 if (layoutProblem != null) Refuse(BundleRule.Unsupported, "", "bundle layout: " + layoutProblem);
+                if (options.ObjectRules) JudgeObjectData(archive.DataLength);
                 var byName = new Dictionary<string, BundleSerializedFile>(StringComparer.Ordinal);
                 foreach (var node in archive.Nodes)
                 {
@@ -305,6 +306,7 @@ namespace BS.Security
                 if (scenes > options.MaxScenes)
                     Refuse(BundleRule.TooManyScenes, "", scenes + " scenes (" + (options.MaxScenes == 0 ? "a kit bundle may hold none" : "at most " + options.MaxScenes) + ")");
 
+                if (options.ObjectRules && Collected == null) JudgeObjectClasses();
                 reader = new BundleObjectReader(archive);
                 foreach (var file in files)
                 {
@@ -355,6 +357,11 @@ namespace BS.Security
                         }
                     }
                 }
+                if (options.ObjectRules)
+                {
+                    JudgeObjectContents();
+                    JudgeObjectData(archive.DataLength + unpackedBytes);
+                }
                 // Hide and persistence flags, on any object whose stored tree has them (built content never does).
                 foreach (var file in files)
                 {
@@ -378,6 +385,177 @@ namespace BS.Security
                 clock.Restart();
                 Judge();
                 stats.JudgeMilliseconds = clock.Elapsed.TotalMilliseconds;
+            }
+
+            /// <summary>An inventory object may hold only the classes listed for it, and so many GameObjects.</summary>
+            void JudgeObjectClasses()
+            {
+                var gameObjects = 0;
+                foreach (var file in files)
+                {
+                    foreach (var info in file.Objects.Values)
+                    {
+                        BundleCheckBudget.CheckCurrent();
+                        var classId = file.ClassOf(info);
+                        if (classId == 1) gameObjects++;
+                        if (!BundleObjectRules.IsAllowedClass(classId))
+                            Refuse(BundleRule.ObjectClass, "", (BundleSerializedFile.ClassName(classId) ?? "class " + classId) + " can't be in an object");
+                    }
+                }
+                if (gameObjects > BundleObjectRules.MaxGameObjects)
+                    Refuse(BundleRule.ObjectClass, "", gameObjects + " GameObjects (an object may have " + BundleObjectRules.MaxGameObjects + ")");
+            }
+
+            // ---------------------------------------------------------- inventory objects
+
+            const int ClassTexture2D = 28, ClassAudioClip = 83, ClassCubemap = 89;
+            /// <summary>Textures stored smaller than they are used: crunched ones.</summary>
+            long unpackedBytes;
+            long audioBytes;
+            readonly Dictionary<BundleTypeTree.Node, bool> bindingNodes = new Dictionary<BundleTypeTree.Node, bool>();
+
+            /// <summary>Everyone in a room loads an object: what it comes to in memory is bounded, not only its file.</summary>
+            static void JudgeObjectData(long bytes)
+            {
+                if (bytes > BundleObjectRules.MaxDataBytes)
+                    throw new BundleRefusedException(BundleRule.TooLarge, bytes / 1048576 + " MiB unpacked (an object may come to " + BundleObjectRules.MaxDataBytes / 1048576 + ")");
+            }
+
+            void JudgeObjectContents()
+            {
+                foreach (var file in files)
+                {
+                    foreach (var info in file.Objects.Values)
+                    {
+                        BundleCheckBudget.CheckCurrent();
+                        switch (file.ClassOf(info))
+                        {
+                            case BundleSerializedFile.ClassAnimationClip:
+                                file.Open(info, reader);
+                                owner = new Owner { File = file, PathId = info.PathId, Kind = OwnerKind.Clip };
+                                ReadBindings(file.Tree(info.TypeIdOrIndex));
+                                break;
+                            case ClassTexture2D:
+                            case ClassCubemap:
+                                ReadTexture(file, info);
+                                break;
+                            case ClassAudioClip:
+                                ReadAudio(file, info);
+                                break;
+                        }
+                    }
+                }
+                if (audioBytes > BundleObjectRules.MaxAudioBytes)
+                    Refuse(BundleRule.TooLarge, "", audioBytes / 1048576 + " MiB of sound (an object may have " + BundleObjectRules.MaxAudioBytes / 1048576 + ")");
+            }
+
+            static bool IsBindingClass(BundleTypeTree.Node node) => node.Name == "typeID" || node.Name == "classID";
+
+            bool HasBinding(BundleTypeTree.Node node)
+            {
+                if (bindingNodes.TryGetValue(node, out var known)) return known;
+                var has = false;
+                if (node.Kind == BundleTypeTree.Kind.Array) has = HasBinding(node.Element);
+                else if (node.Kind == BundleTypeTree.Kind.Struct)
+                {
+                    foreach (var child in node.Children) has |= IsBindingClass(child) || HasBinding(child);
+                }
+                return bindingNodes[node] = has;
+            }
+
+            /// <summary>The class each of a clip's curves changes, wherever the clip keeps it (generic bindings, or a legacy clip's curves).</summary>
+            void ReadBindings(BundleTypeTree.Node node)
+            {
+                if (!HasBinding(node))
+                {
+                    Skip(node);
+                    return;
+                }
+                if (node.Kind == BundleTypeTree.Kind.Array)
+                {
+                    var count = Count(node);
+                    for (var i = 0; i < count; i++)
+                    {
+                        if ((i & 1023) == 1023) BundleCheckBudget.CheckCurrent();
+                        ReadBindings(node.Element);
+                    }
+                }
+                else
+                {
+                    foreach (var child in node.Children)
+                    {
+                        if (!IsBindingClass(child))
+                        {
+                            ReadBindings(child);
+                            continue;
+                        }
+                        // "int" in bindings, "Type*" in a legacy clip's curves: four bytes holding the class id either way.
+                        if (child.Kind != BundleTypeTree.Kind.Primitive || child.Size != 4 || child.Type == "float")
+                            throw Shape("AnimationClip " + child.Name + " is not a class id");
+                        var classId = ReadInt(child);
+                        if (!BundleObjectRules.IsAnimatedClass(classId))
+                            Refuse(BundleRule.ObjectAnimation, Where(owner), "an animation that changes " + (BundleSerializedFile.ClassName(classId) ?? "class " + classId));
+                    }
+                }
+                if (node.Align) reader.Align();
+            }
+
+            /// <summary>A whole number of any width, or 0 for anything else; the field is read either way.</summary>
+            long ReadNumber(BundleTypeTree.Node node)
+            {
+                if (node.Kind != BundleTypeTree.Kind.Primitive || (node.Size != 4 && node.Size != 8) || node.Type == "float" || node.Type == "double")
+                {
+                    Skip(node);
+                    return 0;
+                }
+                var value = node.Size == 4 ? reader.ReadInt32() : reader.ReadInt64();
+                if (node.Align) reader.Align();
+                return value;
+            }
+
+            void ReadTexture(BundleSerializedFile file, AssetFileInfo info)
+            {
+                file.NativeNameOf(info);
+                var tree = file.Tree(info.TypeIdOrIndex);
+                file.Open(info, reader);
+                long width = 0, height = 0, format = 0, images = 1;
+                foreach (var child in tree.Children)
+                {
+                    if (child.Name == "m_Width") width = ReadNumber(child);
+                    else if (child.Name == "m_Height") height = ReadNumber(child);
+                    else if (child.Name == "m_TextureFormat") format = ReadNumber(child);
+                    else if (child.Name == "m_ImageCount") images = ReadNumber(child);
+                    else Skip(child);
+                }
+                var bytesPerPixel = format == 28 || format == 64 ? 0.5 : format == 29 || format == 65 ? 1.0 : 0.0; // DXT1/ETC crunched, DXT5/ETC2 crunched
+                var bytes = (double)Math.Max(0, width) * Math.Max(0, height) * Math.Max(1, images) * bytesPerPixel * 4 / 3;
+                unpackedBytes += (long)Math.Min(bytes, BundleObjectRules.MaxDataBytes + 1);
+            }
+
+            void ReadAudio(BundleSerializedFile file, AssetFileInfo info)
+            {
+                file.NativeNameOf(info);
+                var tree = file.Tree(info.TypeIdOrIndex);
+                file.Open(info, reader);
+                foreach (var child in tree.Children)
+                {
+                    if (child.Name != "m_Resource" || child.Kind != BundleTypeTree.Kind.Struct)
+                    {
+                        Skip(child);
+                        continue;
+                    }
+                    foreach (var field in child.Children)
+                    {
+                        if (field.Name != "m_Size")
+                        {
+                            Skip(field);
+                            continue;
+                        }
+                        var size = ReadNumber(field);
+                        audioBytes += size < 0 || size > BundleObjectRules.MaxAudioBytes ? BundleObjectRules.MaxAudioBytes + 1 : size;
+                    }
+                    if (child.Align) reader.Align();
+                }
             }
 
             /// <summary>HideFlags that hide an object or keep it past its scene: HideInHierarchy, DontSaveInEditor, DontSaveInBuild, DontUnloadUnusedAsset.</summary>
@@ -585,7 +763,7 @@ namespace BS.Security
                     if (graphs.Count >= MaxGraphBlobs) throw new BundleRefusedException(BundleRule.TooLarge, "more than " + MaxGraphBlobs + " graph blobs");
                     stats.GraphBlobs++;
                     stats.GraphJsonBytes += json?.Length ?? 0;
-                    graphs.Add(new Named { Owner = owner, Path = path.ToArray(), Graph = BundleGraphJson.Scan(json ?? "") });
+                    graphs.Add(new Named { Owner = owner, Path = path.ToArray(), Graph = BundleGraphJson.Scan(json ?? "", options.ObjectRules) });
                 }
                 if ((roles & BundleTypeTree.Role.AnimationEvent) != 0 && owner.Kind == OwnerKind.Clip)
                 {
@@ -1134,6 +1312,7 @@ namespace BS.Security
                     {
                         BundleCheckBudget.CheckCurrent();
                         var who = new Owner { File = behaviour.File, PathId = behaviour.PathId, Kind = OwnerKind.Behaviour };
+                        if (options.ObjectRules) JudgeObjectScript(behaviour, who);
                         if (behaviour.Script.IsNull) continue; // no script at all: nothing binds
                         if (behaviour.File.IsBuiltin(behaviour.Script))
                         {
@@ -1234,11 +1413,17 @@ namespace BS.Security
                         BundleCheckBudget.CheckCurrent();
                         if (BundleGraphTypes.IsTypeOfType(pair.Key)) JudgeGraphType(where, pair.Value, true);
                     }
+                    if (options.ObjectRules) JudgeObjectGraph(where, graph.Graph);
                 }
 
                 foreach (var animationEvent in animationEvents)
                 {
                     BundleCheckBudget.CheckCurrent();
+                    if (options.ObjectRules)
+                    {
+                        Refuse(BundleRule.ObjectEvent, Where(animationEvent.Owner), "an animation event " + BundleNames.Clean(animationEvent.Value, 80));
+                        continue;
+                    }
                     var verdict = BundleEventRules.JudgeAnimationEvent(animationEvent.Value, receivers, out var member);
                     var where = Where(animationEvent.Owner);
                     switch (verdict)
@@ -1260,6 +1445,37 @@ namespace BS.Security
                             Report(BundleRule.AnimationEventReported, where, member + " (no receiver in the bundle)");
                             break;
                     }
+                }
+            }
+
+            /// <summary>An inventory object's script must be one listed for objects, whatever else a world may carry.</summary>
+            void JudgeObjectScript(Behaviour behaviour, Owner who)
+            {
+                var script = behaviour.Script.IsNull || behaviour.File.IsBuiltin(behaviour.Script) ? null : ScriptAt(behaviour.File, behaviour.Script);
+                if (script != null && BundleObjectRules.IsAllowedScript(script.Candidates)) return;
+                Refuse(BundleRule.ObjectScript, Where(who), (script == null ? "a script" : script.Identity)
+                                                            + (script == null || script.Candidates.Length == 0 ? " that is missing or not its own" : " can't be in an object"));
+            }
+
+            /// <summary>An inventory object's graph is made of listed nodes and members only, and names nothing that isn't there.</summary>
+            void JudgeObjectGraph(string where, BundleGraphJson.Result graph)
+            {
+                foreach (var typeName in graph.Types)
+                {
+                    BundleCheckBudget.CheckCurrent();
+                    if (!BundleObjectRules.IsAllowedNode(typeName)) Refuse(BundleRule.ObjectNode, where, "node or data " + BundleNames.Clean(typeName, 100) + " can't be in an object");
+                }
+                foreach (var pair in graph.TypedContents)
+                {
+                    BundleCheckBudget.CheckCurrent();
+                    if (BundleGraphTypes.IsTypeOfType(pair.Key) && !BundleObjectRules.IsAllowedTypeValue(pair.Value))
+                        Refuse(BundleRule.ObjectNode, where, "the type " + BundleNames.Clean(pair.Value, 100) + " can't be named in an object");
+                }
+                foreach (var member in graph.Members)
+                {
+                    BundleCheckBudget.CheckCurrent();
+                    if (!BundleObjectRules.IsAllowedMember(member.Key, member.Value))
+                        Refuse(BundleRule.ObjectMember, where, BundleNames.Clean(member.Key + "." + member.Value, 120) + " can't be used in an object");
                 }
             }
 
@@ -1322,6 +1538,11 @@ namespace BS.Security
             void JudgeCall(Call call)
             {
                 if (string.IsNullOrEmpty(call.Method)) return; // never valid (PersistentCall.IsValid)
+                if (options.ObjectRules)
+                {
+                    Refuse(BundleRule.ObjectEvent, Where(call.Owner), "an event that calls " + BundleNames.Clean(call.Method, 80));
+                    return;
+                }
                 var state = StateOf(call.Owner, out var ownerType, out var ambiguousOwner);
                 var site = PathText(call.Path, call.Index);
                 if (state == OwnerState.Inert)

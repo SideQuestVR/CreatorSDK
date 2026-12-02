@@ -201,6 +201,87 @@ namespace BS.SDKEditor
                 OnCompleted?.Invoke();
             }, OnError, true, false, "PATCH");
         }
+
+        const int InventoryPageSize = 100;
+
+        /// <summary>
+        /// How much storage the signed-in user's inventory uses, and how much their level allows
+        /// </summary>
+        public IEnumerator GetInventoryStorage(Action<SqEditorInventoryStorage> OnCompleted, Action<Exception> OnError)
+        {
+            if (Data.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            yield return JsonGet<SqEditorInventoryStorage>("/v3/users/me/inventory/storage", OnCompleted, OnError, true);
+        }
+
+        /// <summary>
+        /// Everything in the signed-in user's inventory, the last added first
+        /// </summary>
+        public IEnumerator ListInventory(Action<List<SqEditorInventoryEntry>> OnCompleted, Action<Exception> OnError)
+        {
+            if (Data.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            var entries = new List<SqEditorInventoryEntry>();
+            var skip = 0;
+            while (true)
+            {
+                SqEditorInventoryList page = null;
+                Exception error = null;
+                yield return JsonGet<SqEditorInventoryList>($"/v3/users/me/inventory?limit={InventoryPageSize}&skip={skip}", p => page = p, e => error = e, true);
+                if (error != null)
+                {
+                    OnError?.Invoke(error);
+                    yield break;
+                }
+                if (page?.Items == null || page.Items.Count == 0) break;
+                skip += page.Items.Count;
+                entries.AddRange(page.Items.Where(entry => !string.IsNullOrEmpty(entry?.Object?.ObjectKey)));
+                if (!page.HasMore) break;
+            }
+            OnCompleted?.Invoke(entries);
+        }
+
+        /// <summary>
+        /// Makes an object from files that have already been uploaded, and puts it in the signed-in user's inventory
+        /// </summary>
+        public IEnumerator CreateInventoryObject(SqEditorCreateInventoryObject request, Action<SqEditorInventoryObject> OnCompleted, Action<Exception> OnError)
+        {
+            if (Data.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            yield return JsonPost<SqEditorInventoryObject>("/v3/inventory/objects", request, (created) =>
+            {
+                if (created == null)
+                {
+                    OnError?.Invoke(new SqEditorApiException("SideQuest sent an empty answer."));
+                    return;
+                }
+                OnCompleted?.Invoke(created);
+            }, OnError, true, false);
+        }
+
+        /// <summary>
+        /// Takes an object out of the signed-in user's inventory. Everyone else who holds it keeps it.
+        /// </summary>
+        public IEnumerator RemoveInventoryObject(string objectKey, Action OnCompleted, Action<Exception> OnError)
+        {
+            if (Data.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            var uri = new Uri(Config.RootApiUri, "/v3/users/me/inventory/" + Uri.EscapeDataString(objectKey));
+            yield return SendJsonRequest<object>(() => new HttpRequestMessage(HttpMethod.Delete, uri), true, _ => OnCompleted?.Invoke(), OnError);
+        }
+
         /// <summary>
         /// Get a list of the currently logged in sidequest user's achievements
         /// </summary>
@@ -288,7 +369,9 @@ namespace BS.SDKEditor
             SqEditorAuthScopes.User_Messages_Receive,
             SqEditorAuthScopes.User_Messages_Send,
             SqEditorAuthScopes.User_Message_History,
-            SqEditorAuthScopes.User_Avatar_Write
+            SqEditorAuthScopes.User_Avatar_Write,
+            SqEditorAuthScopes.User_Inventory_Read,
+            SqEditorAuthScopes.User_Inventory_Write
 }, OnCompleted, OnError);
         }
 
@@ -1118,7 +1201,7 @@ namespace BS.SDKEditor
                         }
                         yield break;
                     }
-                    OnError(new SqEditorApiAuthException((int)response.StatusCode, $"Http Error: {request.RequestUri} {response.ReasonPhrase} {errBody}"));
+                    OnError(new SqEditorApiAuthException((int)response.StatusCode, $"Http Error: {request.RequestUri} {response.ReasonPhrase} {errBody}") { ResponseBody = errBody });
                     yield break;
                 }
                 if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
@@ -1171,6 +1254,19 @@ namespace BS.SDKEditor
 
         private DateTime _lastLoginPoll = DateTime.MinValue;
 
+
+        /// <summary>
+        /// Reads the saved session again, so one window picks up a sign-in or sign-out made in another
+        /// </summary>
+        internal void ReloadSession()
+        {
+            var wasSignedIn = Data?.Token != null;
+            LoadData();
+            if (wasSignedIn && Data?.Token == null)
+            {
+                LoggedOut?.Invoke();
+            }
+        }
 
         private void LoadData()
         {

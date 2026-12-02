@@ -131,9 +131,19 @@ namespace BS.Security
         /// </summary>
         internal const int MaxAbandoned = 2;
 
-        static int abandoned;
+        /// <summary>Worlds and objects are counted apart.</summary>
+        sealed class Abandoned
+        {
+            internal int Count;
+        }
 
-        internal static int AbandonedChecks => Volatile.Read(ref abandoned);
+        static readonly Abandoned abandonedWorlds = new Abandoned(), abandonedObjects = new Abandoned();
+
+        static Abandoned CounterFor(BundleCheckOptions options) => options != null && options.ObjectRules ? abandonedObjects : abandonedWorlds;
+
+        internal static int AbandonedChecks => Volatile.Read(ref abandonedWorlds.Count);
+
+        internal static int AbandonedChecksFor(BundleCheckOptions options) => Volatile.Read(ref CounterFor(options).Count);
 
         internal enum HashPolicy
         {
@@ -249,13 +259,14 @@ namespace BS.Security
         internal static Task<CheckRun> RunCheckAsync(Func<BundleVerdict> work, BundleCheckOptions options, CancellationToken cancellation = default)
         {
             var versions = BundleCheckPolicy.Versions(options ?? BundleCheckOptions.World(), environment);
-            if (AbandonedChecks >= MaxAbandoned)
+            var counter = CounterFor(options);
+            if (Volatile.Read(ref counter.Count) >= MaxAbandoned)
             {
-                BundleLog.Warning("[BundleCheck] " + AbandonedChecks + " abandoned checks are still running: this bundle is not checked now");
+                BundleLog.Warning("[BundleCheck] " + Volatile.Read(ref counter.Count) + " abandoned checks are still running: this bundle is not checked now");
                 return Task.FromResult(new CheckRun(NotChecked("earlier checks are still running", versions), CheckState.Unknown, TimeSpan.Zero, 0));
             }
             cancellation.ThrowIfCancellationRequested();
-            var budget = new BundleCheckBudget(WallClockBudget, ByteBudget, cancellation);
+            var budget = new BundleCheckBudget(options?.WallClockBudget ?? WallClockBudget, options?.ByteBudget ?? ByteBudget, cancellation);
             var done = new TaskCompletionSource<CheckRun>(TaskCreationOptions.RunContinuationsAsynchronously);
             var leftBehind = 0; // 1 once the caller stopped waiting while the thread still ran
             var finished = 0;   // 1 once the thread ended
@@ -264,9 +275,9 @@ namespace BS.Security
                 budget.Stop();
                 if (Volatile.Read(ref finished) == 0 && Interlocked.Exchange(ref leftBehind, 1) == 0)
                 {
-                    Interlocked.Increment(ref abandoned);
-                    if (Volatile.Read(ref finished) == 1 && Interlocked.Exchange(ref leftBehind, 2) == 1) Interlocked.Decrement(ref abandoned);
-                    else BundleLog.Warning("[BundleCheck] a check was abandoned after " + (int)budget.Elapsed.TotalSeconds + " s; abandoned checks running: " + AbandonedChecks);
+                    Interlocked.Increment(ref counter.Count);
+                    if (Volatile.Read(ref finished) == 1 && Interlocked.Exchange(ref leftBehind, 2) == 1) Interlocked.Decrement(ref counter.Count);
+                    else BundleLog.Warning("[BundleCheck] a check was abandoned after " + (int)budget.Elapsed.TotalSeconds + " s; abandoned checks running: " + Volatile.Read(ref counter.Count));
                 }
             }
             var thread = new Thread(() =>
@@ -295,7 +306,7 @@ namespace BS.Security
                     budget.Stop();
                     BundleCheckBudget.Leave();
                     Volatile.Write(ref finished, 1);
-                    if (Interlocked.Exchange(ref leftBehind, 2) == 1) Interlocked.Decrement(ref abandoned);
+                    if (Interlocked.Exchange(ref leftBehind, 2) == 1) Interlocked.Decrement(ref counter.Count);
                 }
             }, 4 * 1024 * 1024)
             {

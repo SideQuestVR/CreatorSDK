@@ -117,6 +117,53 @@ namespace BS
                 scene.events.OnIsMegaphoneLockedChanged.Invoke(true);
             }
         }
+        /// <summary>Players can spawn objects from their inventory in this space. On unless the space turns it off; the
+        /// space's moderators always can. <see cref="IsObjectSpawningLocked"/> overrides it.</summary>
+        private bool _EnableObjectSpawning = true;
+        public bool EnableObjectSpawning { get { return _EnableObjectSpawning; } set { _EnableObjectSpawning = value; scene.events.OnEnableObjectSpawningChanged.Invoke(value); } }
+        /// <summary>Object spawning is locked: only moderators (the owner, moderators and staff) can spawn objects, whatever
+        /// <see cref="EnableObjectSpawning"/> says. A latch, like <see cref="IsMegaphoneLocked"/>: setting it false does
+        /// nothing once it is true, OnIsObjectSpawningLockedChanged fires only on the false-to-true flip, and only
+        /// <see cref="Reset"/> (the space is left, reloaded or rejoined) clears it.</summary>
+        private bool _IsObjectSpawningLocked = false;
+        public bool IsObjectSpawningLocked
+        {
+            get { return _IsObjectSpawningLocked; }
+            set
+            {
+                if (!value || _IsObjectSpawningLocked) return;
+                _IsObjectSpawningLocked = true;
+                scene.events.OnIsObjectSpawningLockedChanged.Invoke(true);
+            }
+        }
+        // TODO(not wired up in the app yet): custom avatars and their scripts. Nothing in the client reads these four; the
+        // locks already latch, like IsMegaphoneLocked.
+        private bool _CustomAvatarsAllowed = true;
+        public bool CustomAvatarsAllowed { get { return _CustomAvatarsAllowed; } set { _CustomAvatarsAllowed = value; scene.events.OnCustomAvatarsAllowedChanged.Invoke(value); } }
+        private bool _IsCustomAvatarsLocked = false;
+        public bool IsCustomAvatarsLocked
+        {
+            get { return _IsCustomAvatarsLocked; }
+            set
+            {
+                if (!value || _IsCustomAvatarsLocked) return;
+                _IsCustomAvatarsLocked = true;
+                scene.events.OnIsCustomAvatarsLockedChanged.Invoke(true);
+            }
+        }
+        private bool _CustomAvatarScriptingAllowed = false;
+        public bool CustomAvatarScriptingAllowed { get { return _CustomAvatarScriptingAllowed; } set { _CustomAvatarScriptingAllowed = value; scene.events.OnCustomAvatarScriptingAllowedChanged.Invoke(value); } }
+        private bool _IsCustomAvatarScriptingLocked = false;
+        public bool IsCustomAvatarScriptingLocked
+        {
+            get { return _IsCustomAvatarScriptingLocked; }
+            set
+            {
+                if (!value || _IsCustomAvatarScriptingLocked) return;
+                _IsCustomAvatarScriptingLocked = true;
+                scene.events.OnIsCustomAvatarScriptingLockedChanged.Invoke(true);
+            }
+        }
         // TODO(not wired up in the app yet): let players grab and hold other players' hands (remote players' hands get
         // grabbable colliders, also gated by the player's own Hand Holding comfort option). Remote players have no hand
         // colliders in the client yet.
@@ -378,11 +425,29 @@ namespace BS
             EnableBrowserStreaming = true;
             EnableUserUICollider = true;
             EnableMegaphone = false;
-            // Past the latch: the only place it is cleared.
+            EnableObjectSpawning = true;
+            CustomAvatarsAllowed = true;
+            CustomAvatarScriptingAllowed = false;
+            // Past the latches: the only place they are cleared.
             if (_IsMegaphoneLocked)
             {
                 _IsMegaphoneLocked = false;
                 scene.events.OnIsMegaphoneLockedChanged.Invoke(false);
+            }
+            if (_IsObjectSpawningLocked)
+            {
+                _IsObjectSpawningLocked = false;
+                scene.events.OnIsObjectSpawningLockedChanged.Invoke(false);
+            }
+            if (_IsCustomAvatarsLocked)
+            {
+                _IsCustomAvatarsLocked = false;
+                scene.events.OnIsCustomAvatarsLockedChanged.Invoke(false);
+            }
+            if (_IsCustomAvatarScriptingLocked)
+            {
+                _IsCustomAvatarScriptingLocked = false;
+                scene.events.OnIsCustomAvatarScriptingLockedChanged.Invoke(false);
             }
             EnableHandHold = true;
             EnableRadar = true;

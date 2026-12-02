@@ -23,6 +23,7 @@ window.addEventListener("bs-loaded", async () => {
 - **A [Scene Settings](../components/player-setup.md#settings) object in the scene** (see [Easy Prefabs](../building-in-unity/easy-prefabs.md#scene-settings-bssettings)) sets the same values when it starts, again whenever the page reloads, and whenever one of its properties changes. Whichever runs last wins: a `SetSettings` call after it replaces all of its values, and it replaces yours. Use one or the other, or lock them.
 - **Locks.** Once `SettingsLocked` is `true`, nothing can change the general settings (the first table) until the player leaves: later `SetSettings` calls and Scene Settings objects are ignored for them. `PhysicsSettingsLocked` does the same for the physics settings. The call that sets a lock still applies its own values first, and a lock can't be undone. A Scene Settings object that set a lock can still change its own values.
 - **The megaphone lock.** `MegaphoneLocked` works on its own: `true` keeps the megaphone to moderators until the player leaves or rejoins, and nothing can unlock it before then (`false` is ignored). `SettingsLocked` doesn't stop a page setting it. See [Megaphone](#megaphone).
+- **The object spawning lock.** `ObjectSpawningLocked` works the same way: `true` keeps object spawning to moderators until the player leaves or rejoins, nothing can unlock it before then (`false` is ignored), and `SettingsLocked` doesn't stop a page setting it. See [Object spawning](#object-spawning). `CustomAvatarsLocked` and `CustomAvatarScriptingLocked` lock the same way, but have [no effect yet](#not-working-yet).
 - **In SDK Play Mode** only `ClippingPlane` has an effect. Everything else needs the app.
 
 ## General Settings
@@ -50,8 +51,14 @@ window.addEventListener("bs-loaded", async () => {
 | `ClippingPlane` | Vector2 | (0.02, 1500) | The player's camera near (`x`) and far (`y`) clipping planes, in metres. |
 | `SpawnPoint` | Vector4 | (0, 0, 0, 1) | Where players arrive: `x`, `y`, `z`, and in `w` the Y rotation in degrees. They're placed here as the loading screen opens, and the menu's **Respawn** brings them back. The default (0, 0, 0, 1) means "none": then a [Spawn](../components/player-setup.md#spawn) in the scene picks the spot, or players start at the origin. A spawn point you set wins over Spawn objects. In a large world it doesn't move with the origin; see [Respawn from the menu](../building-in-unity/large-worlds.md#respawn-from-the-menu). |
 | `EnableMegaphone` | boolean | false | Anyone in the space can turn their own megaphone on from the radial menu, so they're heard across the room. Off by default: only moderators can megaphone people. [Megaphone Volumes](../components/special.md#megaphonevolume) work either way. A-Frame pages: `sq-enablemegaphone` on the scene. |
-| `SettingsLocked` | boolean | false | Locks the settings in this table (not `MegaphoneLocked`). See [Locks](#how-settings-are-applied). |
+| `EnableObjectSpawning` | boolean | true | Players can spawn objects from their inventory in this space. On by default; the space's moderators always can. A-Frame pages: `sq-disableobjectspawning` on the scene. |
+| `CustomAvatarsAllowed` | boolean | true | [No effect yet.](#not-working-yet) Players will be able to wear custom avatars in this space. A-Frame pages: `sq-disablecustomavatars` on the scene. |
+| `CustomAvatarScriptingAllowed` | boolean | false | [No effect yet.](#not-working-yet) Custom avatars will be able to run their scripts in this space. A-Frame pages: `sq-customavatarscriptingallowed` on the scene. |
+| `SettingsLocked` | boolean | false | Locks the settings in this table (not the four locks below it). See [Locks](#how-settings-are-applied). |
 | `MegaphoneLocked` | boolean | false | Locks the megaphone: only moderators can megaphone people, and Megaphone Volumes and `EnableMegaphone` stop working. Players can still turn their own megaphone off. Once `true` it stays on until the player leaves or rejoins the space: nothing can unlock it before then. A-Frame pages: `sq-megaphonelocked` on the scene. |
+| `ObjectSpawningLocked` | boolean | false | Locks object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `EnableObjectSpawning` says. Once `true` it stays on until the player leaves or rejoins the space: nothing can unlock it before then. A-Frame pages: `sq-objectspawninglocked` on the scene. |
+| `CustomAvatarsLocked` | boolean | false | [No effect yet.](#not-working-yet) The lock for custom avatars. Once `true` it stays on until the player leaves or rejoins the space. A-Frame pages: `sq-customavatarslocked` on the scene. |
+| `CustomAvatarScriptingLocked` | boolean | false | [No effect yet.](#not-working-yet) The lock for custom avatars' scripts. Once `true` it stays on until the player leaves or rejoins the space. A-Frame pages: `sq-customavatarscriptinglocked` on the scene. |
 
 `EnableGuests` is a check in the app, made as your space loads. To really keep guests out, use your world's settings on altvr.app: **Edit world > Who is turned away > Guests**. That stops guests at the door, before they get in.
 
@@ -69,6 +76,19 @@ A megaphoned player is heard across the room. Who can turn it on:
 - **It ends when the player leaves or rejoins.** Nobody arrives megaphoned.
 - **Walkie-talkies carry the same way.** A player can turn on walkie-talkie for a friend in the same instance (from the friend's profile): that friend then hears them like a megaphone, and nobody else hears any difference. The world can't turn it on or off; `MegaphoneDistanceMultiplier` sets its range too.
 - **It is not the mirror.** A moderator can also *mirror* someone: show them, and let them be heard, in every instance of the world. A mirrored player who is also megaphoned is megaphoned in every instance they're mirrored into.
+
+## Object spawning
+
+Players can spawn objects from their inventory into the space. Who can:
+
+- **Moderators** (the owner, moderators and staff) always can.
+- **Everyone else** can while `EnableObjectSpawning` is `true`, which it is unless you set it `false`.
+
+`ObjectSpawningLocked` turns the second one off: only moderators are left until the player leaves or rejoins.
+
+Objects already in the space go with the permission: when you turn spawning off or lock it, everyone's disappear at once except the moderators'. Turning it back on lets players spawn them again.
+
+A world's owner can also turn object spawning off on the world's Edit page at altvr.app, without publishing the world again. Players can spawn objects only while that and `EnableObjectSpawning` are both on.
 
 ## Physics Settings
 
@@ -129,6 +149,8 @@ How many players share an instance of your world isn't a page setting: `MaxOccup
 - `EnableRadar`: a marker over other players, so they can be found through walls.
 - `EnablePortals`: players will be able to drop portals to other spaces from the menu. Portals you place already work.
 - `EnableDevTools`: whether players can open your page's developer tools in the app.
+- `CustomAvatarsAllowed`, `CustomAvatarsLocked`: whether players can wear custom avatars in your space, and the lock for it.
+- `CustomAvatarScriptingAllowed`, `CustomAvatarScriptingLocked`: whether custom avatars can run their scripts in your space, and the lock for it.
 - `PhysicsFreeFallAngularDrag`: how quickly a tumbling player's spin slows. The app applies it, but players don't tumble yet.
 - `EnableQuaternionPose`, `EnableControllerExtras`: extra pose data for A-Frame pages.
 

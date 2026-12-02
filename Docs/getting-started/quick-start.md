@@ -75,4 +75,4 @@ Don't add a script tag for the SDK itself: the space browser injects `window.BS`
 - [Core Concepts](core-concepts.md): scenes, GameObjects and components in a page.
 - [Scene API](../javascript-api/scene-api.md) and [GameObject API](../javascript-api/gameobject-api.md): the full JavaScript reference.
 - [Visual Scripting](../visual-scripting/overview.md): the same kind of thing without code.
-- [The Builder Window](../building-in-unity/builder.md): publish your world.
+- [The World Builder Window](../building-in-unity/builder.md): publish your world.
