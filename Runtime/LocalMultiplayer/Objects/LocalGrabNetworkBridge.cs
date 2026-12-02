@@ -1,4 +1,4 @@
-// <mirror source="Assets/Systems/Networking/GrabNetworkBridge.cs" sha256="c2defabe8d458272daa64de84c5ec9a180f3e62e858d292983ce09fbe9960e6d" mode="port" />
+// <mirror source="Assets/Systems/Networking/GrabNetworkBridge.cs" sha256="e072a03e28370ac9fb1df9e6bcfef1d3436766f86ecb919ac13dec071878ae30" mode="port" />
 // GrabNetworkBridge for the SDK's desktop player: one grabbing hand, the mouse hand (always the right hand), whose
 // GrabHand is the SDK's port of FlexaBody's. Differences, all forced by the desktop player:
 //   - it does NOT call scene.Grab / scene.Release: BSDesktopMouseHand already raises them (Greenfield's bridge does it
@@ -14,7 +14,8 @@
 //     the grip is attached only if the grab is still current after the settle, and a grab that ended before its
 //     acquire landed, or during the settle, is dropped at once (commit + unlock, keeping authority). Production
 //     does the same since 2026-10-17 (it used to leave a grab released mid-acquire owned and locked for good).
-// Left out: the LocalGrabbed / LocalReleased events and ReleaseLocal, for client objects that manage their own ownership;
+// Left out: grabs at a distance (the desktop hand has none) and passing an object to the other hand (there is one
+// hand); the LocalGrabbed / LocalReleased events and ReleaseLocal, for client objects that manage their own ownership;
 // nothing here uses them. IsHeldLocally is kept for the safety net's idle reset.
 using System;
 using System.Threading;
