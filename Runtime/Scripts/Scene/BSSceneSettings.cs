@@ -338,6 +338,79 @@ namespace BS
         public bool IsSettingsLocked = false;
         public bool IsPhysicsSettingsLocked = false;
 
+        /// <summary>The settings on the world's edit page on altvr.app are in force (<see cref="ApplySite"/>): the page,
+        /// a BS Settings component and the locks no longer change those. False until the space is joined.</summary>
+        public bool IsSiteControlled { get; private set; }
+
+        /// <summary>
+        /// Puts the owner's settings from altvr.app in force, over anything the world set while it loaded: each one the
+        /// website has (<see cref="BSSiteSettings"/>) takes its value in <paramref name="site"/>, or its default. Values
+        /// are bool, number or string. Nothing is raised for a setting that is already right.
+        /// </summary>
+        public void ApplySite(IReadOnlyDictionary<string, object> site)
+        {
+            if (site == null) throw new ArgumentNullException(nameof(site));
+            var from = new BSSiteSettings.Reader(site);
+            const float physicsMax = 10000f, distanceMax = 1000000f;
+            IsSiteControlled = true;
+
+            Change(EnableTeleport, from.On("enable_teleport", true), v => EnableTeleport = v);
+            Change(TeleportMaxRange, from.Number("teleport_max_range", 0f, 0f, 100f), v => TeleportMaxRange = v);
+            Change(EnableRun, from.On("enable_run", true), v => EnableRun = v);
+            Change(EnableForceGrab, from.On("enable_force_grab", true), v => EnableForceGrab = v);
+            Change(EnableSpiderMan, from.On("enable_spider_man", false), v => EnableSpiderMan = v);
+            Change(EnableBirdFlight, from.On("enable_bird_flight", true), v => EnableBirdFlight = v);
+
+            Change(EnableNametags, from.On("enable_nametags", true), v => EnableNametags = v);
+            Change(EnableRadar, from.On("enable_radar", true), v => EnableRadar = v);
+            Change(EnableHandHold, from.On("enable_hand_hold", true), v => EnableHandHold = v);
+            Change(EnableAvatars, from.On("enable_avatars", true), v => EnableAvatars = v);
+            Change(EnableUserUICollider, from.On("enable_user_ui_collider", true), v => EnableUserUICollider = v);
+            Change(EnableBrowserStreaming, from.On("enable_browser_streaming", true), v => EnableBrowserStreaming = v);
+
+            Change(VoiceDistanceMultiplier, from.Number("voice_distance_multiplier", 1f, 0.1f, 10f), v => VoiceDistanceMultiplier = v);
+            string megaphone = from.Choice("megaphone", BSSiteSettings.MegaphoneVolumes,
+                BSSiteSettings.MegaphoneModerators, BSSiteSettings.MegaphoneVolumes, BSSiteSettings.MegaphoneEveryone);
+            Change(EnableMegaphone, megaphone == BSSiteSettings.MegaphoneEveryone, v => EnableMegaphone = v);
+            // Past the latch: the world's lock doesn't hold against its owner's choice.
+            bool megaphoneLocked = megaphone == BSSiteSettings.MegaphoneModerators;
+            if (_IsMegaphoneLocked != megaphoneLocked)
+            {
+                _IsMegaphoneLocked = megaphoneLocked;
+                scene.events.OnIsMegaphoneLockedChanged.Invoke(megaphoneLocked);
+            }
+            // 0 (follow voices) is below its range, and what it falls back to.
+            Change(MegaphoneDistanceMultiplier, from.Number("megaphone_distance_multiplier", 0f, 0.1f, 100f), v => MegaphoneDistanceMultiplier = v);
+
+            Change(EnableSafetyNet, from.On("enable_safety_net", true), v => EnableSafetyNet = v);
+            Change(SafetyNetHeight, from.Number("safety_net_height", -250f, -distanceMax, distanceMax), v => SafetyNetHeight = v);
+            Change(EnableDistanceLimit, from.On("enable_distance_limit", true), v => EnableDistanceLimit = v);
+
+            Change(RefreshRate, from.Number("refresh_rate", 72f, 60f, 144f), v => RefreshRate = v);
+            var clipping = new Vector2(from.Number("clipping_near", 0.02f, 0.001f, 10f), from.Number("clipping_far", 1500f, 1f, distanceMax));
+            Change(ClippingPlane, clipping.x < clipping.y ? clipping : new Vector2(0.02f, 1500f), v => ClippingPlane = v);
+            Change(AvatarSyncMode, from.Choice("avatar_sync_mode", AvatarSyncModes.Social, AvatarSyncModes.Social, AvatarSyncModes.Action), v => AvatarSyncMode = v);
+
+            Change(PhysicsMoveSpeed, from.Number("physics_move_speed", Defaults.PhysicsMoveSpeed, 0f, physicsMax), v => PhysicsMoveSpeed = v);
+            Change(PhysicsMoveAcceleration, from.Number("physics_move_acceleration", Defaults.PhysicsMoveAcceleration, 2.2f, physicsMax), v => PhysicsMoveAcceleration = v);
+            Change(PhysicsAirControlSpeed, from.Number("physics_air_control_speed", Defaults.PhysicsAirControlSpeed, 0f, physicsMax), v => PhysicsAirControlSpeed = v);
+            Change(PhysicsAirControlAcceleration, from.Number("physics_air_control_acceleration", Defaults.PhysicsAirControlAcceleration, 0f, physicsMax), v => PhysicsAirControlAcceleration = v);
+            Change(PhysicsDrag, from.Number("physics_drag", Defaults.PhysicsDrag, 0f, physicsMax), v => PhysicsDrag = v);
+            Change(PhysicsJumpStrength, from.Number("physics_jump_strength", Defaults.PhysicsJumpStrength, 0f, physicsMax), v => PhysicsJumpStrength = v);
+            Change(PhysicsHandPositionStrength, from.Number("physics_hand_position_strength", Defaults.PhysicsHandPositionStrength, 0f, physicsMax), v => PhysicsHandPositionStrength = v);
+            Change(PhysicsHandRotationStrength, from.Number("physics_hand_rotation_strength", Defaults.PhysicsHandRotationStrength, 0f, physicsMax), v => PhysicsHandRotationStrength = v);
+            Change(PhysicsHandSpringiness, from.Number("physics_hand_springiness", Defaults.PhysicsHandSpringiness, 0.01f, physicsMax), v => PhysicsHandSpringiness = v);
+            Change(PhysicsGrappleRange, from.Number("physics_grapple_range", Defaults.PhysicsGrappleRange, 0f, distanceMax), v => PhysicsGrappleRange = v);
+            Change(PhysicsGrappleReelSpeed, from.Number("physics_grapple_reel_speed", Defaults.PhysicsGrappleReelSpeed, 0f, physicsMax), v => PhysicsGrappleReelSpeed = v);
+            Change(PhysicsGrappleSpringiness, from.Number("physics_grapple_springiness", Defaults.PhysicsGrappleSpringiness, 0.01f, physicsMax), v => PhysicsGrappleSpringiness = v);
+            Change(PhysicsGorillaMode, from.On("physics_gorilla_mode", false), v => PhysicsGorillaMode = v);
+        }
+
+        static void Change<T>(T now, T wanted, Action<T> set)
+        {
+            if (!EqualityComparer<T>.Default.Equals(now, wanted)) set(wanted);
+        }
+
         public Transform LeftHand = null;
         public Transform RightHand = null;
         public Transform Head = null;
@@ -406,6 +479,7 @@ namespace BS
             isDestroying = true;
             destroyedAt = DateTime.Now;
 
+            IsSiteControlled = false;
             IsSettingsLocked = false;
             IsPhysicsSettingsLocked = false;
 

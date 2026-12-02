@@ -4159,6 +4159,11 @@ namespace BS
                          }
                          continue;
                      }
+                     // The world's settings come from altvr.app: what is set there is not the page's to change.
+                     if (settings.IsSiteControlled && BSSiteSettings.Owns(setting[0]))
+                     {
+                         continue;
+                     }
                      // Not under SettingsLocked either: latches that only ever lock ("0" does nothing, see
                      // BSSceneSettings.IsMegaphoneLocked), and a page that sends SettingsLocked in the same call
                      // (it comes first) must still get them.

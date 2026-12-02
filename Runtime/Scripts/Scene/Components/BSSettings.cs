@@ -284,7 +284,9 @@ namespace BS
                 // Not loaded yet; OnLoad applies them.
                 return;
             }
-            bool Has(PropertyName name) => changed == null || changed.Contains(name);
+            // What the world's page on altvr.app sets is not this component's to change.
+            bool site = settings.IsSiteControlled;
+            bool Has(PropertyName name) => (changed == null || changed.Contains(name)) && !(site && BSSiteSettings.Owns(name.ToString()));
 
             if (!settings.IsSettingsLocked || lockedSettings == settings)
             {
@@ -344,7 +346,7 @@ namespace BS
                 lockedPhysicsSettings = settings;
             }
             // Latches: nothing unlocks them before the space is left or rejoined (BSSceneSettings.IsMegaphoneLocked).
-            if (isMegaphoneLocked && !settings.IsMegaphoneLocked) settings.IsMegaphoneLocked = true;
+            if (isMegaphoneLocked && !site && !settings.IsMegaphoneLocked) settings.IsMegaphoneLocked = true;
             if (isObjectSpawningLocked && !settings.IsObjectSpawningLocked) settings.IsObjectSpawningLocked = true;
             if (isCustomAvatarsLocked && !settings.IsCustomAvatarsLocked) settings.IsCustomAvatarsLocked = true;
             if (isCustomAvatarScriptingLocked && !settings.IsCustomAvatarScriptingLocked) settings.IsCustomAvatarScriptingLocked = true;

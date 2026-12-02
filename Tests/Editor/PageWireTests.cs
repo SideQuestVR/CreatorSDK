@@ -607,6 +607,256 @@ namespace BS.SDKEditor.Tests
             CollectionAssert.AreEqual(new[] { false, true, false, true }, changes);
         }
 
+        // ------------------------------------------------------------------------------------------------ settings from altvr.app
+
+        static Dictionary<string, object> Site(params object[] pairs)
+        {
+            var site = new Dictionary<string, object>();
+            for (int i = 0; i < pairs.Length; i += 2) site.Add((string)pairs[i], pairs[i + 1]);
+            return site;
+        }
+
+        static void ApplyComponent(BSSettings component, params PropertyName[] changed) =>
+            typeof(BSSettings).GetMethod("Apply", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(component, new object[] { changed.Length == 0 ? null : new List<PropertyName>(changed) });
+
+        /// <summary>What each of the website's settings is now.</summary>
+        static Dictionary<string, object> Values(BSSceneSettings settings)
+        {
+            var values = new Dictionary<string, object>();
+            foreach (var property in typeof(BSSceneSettings).GetProperties(BindingFlags.Instance | BindingFlags.Public))
+                if (BSSiteSettings.Owns(property.Name) || property.Name == "IsMegaphoneLocked") values[property.Name] = property.GetValue(settings);
+            return values;
+        }
+
+        // Every setting the website has, away from its default, as a page sends it.
+        const string PageAwayFromDefaults =
+            "EnableTeleport" + S + "0" + P + "TeleportMaxRange" + S + "5" + P + "EnableRun" + S + "0" + P + "EnableForceGrab" + S + "0" + P +
+            "EnableSpiderMan" + S + "1" + P + "EnableBirdFlight" + S + "0" + P + "EnableNametags" + S + "0" + P + "EnableRadar" + S + "0" + P +
+            "EnableHandHold" + S + "0" + P + "EnableAvatars" + S + "0" + P + "EnableUserUICollider" + S + "0" + P +
+            "EnableBrowserStreaming" + S + "0" + P + "VoiceDistanceMultiplier" + S + "2" + P + "EnableMegaphone" + S + "1" + P +
+            "MegaphoneLocked" + S + "1" + P + "MegaphoneDistanceMultiplier" + S + "3" + P + "EnableSafetyNet" + S + "0" + P +
+            "SafetyNetHeight" + S + "-10" + P + "EnableDistanceLimit" + S + "0" + P + "RefreshRate" + S + "90" + P +
+            "ClippingPlane" + S + "9" + MessageDelimiters.TERTIARY + "0.5" + MessageDelimiters.TERTIARY + "99" + P +
+            "AvatarSyncMode" + S + "action" + P + "PhysicsMoveSpeed" + S + "9" + P + "PhysicsMoveAcceleration" + S + "9" + P +
+            "PhysicsAirControlSpeed" + S + "9" + P + "PhysicsAirControlAcceleration" + S + "9" + P + "PhysicsDrag" + S + "9" + P +
+            "PhysicsJumpStrength" + S + "9" + P + "PhysicsHandPositionStrength" + S + "9" + P + "PhysicsHandRotationStrength" + S + "9" + P +
+            "PhysicsHandSpringiness" + S + "9" + P + "PhysicsGrappleRange" + S + "9" + P + "PhysicsGrappleReelSpeed" + S + "9" + P +
+            "PhysicsGrappleSpringiness" + S + "9" + P + "PhysicsGorillaMode" + S + "1";
+
+        BSSettings ComponentAwayFromDefaults()
+        {
+            var component = _go.AddComponent<BSSettings>();
+            component.enableTeleport = component.enableRun = component.enableForceGrab = component.enableBirdFlight = false;
+            component.enableNametags = component.enableRadar = component.enableHandHold = component.enableUserUICollider = false;
+            component.enableBrowserStreaming = component.enableSafetyNet = component.enableDistanceLimit = false;
+            component.enableSpiderMan = component.enableMegaphone = component.isMegaphoneLocked = component.physicsGorillaMode = true;
+            component.teleportMaxRange = component.voiceDistanceMultiplier = component.megaphoneDistanceMultiplier = 4f;
+            component.safetyNetHeight = -20f;
+            component.refreshRate = 80f;
+            component.clippingPlane = new Vector2(0.4f, 88f);
+            component.avatarSyncMode = AvatarSyncModes.Action;
+            component.physicsMoveSpeed = component.physicsMoveAcceleration = component.physicsAirControlSpeed = 8f;
+            component.physicsAirControlAcceleration = component.physicsDrag = component.physicsJumpStrength = 8f;
+            component.physicsHandPositionStrength = component.physicsHandRotationStrength = component.physicsHandSpringiness = 8f;
+            component.physicsGrappleRange = component.physicsGrappleReelSpeed = component.physicsGrappleSpringiness = 8f;
+            return component;
+        }
+
+        void PageSetsRefreshRateTheOldWay(float rate)
+        {
+            typeof(BSLink).GetMethod("ParseLegacy", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(_link, new object[] { APICommands.LEGACY_SET_REFRESH_RATE + P + rate });
+            RunQueued();
+        }
+
+        // SetUp's scene was made without its constructor; a page turning an ability back on looks in this.
+        BSSceneSettings UseSettingsAndAbilities()
+        {
+            typeof(BSScene).GetField("_pageAbilityWarned", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(_link.scene, new HashSet<string>());
+            return UseSettings();
+        }
+
+        [Test]
+        public void EverySetting_IsEitherTheSitesOrTheWorlds()
+        {
+            // A new setting belongs in one of the two: BSSiteSettings (and ApplySite, the API and the website), or here.
+            var worlds = new HashSet<string>
+            {
+                "EnableDevTools", "EnablePortals", "EnableGuests", "EnableObjectSpawning", "CustomAvatarsAllowed", "CustomAvatarScriptingAllowed",
+                "EnableQuaternionPose", "EnableControllerExtras", "MaxOccupancy", "SpawnPoint", "VisualScriptingAcceleration",
+                "PhysicsFreeFallAngularDrag", "SettingsLocked", "PhysicsSettingsLocked", "ObjectSpawningLocked", "CustomAvatarsLocked",
+                "CustomAvatarScriptingLocked",
+            };
+            int owned = 0;
+            foreach (var field in typeof(SettingsMap).GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                var key = (string)field.GetValue(null);
+                Assert.AreNotEqual(worlds.Contains(key), BSSiteSettings.Owns(key), key);
+                if (BSSiteSettings.Owns(key)) owned++;
+            }
+            Assert.AreEqual(35, owned);
+            Assert.IsTrue(BSSiteSettings.Owns(nameof(PropertyName.enableTeleport)), "the component's names too");
+        }
+
+        [Test]
+        public void SiteSettings_AnEmptyList_IsEveryDefault_AndRaisesNothingInAFreshWorld()
+        {
+            var settings = UseSettings();
+            var before = Values(settings);
+            Assert.AreEqual(35, before.Count);
+            int raised = 0;
+            foreach (var field in typeof(BSSceneEvents).GetFields(BindingFlags.Instance | BindingFlags.Public))
+            {
+                if (field.GetValue(_link.scene.events) is UnityEngine.Events.UnityEvent<bool> b) b.AddListener(_ => raised++);
+                if (field.GetValue(_link.scene.events) is UnityEngine.Events.UnityEvent<float> f) f.AddListener(_ => raised++);
+                if (field.GetValue(_link.scene.events) is UnityEngine.Events.UnityEvent<string> s) s.AddListener(_ => raised++);
+                if (field.GetValue(_link.scene.events) is UnityEngine.Events.UnityEvent<Vector2> v) v.AddListener(_ => raised++);
+            }
+            settings.ApplySite(Site());
+            CollectionAssert.AreEquivalent(before, Values(settings));
+            Assert.AreEqual(0, raised);
+            Assert.IsTrue(settings.IsSiteControlled);
+        }
+
+        [Test]
+        public void SiteSettings_UndoWhatTheWorldSet_AndNothingInTheWorldChangesThemAfter()
+        {
+            var settings = UseSettingsAndAbilities();
+            var defaults = Values(settings);
+            PageSets(PageAwayFromDefaults + P + "SettingsLocked" + S + "1" + P + "PhysicsSettingsLocked" + S + "1");
+            foreach (var value in Values(settings)) Assert.AreNotEqual(defaults[value.Key], value.Value, value.Key + " was changed by the page");
+
+            settings.ApplySite(Site());
+            CollectionAssert.AreEquivalent(defaults, Values(settings));
+
+            settings.IsSettingsLocked = settings.IsPhysicsSettingsLocked = false; // the locks are not what stops them
+            PageSets(PageAwayFromDefaults);
+            CollectionAssert.AreEquivalent(defaults, Values(settings), "the page");
+            var component = ComponentAwayFromDefaults();
+            ApplyComponent(component);
+            CollectionAssert.AreEquivalent(defaults, Values(settings), "a Settings component");
+            ApplyComponent(component, PropertyName.enableTeleport, PropertyName.physicsMoveSpeed, PropertyName.isMegaphoneLocked, PropertyName.clippingPlane);
+            CollectionAssert.AreEquivalent(defaults, Values(settings), "its properties changing");
+
+            float? rate = null;
+            _link.scene.events.OnRefreshRateChanged.AddListener(r => rate = r);
+            PageSetsRefreshRateTheOldWay(90f);
+            Assert.IsNull(rate, "the old refresh rate call");
+        }
+
+        [Test]
+        public void WithoutSiteSettings_ThePageAndTheComponentStillSetThem()
+        {
+            var settings = UseSettings();
+            var defaults = Values(settings);
+            Assert.IsFalse(settings.IsSiteControlled);
+            float? rate = null;
+            _link.scene.events.OnRefreshRateChanged.AddListener(r => rate = r);
+            PageSetsRefreshRateTheOldWay(90f);
+            Assert.AreEqual(90f, settings.RefreshRate, "the old refresh rate call");
+            Assert.AreEqual(90f, rate);
+            settings.ApplySite(Site());
+            Assert.AreEqual(72f, rate, "the owner's, over the old call's");
+            settings = UseSettings();
+            ApplyComponent(ComponentAwayFromDefaults());
+            settings.EnableAvatars = false; // the component has no such property
+            foreach (var value in Values(settings)) Assert.AreNotEqual(defaults[value.Key], value.Value, value.Key);
+        }
+
+        [Test]
+        public void SiteSettings_TakeEachValue()
+        {
+            var settings = UseSettings();
+            settings.ApplySite(Site("enable_teleport", false, "teleport_max_range", 12.5, "enable_run", false, "enable_force_grab", false,
+                "enable_spider_man", true, "enable_bird_flight", false, "enable_nametags", false, "enable_radar", false,
+                "enable_hand_hold", false, "enable_avatars", false, "enable_user_ui_collider", false, "enable_browser_streaming", false,
+                "voice_distance_multiplier", 0.1, "megaphone", "everyone", "megaphone_distance_multiplier", 100L, "enable_safety_net", false,
+                "safety_net_height", -5.5, "enable_distance_limit", false, "refresh_rate", 120, "clipping_near", 0.001, "clipping_far", 50000.0,
+                "avatar_sync_mode", "action", "physics_move_speed", 1.0, "physics_move_acceleration", 2.2, "physics_air_control_speed", 3.0,
+                "physics_air_control_acceleration", 4.0, "physics_drag", 5.0, "physics_jump_strength", 6.0, "physics_hand_position_strength", 7.0,
+                "physics_hand_rotation_strength", 8.0, "physics_hand_springiness", 0.01, "physics_grapple_range", 9.0,
+                "physics_grapple_reel_speed", 11.0, "physics_grapple_springiness", 12.0, "physics_gorilla_mode", true));
+            CollectionAssert.AreEquivalent(new Dictionary<string, object>
+            {
+                ["EnableTeleport"] = false, ["TeleportMaxRange"] = 12.5f, ["EnableRun"] = false, ["EnableForceGrab"] = false,
+                ["EnableSpiderMan"] = true, ["EnableBirdFlight"] = false, ["EnableNametags"] = false, ["EnableRadar"] = false,
+                ["EnableHandHold"] = false, ["EnableAvatars"] = false, ["EnableUserUICollider"] = false, ["EnableBrowserStreaming"] = false,
+                ["VoiceDistanceMultiplier"] = 0.1f, ["EnableMegaphone"] = true, ["IsMegaphoneLocked"] = false, ["MegaphoneDistanceMultiplier"] = 100f,
+                ["EnableSafetyNet"] = false, ["SafetyNetHeight"] = -5.5f, ["EnableDistanceLimit"] = false, ["RefreshRate"] = 120f,
+                ["ClippingPlane"] = new Vector2(0.001f, 50000f), ["AvatarSyncMode"] = "action", ["PhysicsMoveSpeed"] = 1f,
+                ["PhysicsMoveAcceleration"] = 2.2f, ["PhysicsAirControlSpeed"] = 3f, ["PhysicsAirControlAcceleration"] = 4f, ["PhysicsDrag"] = 5f,
+                ["PhysicsJumpStrength"] = 6f, ["PhysicsHandPositionStrength"] = 7f, ["PhysicsHandRotationStrength"] = 8f,
+                ["PhysicsHandSpringiness"] = 0.01f, ["PhysicsGrappleRange"] = 9f, ["PhysicsGrappleReelSpeed"] = 11f,
+                ["PhysicsGrappleSpringiness"] = 12f, ["PhysicsGorillaMode"] = true,
+            }, Values(settings));
+        }
+
+        [Test]
+        public void SiteSettings_AValueThatCannotBeRight_IsTheDefault()
+        {
+            var settings = UseSettings();
+            var defaults = Values(settings);
+            settings.ApplySite(Site("enable_teleport", "false", "enable_run", 0L, "teleport_max_range", -1.0, "voice_distance_multiplier", 11.0,
+                "megaphone", "nobody", "megaphone_distance_multiplier", 0.01, "safety_net_height", double.NaN, "refresh_rate", 1000.0,
+                "clipping_far", double.PositiveInfinity, "avatar_sync_mode", 1L, "physics_move_speed", "9", "physics_move_acceleration", 1.0,
+                "physics_drag", -1.0, "physics_hand_springiness", 0.0, "physics_grapple_range", null, "physics_gorilla_mode", "true", "not_a_setting", 1.0));
+            CollectionAssert.AreEquivalent(defaults, Values(settings));
+            settings.ApplySite(Site("clipping_near", 5.0, "clipping_far", 4.0));
+            Assert.AreEqual(new Vector2(0.02f, 1500f), settings.ClippingPlane, "near beyond far");
+        }
+
+        [Test]
+        public void SiteSettings_LeaveTheRestToTheWorld()
+        {
+            var settings = UseSettings();
+            settings.ApplySite(Site());
+            PageSets("EnableGuests" + S + "0" + P + "EnableObjectSpawning" + S + "0" + P + "ObjectSpawningLocked" + S + "1" + P +
+                     "VisualScriptingAcceleration" + S + "on" + P + "SpawnPoint" + S + "1" + MessageDelimiters.TERTIARY + "1" +
+                     MessageDelimiters.TERTIARY + "2" + MessageDelimiters.TERTIARY + "3" + MessageDelimiters.TERTIARY + "90");
+            Assert.IsFalse(settings.EnableGuests);
+            Assert.IsFalse(settings.EnableObjectSpawning);
+            Assert.IsTrue(settings.IsObjectSpawningLocked);
+            Assert.AreEqual(VisualScriptingAcceleration.ForceOn, settings.VisualScriptingAcceleration);
+            Assert.AreEqual(new Vector4(1, 2, 3, 90), settings.SpawnPoint);
+        }
+
+        [Test]
+        public void SiteSettings_MegaphoneChoices_AndWhatChangesOnARejoin()
+        {
+            var settings = UseSettings();
+            var locks = new List<bool>();
+            _link.scene.events.OnIsMegaphoneLockedChanged.AddListener(locks.Add);
+            PageSets("MegaphoneLocked" + S + "1");
+
+            settings.ApplySite(Site("megaphone", "everyone"));
+            Assert.IsTrue(settings.EnableMegaphone);
+            Assert.IsFalse(settings.IsMegaphoneLocked, "the owner's choice, over the world's lock");
+            settings.ApplySite(Site("megaphone", "moderators"));
+            Assert.IsFalse(settings.EnableMegaphone);
+            Assert.IsTrue(settings.IsMegaphoneLocked);
+            settings.ApplySite(Site("megaphone", "moderators"));
+            settings.ApplySite(Site());
+            Assert.IsFalse(settings.EnableMegaphone);
+            Assert.IsFalse(settings.IsMegaphoneLocked);
+            CollectionAssert.AreEqual(new[] { true, false, true, false }, locks);
+        }
+
+        [Test]
+        public void SiteSettings_EndWithTheWorld()
+        {
+            var settings = UseSettings();
+            var defaults = Values(settings);
+            settings.ApplySite(Site("enable_run", false, "megaphone", "moderators", "physics_jump_strength", 4.0));
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.IsFalse(settings.IsSiteControlled);
+            CollectionAssert.AreEquivalent(defaults, Values(settings));
+            PageSets("EnableRun" + S + "0");
+            Assert.IsFalse(settings.EnableRun, "the next page's own again");
+            Assert.Throws<ArgumentNullException>(() => settings.ApplySite(null));
+        }
+
         // ------------------------------------------------------------------------------------------------ event order
 
         [Test]
