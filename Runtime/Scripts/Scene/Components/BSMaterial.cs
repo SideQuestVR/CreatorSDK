@@ -62,8 +62,9 @@ namespace BS
         internal const int PictureMaxSize = 2048;
 #endif
         /// <summary>
-        /// The small copy shown while the full picture downloads. The world editor's picture tiles ask for this same
-        /// size, so the copy is usually in Get's cache already. Keep the two in step (ShanesEditor model/pictures.ts).
+        /// The width of the small copy shown while the full picture downloads. A picker that shows its tiles at this
+        /// same size (through <see cref="Get.Sized"/> and <see cref="Get.Texture"/>) leaves the copy in Get's cache,
+        /// so a picture picked there shows at once.
         /// </summary>
         public const int PicturePreviewSize = 256;
 
