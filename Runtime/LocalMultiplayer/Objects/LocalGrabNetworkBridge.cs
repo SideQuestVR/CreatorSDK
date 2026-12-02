@@ -1,4 +1,4 @@
-// <mirror source="Assets/Systems/Networking/GrabNetworkBridge.cs" sha256="e072a03e28370ac9fb1df9e6bcfef1d3436766f86ecb919ac13dec071878ae30" mode="port" />
+// <mirror source="Assets/Systems/Networking/GrabNetworkBridge.cs" sha256="00c3a92aead68a6510acc212e37002f585140bf5eea3fc7da02ef928206c7ac2" mode="port" />
 // GrabNetworkBridge for the SDK's desktop player: one grabbing hand, the mouse hand (always the right hand), whose
 // GrabHand is the SDK's port of FlexaBody's. Differences, all forced by the desktop player:
 //   - it does NOT call scene.Grab / scene.Release: BSDesktopMouseHand already raises them (Greenfield's bridge does it
