@@ -55,6 +55,18 @@ namespace BS
         [Tooltip("Normal map strength multiplier.")]
         [See(initial = "1")][SerializeField] internal float normalStrength = 1f;
 
+        /// <summary>The widest a picture on the SideQuest CDN is fetched for a material (Get.Sized).</summary>
+#if UNITY_ANDROID
+        internal const int PictureMaxSize = 1024;
+#else
+        internal const int PictureMaxSize = 2048;
+#endif
+        /// <summary>
+        /// The small copy shown while the full picture downloads. The world editor's picture tiles ask for this same
+        /// size, so the copy is usually in Get's cache already. Keep the two in step (ShanesEditor model/pictures.ts).
+        /// </summary>
+        public const int PicturePreviewSize = 256;
+
         static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         static readonly int NormalMapId = Shader.PropertyToID("_NormalMap");
         static readonly int RoughnessMapId = Shader.PropertyToID("_RoughnessMap");
@@ -442,6 +454,29 @@ namespace BS
                 {
                     return false;
                 }
+                // A picture on the SideQuest CDN: fetched at most PictureMaxSize wide, and a small copy shown first
+                // (the size the world editor's picture tiles use, so a picture picked there is usually already held).
+                var sized = Get.Sized(reference, PictureMaxSize);
+                if (sized != reference)
+                {
+                    var fullTask = Get.Texture(sized, linear, generateMipMaps);
+                    var previewed = false;
+                    try
+                    {
+                        var preview = await Get.Texture(Get.Sized(reference, PicturePreviewSize), linear, false);
+                        if (!fullTask.IsCompleted && preview != null)
+                        {
+                            Assign(material, propertyId, preview, isMain);
+                            previewed = true;
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.Log("Could not get the preview of " + reference + ": " + e.Message);
+                    }
+                    var swap = SwapWhenDone(material, propertyId, fullTask, isMain, reference);
+                    return !waitForTexture || previewed || await swap;
+                }
                 var downloaded = await Get.Texture(reference, linear, generateMipMaps);
                 Assign(material, propertyId, downloaded, isMain);
                 return downloaded != null;
@@ -459,6 +494,8 @@ namespace BS
             try
             {
                 var final = await task;
+                // A picture changed while this one downloaded: the newer one's file is the one to show.
+                if (!StillWanted(propertyId, reference)) return final != null;
                 Assign(material, propertyId, final, isMain);
                 return final != null;
             }
@@ -468,6 +505,16 @@ namespace BS
                 Debug.LogError(e);
                 return false;
             }
+        }
+
+        /// <summary>Whether the slot still asks for <paramref name="reference"/> (a late download must not undo a newer pick).</summary>
+        bool StillWanted(int propertyId, string reference)
+        {
+            if (propertyId == MainTexId) return texture == reference;
+            if (propertyId == NormalMapId) return normalMap == reference;
+            if (propertyId == RoughnessMapId) return roughnessMap == reference;
+            if (propertyId == AOMapId) return aoMap == reference;
+            return true;
         }
 
         void Assign(Material material, int propertyId, Texture2D tex, bool isMain)
