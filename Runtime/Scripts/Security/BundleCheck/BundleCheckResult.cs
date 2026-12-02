@@ -135,6 +135,10 @@ namespace BS.Security
         ObjectNode,
         /// <summary>A graph using a member that is not on the object list.</summary>
         ObjectMember,
+        /// <summary>A persistent UnityEvent call or an AnimationEvent: objects have none.</summary>
+        ObjectEvent,
+        /// <summary>An animation that changes something other than its parts' places and looks.</summary>
+        ObjectAnimation,
     }
 
     /// <summary>The two kinds of refusal, so enforcement can be staged.</summary>

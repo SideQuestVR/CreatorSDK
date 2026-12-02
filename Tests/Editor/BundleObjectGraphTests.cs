@@ -194,7 +194,8 @@ namespace BS.SDKEditor.Tests
             yield return new Literal(typeof(Type), typeof(Rigidbody));
             yield return new Literal(typeof(Type), typeof(Camera));
             yield return new Literal(typeof(Vector3), Vector3.one);
-            yield return new Literal(typeof(string), new string('x', 70000));
+            yield return new Literal(typeof(string), new string('x', 4096));
+            yield return new Literal(typeof(string), new string('x', 4097));
             yield return new CreateStruct(typeof(Vector3));
             yield return new CreateStruct(typeof(RaycastHit));
         }
@@ -255,6 +256,43 @@ namespace BS.SDKEditor.Tests
                 UnityEngine.Object.DestroyImmediate(macro);
             }
         }
+
+        [Test]
+        public void VariablesThatHoldTooMuchAreSaid()
+        {
+            var root = new GameObject("Full");
+            root.SetActive(false);
+            try
+            {
+                var variables = root.AddComponent<Variables>();
+                for (var i = 0; i < 100; i++) variables.declarations.Set("l" + i, new AotList());
+                Assert.IsEmpty(ValidateVisualScripting.CollectDisallowedInObject(root));
+                for (var i = 0; i < 40; i++) variables.declarations.Set("m" + i, new AotList());
+                Assert.AreEqual(1, ValidateVisualScripting.CollectDisallowedInObject(root).Count);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+#if GREENFIELD_PROJECT
+        [Test]
+        public void ALightIsNoBrighterThanItsFileMayMakeIt() => Assert.AreEqual(BS.Security.BundleObjectRules.MaxLightIntensity, ScopedCalls.MaxLightIntensity);
+
+        [Test]
+        public void ThePanelsLimitsAreTheClients()
+        {
+            Assert.AreEqual(BanterStubsAllowed.MaxObjectNodes, ObjectNodeRules.MaxNodes);
+            Assert.AreEqual(BanterStubsAllowed.MaxObjectFormula, ObjectNodeRules.MaxFormula);
+            Assert.AreEqual(ScopedValues.MaxVariables, ObjectNodeRules.MaxVariables);
+            Assert.AreEqual(ScopedValues.MaxItems, ObjectNodeRules.MaxItems);
+            Assert.AreEqual(ScopedValues.MaxText, ObjectNodeRules.MaxText);
+            Assert.AreEqual(GraphScope.MaxKept, ObjectNodeRules.MaxKept);
+            Assert.AreEqual(GraphScope.CollectionWeight, ObjectNodeRules.CollectionWeight);
+            Assert.AreEqual(GraphScope.VariableWeight, ObjectNodeRules.VariableWeight);
+        }
+#endif
 
         [Test]
         public void TooManyNodesIsSaid()

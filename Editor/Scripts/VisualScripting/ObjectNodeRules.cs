@@ -18,8 +18,16 @@ namespace BS.SDKEditor
         internal const int MaxNodes = 2000;
         internal const int MaxFormula = 256;
         internal const int MaxVariables = 256;
-        internal const int MaxItems = 10000;
-        internal const int MaxText = 64 * 1024;
+        internal const int MaxItems = 1000;
+        internal const int MaxText = 4096;
+
+        /// <summary>What an object's variables may hold together: its text in characters, and each collection as one that is full.</summary>
+        internal const int MaxKept = 1024 * 1024;
+        internal const int CollectionWeight = 8192;
+        internal const int VariableWeight = 16;
+
+        /// <summary>A graph variable counts as a node, and one holding a collection as so many more.</summary>
+        const int NodesPerCollection = 16;
 
         static readonly HashSet<string> formulaNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "null", "dt", "second" };
 
@@ -244,6 +252,7 @@ namespace BS.SDKEditor
         internal sealed class Sink : ValidateVisualScripting.UnlistedSink
         {
             int nodes;
+            long kept;
 
             /// <summary>"what (where)", each once.</summary>
             public List<string> Found => Uses.Select(use => use.Node + " (" + use.Where + ")").ToList();
@@ -261,6 +270,7 @@ namespace BS.SDKEditor
             {
                 if (!(graph is FlowGraph flowGraph)) return;
                 JudgeDeclarations(flowGraph.variables, "Graph variable");
+                if (flowGraph.variables != null) nodes += flowGraph.variables.Sum(declaration => declaration.value is ICollection ? 1 + NodesPerCollection : 1);
                 try
                 {
                     foreach (var definition in flowGraph.valueInputDefinitions)
@@ -289,6 +299,7 @@ namespace BS.SDKEditor
                     foreach (var declaration in declarations)
                     {
                         count++;
+                        kept += VariableWeight + (declaration.name?.Length ?? 0) + (declaration.value is string text ? text.Length : declaration.value is ICollection ? CollectionWeight : 0);
                         if (!IsValue(declaration.value, 0)) Add($"{what} \"{declaration.name}\" holding {NameOf(declaration.value is Type held ? held : declaration.value.GetType())}");
                     }
                     if (count > MaxVariables) Add("More than " + MaxVariables + " variables in one place");
@@ -304,7 +315,8 @@ namespace BS.SDKEditor
             /// <summary>After the last machine.</summary>
             public void End()
             {
-                if (nodes > MaxNodes) Add($"{nodes:N0} nodes in all; an object may have {MaxNodes:N0}");
+                if (nodes > MaxNodes) Add($"{nodes:N0} nodes and graph variables in all; an object may have {MaxNodes:N0}");
+                if (kept > MaxKept) Add("Variables that hold too much together");
             }
         }
     }

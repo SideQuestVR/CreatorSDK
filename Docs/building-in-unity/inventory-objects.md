@@ -25,14 +25,14 @@ Both **Android** and **Windows** Build Support have to be installed (see [Instal
 | Meshes, skinned meshes, sprites, lines, trails | With any material, your own shaders included |
 | Particle systems, lights | |
 | 3D audio | |
-| Animator and Animation | |
+| Animator and Animation | They may move, show and hide parts, and change materials and blend shapes. They can't change lights, sounds, physics or scripts, and can't have events |
 | LOD groups | |
 | Text | Text Mesh, TextMeshPro and BS Text |
 | Physics | Rigidbody, and box, sphere, capsule and mesh colliders |
-| BS components | Text, Billboard, Light, Geometry, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Pointer Range, Object Id |
+| BS components | Text, Billboard, Light, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Object Id |
 | Visual Scripting graphs | They're kept in the file, but scripts in objects are not switched on yet: they stay off |
 
-Anything else is refused: cameras, canvases, joints, video, browsers, portals, mirrors, seats, page scripts, and any script that isn't in the list. The checklist names the component and where it is.
+Anything else is refused: cameras, canvases, joints, video, browsers, portals, mirrors, seats, page scripts, events set in the Inspector, and any script that isn't in the list. The checklist names the component and where it is.
 
 An object without a collider gets a box around it, so it can still be picked up. Add your own for a closer fit.
 
@@ -40,8 +40,10 @@ A few things change when an object is spawned, so that it behaves in anyone's wo
 
 - **Physics.** With a Rigidbody that isn't kinematic, the object falls (if it uses gravity) and can be pushed and thrown. Without one, it stays where it is put until someone picks it up.
 - **Mesh colliders** become convex.
-- **Lights** reach at most 15 m and cast no shadows; directional lights are off.
+- **Lights** reach at most 15 m, are at most 5 bright and cast no shadows; directional and area lights are taken off.
 - **Audio** is 3D and heard up to 20 m away.
+- **Particles** push nothing and send no messages, and don't carry lights.
+- **Tags and layers** are cleared.
 - **Placement.** It is spawned standing on the floor in front of the player, its blue axis towards them.
 - **Grabbing.** If you add no Grababble or Grab Handle, it can be held anywhere it has a collider.
 
@@ -58,6 +60,8 @@ A few things change when an object is spawned, so that it behaves in anyone's wo
 | Particle systems | 10, with 2,000 particles at once between them |
 | Rigidbodies | 1: the object moves as one |
 | Colliders | 64 |
+| Textures and meshes, in memory | 256 MB on each platform |
+| Sound, compressed | 10 MB on each platform |
 | File size | 100,000,000 bytes (95.3 MB), for Windows and Quest together |
 
 The file's size counts towards everyone's storage who keeps the object, and everyone who sees it downloads their platform's part of it. Textures are usually most of it: lower their **Max Size**, and compress them.
@@ -69,7 +73,7 @@ The window takes four pictures by itself, in a small studio of its own: the main
 - **Turn left** and **Turn right** turn the object in the main picture.
 - **Retake** takes all four again. They're also taken again when you save the prefab, or a material or texture it uses.
 
-Pictures show the prefab as it is in Unity, without its own lights, and at the nearest level of detail. Things that are only made when it's spawned, such as BS Geometry, don't show in them.
+Pictures show the prefab as it is in Unity, without its own lights, and at the nearest level of detail. Things that are only made when it's spawned don't show in them.
 
 ## Storage
 

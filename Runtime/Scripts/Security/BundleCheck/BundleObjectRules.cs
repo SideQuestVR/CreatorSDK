@@ -31,6 +31,11 @@ namespace BS.Security
         internal const float MaxSize = 30f;
         internal const float MaxLightRange = 15f;
         internal const float MaxAudioRange = 20f;
+        internal const float MaxLightIntensity = 5f;
+        /// <summary>What one platform's part may come to unpacked, textures and meshes mostly.</summary>
+        internal const long MaxDataBytes = 256L * 1024 * 1024;
+        /// <summary>Compressed sound in one platform's part.</summary>
+        internal const long MaxAudioBytes = 10L * 1024 * 1024;
 
         /// <summary>Scripts that run graphs: allowed in the file, and removed from the instance while scripts are off.</summary>
         internal static readonly string[] GraphComponents =
@@ -49,9 +54,9 @@ namespace BS.Security
             "UnityEngine.Rigidbody", "UnityEngine.BoxCollider", "UnityEngine.SphereCollider", "UnityEngine.CapsuleCollider", "UnityEngine.MeshCollider",
             "UnityEngine.Rendering.Universal.UniversalAdditionalLightData",
             "TMPro.TextMeshPro", "TMPro.TMP_SubMesh",
-            "BS.BSObjectId", "BS.BSText", "BS.BSBillboard", "BS.BSLight", "BS.BSGeometry", "BS.BSRigidbody", "BS.BSPhysicMaterial",
+            "BS.BSObjectId", "BS.BSText", "BS.BSBillboard", "BS.BSLight", "BS.BSRigidbody", "BS.BSPhysicMaterial",
             "BS.BSPhysicsMaterial", "BS.BSBoxCollider", "BS.BSSphereCollider", "BS.BSCapsuleCollider", "BS.BSMeshCollider",
-            "BS.BSGrababble", "BS.BSGrabHandle", "BS.BSPointerRange",
+            "BS.BSGrababble", "BS.BSGrabHandle",
             "Unity.VisualScripting.ScriptMachine", "Unity.VisualScripting.StateMachine", "Unity.VisualScripting.Variables",
         };
 
@@ -78,6 +83,18 @@ namespace BS.Security
 
         internal static bool IsAllowedClass(int classId) => Classes.Contains(classId);
 
+        /// <summary>
+        /// What an object's animations may change, by class id: its parts' places and looks. Lights, sounds, physics and
+        /// scripts are settled when it is spawned.
+        /// </summary>
+        internal static readonly HashSet<int> AnimatedClasses = new HashSet<int>
+        {
+            1, 4, 224, 95, // GameObject, Transform, RectTransform, Animator (its parameters and muscles)
+            23, 137, 212, 120, 96, // MeshRenderer, SkinnedMeshRenderer, SpriteRenderer, LineRenderer, TrailRenderer
+        };
+
+        internal static bool IsAnimatedClass(int classId) => AnimatedClasses.Contains(classId);
+
         static string listHash;
 
         /// <summary>Changes with every list and limit a verdict depends on: a kept verdict made under others is judged again.</summary>
@@ -86,7 +103,7 @@ namespace BS.Security
             get
             {
                 if (listHash != null) return listHash;
-                var text = new StringBuilder().Append(Version).Append('/').Append(MaxGameObjects);
+                var text = new StringBuilder().Append(Version).Append('/').Append(MaxGameObjects).Append('/').Append(MaxDataBytes).Append('/').Append(MaxAudioBytes);
                 foreach (var list in new[] { Components, ScriptAssets })
                 {
                     var sorted = new List<string>(list);
@@ -94,6 +111,9 @@ namespace BS.Security
                     text.Append('\n').Append(string.Join("\n", sorted));
                 }
                 var classes = new List<int>(Classes);
+                classes.Sort();
+                text.Append('\n').Append(string.Join(",", classes));
+                classes = new List<int>(AnimatedClasses);
                 classes.Sort();
                 text.Append('\n').Append(string.Join(",", classes));
 #if GREENFIELD_PROJECT
@@ -168,7 +188,8 @@ namespace BS.Security
         /// <summary>What an object holds, for its limits and for showing.</summary>
         internal sealed class Summary
         {
-            internal int GameObjects, Triangles, Materials, Lights, AudioSources, ParticleSystems, Particles, Rigidbodies, Colliders;
+            internal int GameObjects, Materials, Lights, AudioSources, ParticleSystems, Rigidbodies, Colliders;
+            internal long Triangles, Particles;
             internal bool HasGraphs;
             internal Bounds Bounds;
         }
@@ -225,12 +246,15 @@ namespace BS.Security
             var size = summary.Bounds.size;
             var longest = Mathf.Max(size.x, size.y, size.z);
             if (longest > MaxSize || float.IsNaN(longest)) problems.Add($"It is {longest:0.#} m long; objects may be up to {MaxSize:0} m.");
+#if UNITY_EDITOR
+            AuthoringProblems(root, problems);
+#endif
             if (warnings != null && summary.Triangles > WarnTriangles && summary.Triangles <= MaxTriangles)
                 warnings.Add($"{summary.Triangles:N0} triangles is a lot for an object: under {WarnTriangles:N0} runs well on Quest.");
             return problems;
         }
 
-        static void Limit(List<string> problems, int count, int max, string what)
+        static void Limit(List<string> problems, long count, long max, string what)
         {
             if (count > max) problems.Add($"It has {count:N0} {what}; objects may have up to {max:N0}.");
         }
@@ -251,6 +275,13 @@ namespace BS.Security
                         if (material != null) materials.Add(material);
                     }
                     if (renderer is SkinnedMeshRenderer skinned) summary.Triangles += TrianglesOf(skinned.sharedMesh);
+                    if (renderer is ParticleSystemRenderer drawn && drawn.renderMode == ParticleSystemRenderMode.Mesh && drawn.TryGetComponent<ParticleSystem>(out var drawnBy))
+                    {
+                        var most = 0L;
+                        var meshes = new Mesh[drawn.meshCount];
+                        for (var i = drawn.GetMeshes(meshes) - 1; i >= 0; i--) most = Math.Max(most, TrianglesOf(meshes[i]));
+                        summary.Triangles += most * Math.Min(drawnBy.main.maxParticles, MaxParticles + 1);
+                    }
                     break;
                 case MeshFilter filter:
                     summary.Triangles += TrianglesOf(filter.sharedMesh);
@@ -263,7 +294,7 @@ namespace BS.Security
                     break;
                 case ParticleSystem particles:
                     summary.ParticleSystems++;
-                    summary.Particles += particles.main.maxParticles;
+                    summary.Particles += Math.Max(0, particles.main.maxParticles);
                     break;
                 case Rigidbody _:
                     summary.Rigidbodies++;
@@ -275,12 +306,124 @@ namespace BS.Security
             if (Array.IndexOf(GraphComponents, component.GetType().FullName) >= 0 && component.GetType().Name != "Variables") summary.HasGraphs = true;
         }
 
-        static int TrianglesOf(Mesh mesh)
+        static long TrianglesOf(Mesh mesh)
         {
             if (mesh == null) return 0;
             long indices = 0;
             for (var i = 0; i < mesh.subMeshCount; i++) indices += mesh.GetIndexCount(i);
-            return (int)Math.Min(indices / 3, int.MaxValue / 4);
+            return indices / 3;
+        }
+
+#if UNITY_EDITOR
+        static readonly Type[] animatedTypes =
+        {
+            typeof(GameObject), typeof(Transform), typeof(RectTransform), typeof(Animator), typeof(MeshRenderer), typeof(SkinnedMeshRenderer),
+            typeof(SpriteRenderer), typeof(LineRenderer), typeof(TrailRenderer),
+        };
+
+        /// <summary>What the check of the built bundle refuses and a component list doesn't show.</summary>
+        static void AuthoringProblems(GameObject root, List<string> problems)
+        {
+            var clips = new HashSet<AnimationClip>();
+            foreach (var animator in root.GetComponentsInChildren<Animator>(true))
+            {
+                if (animator.runtimeAnimatorController != null) clips.UnionWith(animator.runtimeAnimatorController.animationClips);
+            }
+            foreach (var animation in root.GetComponentsInChildren<Animation>(true)) clips.UnionWith(UnityEditor.AnimationUtility.GetAnimationClips(animation.gameObject));
+            foreach (var clip in clips)
+            {
+                if (clip == null) continue;
+                if (UnityEditor.AnimationUtility.GetAnimationEvents(clip).Length > 0) problems.Add("The animation \"" + clip.name + "\" has events, which objects can't use.");
+                var refused = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (var bindings in new[] { UnityEditor.AnimationUtility.GetCurveBindings(clip), UnityEditor.AnimationUtility.GetObjectReferenceCurveBindings(clip) })
+                {
+                    foreach (var binding in bindings)
+                    {
+                        if (Array.IndexOf(animatedTypes, binding.type) < 0) refused.Add(binding.type?.Name ?? "a missing type");
+                    }
+                }
+                foreach (var name in refused) problems.Add("The animation \"" + clip.name + "\" changes " + name + ". Animations in objects move and show parts; they can't change that.");
+            }
+
+            foreach (var behaviour in root.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (behaviour == null) continue;
+                using (var serialized = new UnityEditor.SerializedObject(behaviour))
+                {
+                    var property = serialized.GetIterator();
+                    var enter = true;
+                    while (property.Next(enter))
+                    {
+                        enter = property.propertyType == UnityEditor.SerializedPropertyType.Generic;
+                        if (!property.isArray || property.name != "m_Calls" || !property.propertyPath.EndsWith("m_PersistentCalls.m_Calls", StringComparison.Ordinal)) continue;
+                        if (property.arraySize == 0) continue;
+                        problems.Add(behaviour.GetType().Name + " on \"" + behaviour.name + "\" calls something from an event. Objects can't use events.");
+                        break;
+                    }
+                }
+            }
+
+            var bytes = 0L;
+            foreach (var asset in UnityEditor.EditorUtility.CollectDependencies(new UnityEngine.Object[] { root }))
+            {
+                if (asset is Texture texture) bytes += BytesOf(texture);
+                else if (asset is Mesh mesh) bytes += BytesOf(mesh);
+            }
+            if (bytes > MaxDataBytes)
+                problems.Add($"Its textures and meshes come to {bytes / 1048576} MB in memory; an object's may come to {MaxDataBytes / 1048576} MB. Lower their Max Size, and compress them.");
+        }
+#endif
+
+        /// <summary>About what a texture takes up on the graphics card.</summary>
+        internal static long BytesOf(Texture texture)
+        {
+            if (texture == null) return 0;
+            var pixels = (double)texture.width * texture.height;
+            if (texture is Cubemap || texture is CubemapArray) pixels *= 6;
+            if (texture is Texture2DArray array) pixels *= array.depth;
+            if (texture is CubemapArray cubemaps) pixels *= cubemaps.cubemapCount;
+            if (texture is Texture3D volume) pixels *= volume.depth;
+            if (texture.mipmapCount > 1) pixels *= 4.0 / 3.0;
+            var format = texture.graphicsFormat;
+            var block = Math.Max(1u, UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockWidth(format) * UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockHeight(format));
+            return (long)(pixels * UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockSize(format) / block);
+        }
+
+        internal static long BytesOf(Mesh mesh)
+        {
+            if (mesh == null) return 0;
+            var bytes = 0L;
+            for (var i = 0; i < mesh.vertexBufferCount; i++) bytes += (long)mesh.vertexCount * mesh.GetVertexBufferStride(i);
+            return bytes + TrianglesOf(mesh) * 3 * (mesh.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32 ? 4 : 2);
+        }
+
+        /// <summary>About what the textures and meshes of a prefab take up.</summary>
+        internal static long BytesOf(GameObject root)
+        {
+            if (root == null) return 0;
+            var seen = new HashSet<UnityEngine.Object>();
+            var bytes = 0L;
+            void AddTexture(Texture texture)
+            {
+                if (texture != null && seen.Add(texture)) bytes += BytesOf(texture);
+            }
+            void AddMesh(Mesh mesh)
+            {
+                if (mesh != null && seen.Add(mesh)) bytes += BytesOf(mesh);
+            }
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer is SkinnedMeshRenderer skinned) AddMesh(skinned.sharedMesh);
+                if (renderer is SpriteRenderer sprite && sprite.sprite != null) AddTexture(sprite.sprite.texture);
+                foreach (var material in renderer.sharedMaterials)
+                {
+                    if (material == null || !seen.Add(material)) continue;
+                    foreach (var name in material.GetTexturePropertyNameIDs()) AddTexture(material.GetTexture(name));
+                }
+            }
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true)) AddMesh(filter.sharedMesh);
+            foreach (var collider in root.GetComponentsInChildren<MeshCollider>(true)) AddMesh(collider.sharedMesh);
+            return bytes;
         }
 
         /// <summary>
