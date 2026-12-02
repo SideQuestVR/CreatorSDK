@@ -291,7 +291,7 @@ scene.On("trigger-axis-update", (e) => {
 | `THUMBSTICKCLICK` (4) | stick press | | stick press (L3, R3) | the stick-click buttons | |
 | `GRAB_ACTION` (5) | grip | grab | shoulder buttons (LB, RB) | the Grab buttons | G (left), H (right), changeable |
 | `TRIGGER_ACTION` (6) | trigger | pinch | triggers (LT, RT) | the Trigger buttons | 1 (left), 3 (right) |
-| `controller-axis-update` | thumbsticks | | left and right stick | move stick (left), look stick (right) | |
+| `controller-axis-update` | thumbsticks | the pinch joysticks (middle finger) | left and right stick | move stick (left), look stick (right) | |
 | `trigger-axis-update` | how far the trigger is pressed | | | | |
 
 - `GRAB_ACTION` and `TRIGGER_ACTION` are the ones to use for anything that should work on every device; keep `GRIP`
