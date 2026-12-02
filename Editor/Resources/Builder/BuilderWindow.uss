@@ -96,7 +96,7 @@
     opacity: 0.85;
 }
 
-/* -- Primary action (pink, as the Setup panel's Open Builder and Fix All) -------- */
+/* -- Primary action (pink, as the Setup panel's Open World Builder and Fix All) -------- */
 
 .unity-button.builder__primary-button {
     margin: 0;

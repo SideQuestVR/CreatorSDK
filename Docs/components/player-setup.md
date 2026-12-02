@@ -187,6 +187,9 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `enableSafetyNet` | boolean | true | `EnableSafetyNet`: a player who falls below `safetyNetHeight` is put back at their spawn point (or wherever the world last moved them). Untick it to let players fall as far as the world goes; one flung right out of the world (100 km or more away) is still brought back, unless `enableDistanceLimit` is off |
 | `safetyNetHeight` | number | -250 | `SafetyNetHeight`: the height, in metres, below which the safety net catches a falling player. Keep it below everywhere players can stand or spawn. See [Falling and getting lost](../building-in-unity/large-worlds.md#falling-and-getting-lost) |
 | `enableDistanceLimit` | boolean | true | `EnableDistanceLimit`: a player 100 km or more from the world's origin is taken to be lost and put back at their spawn point (or wherever the world last moved them). Untick it for a world players travel far across (fast vehicles, space flight). Physics gets coarser the further out a player goes (positions 1.6 cm apart at 200 km, 6 cm at 1,000 km). A player whose physics breaks, or who is 10,000 km or more out, is still brought back. See [The 100 km distance limit](../building-in-unity/large-worlds.md#the-100-km-distance-limit) |
+| `enableObjectSpawning` | boolean | true | `EnableObjectSpawning`: players can spawn objects from their inventory in this space. Untick it to leave it to the space's moderators, who always can. See [Object spawning](../javascript-api/scene-settings.md#object-spawning) |
+| `customAvatarsAllowed` | boolean | true | `CustomAvatarsAllowed`: no effect yet. Players will be able to wear custom avatars here |
+| `customAvatarScriptingAllowed` | boolean | false | `CustomAvatarScriptingAllowed`: no effect yet. Custom avatars will be able to run their scripts here |
 | `enableHandHold` | boolean | true | `EnableHandHold`: players can hold hands |
 | `enableRadar` | boolean | true | `EnableRadar`: the radar is shown |
 | `enableNametags` | boolean | true | `EnableNametags`: name tags show above players |
@@ -214,7 +217,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `physicsGrappleSpringiness` | number | 10 | `PhysicsGrappleSpringiness`: grapple springiness |
 | `physicsGorillaMode` | boolean | false | `PhysicsGorillaMode`: in VR, players move by pushing their hands against the floor and walls instead of with the sticks |
 
-`enableHandHold`, `enableRadar`, `enablePortals` and `physicsFreeFallAngularDrag` don't work in the app yet: see [Not working yet](../javascript-api/scene-settings.md#not-working-yet). In SDK Play Mode only `clippingPlane` has an effect.
+`enableHandHold`, `enableRadar`, `enablePortals`, `physicsFreeFallAngularDrag`, `customAvatarsAllowed`, `customAvatarScriptingAllowed` and the two custom avatar locks don't work in the app yet: see [Not working yet](../javascript-api/scene-settings.md#not-working-yet). In SDK Play Mode only `clippingPlane` has an effect.
 
 **Locks**
 
@@ -223,6 +226,9 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `isSettingsLocked` | boolean | false | Locks the abilities, refresh rate and clipping planes once this component's values are in. Until the page reloads, `scene.SetSettings` and any other Settings component can't change them; this component still can. |
 | `isPhysicsSettingsLocked` | boolean | false | The same for the player physics settings. |
 | `isMegaphoneLocked` | boolean | false | Locks the megaphone: only moderators can megaphone people, and [Megaphone Volumes](special.md#megaphonevolume) and `enableMegaphone` stop working. Players can still turn their own megaphone off. Once on it stays on until the player leaves or rejoins the space: nothing can unlock it before then, this component included. |
+| `isObjectSpawningLocked` | boolean | false | Locks object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `enableObjectSpawning` says. Once on it stays on until the player leaves or rejoins the space: nothing can unlock it before then, this component included. |
+| `isCustomAvatarsLocked` | boolean | false | No effect yet. The lock for custom avatars. Once on it stays on until the player leaves or rejoins the space. |
+| `isCustomAvatarScriptingLocked` | boolean | false | No effect yet. The lock for custom avatars' scripts. Once on it stays on until the player leaves or rejoins the space. |
 
 Locks only ever lock: setting one back to `false` doesn't unlock the settings. A lock someone else set first also stops this component: it leaves those settings alone.
 

@@ -305,6 +305,7 @@ namespace BS.Security
                 if (scenes > options.MaxScenes)
                     Refuse(BundleRule.TooManyScenes, "", scenes + " scenes (" + (options.MaxScenes == 0 ? "a kit bundle may hold none" : "at most " + options.MaxScenes) + ")");
 
+                if (options.ObjectRules && Collected == null) JudgeObjectClasses();
                 reader = new BundleObjectReader(archive);
                 foreach (var file in files)
                 {
@@ -378,6 +379,25 @@ namespace BS.Security
                 clock.Restart();
                 Judge();
                 stats.JudgeMilliseconds = clock.Elapsed.TotalMilliseconds;
+            }
+
+            /// <summary>An inventory object may hold only the classes listed for it, and so many GameObjects.</summary>
+            void JudgeObjectClasses()
+            {
+                var gameObjects = 0;
+                foreach (var file in files)
+                {
+                    foreach (var info in file.Objects.Values)
+                    {
+                        BundleCheckBudget.CheckCurrent();
+                        var classId = file.ClassOf(info);
+                        if (classId == 1) gameObjects++;
+                        if (!BundleObjectRules.IsAllowedClass(classId))
+                            Refuse(BundleRule.ObjectClass, "", (BundleSerializedFile.ClassName(classId) ?? "class " + classId) + " can't be in an object");
+                    }
+                }
+                if (gameObjects > BundleObjectRules.MaxGameObjects)
+                    Refuse(BundleRule.ObjectClass, "", gameObjects + " GameObjects (an object may have " + BundleObjectRules.MaxGameObjects + ")");
             }
 
             /// <summary>HideFlags that hide an object or keep it past its scene: HideInHierarchy, DontSaveInEditor, DontSaveInBuild, DontUnloadUnusedAsset.</summary>
@@ -585,7 +605,7 @@ namespace BS.Security
                     if (graphs.Count >= MaxGraphBlobs) throw new BundleRefusedException(BundleRule.TooLarge, "more than " + MaxGraphBlobs + " graph blobs");
                     stats.GraphBlobs++;
                     stats.GraphJsonBytes += json?.Length ?? 0;
-                    graphs.Add(new Named { Owner = owner, Path = path.ToArray(), Graph = BundleGraphJson.Scan(json ?? "") });
+                    graphs.Add(new Named { Owner = owner, Path = path.ToArray(), Graph = BundleGraphJson.Scan(json ?? "", options.ObjectRules) });
                 }
                 if ((roles & BundleTypeTree.Role.AnimationEvent) != 0 && owner.Kind == OwnerKind.Clip)
                 {
@@ -1134,6 +1154,7 @@ namespace BS.Security
                     {
                         BundleCheckBudget.CheckCurrent();
                         var who = new Owner { File = behaviour.File, PathId = behaviour.PathId, Kind = OwnerKind.Behaviour };
+                        if (options.ObjectRules) JudgeObjectScript(behaviour, who);
                         if (behaviour.Script.IsNull) continue; // no script at all: nothing binds
                         if (behaviour.File.IsBuiltin(behaviour.Script))
                         {
@@ -1234,6 +1255,7 @@ namespace BS.Security
                         BundleCheckBudget.CheckCurrent();
                         if (BundleGraphTypes.IsTypeOfType(pair.Key)) JudgeGraphType(where, pair.Value, true);
                     }
+                    if (options.ObjectRules) JudgeObjectGraph(where, graph.Graph);
                 }
 
                 foreach (var animationEvent in animationEvents)
@@ -1260,6 +1282,37 @@ namespace BS.Security
                             Report(BundleRule.AnimationEventReported, where, member + " (no receiver in the bundle)");
                             break;
                     }
+                }
+            }
+
+            /// <summary>An inventory object's script must be one listed for objects, whatever else a world may carry.</summary>
+            void JudgeObjectScript(Behaviour behaviour, Owner who)
+            {
+                var script = behaviour.Script.IsNull || behaviour.File.IsBuiltin(behaviour.Script) ? null : ScriptAt(behaviour.File, behaviour.Script);
+                if (script != null && BundleObjectRules.IsAllowedScript(script.Candidates)) return;
+                Refuse(BundleRule.ObjectScript, Where(who), (script == null ? "a script" : script.Identity)
+                                                            + (script == null || script.Candidates.Length == 0 ? " that is missing or not its own" : " can't be in an object"));
+            }
+
+            /// <summary>An inventory object's graph is made of listed nodes and members only, and names nothing that isn't there.</summary>
+            void JudgeObjectGraph(string where, BundleGraphJson.Result graph)
+            {
+                foreach (var typeName in graph.Types)
+                {
+                    BundleCheckBudget.CheckCurrent();
+                    if (!BundleObjectRules.IsAllowedNode(typeName)) Refuse(BundleRule.ObjectNode, where, "node or data " + BundleNames.Clean(typeName, 100) + " can't be in an object");
+                }
+                foreach (var pair in graph.TypedContents)
+                {
+                    BundleCheckBudget.CheckCurrent();
+                    if (BundleGraphTypes.IsTypeOfType(pair.Key) && !BundleObjectRules.IsAllowedTypeValue(pair.Value))
+                        Refuse(BundleRule.ObjectNode, where, "the type " + BundleNames.Clean(pair.Value, 100) + " can't be named in an object");
+                }
+                foreach (var member in graph.Members)
+                {
+                    BundleCheckBudget.CheckCurrent();
+                    if (!BundleObjectRules.IsAllowedMember(member.Key, member.Value))
+                        Refuse(BundleRule.ObjectMember, where, BundleNames.Clean(member.Key + "." + member.Value, 120) + " can't be used in an object");
                 }
             }
 

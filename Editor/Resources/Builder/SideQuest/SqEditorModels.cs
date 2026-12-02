@@ -138,6 +138,8 @@ namespace BS.SDKEditor
         public static readonly string User_Messages_Send = "user.messages.write";
         public static readonly string User_Message_History = "user.messagehistory.read";
         public static readonly string User_Avatar_Write = "user.avatars.write";
+        public static readonly string User_Inventory_Read = "user.inventory.read";
+        public static readonly string User_Inventory_Write = "user.inventory.write";
     }
 
     /// <summary>

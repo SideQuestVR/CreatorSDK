@@ -498,6 +498,115 @@ namespace BS.SDKEditor.Tests
             FromPage(APICommands.WATCH_POINTER, "pad");
         }
 
+        // ------------------------------------------------------------------------------------------------ space settings
+
+        /// <summary>The space's settings as a page load leaves them. The constructor makes objects; only the values matter here.</summary>
+        BSSceneSettings UseSettings()
+        {
+            var settings = (BSSceneSettings)FormatterServices.GetUninitializedObject(typeof(BSSceneSettings));
+            typeof(BSSceneSettings).GetField("scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(settings, _link.scene);
+            settings.KitBundles = new List<BSAssetBundle>();
+            settings.KitPaths = new Dictionary<string, BSAssetBundle>();
+            settings.Reset().GetAwaiter().GetResult();
+            _link.scene.settings = settings;
+            return settings;
+        }
+
+        void PageSets(string settings)
+        {
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SCENE_SETTINGS, settings));
+            RunQueued();
+        }
+
+        static UnityEngine.Events.UnityEvent<bool> Changed(BSSceneEvents events, string property) =>
+            (UnityEngine.Events.UnityEvent<bool>)typeof(BSSceneEvents).GetField("On" + property + "Changed").GetValue(events);
+
+        [TestCase("MegaphoneLocked", "IsMegaphoneLocked", "isMegaphoneLocked")]
+        [TestCase("ObjectSpawningLocked", "IsObjectSpawningLocked", "isObjectSpawningLocked")]
+        [TestCase("CustomAvatarsLocked", "IsCustomAvatarsLocked", "isCustomAvatarsLocked")]
+        [TestCase("CustomAvatarScriptingLocked", "IsCustomAvatarScriptingLocked", "isCustomAvatarScriptingLocked")]
+        public void ALock_StaysOnWhateverIsSentAfterIt_UntilTheSpaceIsLeft(string key, string property, string field)
+        {
+            var settings = UseSettings();
+            var locked = typeof(BSSceneSettings).GetProperty(property);
+            bool Locked() => (bool)locked.GetValue(settings);
+            var changes = new List<bool>();
+            Changed(_link.scene.events, property).AddListener(changes.Add);
+
+            PageSets(key + S + "0");
+            Assert.IsFalse(Locked());
+            CollectionAssert.IsEmpty(changes);
+
+            // SettingsLocked in the same call comes first, as scene.ts sends it, and doesn't hold the lock back.
+            PageSets("SettingsLocked" + S + "1" + P + key + S + "1");
+            Assert.IsTrue(settings.IsSettingsLocked);
+            Assert.IsTrue(Locked());
+            PageSets(key + S + "1");
+            PageSets(key + S + "0");
+            PageSets("SettingsLocked" + S + "0" + P + key + S + "0");
+            Assert.IsTrue(Locked(), "a page can't undo it");
+
+            // A Settings component with it off, and one of its properties changed back to off.
+            var apply = typeof(BSSettings).GetMethod("Apply", BindingFlags.Instance | BindingFlags.NonPublic);
+            var lockField = typeof(BSSettings).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
+            var other = _go.AddComponent<BSSettings>();
+            Assert.IsFalse((bool)lockField.GetValue(other), "off by default");
+            apply.Invoke(other, new object[] { null });
+            apply.Invoke(other, new object[] { new List<PropertyName> { (PropertyName)Enum.Parse(typeof(PropertyName), field) } });
+            Assert.IsTrue(Locked(), "nor can a Settings component");
+
+            // Code that has the settings, and a component that had locked it itself.
+            lockField.SetValue(other, true);
+            apply.Invoke(other, new object[] { null });
+            lockField.SetValue(other, false);
+            apply.Invoke(other, new object[] { null });
+            locked.SetValue(settings, false);
+            Assert.IsTrue(Locked());
+            CollectionAssert.AreEqual(new[] { true }, changes, "heard once, when it came on");
+
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.IsFalse(Locked(), "leaving the space clears it");
+            CollectionAssert.AreEqual(new[] { true, false }, changes);
+
+            lockField.SetValue(other, true);
+            apply.Invoke(other, new object[] { null });
+            Assert.IsTrue(Locked(), "a component locks it too, and it can come on again");
+            CollectionAssert.AreEqual(new[] { true, false, true }, changes);
+        }
+
+        [Test]
+        public void ObjectSpawning_IsChangedByThePageAndTheComponent_AndHeldBySettingsLocked()
+        {
+            var settings = UseSettings();
+            Assert.IsTrue(settings.EnableObjectSpawning, "on unless the space turns it off");
+            Assert.IsTrue(settings.CustomAvatarsAllowed);
+            Assert.IsFalse(settings.CustomAvatarScriptingAllowed);
+            var changes = new List<bool>();
+            _link.scene.events.OnEnableObjectSpawningChanged.AddListener(changes.Add);
+
+            PageSets("EnableObjectSpawning" + S + "0" + P + "CustomAvatarsAllowed" + S + "0" + P + "CustomAvatarScriptingAllowed" + S + "1");
+            Assert.IsFalse(settings.EnableObjectSpawning);
+            Assert.IsFalse(settings.CustomAvatarsAllowed);
+            Assert.IsTrue(settings.CustomAvatarScriptingAllowed);
+
+            var component = _go.AddComponent<BSSettings>();
+            var apply = typeof(BSSettings).GetMethod("Apply", BindingFlags.Instance | BindingFlags.NonPublic);
+            apply.Invoke(component, new object[] { null });
+            Assert.IsTrue(settings.EnableObjectSpawning, "the component's own value");
+            component.enableObjectSpawning = false;
+            apply.Invoke(component, new object[] { new List<PropertyName> { PropertyName.enableObjectSpawning } });
+            CollectionAssert.AreEqual(new[] { false, true, false }, changes);
+
+            PageSets("SettingsLocked" + S + "1" + P + "EnableObjectSpawning" + S + "1");
+            Assert.IsFalse(settings.EnableObjectSpawning, "locked settings stay as they were");
+
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.IsTrue(settings.EnableObjectSpawning);
+            Assert.IsTrue(settings.CustomAvatarsAllowed);
+            Assert.IsFalse(settings.CustomAvatarScriptingAllowed);
+            CollectionAssert.AreEqual(new[] { false, true, false, true }, changes);
+        }
+
         // ------------------------------------------------------------------------------------------------ event order
 
         [Test]

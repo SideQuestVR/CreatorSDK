@@ -21,5 +21,9 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("BS.SDK.LocalMultiplayer.Editor")]
 [assembly: InternalsVisibleTo("BS.SDK.LocalMultiplayer.Tests")]
 
+// The Greenfield client loads and places players' inventory objects, with the same checks worlds get.
+[assembly: InternalsVisibleTo("Greenfield.Inventory")]
+[assembly: InternalsVisibleTo("Greenfield.Tests.Inventory.Editor")]
+
 // The URL video engine's play-mode tests drive VideoPlayback directly.
 [assembly: InternalsVisibleTo("BS.SDK.Video.Tests")]

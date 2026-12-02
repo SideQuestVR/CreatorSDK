@@ -143,18 +143,18 @@ public class BuilderWindow : EditorWindow
     FlexaPose currentFlexaPose;
 
 
-    [MenuItem("Creator SDK/Builder", false, 1)]
+    [MenuItem("Creator SDK/World Builder", false, 1)]
     public static void ShowMainWindow()
     {
         Type inspectorType = Type.GetType("UnityEditor.InspectorWindow,UnityEditor.dll");
         BuilderWindow window = EditorWindow.GetWindow<BuilderWindow>(new Type[] { inspectorType });
         window.minSize = new Vector2(450, 200);
-        window.titleContent = new GUIContent("Builder", Resources.Load<Texture2D>("UI/Images/altspace-window-icon"));
+        window.titleContent = new GUIContent("World Builder", Resources.Load<Texture2D>("UI/Images/altspace-window-icon"));
     }
 
 
-    // The Creator SDK menu has only Setup and Builder; creators find everything else in the Setup panel. Greenfield
-    // has no Setup panel, so its SDK tools live in its own menu.
+    // The Creator SDK menu has only Setup, World Builder and Inventory Builder; creators find everything else in the
+    // Setup panel. Greenfield has no Setup panel, so its SDK tools live in its own menu.
 #if GREENFIELD_PROJECT
     const string GreenfieldMenu = "Greenfield/Creator SDK/";
 
@@ -234,7 +234,7 @@ public class BuilderWindow : EditorWindow
 
         SceneView.duringSceneGui += OnSceneGUI;
         // Here as well as in ShowMainWindow: a window restored with the layout keeps whatever title it was saved with.
-        titleContent = new GUIContent("Builder", Resources.Load<Texture2D>("UI/Images/altspace-window-icon"));
+        titleContent = new GUIContent("World Builder", Resources.Load<Texture2D>("UI/Images/altspace-window-icon"));
         // A window that survives a domain reload still holds its old tree, and this builds a new one.
         // Only this window's own sheets come off: the root also holds Unity's editor theme, which gives every label its
         // font and colour (clearing all of them left the window with no text).

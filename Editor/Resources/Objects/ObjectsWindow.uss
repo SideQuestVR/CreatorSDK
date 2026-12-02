@@ -1,0 +1,169 @@
+/* Inventory Builder window. Its look is the World Builder's (BuilderWindow.uss) and the checklists' (Checklist.uss),
+   which ObjectsWindow.cs also adds; only what those don't have is here. */
+
+/* The header and intro stay; the rest scrolls in what is left. */
+.builder > .builder__scroll {
+    flex-basis: 0;
+    flex-shrink: 1;
+}
+
+.unity-button.objects__small-button {
+    margin-left: 6px;
+    flex-shrink: 0;
+}
+
+/* -- Notices (signed out, not available, updating) ------------------------------- */
+
+.objects__notice {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 12px;
+    margin: 4px 0 8px 0;
+    border-width: 1px;
+    border-radius: 6px;
+    border-color: rgba(88, 160, 232, 0.5);
+    background-color: rgba(88, 160, 232, 0.1);
+}
+
+.objects__notice-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    white-space: normal;
+    padding: 0;
+    margin: 0;
+}
+
+/* -- Object ------------------------------------------------------------------------ */
+
+.objects__field {
+    margin: 0 0 4px 0;
+}
+
+.objects__description > .unity-text-field__input {
+    min-height: 44px;
+    white-space: normal;
+}
+
+.objects__check {
+    white-space: normal;
+    padding: 0;
+    margin: 0;
+}
+
+/* -- Pictures ------------------------------------------------------------------------ */
+
+.objects__pictures {
+    margin-top: 22px;
+}
+
+.objects__strip {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 4px -4px 4px -4px;
+}
+
+.objects__picture {
+    margin: 4px;
+    align-items: center;
+}
+
+.objects__picture-image {
+    width: 112px;
+    height: 112px;
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: rgba(128, 128, 128, 0.15);
+}
+
+.objects__picture-name {
+    font-size: 11px;
+    padding: 0;
+    margin: 3px 0 0 0;
+    opacity: 0.7;
+}
+
+/* -- Storage --------------------------------------------------------------------------- */
+
+.objects__storage {
+    margin-top: 22px;
+}
+
+.objects__bar {
+    flex-direction: row;
+    height: 8px;
+    margin: 6px 0;
+    border-radius: 4px;
+    overflow: hidden;
+    background-color: rgba(128, 128, 128, 0.3);
+}
+
+.objects__bar-used {
+    background-color: rgb(88, 160, 232);
+}
+
+.objects__bar-used--full {
+    background-color: rgb(230, 69, 95);
+}
+
+.objects__bar-new {
+    background-color: rgb(214, 66, 126);
+}
+
+/* -- Build and upload -------------------------------------------------------------------- */
+
+.objects__build-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.unity-button.objects__build {
+    min-width: 180px;
+    min-height: 32px;
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+.unity-button.objects__build:disabled {
+    background-color: rgba(128, 128, 128, 0.25);
+    border-color: rgba(128, 128, 128, 0.35);
+    color: rgba(128, 128, 128, 1);
+}
+
+.objects__progress {
+    margin: 6px 0;
+}
+
+.objects__progress .unity-progress-bar__progress {
+    background-color: rgb(186, 38, 98);
+}
+
+.objects__result {
+    white-space: normal;
+    padding: 0;
+    margin: 6px 0 0 0;
+}
+
+/* -- Your inventory ------------------------------------------------------------------------- */
+
+.objects__mine {
+    margin-top: 26px;
+}
+
+.objects__entry {
+    align-items: center;
+}
+
+.objects__entry .checklist-row__title {
+    white-space: normal;
+}
+
+.objects__thumbnail {
+    width: 52px;
+    height: 52px;
+    margin-right: 10px;
+    flex-shrink: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    background-color: rgba(128, 128, 128, 0.15);
+}

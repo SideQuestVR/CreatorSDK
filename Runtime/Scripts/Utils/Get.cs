@@ -781,9 +781,10 @@ namespace BS
         /// <see cref="BasisBundleRefusedException"/>.
         /// </summary>
         /// <param name="cancellation">Handed to Basis, whose downloads stop for it (the load then throws).</param>
+        /// <param name="maxBytes">The most any one download of it may be.</param>
         internal static async Task<(AssetBundle bundle, BasisBundleGenerated section)> EncryptedAssetBundleWithSection(
             string url, string password, Action<float> progress, string versionTag,
-            System.Threading.CancellationToken cancellation, BasisPreLoadCheck.Kind checkKind)
+            System.Threading.CancellationToken cancellation, BasisPreLoadCheck.Kind checkKind, long maxBytes = 4L * 1024 * 1024 * 1024)
         {
             checkKind = BS.Security.BundlePreloadHooks.EffectiveKind(checkKind);
             await BasisLoadHandler.EnsureInitializationComplete();
@@ -802,7 +803,7 @@ namespace BS
             // The token only cancels (an unloaded bundle's download): a stalled download fails inside Basis instead
             // (BasisIOManagement.DownloadStallSeconds, the same 60 s rule as AssetBundle's), and that failure fails the
             // space's load like any bundle error.
-            await BasisBeeManagement.HandleBundleAndMetaLoading(wrapper, report, cancellation, checkKind: checkKind);
+            await BasisBeeManagement.HandleBundleAndMetaLoading(wrapper, report, cancellation, checkKind, maxBytes);
 
             if (wrapper.AssetBundle == null)
                 throw new Exception("Unable to decrypt/load encrypted bundle from " + url);

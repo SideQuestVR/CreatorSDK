@@ -21,7 +21,7 @@ with it the snippet.
 
 !> **One world per project.** Every scene in a project shares the one `Assets/WebRoot/index.html`,
 so snippets placed in one scene are also in the page published with every other scene, and run there.
-Keep one scene per project. The Setup panel's **One scene per project** item and the Builder's
+Keep one scene per project. The Setup panel's **One scene per project** item and the World Builder's
 checklist both warn when a project has more than one.
 
 ## Adding a Snippet

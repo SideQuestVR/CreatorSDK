@@ -125,6 +125,16 @@ namespace BS.Security
 
         /// <summary>The verdict cache holds a refusal for these exact bytes and rules.</summary>
         RefusedBefore,
+
+        // ---- inventory objects only (BundleObjectRules)
+        /// <summary>A Unity class an object may not hold, or more GameObjects than one may have.</summary>
+        ObjectClass,
+        /// <summary>A script an object may not carry, or one that is missing.</summary>
+        ObjectScript,
+        /// <summary>A graph with a node, or a type it names, that is not on the object list, or that nothing has.</summary>
+        ObjectNode,
+        /// <summary>A graph using a member that is not on the object list.</summary>
+        ObjectMember,
     }
 
     /// <summary>The two kinds of refusal, so enforcement can be staged.</summary>
@@ -269,6 +279,16 @@ namespace BS.Security
     {
         /// <summary>Scenes a bundle may hold: 1 for a world, 0 for a kit.</summary>
         internal int MaxScenes = 1;
+        /// <summary>
+        /// An inventory object: only what <see cref="BundleObjectRules"/> lists, always enforced (a player brings it into
+        /// someone else's world, and everyone there loads it).
+        /// </summary>
+        internal bool ObjectRules;
+        /// <summary>"World", "Kit" or "Object": part of a verdict's key, so one kind's never stands for another's.</summary>
+        internal string KindName => ObjectRules ? "Object" : MaxScenes == 0 ? "Kit" : "World";
+        /// <summary>Budgets for one check; null: the service's.</summary>
+        internal TimeSpan? WallClockBudget;
+        internal long? ByteBudget;
         /// <summary>Refuse public calls/animation events missing from the Visual Scripting allow-list (else report them).</summary>
         internal bool EnforceAllowList;
         /// <summary>
@@ -309,6 +329,11 @@ namespace BS.Security
         /// neutralises them in a world, and no kit in the corpus needs them.
         /// </summary>
         internal static BundleCheckOptions Kit() => new BundleCheckOptions { MaxScenes = 0, NarrowPatterns = BundleSeverity.Refuse };
+        internal static BundleCheckOptions Object() => new BundleCheckOptions
+        {
+            MaxScenes = 0, NarrowPatterns = BundleSeverity.Refuse, EnforceAllowList = true, ObjectRules = true,
+            WallClockBudget = TimeSpan.FromSeconds(20), ByteBudget = 1024L * 1024 * 1024,
+        };
     }
 
     /// <summary>Thrown inside the checker when the bundle must be refused for a container-level reason.</summary>

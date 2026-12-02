@@ -33,6 +33,11 @@ namespace BS.SDKEditor
         /// When set, the HTTP status code that was returned which resulted in an exception
         /// </summary>
         public int? HttpCode { get; private set; }
+
+        /// <summary>
+        /// What the API answered with, when it answered: usually its problem JSON (type, detail, extra_data)
+        /// </summary>
+        public string ResponseBody { get; internal set; }
     }
 
     /// <summary>
