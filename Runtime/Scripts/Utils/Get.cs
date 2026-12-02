@@ -380,6 +380,19 @@ namespace BS
         static readonly string[] CdnHosts = { "cdn.sidequestvr.com", "cdn.sidetestvr.com", "cdn.friedquest.com" };
 
         /// <summary>
+        /// <paramref name="url"/> with the SideQuest CDN's resize parameter (<c>size</c>, the width in pixels), so a
+        /// picture is fetched no bigger than it is drawn. Other hosts, and an address that already asks for a size, are
+        /// returned unchanged: only the CDN understands it.
+        /// </summary>
+        public static string Sized(string url, int size)
+        {
+            if (string.IsNullOrEmpty(url) || size <= 0 || !Uri.TryCreate(url, UriKind.Absolute, out var uri)) return url;
+            if (Array.IndexOf(CdnHosts, uri.Host.ToLowerInvariant()) < 0) return url;
+            if (uri.Query.IndexOf("size=", StringComparison.OrdinalIgnoreCase) >= 0 || uri.Fragment.Length > 0) return url;
+            return url + (string.IsNullOrEmpty(uri.Query) ? "?size=" : "&size=") + size;
+        }
+
+        /// <summary>
         /// <paramref name="url"/> with a ".webp" file name on the SideQuest CDN asked for as ".png"; anything else
         /// unchanged. Unity can't decode WebP (profile pictures and group badges are uploaded as WebP now), and the
         /// CDN converts an image to the type its URL's file name ends with.
