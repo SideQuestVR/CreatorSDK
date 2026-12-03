@@ -56,7 +56,7 @@ Each world has its own address, `https://<address>.worldspace.host`, shown under
 
 **Who can join:** worlds the World Builder creates are **Private**, so only you can go in. To let others in, open the world's page on altvr.app, choose **Edit world**, and change **Who can join**: Private, Friends, Friends of friends, the mods or members of the world's group, or Public. Only Public worlds show up in the directory. The world's name, description, images and **Capacity** (20 for a world the World Builder creates) are set there too.
 
-Test on a Quest as well as on Windows before you share the world: a Quest renders differently and has far less to spare. See [Performance](../reference/performance.md).
+Test on a Quest as well as on Windows before you share the world: a Quest renders differently and has far less to spare. See [Performance](../reference/performance.md). An AI agent can run the checks for you on both: see [Automated testing](../reference/ai-agents-mcp.md#automated-testing).
 
 ## Updating your world
 

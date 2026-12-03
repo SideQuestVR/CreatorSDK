@@ -45,7 +45,7 @@ scene.On("unity-loaded", async () => {
 
 ### I can't see my script's errors
 
-Open the page's developer tools while the world is playing: **Creator SDK > Setup**, then **Open** on **Page developer tools**. Errors show in its console. Your `console.log` lines also appear in the Unity Console, starting `[Ora JS]`. See [Testing in Play Mode](../getting-started/testing-in-play-mode.md#page-logs-and-developer-tools).
+Open the page's developer tools while the world is playing: **Creator SDK > Setup**, then **Open** on **Page developer tools**. Errors show in its console. Your `console.log` lines also appear in the Unity Console, starting `[Ora JS]`. See [Testing in Play Mode](../getting-started/testing-in-play-mode.md#page-logs-and-developer-tools). In the app they're in its log, on Windows and on a Quest: see [Read the logs](ai-agents-mcp.md#read-the-logs).
 
 ### A call rejects with "unsupported", or the console says it isn't supported
 
