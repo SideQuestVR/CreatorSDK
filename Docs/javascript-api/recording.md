@@ -185,6 +185,24 @@ const off = BS.Newsroom.on("program", (p) => {
 
 Your script runs for every player, so cut from one place, such as the player who pressed a button, rather than from every player at once. The program is kept in the public space-state key `newsroom.program`; use `cut` rather than writing it yourself. Outside a multiplayer room a cut only changes this player's program.
 
+## Players' own cameras
+
+Each player's hand camera has a **World** mode. A player who picks it gives your world control of where their camera is, where it looks and its field of view, until they pick another mode or leave. If a web page is using their camera as a webcam, the page sees your shot too. The shutter stays with the player: this mode takes no photos and starts no recordings.
+
+There is nothing to switch on. The mode is there whenever your world has a shot, which is one of these, in this order:
+
+1. **A Cinemachine camera** (Cinemachine 3) on the `Default` output channel. The one with the highest priority wins, and a change of priority always eases to the new one over two seconds. If your world runs its own `CinemachineBrain` that listens to the `Default` channel, players' cameras follow that brain instead, so cuts and custom blends work as you set them.
+2. **The program**: the camera feed that's on air. It's used only while there's no Cinemachine camera to show, so a world that cuts between feeds should keep its Cinemachine cameras on another output channel.
+
+To keep a Cinemachine camera away from players' cameras, put it on another output channel.
+
+- You can't turn the mode on for a player.
+- Only position, rotation and field of view are yours (5° to 140°). Clip planes, layers, post-processing and what's hidden from the picture stay the hand camera's.
+- If your shot goes away, the camera stays where it was for three seconds, then goes back to the player.
+- If your world runs no brain, a player picking the mode is what makes your Cinemachine cameras live for that player, so their activation events fire then.
+- Other players don't see a camera or view cone there. The REC, LIVE and CAM badges still show on anyone capturing.
+- Leaving your world always ends it.
+
 ## Under the hood
 
 `BS.Recording` and `BS.Newsroom` are wrappers over a general way of asking the app for a feature by name. You can use it directly:
