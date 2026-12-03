@@ -26,14 +26,14 @@ Pick a destination from the **World** dropdown — its hosting URL (for example 
 |--------|--------|
 | Build | Builds the scene into `Assets/WebRoot` as `asset.world`, a single platform-agnostic bundle that every platform loads |
 | Build & upload | Same button with **Upload after building** ticked (and signed in): uploads to the selected world when the build finishes |
-| Upload HTML + JS | Uploads just the web files — fast iteration on scripts without rebuilding |
+| Upload web files | Uploads just the web files — fast iteration on pages and scripts without rebuilding |
 | Upload all | Uploads `asset.world` plus the web files |
 | WebRoot folder | Highlights the `Assets/WebRoot` output folder in the Project window |
 | Analyze bundle | Opens the Bundle Analyzer: the AssetBundle contents and estimated size of the currently open scene (the scene must be saved to disk) |
 
 The **Upload after building** toggle is remembered per project.
 
-!> **Only two web files are uploaded:** `index.html` and `script.js` from `Assets/WebRoot`. A world has one script file, served as both `script.js` and `bullshcript.js` (its older name); the World Builder uploads `bullshcript.js` only when there's no `script.js`. Play mode serves the whole folder, so a stylesheet, image or extra script next to them works in the editor but is missing once the world is published. Upload any other files on altvr.app instead: open your world, **Edit world**, then **Assets** (`.css`, `.js`, `.json`, `.html`, `.png`, `.jpg`, `.webp`, `.ico`, `.mp3`, `.ogg` and `.wav`, up to 50 MB each). They're served next to your page by file name, top level only and lower-cased, so keep the files in `Assets/WebRoot` flat with lower-case names and the same links work in Play mode and once published. See [Publishing Your World](publishing.md).
+!> **The web files** are `index.html`, the script file, and the other files directly in `Assets/WebRoot` that a world can serve: `.html`, `.js`, `.css`, `.json`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.ico`, `.mp3`, `.ogg` and `.wav`, up to 50 MB each. The confirmation counts them; hover over the line for the list. Files in folders, and other kinds such as `.gif` and `.svg`, work in Play mode but aren't published; the log says which were left out. A world has one script file, served as both `script.js` and `bullshcript.js` (its older name); the World Builder uploads `bullshcript.js` only when there's no `script.js`. See [What gets uploaded](publishing.md#what-gets-uploaded).
 
 **Upload all** also tidies up after in-world graph edits: once a freshly built `asset.world` has uploaded, any Visual Scripting edits made in the app and since synced into this project are dropped from the world, so the graphs in your build win. It skips that step, and says why in the logs, if part of the upload failed or the `asset.world` it sent isn't the one just built from this scene.
 

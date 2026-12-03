@@ -735,6 +735,22 @@ namespace BS.SDKEditor
             yield return AttachToWorld(() => OnCompleted?.Invoke(_uploadRequest), OnError, worldsId, _uploadRequest.FileId, name, assetType, assetPlatform);
         }
 
+        /// <summary>
+        /// The world's files whose name starts with <paramref name="name"/> as the server matches names, which includes
+        /// every file it would take for it (see <see cref="WorldWebFiles.Clashes"/>). Asked for by name because the
+        /// unfiltered list stops at 20 files and can't be paged.
+        /// </summary>
+        internal IEnumerator FindWorldAssets(string worldsId, string name, Action<List<SqEditorWorldAsset>> OnCompleted, Action<Exception> OnError)
+        {
+            if (Data?.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            // The % makes the server match with ILIKE, as it does when a file is attached or served.
+            yield return JsonGet<List<SqEditorWorldAsset>>($"/v2/worlds/{worldsId}/assets?name={Uri.EscapeDataString(name + "%")}", OnCompleted, OnError, true);
+        }
+
         public IEnumerator UploadFile(string name, byte[] data, string spaceSlug, Action<SqEditorCreateUpload> OnCompleted, Action<Exception> OnError, Action<float> OnProgress = null)
         {
             SqEditorCreateUpload _uploadRequest = null;

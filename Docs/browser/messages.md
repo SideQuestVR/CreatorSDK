@@ -105,7 +105,7 @@ window.addEventListener("bs-loaded", () => {
 </script>
 ```
 
-The page can live on any web server. To publish it with your world instead, upload it on altvr.app (your world's page, **Edit world**, **Assets**): it's then served from your world's address, such as `https://my-world.worldspace.host/counter.html`. A page you only put in `Assets/WebRoot` works in Play mode but isn't uploaded by the World Builder; see [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
+The page can live on any web server. To publish it with your world instead, put it in `Assets/WebRoot`: the World Builder uploads it, and it's served from your world's address, such as `https://my-world.worldspace.host/counter.html`. See [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
 
 ## Tips
 

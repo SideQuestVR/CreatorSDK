@@ -28,20 +28,26 @@ A build makes one file, `Assets/WebRoot/asset.world`, which holds your scene twi
 
 | Button | Uploads |
 |---|---|
-| **Build & upload**, or **Upload all** | `asset.world`, `index.html` and the script file |
-| **Upload HTML + JS** | `index.html` and the script file: for page changes, without rebuilding |
+| **Build & upload**, or **Upload all** | `asset.world` and the web files |
+| **Upload web files** | The web files: for page changes, without rebuilding |
 
-All of them come from `Assets/WebRoot`, and a file that isn't there is skipped (the log says `File not found, skipping`). **Upload all** sends the `asset.world` that's already in the folder, so build again first if you've changed the scene.
+All of them come from `Assets/WebRoot`. The **web files** are `index.html`, the script file, and every other file next to them of a kind a world can serve: `.html`, `.js`, `.css`, `.json`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.ico`, `.mp3`, `.ogg` and `.wav`. The confirmation says how many there are; hover over the line for the list. **Upload all** sends the `asset.world` that's already in the folder, so build again first if you've changed the scene.
 
 **A world has one script file**, served at both `script.js` and `bullshcript.js`. The World Builder uploads `script.js`, or `bullshcript.js` when there's no `script.js`. If the folder has both, only `script.js` goes up and the log says so: move what `bullshcript.js` does into `script.js`. Load it from your page with `<script src="script.js"></script>`.
 
-**Nothing else in `Assets/WebRoot` is uploaded.** Stylesheets, images, extra scripts and data files work in Play mode, where the whole folder is served, but are missing from the published world. Either:
+**The other web files** are served from your world's address under their own names (capitals make no difference), so a link like `<link rel="stylesheet" href="style.css">` works both in Play mode and once published.
 
-- put the CSS and JavaScript inside `index.html` or `script.js`;
-- load the file from a full `https://` address on a server of your own; or
-- upload it on altvr.app: open your world's page, choose **Edit world**, then **Assets**, and **Upload files**. Files there are served from your world's address by name: `.css`, `.js`, `.json`, `.html`, `.png`, `.jpg`, `.jpeg`, `.webp`, `.ico`, `.mp3`, `.ogg` and `.wav`, up to 50 MB each. Names are made lower-case and there are no folders, so refer to them as `style.css`, not `css/style.css`.
+- **They're public.** Anyone can open them, so don't keep anything private in `Assets/WebRoot`.
+- **No folders.** Only files directly in `Assets/WebRoot` are uploaded, so refer to `style.css`, not `css/style.css`.
+- **No modules.** Loading one of these files as a module (`<script type="module" src="other.js">`, or importing it) works in Play mode, but not from a published world: browsers refuse a module whose type the server doesn't state. Load the file with a plain `<script>` instead. `script.js` can be a module.
+- **An underscore counts as any character.** The server can't tell `tile_1.png` from `tile-1.png`, so the World Builder uploads only one of them and asks you to rename the other.
+- **An unchanged file isn't sent again**, and keeps its address. What was last sent is remembered in `ProjectSettings/BSWorldWebFiles.json`; keep it in version control with the project.
+- **Deleting a file from the project doesn't delete it from the world.** Delete it on altvr.app: open your world's page, choose **Edit world**, then **Assets** (which lists 20 files at most).
+- **A file you upload replaces one of the same name** that was uploaded on altvr.app.
 
-**Size limits:** the built `asset.world` can be up to 1 GiB, and `index.html` and the script file up to 10 MB each.
+**What can't be published** is listed in the log as `Not uploaded`, with the reason: other kinds of file (such as `.gif`, `.svg`, fonts and video), folders, empty files, and files over 50 MB. Load those from a full `https://` address on a server of your own, or put CSS and JavaScript inside `index.html` or `script.js`. Files starting with `__persisted_` are never uploaded: those names are for data saved in the world.
+
+**Size limits:** the built `asset.world` can be up to 1 GiB, `index.html` and the script file up to 10 MB each, and the other web files up to 50 MB each.
 
 If an upload fails, the log shows a `FAILED UPLOADING` line and the world keeps its previous copy of that file: a file is only swapped in once the new one has arrived.
 
@@ -61,7 +67,7 @@ Test on a Quest as well as on Windows before you share the world: a Quest render
 ## Updating your world
 
 - **Scene changes:** build and upload again (**Build & upload**). It replaces the world's files.
-- **Page changes only:** **Upload HTML + JS**. No rebuild needed.
+- **Page changes only:** **Upload web files**. No rebuild needed.
 
 Players get the new version the next time they load the world; anyone already in it keeps the old one until they rejoin. The page and script are never cached. The app does keep a copy of your world's built scene: it checks for a newer one when you visit, but trusts a copy it checked in the last five minutes, so if you rejoin straight after uploading you may still see the old scene. Wait a few minutes and rejoin.
 
@@ -73,7 +79,7 @@ Before every build, and before **Upload all**, the World Builder checks the scen
 - Issues marked **Blocks the build**, such as Visual Scripting nodes the app won't run, stop the build until they're fixed.
 - Anything else is listed in the confirmation, whose button becomes **Build anyway** (or **Upload anyway**).
 
-**Upload HTML + JS** doesn't run the checklist. Every check is listed in [The Build Checklist](builder.md#the-build-checklist); [Troubleshooting](../reference/troubleshooting.md) explains the common ones.
+**Upload web files** doesn't run the checklist. Every check is listed in [The Build Checklist](builder.md#the-build-checklist); [Troubleshooting](../reference/troubleshooting.md) explains the common ones.
 
 ## Scene stats
 

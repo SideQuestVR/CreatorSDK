@@ -79,6 +79,7 @@ public class BuilderWindow : EditorWindow
     Label confirmBuildMode;
     Label confirmSceneFile;
     Label confirmSpaceCode;
+    Label confirmWebFiles;
     Label confirmSyncedGraphs;
     VisualElement confirmChecklist;
 
@@ -885,6 +886,7 @@ public class BuilderWindow : EditorWindow
         confirmBuildMode = rootVisualElement.Q<Label>("ConfirmBuildMode");
         confirmSceneFile = rootVisualElement.Q<Label>("ConfirmSceneFile");
         confirmSpaceCode = rootVisualElement.Q<Label>("ConfirmSpaceCode");
+        confirmWebFiles = rootVisualElement.Q<Label>("ConfirmWebFiles");
         confirmSyncedGraphs = rootVisualElement.Q<Label>("ConfirmSyncedGraphs");
         confirmChecklist = rootVisualElement.Q<VisualElement>("ConfirmChecklist");
 
@@ -959,13 +961,11 @@ public class BuilderWindow : EditorWindow
             ShowBuildConfirm();
             confirmCallback = () =>
             {
-                uploadWebOnly.SetEnabled(false);
-                uploadEverything.SetEnabled(false);
+                SetUploading(true);
                 EditorCoroutineUtility.StartCoroutine(UploadWebOnly(() =>
                 {
                     status.AddStatus(UploadFinishedStatus);
-                    uploadWebOnly.SetEnabled(true);
-                    uploadEverything.SetEnabled(true);
+                    SetUploading(false);
                 }), this);
             };
         };
@@ -987,13 +987,11 @@ public class BuilderWindow : EditorWindow
             confirmCallback = () =>
             {
                 confirmCallback = null;
-                uploadWebOnly.SetEnabled(false);
-                uploadEverything.SetEnabled(false);
+                SetUploading(true);
                 EditorCoroutineUtility.StartCoroutine(UploadEverything(() =>
                 {
                     status.AddStatus(UploadFinishedStatus);
-                    uploadWebOnly.SetEnabled(true);
-                    uploadEverything.SetEnabled(true);
+                    SetUploading(false);
                 }), this);
             };
         });
@@ -1106,13 +1104,19 @@ public class BuilderWindow : EditorWindow
 
     private IEnumerator UploadWebOnly(Action callback)
     {
-        uploadHadFailure = false;
-        BeginUploadProgress(2);
-        yield return UploadWorldFile("index.html", UploadAssetType.Index, UploadAssetTypePlatform.Any, NextUploadStep("Uploading index.html"));
-        var script = WorldScriptFile();
-        yield return UploadWorldFile(script, UploadAssetType.Js, UploadAssetTypePlatform.Any, NextUploadStep("Uploading " + script));
-        callback();
-        EndUploadProgress(uploadHadFailure ? "Upload failed" : "Upload complete");
+        try
+        {
+            uploadHadFailure = false;
+            var web = WorldWebFiles.Find(WebRootPath);
+            BeginUploadProgress(2 + web.Names.Count);
+            yield return UploadOtherWebFiles(web);
+            yield return UploadScriptAndPage();
+            EndUploadProgress(uploadHadFailure ? "Upload failed" : "Upload complete");
+        }
+        finally
+        {
+            callback();
+        }
     }
     private IEnumerator UploadEverything(Action callback)
     {
@@ -1123,15 +1127,16 @@ public class BuilderWindow : EditorWindow
         {
             uploadHadFailure = false;
             uploadedWorldAssetUtc = default;
-            BeginUploadProgress(3);
+            var web = WorldWebFiles.Find(WebRootPath);
+            BeginUploadProgress(3 + web.Names.Count);
+            // Before the scene, which would otherwise be live with the old page for as long as they take.
+            yield return UploadOtherWebFiles(web);
             // One platform-agnostic combined bundle (encrypted Basis .bee content) hosted as asset.world.
             // Every platform loads this single file and ranged-GETs its own section; the runtime falls back
             // to legacy per-platform windows.banter / android.banter for spaces that predate it. A missing
             // file fails the upload (see UploadWorldFile).
             yield return UploadWorldFile("asset.world", UploadAssetType.WorldAsset, UploadAssetTypePlatform.Any, NextUploadStep("Uploading asset.world"));
-            yield return UploadWorldFile("index.html", UploadAssetType.Index, UploadAssetTypePlatform.Any, NextUploadStep("Uploading index.html"));
-            var script = WorldScriptFile();
-            yield return UploadWorldFile(script, UploadAssetType.Js, UploadAssetTypePlatform.Any, NextUploadStep("Uploading " + script));
+            yield return UploadScriptAndPage();
 
             // Only now that the world itself is up: the runtime overrides we are about to drop are
             // only redundant because the scene that just shipped contains them — so that has to be
@@ -1140,7 +1145,7 @@ public class BuilderWindow : EditorWindow
                 ? "part of the upload failed"
                 : PruneBlockedReason();
             if (blocked == null)
-                yield return RuntimeOverridePrune.Run(sq, selectedWorld?.WorldId, SelectedWorldSlug,
+                yield return RuntimeOverridePrune.Run(sq, uploadWorld?.WorldId, uploadWorld?.Slug,
                                                       msg => status.AddStatus(msg));
             else
                 status.AddStatus("Skipping runtime-override cleanup — " + blocked + ".");
@@ -1153,6 +1158,76 @@ public class BuilderWindow : EditorWindow
         }
     }
 
+    private string WebRootPath => Path.Join(assetBundleRoot, assetBundleDirectory);
+
+    /// <summary>
+    /// Uploads the files beside the page. They go before it: a file the page asks for before it's there is a 404, which the
+    /// host's CDN and browsers then keep for hours.
+    /// </summary>
+    private IEnumerator UploadOtherWebFiles(WorldWebFiles web)
+    {
+        webFilesLeftOut = web.NotUploaded.Count > 0;
+        var records = WorldWebFileRecords.Load();
+        var unchanged = 0;
+        foreach (var name in web.Names)
+            yield return UploadWebFile(records, name, NextUploadStep("Uploading " + name), () => unchanged++);
+        if (unchanged > 0)
+            status.AddStatus(unchanged == 1 ? "1 file hasn't changed, so it wasn't sent again." : unchanged + " files haven't changed, so they weren't sent again.");
+        foreach (var file in web.NotUploaded)
+            status.AddStatus("Not uploaded: " + file.Name + ": " + file.Why + ".");
+    }
+
+    private IEnumerator UploadScriptAndPage()
+    {
+        var script = WorldScriptFile();
+        yield return UploadWorldFile(script, UploadAssetType.Js, UploadAssetTypePlatform.Any, NextUploadStep("Uploading " + script));
+        yield return UploadWorldFile("index.html", UploadAssetType.Index, UploadAssetTypePlatform.Any, NextUploadStep("Uploading index.html"));
+    }
+
+    private IEnumerator UploadWebFile(WorldWebFileRecords records, string name, Action<float> onProgress, Action onUnchanged)
+    {
+        var file = Path.Join(WebRootPath, name);
+        byte[] data = null;
+        Exception failure = null;
+        try
+        {
+            data = File.ReadAllBytes(file);
+        }
+        catch (Exception e)
+        {
+            failure = e;
+        }
+        if (data != null)
+        {
+            yield return WorldWebFiles.Upload(sq, records, uploadWorld?.WorldId, uploadWorld?.Slug, name, data, sent =>
+            {
+                if (sent)
+                    status.AddStatus("Uploaded " + file + " to " + BaseUrl(uploadWorld) + "/" + name);
+                else
+                    onUnchanged();
+            }, e => failure = e, onProgress);
+        }
+        if (failure == null)
+            yield break;
+        uploadHadFailure = true;
+        status.AddStatus("FAILED UPLOADING " + file + " to " + BaseUrl(uploadWorld) + "/" + name + ": " + failure.Message);
+        Debug.LogException(failure);
+    }
+
+    /// <summary>
+    /// The world the running upload goes to; null when none is running. Not selectedWorld, which signing in or creating a
+    /// world changes, and the rest of the files would follow it.
+    /// </summary>
+    private SqEditorWorld uploadWorld;
+
+    private void SetUploading(bool uploading)
+    {
+        uploadWorld = uploading ? selectedWorld : null;
+        uploadWebOnly.SetEnabled(!uploading);
+        uploadEverything.SetEnabled(!uploading);
+        worldDropdown.SetEnabled(!uploading);
+    }
+
     /// <summary>
     /// The WebRoot script to upload. A world has ONE script slot, served at both /script.js and /bullshcript.js, and
     /// a second upload of that type replaces the first, so uploading both files left whichever went last under both
@@ -1160,7 +1235,7 @@ public class BuilderWindow : EditorWindow
     /// </summary>
     private string WorldScriptFile()
     {
-        var webRoot = Path.Join(assetBundleRoot, assetBundleDirectory);
+        var webRoot = WebRootPath;
         var hasScript = File.Exists(Path.Join(webRoot, "script.js"));
         var hasBullshcript = File.Exists(Path.Join(webRoot, "bullshcript.js"));
         if (hasScript && hasBullshcript)
@@ -1175,10 +1250,15 @@ public class BuilderWindow : EditorWindow
     /// </summary>
     private bool uploadHadFailure;
 
+    /// <summary>The last upload run left out something in WebRoot that a world can't serve. Not a failure.</summary>
+    private bool webFilesLeftOut;
+
     /// <summary>The last status line of an upload run: it must not claim success when a step failed.</summary>
     private string UploadFinishedStatus => uploadHadFailure
-        ? "Upload finished with errors - see the FAILED lines above."
-        : "Upload complete.";
+        ? "Upload finished with errors - see the FAILED lines in the log."
+        : webFilesLeftOut
+            ? "Upload complete, except for the files that can't be published - see the Not uploaded lines in the log."
+            : "Upload complete.";
 
     /// <summary>The scene and asset.world this session last built, for the prune gate.</summary>
     private string lastBuiltScenePath;
@@ -1276,10 +1356,23 @@ public class BuilderWindow : EditorWindow
             }
             yield break;
         }
-        var data = File.ReadAllBytes(file);
-        string slug = SelectedWorldSlug;
-        string baseUrl = string.IsNullOrEmpty(SelectedWorldUrl) ? ("https://" + slug + ".worldspace.host") : SelectedWorldUrl;
-        yield return sq.UploadFileToWorld(name, data, selectedWorld?.WorldId, slug, (text) =>
+        byte[] data = null;
+        try
+        {
+            data = File.ReadAllBytes(file);
+        }
+        catch (Exception e)
+        {
+            // Thrown from here it would only end this step, and the run would finish as "Upload complete".
+            uploadHadFailure = true;
+            status.AddStatus("FAILED: " + file + " could not be read: " + e.Message);
+            Debug.LogException(e);
+        }
+        if (data == null)
+            yield break;
+        string slug = uploadWorld?.Slug;
+        string baseUrl = BaseUrl(uploadWorld);
+        yield return sq.UploadFileToWorld(name, data, uploadWorld?.WorldId, slug, (text) =>
         {
             status.AddStatus("Uploaded " + file + " to " + baseUrl + "/" + name);
             if (name == "asset.world")
@@ -1523,6 +1616,8 @@ public class BuilderWindow : EditorWindow
     // replace the old free-text space-slug field; scene uploads key off the selected world.
     private string SelectedWorldSlug => selectedWorld?.Slug;
     private string SelectedWorldUrl => selectedWorld?.SpaceUrl;
+    private static string BaseUrl(SqEditorWorld world) =>
+        string.IsNullOrEmpty(world?.SpaceUrl) ? "https://" + world?.Slug + ".worldspace.host" : world.SpaceUrl;
     private bool HasSelectedWorld => selectedWorld != null && !string.IsNullOrEmpty(selectedWorld.Slug);
 
     // Shows the selected world's hosting URL under the dropdown (blank when nothing's selected).
@@ -1689,6 +1784,8 @@ public class BuilderWindow : EditorWindow
     /// </summary>
     private void ShowBuildConfirm(BuildChecklistResult checklist = null, string action = null)
     {
+        // The caller sets its own after this; never leave Confirm running an earlier one.
+        confirmCallback = null;
         buildConfirm.style.display = DisplayStyle.Flex;
         if (checklist != null && checklist.HasProblems)
         {
@@ -1703,7 +1800,17 @@ public class BuilderWindow : EditorWindow
         }
         confirmBuildMode.text = "<b>Build mode:</b> Scene bundle";
         confirmSceneFile.text = "<b>Scene file:</b> " + scenePath;
-        confirmSpaceCode.text = "<b>World:</b> " + (string.IsNullOrEmpty(SelectedWorldUrl) ? ("https://" + SelectedWorldSlug + ".worldspace.host") : SelectedWorldUrl);
+        confirmSpaceCode.text = "<b>World:</b> " + BaseUrl(selectedWorld);
+
+        // Everything in WebRoot that will be public at the world's address.
+        var uploads = action != "Build" || (autoUpload.value && sq.User != null && HasSelectedWorld);
+        confirmWebFiles.style.display = uploads ? DisplayStyle.Flex : DisplayStyle.None;
+        if (uploads)
+        {
+            var web = WorldWebFiles.Find(WebRootPath);
+            confirmWebFiles.text = "<b>Web files:</b> " + web.Summary() + (web.Details() == null ? "" : " (hover for the list)");
+            confirmWebFiles.tooltip = web.Details() ?? "";
+        }
 
         // Runtime graph edits that this project has already absorbed. Worth saying out loud here
         // because the upload is what makes removing them from the world safe, and removing them is
@@ -1996,6 +2103,12 @@ public class BuilderWindow : EditorWindow
     }
     private void BuildAssetBundles()
     {
+        // It can end in a second upload, and the two would mix.
+        if (uploadWorld != null)
+        {
+            status.AddStatus("Wait for the upload to finish before building.");
+            return;
+        }
         if (mode == BSBuilderBundleMode.None)
         {
             status.AddStatus("Nothing to build...");
@@ -2096,8 +2209,7 @@ public class BuilderWindow : EditorWindow
                         status.AddStatus("No world selected, please select or create a world to upload.");
                         return;
                     }
-                    uploadWebOnly.SetEnabled(false);
-                    uploadEverything.SetEnabled(false);
+                    SetUploading(true);
                     // Hand the reload lock to the upload: it releases in UploadEverything's callback
                     // (which always fires, even on failure), so the deferred reload lands only after
                     // the upload is done rather than mid-flight.
@@ -2106,8 +2218,7 @@ public class BuilderWindow : EditorWindow
                     EditorCoroutineUtility.StartCoroutine(UploadEverything(() =>
                     {
                         status.AddStatus(UploadFinishedStatus);
-                        uploadWebOnly.SetEnabled(true);
-                        uploadEverything.SetEnabled(true);
+                        SetUploading(false);
                         if (unlockAfterUpload) EditorApplication.UnlockReloadAssemblies();
                     }), this);
                 }

@@ -5,7 +5,7 @@ Press **Play** and your world runs in the Editor: your page loads, its scripts r
 ## What happens when you press Play
 
 - **The open scene is the world.** Play mode runs the scene you have open, not a built bundle, so there's nothing to build first.
-- **Your page loads from your project.** The SDK serves `Assets/WebRoot` from your machine at `http://localhost:42068/`, and the space browser opens it a couple of seconds after Play starts. Every file in the folder is served, so stylesheets, images and extra scripts all work here. Only some of them are published, though: see [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
+- **Your page loads from your project.** The SDK serves `Assets/WebRoot` from your machine at `http://localhost:42068/`, and the space browser opens it a couple of seconds after Play starts. Every file in the folder is served, folders included. Publishing uploads the files directly in `Assets/WebRoot`, and only some kinds: see [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
 - **Nothing needs adding to the scene.** If the scene has no BSStarterUpper (the object that runs the page and links it to Unity), Play adds one and the Console says `BSStarterUpper not found, adding one.` Builds leave it out. If `Assets/WebRoot/index.html` doesn't exist yet, Play creates a starter page.
 - **A desktop player appears** at the world origin and is moved to one of your active [spawn points](../building-in-unity/easy-prefabs.md#spawn-point-and-spawn-range-bsspawn), if the scene has any.
 
