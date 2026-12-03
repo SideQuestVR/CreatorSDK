@@ -41,6 +41,9 @@ namespace BS
         [Tooltip("Determines the blend between 2D and 3D spatial sound (0.0 = fully 2D, 1.0 = fully 3D).")]
         [See(initial = "0")][SerializeField] internal float spatialBlend = 0.0f;
 
+        [Tooltip("A sound to play: an address (mp3, ogg or wav) or an asset_ reference. Loaded into the source when set; it starts when loaded if Play On Awake is on, and repeats if Loop is on. Empty leaves the source's own clip alone.")]
+        [See(initial = "")][SerializeField] internal string url = "";
+
 
         public List<AudioClip> clips = new List<AudioClip>();
 
@@ -55,35 +58,75 @@ namespace BS
         [Method]
         public async Task _PlayOneShotFromUrl(string url)
         {
-            AudioClip audio = null;
-
-            // Check if url is an asset reference (starts with "asset_")
-            if (!string.IsNullOrEmpty(url) && url.StartsWith("asset_"))
-            {
-                // It's an asset reference - look it up in the asset registry
-                audio = BSAssetRegistry.Instance.GetAsset<AudioClip>(url);
-
-                if (audio != null)
-                {
-                    Debug.Log($"Using audio clip asset from registry: {url}");
-                }
-                else
-                {
-                    Debug.LogWarning($"Audio clip asset not found in registry: {url}");
-                    return;
-                }
-            }
-            else
-            {
-                // Original URL-based audio loading
-                if (PageUrl.Refuse(url, nameof(BSAudioSource))) return;
-                audio = await Get.Audio(url);
-            }
-
+            var audio = await LoadClip(url);
             if (audio != null)
             {
                 _source.PlayOneShot(audio);
             }
+        }
+
+        /// <summary>
+        /// A clip from an asset_ reference (the asset registry) or an address the page may load. Null, and logged, when
+        /// it is neither.
+        /// </summary>
+        static async Task<AudioClip> LoadClip(string url)
+        {
+            // Check if url is an asset reference (starts with "asset_")
+            if (!string.IsNullOrEmpty(url) && url.StartsWith("asset_"))
+            {
+                // It's an asset reference - look it up in the asset registry
+                var asset = BSAssetRegistry.Instance.GetAsset<AudioClip>(url);
+                if (asset == null) Debug.LogWarning($"[BSAudioSource] Audio clip asset not found in registry: {url}");
+                return asset;
+            }
+            // Original URL-based audio loading
+            if (PageUrl.Refuse(url, nameof(BSAudioSource))) return null;
+            return await Get.Audio(url);
+        }
+
+        // The url last asked for, and a count so a slow load that has been replaced is dropped when it lands.
+        string requestedUrl = "";
+        int urlLoads;
+        // The clip this put on the source, so clearing the url never takes away a clip the creator set.
+        AudioClip loadedClip;
+
+        /// <summary>
+        /// Load <see cref="url"/> into the source, then start it when Play On Awake is on, as Unity does for a clip set
+        /// in the Inspector (which it can't do here: the clip arrives after the source was enabled). Loop is the
+        /// source's own. An empty url stops and clears a clip this loaded, and leaves one the creator set alone.
+        /// </summary>
+        async void LoadUrl()
+        {
+            var wanted = url ?? "";
+            if (wanted == requestedUrl) return;
+            requestedUrl = wanted;
+            var load = ++urlLoads;
+            if (wanted.Length == 0)
+            {
+                if (loadedClip != null && _source != null && _source.clip == loadedClip)
+                {
+                    _source.Stop();
+                    _source.clip = null;
+                }
+                loadedClip = null;
+                return;
+            }
+            AudioClip clip;
+            try
+            {
+                clip = await LoadClip(wanted);
+            }
+            catch (Exception e)
+            {
+                // The host only: a url's query can hold tokens (as Get.cs logs it).
+                var host = Uri.TryCreate(wanted, UriKind.Absolute, out var uri) ? uri.Host : "an asset or relative url";
+                Debug.LogWarning($"[BSAudioSource] could not load a sound from {host}: {e.Message}");
+                return;
+            }
+            if (this == null || _source == null || load != urlLoads || clip == null) return;
+            _source.clip = clip;
+            loadedClip = clip;
+            if (playOnAwake && isActiveAndEnabled) _source.Play();
         }
         [Method]
         public void _Play()
@@ -179,6 +222,8 @@ namespace BS
                 // time the object is enabled, not a clip that is already playing.
                 _source.playOnAwake = playOnAwake;
             }
+            // Whichever way the url arrived (a page, the Inspector, a scene restore): load it when it changed.
+            LoadUrl();
             SetLoadedIfNot();
         }
 

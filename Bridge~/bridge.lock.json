@@ -2045,7 +2045,8 @@
         {"name": "bypassListenerEffects", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 43, "initial": "false"},
         {"name": "bypassReverbZones", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 44, "initial": "false"},
         {"name": "playOnAwake", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 45, "initial": "true"},
-        {"name": "spatialBlend", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 46, "initial": "0"}
+        {"name": "spatialBlend", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 46, "initial": "0"},
+        {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61}
       ],
       "methods": [
         {
@@ -2064,7 +2065,7 @@
         },
         {"name": "_Play", "returns": "System.Void", "params": []}
       ],
-      "tsConstructor": ["volume: number | any = 1", "pitch: number = 1", "mute: boolean = false", "loop: boolean = false", "bypassEffects: boolean = false", "bypassListenerEffects: boolean = false", "bypassReverbZones: boolean = false", "playOnAwake: boolean = true", "spatialBlend: number = 0"]
+      "tsConstructor": ["volume: number | any = 1", "pitch: number = 1", "mute: boolean = false", "loop: boolean = false", "bypassEffects: boolean = false", "bypassListenerEffects: boolean = false", "bypassReverbZones: boolean = false", "playOnAwake: boolean = true", "spatialBlend: number = 0", "url: String = new String()"]
     },
     {
       "name": "Billboard",
