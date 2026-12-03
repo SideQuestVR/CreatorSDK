@@ -71,7 +71,12 @@ Every scene in a project shares the one page, `Assets/WebRoot/index.html`, so sn
 
 ### Files work in Play mode but are missing once published
 
-Play mode serves the whole `Assets/WebRoot` folder, but the World Builder uploads only two web files, `index.html` and one script file (plus the built scene). Put CSS and JavaScript inside `index.html` or `script.js`, load files from a full `https://` address, or upload them on your world's **Edit world > Assets** page on altvr.app. See [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
+Play mode serves the whole `Assets/WebRoot` folder, but a published world has less. See [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
+
+- **It can't be published.** Files in folders, and kinds such as `.gif`, `.svg`, fonts and video, aren't uploaded. The World Builder's log has a `Not uploaded` line with the reason.
+- **It's a module.** A file in `Assets/WebRoot` other than `script.js` can be loaded as a module only in Play mode. Load it with a plain `<script>`.
+- **It was missing when the page first asked for it.** A "not found" answer is kept for up to four hours. Upload the file, then add something to its address in your page, such as `style.css?v=2`, and upload again.
+- **You have an older SDK.** Before it uploaded the other web files, the World Builder sent only `index.html` and the script file.
 
 ### My script changes don't show, or the wrong script runs
 
@@ -79,7 +84,7 @@ Play mode serves the whole `Assets/WebRoot` folder, but the World Builder upload
 
 ### My changes don't show in the app
 
-- **They weren't uploaded.** **Build** on its own doesn't upload unless you're signed in with **Upload after building** ticked (the button then says **Build & upload**). For page changes, use **Upload HTML + JS**.
+- **They weren't uploaded.** **Build** on its own doesn't upload unless you're signed in with **Upload after building** ticked (the button then says **Build & upload**). For page changes, use **Upload web files**.
 - **The old build was uploaded.** **Upload all** sends the `asset.world` already in `Assets/WebRoot`. Build again after changing the scene.
 - **You're still in the world.** Players get the new version when they next load it. Rejoin.
 - **The app's copy of your scene is recent.** The app keeps a copy of your world's built scene and trusts a copy it checked in the last five minutes. Wait a few minutes and rejoin. The page and script are never cached.

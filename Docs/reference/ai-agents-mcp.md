@@ -281,7 +281,7 @@ The agent talks to the people in the space and understands what they say, on Win
 
 > Ask people what they think of the space, in German. Answer in German, and give me a summary in English.
 
-People hear the agent as you, in place of your microphone while it speaks. On a Quest, the person wearing the headset is told when an agent connects, when it starts listening, and when they arrive in another room while it's listening. The other people in the space aren't told, so tell them. Listening on a Quest stops by itself 5 minutes after the agent's last request.
+People hear the agent as you, in place of your microphone while it speaks. On a Quest, the person wearing the headset is told when an agent connects, when it starts listening, and when they arrive in another room while it's listening. The other people in the space see a robot on your name tag and your People card while an agent is connected, up to 5 minutes after its last request, and for as long as it listens. They aren't told that it listens, so tell them. Listening on a Quest stops by itself 5 minutes after the agent's last request.
 
 ## Automated testing
 
@@ -456,7 +456,7 @@ The server moves your player, captures your screen and speaks with your account,
 - **Only this device**, unless you pass `-mcp-lan` on Windows, and then only with a token. On a Quest a token is always needed, because other apps on the headset could reach it too.
 - **Web pages can't use it.** Requests from a browser page are refused unless the page is on `localhost`, which stops a site you visit from driving the app. Agents send no browser origin and aren't affected.
 - **The wearer knows, and can stop it.** On a Quest, messages in the headset say that access is on, when an agent connects and when it listens, each with a **Turn off** button.
-- **People hear the agent as you.** It speaks through your account and appears as your avatar.
+- **People hear the agent as you.** It speaks through your account and appears as your avatar. While it's connected, they see a robot on your name tag.
 - **Muting doesn't silence the agent.** With the app muted, people still hear it. On Windows it also still hears your microphone while it's listening; on a Quest muting stops that.
 - **Hearing and speaking stay on your device.** Transcription, translation and the app's voices run locally; only their models are downloaded, once. Windows voices are local too. ElevenLabs voices send what the agent says to ElevenLabs.
 

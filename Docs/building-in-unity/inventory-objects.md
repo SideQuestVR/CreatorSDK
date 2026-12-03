@@ -34,11 +34,11 @@ Both **Android** and **Windows** Build Support have to be installed (see [Instal
 
 Anything else is refused: cameras, canvases, joints, video, browsers, portals, mirrors, seats, page scripts, events set in the Inspector, and any script that isn't in the list. The checklist names the component and where it is.
 
-An object without a collider gets a box around it, so it can still be picked up. Add your own for a closer fit.
+An object without a collider (or with none switched on) gets a box around it, so it can still be picked up. The box is only for that: nothing collides with it, so players and other objects pass through, and the object stays where it is put. Add your own colliders to make it solid, or for a closer fit.
 
 A few things change when an object is spawned, so that it behaves in anyone's world:
 
-- **Physics.** With a Rigidbody that isn't kinematic, the object falls (if it uses gravity) and can be pushed and thrown. Without one, it stays where it is put until someone picks it up.
+- **Physics.** With a Rigidbody that isn't kinematic and a collider of its own, the object falls (if it uses gravity) and can be pushed and thrown. Otherwise, it stays where it is put until someone picks it up.
 - **Mesh colliders** become convex.
 - **Lights** reach at most 15 m, are at most 5 bright and cast no shadows; directional and area lights are taken off.
 - **Audio** is 3D and heard up to 20 m away.

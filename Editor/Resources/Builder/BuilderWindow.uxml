@@ -75,7 +75,7 @@
                                 <ui:Label text="Build" name="buildButton" class="alt-pill-label" />
                             </ui:VisualElement>
                             <ui:VisualElement name="ExtraUploadButtons" class="builder__button-row">
-                                <ui:Button text="Upload HTML + JS" name="UploadWebOnly" tooltip="Uploads only the web files from Assets/WebRoot: quick script changes without rebuilding." />
+                                <ui:Button text="Upload web files" name="UploadWebOnly" tooltip="Uploads only the web files in Assets/WebRoot (pages, scripts, styles, images, sounds): quick changes without rebuilding." />
                                 <ui:Button text="Upload all" name="UploadEverything" tooltip="Uploads the built asset.world and the web files." />
                             </ui:VisualElement>
                             <ui:VisualElement name="ExtraToolButtons" class="builder__button-row">
@@ -183,6 +183,7 @@
                 <ui:Label tabindex="-1" text="Build Mode: " name="ConfirmBuildMode" class="builder__value" />
                 <ui:Label tabindex="-1" text="Scene File: " name="ConfirmSceneFile" class="builder__value" />
                 <ui:Label tabindex="-1" text="Space: " name="ConfirmSpaceCode" class="builder__value" />
+                <ui:Label tabindex="-1" text="" name="ConfirmWebFiles" class="builder__value" style="display: none;" />
                 <ui:Label tabindex="-1" text="" name="ConfirmSyncedGraphs" class="builder__value alt-warning" style="display: none;" />
                 <ui:VisualElement name="ConfirmChecklist" class="builder__confirm-checklist" style="display: none;" />
             </ui:VisualElement>

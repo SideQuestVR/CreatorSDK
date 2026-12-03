@@ -264,6 +264,21 @@ namespace BS.SDKEditor
     }
 
     /// <summary>
+    /// One file attached to a world
+    /// </summary>
+    internal class SqEditorWorldAsset
+    {
+        [JsonProperty("name")]
+        public string Name { get; set; }
+
+        /// <summary>
+        /// The CDN file it points at. Changes with every upload, and is never used again.
+        /// </summary>
+        [JsonProperty("files_id")]
+        public long FilesId { get; set; }
+    }
+
+    /// <summary>
     /// Represents basic profile information for a user
     /// </summary>
     public class SqEditorUser
