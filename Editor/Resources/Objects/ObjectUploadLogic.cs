@@ -122,7 +122,7 @@ namespace BS.SDKEditor.Objects
             if (summary != null && summary.HasGraphs)
                 checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, "Scripts in objects are not switched on yet: they will stay off."));
             if (summary != null && summary.Colliders == 0)
-                checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, "It has no collider, so it gets a box around it. Add your own for a closer fit."));
+                checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, "It has no collider, so it gets a box to pick it up by. Nothing collides with the box, and the object stays where it is put: add your own collider to make it solid."));
             return checks;
         }
 
