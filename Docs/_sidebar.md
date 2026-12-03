@@ -25,6 +25,7 @@
   - [Saving Data](/javascript-api/saving-data.md)
   - [World Roles](/javascript-api/world-roles.md)
   - [Private Instances](/javascript-api/private-instances.md)
+  - [Matches](/javascript-api/matches.md)
   - [Recording](/javascript-api/recording.md)
   - [Photos](/javascript-api/photos.md)
 - Multiplayer
