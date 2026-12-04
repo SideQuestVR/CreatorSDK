@@ -176,11 +176,26 @@ namespace BS.VisualScripting
             isPublic = ValueOutput<bool>("Is Public Property?", f => ReadBool(f, "isPublic"));
         }
 
+        // The last answer and what it parsed to. A graph asks on every read of every output, and the answer is the
+        // same text until the value changes; parsing it is a 1024-character reader buffer and a token tree each time.
+        // The envelope is only read here and never handed out, so one copy can serve every read.
+        [DoNotSerialize] private string _lastReply;
+        [DoNotSerialize] private JObject _lastEnvelope;
+
         private JObject Envelope(Flow flow)
         {
             var scene = BSScene.Instance();
             if (scene == null) return new JObject();
-            try { return JObject.Parse(scene.events.GetSpaceStateValue(flow.GetValue<string>(path)) ?? "{}"); }
+            try
+            {
+                string reply = scene.events.GetSpaceStateValue(flow.GetValue<string>(path)) ?? "{}";
+                if (_lastEnvelope != null && string.Equals(reply, _lastReply, System.StringComparison.Ordinal))
+                    return _lastEnvelope;
+                JObject parsed = JObject.Parse(reply);
+                _lastReply = reply;
+                _lastEnvelope = parsed;
+                return parsed;
+            }
             catch (System.Exception) { return new JObject(); }
         }
 

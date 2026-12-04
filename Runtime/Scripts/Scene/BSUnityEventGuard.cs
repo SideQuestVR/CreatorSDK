@@ -170,6 +170,7 @@ namespace BS
             "BS.BSAssetRegistry", "DigitalRuby.Tween.TweenFactory", "UnityAsyncAwaitUtil.AsyncCoroutineRunner",
             "BS.VisualScripting.UI.Helpers.CoroutineRunner", "BS.PanelMeshInputBridge+Watchdog",
             "SideQuest.Greenfield.UI.PanelMeshInputBridge+Watchdog", "Unity.VisualScripting.GlobalMessageListener",
+            "Unity.VisualScripting.GlobalGUIListener", // the On GUI half of GlobalMessageListener, a component on the same root
             "Unity.VisualScripting.CoroutineRunner", "Unity.VisualScripting.VariablesSaver",
             "GLTFast.TimeBudgetPerFrameDeferAgent", "GLTFast.DefaultDeferAgent",
         };
@@ -359,6 +360,9 @@ namespace BS
 
         static void TimingDetailMark(string next)
         {
+            // Outside the two frames after a world's activation nothing is open and nothing is recorded: no clock read
+            // for each of the ~60 player-loop steps this runs before, every frame.
+            if (timingFramesLeft <= 0 && timingDetailOpen == null) return;
             try
             {
                 var now = TimingNow;
