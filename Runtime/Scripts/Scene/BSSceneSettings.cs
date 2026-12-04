@@ -58,7 +58,7 @@ namespace BS
         /// Stored as given; the app clamps it when it applies it.</summary>
         private float _VoiceDistanceMultiplier = 1f;
         public float VoiceDistanceMultiplier { get { return _VoiceDistanceMultiplier; } set { _VoiceDistanceMultiplier = value; scene.events.OnVoiceDistanceMultiplierChanged.Invoke(value); } }
-        /// <summary>Scales how far megaphones and walkie-talkies carry in this space, apart from normal voices (their fade
+        /// <summary>Scales how far megaphones carry in this space, apart from normal voices (their fade
         /// is 40-100 m times it). 0 = unset: they follow <see cref="VoiceDistanceMultiplier"/>, as before this setting
         /// existed. Stored as given; the app clamps it when it applies it.</summary>
         private float _MegaphoneDistanceMultiplier = 0f;
