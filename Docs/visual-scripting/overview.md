@@ -128,6 +128,13 @@ Event nodes start a graph's control flow when something happens in the space. Th
 | On Persist File Saved | A save finished. Outputs `Saved Name`, `Success` and `Error` |
 | On Persist File Loaded | A load finished. Outputs `Loaded Name`, `Success`, `Data` and `Error` |
 
+**Private instance events** (`Events > BS > World`) — app only. See [Private Instances](../javascript-api/private-instances.md#visual-scripting).
+
+| Node | Purpose |
+|------|---------|
+| On Private Instance Result | A Create, Join or Leave Private Instance was answered. Outputs `Op`, `Success`, `Key`, `Join Code` and `Error` |
+| On Room Joined | The player has joined a room of this world. Outputs `Room Kind`, `Is Private Instance`, `Is Event Instance` and `Instance Key` |
+
 **Recording events** (`Events > BS > Recording`) — app only. See [Recording](../javascript-api/recording.md#visual-scripting).
 
 | Node | Purpose |
@@ -250,6 +257,16 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Persist File Set | Save `Data` as the file `Name`; the result arrives on `On Persist File Saved` |
 | Persist File Get | Load the file `Name`; the contents arrive on `On Persist File Loaded` |
 
+**Private instances** (`BS > World`) — app only. See [Private Instances](../javascript-api/private-instances.md#visual-scripting).
+
+| Node | Purpose |
+|------|---------|
+| Get Room Info | Which room of the world this is. Outputs `Room Kind`, `Is Private Instance`, `Is Event Instance`, `Instance Key`, `Access`, `Event Id`, `Max Occupancy`, `Can Overflow`, `Can Create` and `Is Admin` |
+| Get World Info | The world this room belongs to. Outputs `Is World`, `World Id`, `Name`, `Description`, `Image Url`, `Banner Url`, `Access Level` and `Is Owner` |
+| Create Private Instance | Create a private instance of this world for the player; the answer arrives on `On Private Instance Result` |
+| Join Private Instance | Ask the player to move to the private instance `Key`; the answer arrives on `On Private Instance Result` |
+| Leave Private Instance | Ask the player to go back to the world's public instance; the answer arrives on `On Private Instance Result` |
+
 **Recording** (`BS > Recording`) — app only. See [Recording](../javascript-api/recording.md#visual-scripting).
 
 | Node | Purpose |
@@ -345,11 +362,11 @@ Debug: Log               // static call
 
 BS components have member nodes too, for their properties and methods: a BS GLTF's `Url`, a BS Browser's `_RunActions`, a BS Synced Object's **Take Ownership**.
 
-Only approved members run in the app. The fuzzy finder isn't limited to them: the node library takes in whole assemblies (Unity's and .NET's), so it offers many members the app won't run. Stick to the BS nodes and common `UnityEngine` members (Transform, GameObject, Rigidbody, Debug, ...), and let the Builder's check below tell you about the rest.
+Only approved members run in the app. The fuzzy finder isn't limited to them: the node library takes in whole assemblies (Unity's and .NET's), so it offers many members the app won't run. Stick to the BS nodes and common `UnityEngine` members (Transform, GameObject, Rigidbody, Debug, ...), and let the World Builder's check below tell you about the rest.
 
 ## Build Validation
 
-The app only runs graphs whose nodes are on its allow list: the BS nodes, Unity's own Visual Scripting nodes, and the approved members. The Builder's checklist checks for this with its **Visual Scripting node support** check (see [The Build Checklist](../building-in-unity/builder.md#the-build-checklist)). It looks at:
+The app only runs graphs whose nodes are on its allow list: the BS nodes, Unity's own Visual Scripting nodes, and the approved members. The World Builder's checklist checks for this with its **Visual Scripting node support** check (see [The Build Checklist](../building-in-unity/builder.md#the-build-checklist)). It looks at:
 
 - every script graph and state graph asset in the project, whether a scene uses it or not;
 - every Script Machine and State Machine in every prefab, on any object in it;
@@ -382,7 +399,7 @@ Under it, each node is listed with the graph asset, prefab or scene object that 
 
 Replace them before you upload. Once the update is out, the app won't run graphs that use them in any world, including worlds uploaded before.
 
-!> Play mode doesn't enforce the allow list, so a graph can work there and not in the app. In the app, a Script Machine that uses a node that isn't allowed doesn't run at all. Fix everything the Builder lists, the warnings included.
+!> Play mode doesn't enforce the allow list, so a graph can work there and not in the app. In the app, a Script Machine that uses a node that isn't allowed doesn't run at all. Fix everything the World Builder lists, the warnings included.
 
 ## Sample Graphs
 

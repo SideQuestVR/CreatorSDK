@@ -171,9 +171,11 @@ namespace BS
         public void SyncProperties(bool force = false)
         {
             // Update calls this for every object every frame and nearly always has nothing to send: leave before
-            // the list is made.
-            if (!force && !(transform.hasChanged && (watchPosition || watchLocalPosition || watchRotation
-                || watchLocalRotation || watchLocalScale || watchEuler || watchLocalEuler)))
+            // the list is made. The watch flags are asked first: they are fields, and transform.hasChanged is two
+            // calls into the engine, which every object in the world paid every frame while watching nothing
+            // (0.05 ms of each frame in a public world's profile, Quest 3, 2026-12-04).
+            if (!force && !((watchPosition || watchLocalPosition || watchRotation
+                || watchLocalRotation || watchLocalScale || watchEuler || watchLocalEuler) && transform.hasChanged))
                 return;
             var updates = new List<BSComponentPropertyUpdate>();
             if ((transform.hasChanged && watchPosition) || force)

@@ -5,8 +5,9 @@
   - [Testing in Play Mode](/getting-started/testing-in-play-mode.md)
   - [Core Concepts](/getting-started/core-concepts.md)
 - Building in Unity
-  - [The Builder Window](/building-in-unity/builder.md)
+  - [The World Builder Window](/building-in-unity/builder.md)
   - [Publishing Your World](/building-in-unity/publishing.md)
+  - [Inventory Objects](/building-in-unity/inventory-objects.md)
   - [Layers](/building-in-unity/layers.md)
   - [Tags](/building-in-unity/tags.md)
   - [Easy Prefabs](/building-in-unity/easy-prefabs.md)
@@ -23,6 +24,8 @@
   - [User & Multiplayer](/javascript-api/user-multiplayer.md)
   - [Saving Data](/javascript-api/saving-data.md)
   - [World Roles](/javascript-api/world-roles.md)
+  - [Private Instances](/javascript-api/private-instances.md)
+  - [Matches](/javascript-api/matches.md)
   - [Recording](/javascript-api/recording.md)
   - [Photos](/javascript-api/photos.md)
 - Multiplayer

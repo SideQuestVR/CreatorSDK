@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Common problems, what causes them, and how to fix them. Many are caught before you publish by the Builder's [checklist](../building-in-unity/publishing.md#the-checklist): run **Re-check** in the Builder first.
+Common problems, what causes them, and how to fix them. Many are caught before you publish by the World Builder's [checklist](../building-in-unity/publishing.md#the-checklist): run **Re-check** in the World Builder first.
 
 ## Clicking and grabbing
 
@@ -45,7 +45,7 @@ scene.On("unity-loaded", async () => {
 
 ### I can't see my script's errors
 
-Open the page's developer tools while the world is playing: **Creator SDK > Setup**, then **Open** on **Page developer tools**. Errors show in its console. Your `console.log` lines also appear in the Unity Console, starting `[Ora JS]`. See [Testing in Play Mode](../getting-started/testing-in-play-mode.md#page-logs-and-developer-tools).
+Open the page's developer tools while the world is playing: **Creator SDK > Setup**, then **Open** on **Page developer tools**. Errors show in its console. Your `console.log` lines also appear in the Unity Console, starting `[Ora JS]`. See [Testing in Play Mode](../getting-started/testing-in-play-mode.md#page-logs-and-developer-tools). In the app they're in its log, on Windows and on a Quest: see [Read the logs](ai-agents-mcp.md#read-the-logs).
 
 ### A call rejects with "unsupported", or the console says it isn't supported
 
@@ -71,15 +71,20 @@ Every scene in a project shares the one page, `Assets/WebRoot/index.html`, so sn
 
 ### Files work in Play mode but are missing once published
 
-Play mode serves the whole `Assets/WebRoot` folder, but the Builder uploads only two web files, `index.html` and one script file (plus the built scene). Put CSS and JavaScript inside `index.html` or `script.js`, load files from a full `https://` address, or upload them on your world's **Edit world > Assets** page on altvr.app. See [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
+Play mode serves the whole `Assets/WebRoot` folder, but a published world has less. See [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
+
+- **It can't be published.** Files in folders, and kinds such as `.gif`, `.svg`, fonts and video, aren't uploaded. The World Builder's log has a `Not uploaded` line with the reason.
+- **It's a module.** A file in `Assets/WebRoot` other than `script.js` can be loaded as a module only in Play mode. Load it with a plain `<script>`.
+- **It was missing when the page first asked for it.** A "not found" answer is kept for up to four hours. Upload the file, then add something to its address in your page, such as `style.css?v=2`, and upload again.
+- **You have an older SDK.** Before it uploaded the other web files, the World Builder sent only `index.html` and the script file.
 
 ### My script changes don't show, or the wrong script runs
 
-`Assets/WebRoot` has both `script.js` and `bullshcript.js`. A world has one script file, served under both names, so the Builder uploads only `script.js` (the log says so), and a page that loads `bullshcript.js` gets `script.js` too. Move what `bullshcript.js` does into `script.js` and delete `bullshcript.js`.
+`Assets/WebRoot` has both `script.js` and `bullshcript.js`. A world has one script file, served under both names, so the World Builder uploads only `script.js` (the log says so), and a page that loads `bullshcript.js` gets `script.js` too. Move what `bullshcript.js` does into `script.js` and delete `bullshcript.js`.
 
 ### My changes don't show in the app
 
-- **They weren't uploaded.** **Build** on its own doesn't upload unless you're signed in with **Upload after building** ticked (the button then says **Build & upload**). For page changes, use **Upload HTML + JS**.
+- **They weren't uploaded.** **Build** on its own doesn't upload unless you're signed in with **Upload after building** ticked (the button then says **Build & upload**). For page changes, use **Upload web files**.
 - **The old build was uploaded.** **Upload all** sends the `asset.world` already in `Assets/WebRoot`. Build again after changing the scene.
 - **You're still in the world.** Players get the new version when they next load it. Rejoin.
 - **The app's copy of your scene is recent.** The app keeps a copy of your world's built scene and trusts a copy it checked in the last five minutes. Wait a few minutes and rejoin. The page and script are never cached.
@@ -92,9 +97,9 @@ The world's page made nothing within about 30 seconds. Usually the `<html>` tag 
 
 ### Nobody else can get into my world
 
-Worlds the Builder creates are Private. On altvr.app, open your world's page, choose **Edit world** and change **Who can join**. See [Visiting your world](../building-in-unity/publishing.md#visiting-your-world).
+Worlds the World Builder creates are Private. On altvr.app, open your world's page, choose **Edit world** and change **Who can join**. See [Visiting your world](../building-in-unity/publishing.md#visiting-your-world).
 
-### Builder messages
+### World Builder messages
 
 | Message | What to do |
 |---|---|
@@ -149,7 +154,7 @@ The scene has no active spawn point. Add one with **GameObject > BS > Player > S
 
 ### Players are teleported or sent away as soon as they arrive
 
-A [VerifyHost](../components/special.md#verifyhost) found the world somewhere its **Url** doesn't allow. Check that **Url** matches the address under the Builder's **World** dropdown, and that your last build is newer than your last address change. The log has a `[BS] Verify Host:` line naming the host it found.
+A [VerifyHost](../components/special.md#verifyhost) found the world somewhere its **Url** doesn't allow. Check that **Url** matches the address under the World Builder's **World** dropdown, and that your last build is newer than your last address change. The log has a `[BS] Verify Host:` line naming the host it found.
 
 Or a [VerifyGroup](../components/special.md#verifygroup) found the player isn't in its group, or couldn't find out. The log has a `[BS] Verify Group` line saying which. Check that **Group Id** is the group's number, that the player is signed in and a member, and that they aren't banned from the group.
 

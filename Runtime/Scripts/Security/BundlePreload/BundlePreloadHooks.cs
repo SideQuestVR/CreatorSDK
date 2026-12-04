@@ -83,7 +83,17 @@ namespace BS.Security
         }
 
         internal static BundleCheckOptions OptionsFor(BasisPreLoadCheck.Kind kind) =>
-            kind == BasisPreLoadCheck.Kind.Kit ? BundleCheckOptions.Kit() : BundleCheckOptions.World();
+            kind == BasisPreLoadCheck.Kind.Object ? BundleCheckOptions.Object()
+            : kind == BasisPreLoadCheck.Kind.Kit ? BundleCheckOptions.Kit() : BundleCheckOptions.World();
+
+        /// <summary>Inventory objects are always enforced, whatever the mode is for worlds.</summary>
+        internal static BundleCheckService.EnforcementMode EffectiveMode(BasisPreLoadCheck.Kind kind) =>
+            kind == BasisPreLoadCheck.Kind.Object ? BundleCheckService.EnforcementMode.Enforce : BundleCheckService.Mode;
+
+        static string What(BasisPreLoadCheck.Kind kind) =>
+            kind == BasisPreLoadCheck.Kind.Object ? "This object" : kind == BasisPreLoadCheck.Kind.Kit ? KitText : WorldText;
+
+        const string WorldText = "This world", KitText = "A kit in this world";
 
         /// <summary>Beside a cached .bee: <c>{bee}{VerdictSuffix}</c> (Basis' constant, here for callers without Basis).</summary>
         internal const string VerdictSuffix = BasisPreLoadCheck.VerdictSuffix;
@@ -175,16 +185,16 @@ namespace BS.Security
         internal static async Task<string> CheckDecryptedAsync(byte[] bytes, BasisPreLoadCheck.Request request)
         {
             if (request == null || request.Kind == BasisPreLoadCheck.Kind.Unchecked) return null;
-            var mode = BundleCheckService.Mode;
+            var mode = EffectiveMode(request.Kind);
             if (mode == BundleCheckService.EnforcementMode.Off) return null;
             if (BundleCheckService.SkippedForTests) return null; // nothing judged, nothing remembered
-            var kit = request.Kind == BasisPreLoadCheck.Kind.Kit;
+            var what = What(request.Kind);
             var options = OptionsFor(request.Kind);
             var url = request.Url;
             if (bytes == null)
             {
                 var none = new BundleCheckService.CheckRun(Malformed("no bundle data", options), BundleCheckService.CheckState.Judged, TimeSpan.Zero, 0);
-                return Decide(none, kit, url, mode);
+                return Decide(none, what, url, mode);
             }
             var versionTag = request.VersionTag;
             var file = request.CacheEntryFile;
@@ -198,7 +208,7 @@ namespace BS.Security
             var run = await BundleCheckService.RunCheckAsync(
                 () => JudgeDecrypted(bytes, length, options, url, versionTag, file, downloaded, stampLength, stampTicks, out record, out contentKey, request.ContentDigest), options);
             AfterDecryptedCheck(run, record, contentKey, file, stampLength, stampTicks);
-            return Decide(run, kit, url, mode);
+            return Decide(run, what, url, mode);
         }
 
         /// <summary>
@@ -214,23 +224,23 @@ namespace BS.Security
         {
             if (request == null) return (false, null);
             if (request.Kind == BasisPreLoadCheck.Kind.Unchecked) return (true, null);
-            var mode = BundleCheckService.Mode;
+            var mode = EffectiveMode(request.Kind);
             if (mode == BundleCheckService.EnforcementMode.Off) return (true, null);
             if (BundleCheckService.SkippedForTests) return (false, null);
             // As CheckDecryptedAsync: with too many abandoned checks nothing is judged (Enforce refuses there); judge the bytes.
-            if (BundleCheckService.AbandonedChecks >= BundleCheckService.MaxAbandoned) return (false, null);
+            var options = OptionsFor(request.Kind);
+            if (BundleCheckService.AbandonedChecksFor(options) >= BundleCheckService.MaxAbandoned) return (false, null);
             // Recalled only for bytes Basis can tie to the verdict: the keyed digest of the bytes it was made for.
             if (string.IsNullOrEmpty(request.ContentDigest)) return (false, null);
             var file = request.CacheEntryFile;
             if (string.IsNullOrEmpty(file) || request.Downloaded || request.EntryWriteTicks == 0 || sectionLength <= 0) return (false, null);
             if (!TryStamp(file, out var length, out var written) || length != request.EntryLength || written != request.EntryWriteTicks) return (false, null);
-            var options = OptionsFor(request.Kind);
             var versions = BundleCheckPolicy.Versions(options, BundleCheckService.Environment);
             var candidate = new BeeVerdictRecord
             {
                 UrlHash = BundleFileCache.HashUrl(request.Url),
                 TagHash = BundleFileCache.HashUrl(request.VersionTag ?? ""),
-                Kind = options.MaxScenes == 0 ? "Kit" : "World",
+                Kind = options.KindName,
                 Versions = versions,
                 Length = request.EntryLength,
                 Written = request.EntryWriteTicks,
@@ -241,7 +251,7 @@ namespace BS.Security
             if (kept == null || !kept.SameEntry(candidate) || kept.Versions != versions) return (false, null);
             var run = new BundleCheckService.CheckRun(Recalled(kept.Passed, kept.Reason, versions, sectionLength),
                 BundleCheckService.CheckState.Judged, TimeSpan.Zero, 0);
-            return (true, Decide(run, request.Kind == BasisPreLoadCheck.Kind.Kit, request.Url, mode));
+            return (true, Decide(run, What(request.Kind), request.Url, mode));
         }
 
         /// <summary>
@@ -276,7 +286,7 @@ namespace BS.Security
             {
                 UrlHash = BundleFileCache.HashUrl(url),
                 TagHash = BundleFileCache.HashUrl(versionTag ?? ""),
-                Kind = options.MaxScenes == 0 ? "Kit" : "World",
+                Kind = options.KindName,
                 Versions = versions,
                 Length = stampLength,
                 Written = stampTicks,
@@ -537,18 +547,19 @@ namespace BS.Security
                 new BundleCheckStats { BundleBytes = bytes }, versions, true);
 
         /// <summary>"This world was refused by the content check: Rule: detail" (a kit: "A kit in this world ..."). No argument values: findings never carry them.</summary>
-        internal static string RefusalMessage(bool kit, BundleVerdict verdict)
+        internal static string RefusalMessage(bool kit, BundleVerdict verdict) => RefusalMessage(kit ? KitText : WorldText, verdict);
+
+        static string RefusalMessage(string what, BundleVerdict verdict)
         {
             var reason = verdict.Reasons.Count > 0 ? verdict.Reasons[0] : null;
             var text = reason == null ? "no reason given"
                 : reason.Rule == BundleRule.RefusedBefore ? reason.Detail
                 : reason.Rule + ": " + reason.Detail;
-            return RefusalMessage(kit, text);
+            return RefusalMessage(what, text);
         }
 
-        static string RefusalMessage(bool kit, string reason)
+        static string RefusalMessage(string what, string reason)
         {
-            var what = kit ? "A kit in this world" : "This world";
             var clean = new StringBuilder(Math.Min(reason?.Length ?? 0, 240));
             foreach (var ch in reason ?? "")
             {
@@ -563,17 +574,20 @@ namespace BS.Security
         /// the load does: null to go on, or the refusal message when <paramref name="mode"/> enforces it. In ReportOnly a
         /// refusal is logged (sanitized: rules, names and counts, never argument values) and the load goes on.
         /// </summary>
-        internal static string Decide(BundleCheckService.CheckRun run, bool kit, string url, BundleCheckService.EnforcementMode mode)
+        internal static string Decide(BundleCheckService.CheckRun run, bool kit, string url, BundleCheckService.EnforcementMode mode) =>
+            Decide(run, kit ? KitText : WorldText, url, mode);
+
+        static string Decide(BundleCheckService.CheckRun run, string what, string url, BundleCheckService.EnforcementMode mode)
         {
             var label = LogLabel(url);
             var verdict = run.Verdict;
             var cost = "\n  check: " + run.State + (verdict.FromCache ? " (kept verdict)" : "") + ", " + (long)run.Elapsed.TotalMilliseconds
                        + " ms on its thread, " + run.Bytes / 1024 + " KiB charged (budget " + (int)BundleCheckService.WallClockBudget.TotalSeconds + " s)";
-            var outcome = Outcome(run, kit, mode);
+            var outcome = Stops(run, mode) ? RefusalMessage(what, run.Verdict) : null;
             if (verdict.Passed && run.State == BundleCheckService.CheckState.Judged) BundleLog.Info(verdict.Describe(label, 12) + cost);
             else if (outcome != null && IsStructural(run)) BundleLog.Warning("[BundleCheck] Refused (structural): " + outcome + "\n" + verdict.Describe(label) + cost);
             else if (outcome != null) BundleLog.Warning(verdict.Describe(label) + cost);
-            else BundleLog.Warning("[BundleCheck] REPORT-ONLY, loading anyway: " + RefusalMessage(kit, verdict) + "\n" + verdict.Describe(label) + cost);
+            else BundleLog.Warning("[BundleCheck] REPORT-ONLY, loading anyway: " + RefusalMessage(what, verdict) + "\n" + verdict.Describe(label) + cost);
             return outcome;
         }
 

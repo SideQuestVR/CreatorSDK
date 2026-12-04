@@ -173,7 +173,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | Property | Type | Default | Sets |
 |---|---|---|---|
 | `enableTeleport` | boolean | true | `EnableTeleport`: players can teleport |
-| `enableForceGrab` | boolean | true | `EnableForceGrab`: players can grab objects from a distance. On by default; untick it to forbid distance grab in this space. A component built in a page script (`new BS.BSSettings()`) still starts with it `false`, as it always has, so name it there if you want it on. |
+| `enableForceGrab` | boolean | true | `EnableForceGrab`: players can grab objects from a distance. On by default; untick it to forbid distance grab in this space. A component built in a page script (`new BS.BSSettings()`) still starts with it `false`, as it always has, so name it there if you want it on. A distance grab is a grab like any other: On Grab and On Release fire once each, and a synced object changes owner as it does when grabbed by hand. Trigger, stick and button events start when the object reaches the hand. What another player holds, wears or rides is not taken from a distance. |
 | `enableSpiderMan` | boolean | false | `EnableSpiderMan`: players can use the grapple |
 | `enableBirdFlight` | boolean | true | `EnableBirdFlight`: space permission for controller-driven wing flight. Explicit `false` forbids it; the player's Bird Flight preference must also be on. Missing values allow flight. |
 | `avatarSyncMode` | string | "social" | `AvatarSyncMode`: how often distant players see each other move. `"social"` thins to once a second past 70 m; `"action"` keeps 2 to 24 updates a second out to 150 m and beyond, for games and flight |
@@ -183,10 +183,13 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `enableUserUICollider` | boolean | true | `EnableUserUICollider`: pointers land on other players, and clicking one opens their profile. Untick it so pointers pass through players, for a world that aims at them itself |
 | `enableMegaphone` | boolean | false | `EnableMegaphone`: anyone can turn their own megaphone on from the radial menu (heard across the room). Off: only moderators can megaphone people. Megaphone Volumes work either way |
 | `voiceDistanceMultiplier` | number | 1 | `VoiceDistanceMultiplier`: scales how far voices carry here, on top of each player's own Voice Distance setting: 2 = twice as far (a stage or auditorium), 0.5 = half. Clamped to 0.1-10. Voices beyond that distance aren't received at all, so a large multiplier in a crowded space costs players bandwidth |
-| `megaphoneDistanceMultiplier` | number | 0 | `MegaphoneDistanceMultiplier`: scales how far megaphones and friends' walkie-talkies carry here, apart from normal voices: full volume to 40 m and silent at 100 m, times this (10 = silent at 1 km). 0 uses `voiceDistanceMultiplier` for them too, as before. Clamped to 0.1-100, and never shorter than a normal voice's reach. They're received at any distance anyway, so it costs players no bandwidth |
+| `megaphoneDistanceMultiplier` | number | 0 | `MegaphoneDistanceMultiplier`: scales how far megaphones carry here, apart from normal voices: full volume to 40 m and silent at 100 m, times this (10 = silent at 1 km). 0 uses `voiceDistanceMultiplier` for them too, as before. Clamped to 0.1-100, and never shorter than a normal voice's reach. They're received at any distance anyway, so it costs players no bandwidth |
 | `enableSafetyNet` | boolean | true | `EnableSafetyNet`: a player who falls below `safetyNetHeight` is put back at their spawn point (or wherever the world last moved them). Untick it to let players fall as far as the world goes; one flung right out of the world (100 km or more away) is still brought back, unless `enableDistanceLimit` is off |
 | `safetyNetHeight` | number | -250 | `SafetyNetHeight`: the height, in metres, below which the safety net catches a falling player. Keep it below everywhere players can stand or spawn. See [Falling and getting lost](../building-in-unity/large-worlds.md#falling-and-getting-lost) |
 | `enableDistanceLimit` | boolean | true | `EnableDistanceLimit`: a player 100 km or more from the world's origin is taken to be lost and put back at their spawn point (or wherever the world last moved them). Untick it for a world players travel far across (fast vehicles, space flight). Physics gets coarser the further out a player goes (positions 1.6 cm apart at 200 km, 6 cm at 1,000 km). A player whose physics breaks, or who is 10,000 km or more out, is still brought back. See [The 100 km distance limit](../building-in-unity/large-worlds.md#the-100-km-distance-limit) |
+| `enableObjectSpawning` | boolean | true | `EnableObjectSpawning`: players can spawn objects from their inventory in this space. Untick it to leave it to the space's moderators, who always can. See [Object spawning](../javascript-api/scene-settings.md#object-spawning) |
+| `customAvatarsAllowed` | boolean | true | `CustomAvatarsAllowed`: no effect yet. Players will be able to wear custom avatars here |
+| `customAvatarScriptingAllowed` | boolean | false | `CustomAvatarScriptingAllowed`: no effect yet. Custom avatars will be able to run their scripts here |
 | `enableHandHold` | boolean | true | `EnableHandHold`: players can hold hands |
 | `enableRadar` | boolean | true | `EnableRadar`: the radar is shown |
 | `enableNametags` | boolean | true | `EnableNametags`: name tags show above players |
@@ -214,7 +217,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `physicsGrappleSpringiness` | number | 10 | `PhysicsGrappleSpringiness`: grapple springiness |
 | `physicsGorillaMode` | boolean | false | `PhysicsGorillaMode`: in VR, players move by pushing their hands against the floor and walls instead of with the sticks |
 
-`enableHandHold`, `enableRadar`, `enablePortals` and `physicsFreeFallAngularDrag` don't work in the app yet: see [Not working yet](../javascript-api/scene-settings.md#not-working-yet). In SDK Play Mode only `clippingPlane` has an effect.
+`enableHandHold`, `enableRadar`, `enablePortals`, `physicsFreeFallAngularDrag`, `customAvatarsAllowed`, `customAvatarScriptingAllowed` and the two custom avatar locks don't work in the app yet: see [Not working yet](../javascript-api/scene-settings.md#not-working-yet). In SDK Play Mode only `clippingPlane` has an effect.
 
 **Locks**
 
@@ -223,9 +226,12 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `isSettingsLocked` | boolean | false | Locks the abilities, refresh rate and clipping planes once this component's values are in. Until the page reloads, `scene.SetSettings` and any other Settings component can't change them; this component still can. |
 | `isPhysicsSettingsLocked` | boolean | false | The same for the player physics settings. |
 | `isMegaphoneLocked` | boolean | false | Locks the megaphone: only moderators can megaphone people, and [Megaphone Volumes](special.md#megaphonevolume) and `enableMegaphone` stop working. Players can still turn their own megaphone off. Once on it stays on until the player leaves or rejoins the space: nothing can unlock it before then, this component included. |
+| `isObjectSpawningLocked` | boolean | false | Locks object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `enableObjectSpawning` says. Once on it stays on until the player leaves or rejoins the space: nothing can unlock it before then, this component included. |
+| `isCustomAvatarsLocked` | boolean | false | No effect yet. The lock for custom avatars. Once on it stays on until the player leaves or rejoins the space. |
+| `isCustomAvatarScriptingLocked` | boolean | false | No effect yet. The lock for custom avatars' scripts. Once on it stays on until the player leaves or rejoins the space. |
 
 Locks only ever lock: setting one back to `false` doesn't unlock the settings. A lock someone else set first also stops this component: it leaves those settings alone.
 
-`scene.SetSettings(...)` sends every setting, so a call that runs after this component started replaces all of its values, unless they're locked.
+`scene.SetSettings(...)` sends every setting, so a call that runs after this component started replaces all of its values, unless they're locked. [Settings saved on altvr.app](../javascript-api/scene-settings.md#how-settings-are-applied) win over both.
 
 It has no methods.

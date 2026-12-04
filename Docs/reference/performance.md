@@ -6,7 +6,7 @@ A world has to download, fit in memory and keep a steady frame rate on a Quest a
 
 ### Scene stats
 
-When you drop a scene into the Builder, it shows a one-line summary under the scene's path:
+When you drop a scene into the World Builder, it shows a one-line summary under the scene's path:
 
 `250K triangles (40 meshes) · 180.0 MB texture memory (65 textures)`
 
@@ -16,7 +16,7 @@ The checklist's **Scene size** check warns when the scene's assets go over about
 
 ### The Bundle Analyzer
 
-**Analyze bundle** in the Builder opens the Bundle Analyzer on the open scene (save it first). It lists every asset the scene pulls into the build, with an estimated size for the platform you pick: **Android** for Quest, **Standalone** for Windows. Use it to find what makes a world big:
+**Analyze bundle** in the World Builder opens the Bundle Analyzer on the open scene (save it first). It lists every asset the scene pulls into the build, with an estimated size for the platform you pick: **Android** for Quest, **Standalone** for Windows. Use it to find what makes a world big:
 
 - **The list** can be searched and filtered by type; click a row to find the asset in the Project window.
 - **Size by Type** shows which kinds of asset take the space.

@@ -79,7 +79,7 @@ A dispenser. The object stays where you put it, and grabbing it puts a copy of t
 | `maxSpawned` | number | 10 | How many copies of this spawner can exist at once |
 | `forceKinematic` | boolean | true | Make the spawner's Rigidbody kinematic so it stays put; off leaves the Rigidbody as you set it |
 
-The spawner needs a collider on the Grabbable layer (20), like anything else a hand picks up; the Builder's checklist warns when it has none. **GameObject > BS > Objects > Spawner Object** makes a ready-to-use one: a 0.4 m stick with a kinematic Rigidbody, `BSWorldObject`, `BSSyncedObject`, `BSGrababble` (held along its length) and `BSSpawnerObject`. Swap the stick's mesh and collider for your own object. A SyncedObject on a child of the spawner is removed from the copies, because each copy is synced as one object.
+The spawner needs a collider on the Grabbable layer (20), like anything else a hand picks up; the World Builder's checklist warns when it has none. **GameObject > BS > Objects > Spawner Object** makes a ready-to-use one: a 0.4 m stick with a kinematic Rigidbody, `BSWorldObject`, `BSSyncedObject`, `BSGrababble` (held along its length) and `BSSpawnerObject`. Swap the stick's mesh and collider for your own object. A SyncedObject on a child of the spawner is removed from the copies, because each copy is synced as one object.
 
 ```js
 const cup = new BS.GameObject({ name: "Cup" });
@@ -105,6 +105,15 @@ A floating origin for worlds kilometres across: keeps the player near Unity's ze
 ```js
 const world = await obj.AddComponent(new BS.LargeWorld({ autoShift: true, shiftThreshold: 256 }));
 BS.Scene.GetInstance().On("origin-shifted", (e) => console.log(e.detail.delta, e.detail.origin));
+```
+
+## InstanceJoin
+
+Moves the player into a private instance of this world: a separate room for up to 10 people that shares nothing with the public instance. `CreateAndJoin()` makes one for the player and takes them there; `Join()` goes to the `Instance Key` (and `Join Code`) another player created. The app asks the player before moving them. `Leave()` goes back to the public instance. Its `access`, `instanceKey` and `joinCode` stay on the player's own app. See [Private Instances](../javascript-api/private-instances.md#the-instance-join-component).
+
+```js
+const instance = await button.AddComponent(new BS.InstanceJoin({ access: "friends" }));
+button.On("click", () => instance.CreateAndJoin());
 ```
 
 ## WorldOption

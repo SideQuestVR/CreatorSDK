@@ -138,6 +138,8 @@ namespace BS.SDKEditor
         public static readonly string User_Messages_Send = "user.messages.write";
         public static readonly string User_Message_History = "user.messagehistory.read";
         public static readonly string User_Avatar_Write = "user.avatars.write";
+        public static readonly string User_Inventory_Read = "user.inventory.read";
+        public static readonly string User_Inventory_Write = "user.inventory.write";
     }
 
     /// <summary>
@@ -259,6 +261,21 @@ namespace BS.SDKEditor
         [JsonProperty("communities_id")]
         public long? CommunitiesId { get; set; }
 
+    }
+
+    /// <summary>
+    /// One file attached to a world
+    /// </summary>
+    internal class SqEditorWorldAsset
+    {
+        [JsonProperty("name")]
+        public string Name { get; set; }
+
+        /// <summary>
+        /// The CDN file it points at. Changes with every upload, and is never used again.
+        /// </summary>
+        [JsonProperty("files_id")]
+        public long FilesId { get; set; }
     }
 
     /// <summary>

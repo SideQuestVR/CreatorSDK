@@ -759,7 +759,9 @@ namespace BS
                 }
                 else if (msg.StartsWith(APICommands.LEGACY_SET_REFRESH_RATE))
                 {
-                    scene.events.OnRefreshRateChanged.Invoke(NumberFormat.Parse(GetMsgData(msg, APICommands.LEGACY_SET_REFRESH_RATE)));
+                    float rate = NumberFormat.Parse(GetMsgData(msg, APICommands.LEGACY_SET_REFRESH_RATE));
+                    if (scene.settings == null) scene.events.OnRefreshRateChanged.Invoke(rate);
+                    else if (!scene.settings.IsSiteControlled) scene.settings.RefreshRate = rate;
                 }
                 else if (msg.StartsWith(APICommands.LEGACY_GORILLA_PLAYER))
                 {

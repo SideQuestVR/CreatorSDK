@@ -1,6 +1,6 @@
 # MCP Tools & Events
 
-Every tool and event of the app's MCP server. To start the server and connect an agent, see [AI Agents (MCP)](ai-agents-mcp.md).
+Every tool and event of the app's MCP server, on Windows and on a Quest. To start the server and connect an agent, see [AI Agents (MCP)](ai-agents-mcp.md); to test a world with it, [Automated testing](ai-agents-mcp.md#automated-testing).
 
 Agents read these descriptions from the server themselves, so you rarely need them to write a prompt. They're here so you know what an agent can and can't do, and what it gets back.
 
@@ -26,8 +26,8 @@ Agents read these descriptions from the server themselves, so you rarely need th
 | [`list_voices`](#list_voices) | The voices available, and which one is selected. |
 | [`set_voice`](#set_voice) | Changes the voice for everything said from then on. |
 | [`set_listening`](#set_listening) | Starts or stops hearing and transcribing the people in the space. |
-| [`get_model_status`](#get_model_status) | Which speech recognition models are downloaded, and whether one is loaded. |
-| [`download_model`](#download_model) | Downloads a speech recognition model in the background. |
+| [`get_model_status`](#get_model_status) | Which speech, voice and translation models are on the device. |
+| [`download_model`](#download_model) | Downloads one of them in the background. |
 | [`speak_tone`](#speak_tone) | Sends a test tone, to check that people can hear the agent at all. |
 
 A tool that can't run says why in its answer, for example when the app isn't in a space yet, rather than failing silently. No call runs for longer than 5 minutes.
@@ -61,7 +61,7 @@ No arguments. Returns a snapshot of the app, in sections. Agents call it first t
 | `body` | The agent's own body: `head`; each hand's `position`, `pointing`, what it is `holding`, the controls it is `holding_down`, and its `laser` (the label of what the laser is on, as a person sees it highlighted); `menu_open`, `mic_muted`, `seated`; `teleport` (whether it is allowed, and while aiming whether the ring shows or the red cross, and where it lands); `abilities` (move, turn, jump, teleport, grab, distance grab, grapple, fly: what the world allows right now); `held_by` when something is holding the controls off, such as a text field. |
 | `networking` | Whether the app is connected to the space's room, the room, this player's id and how many people are in it. |
 | `speech` | Whether the agent can speak, the selected voice and the voice engines. |
-| `hearing`, `transcription`, `models` | Whether the agent is listening, audio counters, and the speech recognition model. |
+| `hearing`, `transcription`, `models` | Whether the agent is listening and in which language, audio counters, the languages it can speak and hear, and what is downloading. |
 
 ### take_snapshot
 
@@ -234,12 +234,18 @@ If the app isn't connected to a room yet, `say` still answers that the text is q
 |---|---|---|
 | `text` | | Required. What to say. Plain conversational sentences work best. |
 | `voice` | | Say this one line in another voice, from `list_voices`, without changing the default. |
-| `rate` | 1 | Speaking rate, 0.25 to 4. |
+| `language` | `en` | The language the text is in: `en`, `de`, `es`, `fr` or `it`. With `translate_to`, also `ja`, `zh`, `ar` or `vi`. |
+| `translate_to` | | Translate the text into this language before speaking it: `en`, `de`, `es`, `fr` or `it`. |
+| `rate` | 1 | Speaking rate, 0.25 to 4. The app's voices stay between 0.4 and 2.5. |
 | `volume` | 0.7 | Loudness, 0 to 1. |
 | `pitch_hz` | 110 | Pitch of the built-in voice, 50 to 300. |
 | `robot` | 0 | How mechanical the built-in voice sounds, 0 to 1. Past about 0.3 it gets hard to understand. |
 
-`rate` and `volume` apply to the built-in and Windows voices; ElevenLabs voices speak as they are.
+`rate` and `volume` apply to the app's, Windows and built-in voices; ElevenLabs voices speak as they are.
+
+Languages other than English are only spoken by the app's voices. If the voice or the translation isn't on the device yet, nothing is said: the answer is an error starting **Not said yet**, the download starts, and the agent says it again when `model_progress` reports `done`. The same goes for one of the app's voices asked for by name. Plain English doesn't wait: until the app's English voice is here, another one speaks.
+
+When text was translated, `say_started` has the translation as `text` and what the agent wrote as `original`.
 
 ### stop_speaking
 
@@ -247,17 +253,18 @@ No arguments. Stops straight away and drops anything still queued, for when some
 
 ### list_voices
 
-No arguments. Every voice available, each with `name`, `engine`, `culture`, `gender` and `notes`, and the `selected` one. The best engine present is used by default:
+No arguments. Every voice available, each with `name`, `engine`, `culture` (its own language), `gender` and `notes`, the `selected` one, and the `languages` the app's voices speak. The best engine present is used by default:
 
 | Engine | Sounds | Needs |
 |---|---|---|
-| ElevenLabs | Human | `-elevenlabs-key <key>` on the command line, and a connection |
+| ElevenLabs | Human | `-elevenlabs-key <key>` on the command line (Windows only), and a connection |
+| `altspace`: the app's own voices | Natural | A download the first time, about 40 MB for English |
 | Windows | Clear | The voices installed in Windows |
 | Built-in, named `robot` | Like a 1980s speech chip, hard to make out | Nothing; always there |
 
-When no Windows voices can be used, the answer says why in `system_voices_unavailable`. With ElevenLabs, the default is the first voice on your ElevenLabs account.
+When no Windows voices can be used, as on a Quest, the answer says why in `system_voices_unavailable`. With ElevenLabs, the default is the first voice on your ElevenLabs account.
 
-If an ElevenLabs or Windows voice fails while speaking, the agent carries on in the built-in voice and an `error` event says so. It keeps the built-in voice until `set_voice` picks another.
+If a voice fails while speaking, an `error` event says so and the agent carries on in the built-in voice, except in another language than English, where that sentence isn't said. An ElevenLabs or Windows voice that failed isn't used again until `set_voice` picks it; one of the app's voices is tried again the next time.
 
 ### set_voice
 
@@ -265,7 +272,7 @@ If an ElevenLabs or Windows voice fails while speaking, the agent carries on in 
 |---|---|
 | `voice` | Required. A name from `list_voices`, or a distinctive part of one: `zira` finds `Microsoft Zira Desktop`. `robot` picks the built-in voice. |
 
-Changes the voice for everything said from then on. If the name matches nothing, the voice stays as it was.
+Changes the voice for everything said from then on. If the name matches nothing, the voice stays as it was. One of the app's voices starts downloading when it's first chosen, and the note says so.
 
 ### speak_tone
 
@@ -286,35 +293,39 @@ Keep tones to 2 seconds or less: the voice buffer holds about 2 seconds, so a lo
 | Argument | What it does |
 |---|---|
 | `listening` | Required. `true` to start listening, `false` to stop. |
+| `language` | The language being spoken: `en` (at first), `de`, `es`, `fr`, `ja`, `zh`, `ar`, `vi` or `tl`. Left out, it stays as it was. |
+| `translate_to` | Also translate each transcript into `en`, `de`, `es`, `fr` or `it`. Empty turns it off; left out, it stays as it was. |
 
-While listening, each person's voice is heard separately, so two people talking at once give two transcripts. The person using the app is heard too, from the microphone, as speaker `local` named `You`, even while muted in the app. Each utterance is transcribed when the speaker pauses, or after 15 seconds of talking without a pause, and arrives as a `speech_transcript` event. If transcription falls behind, at most 3 utterances wait; older ones are dropped with an `error` event.
+On a Quest, listening stops by itself 5 minutes after the agent's last request.
 
-Transcription needs a speech recognition model. Without one, listening still works and the talking events still arrive, but there are no transcripts; the answer says so.
+Everyone is heard in one language at a time: someone speaking another one comes out as nonsense. French is a beta and makes more mistakes than the others.
+
+While listening, each person's voice is heard separately, so two people talking at once give two transcripts. The person using the app is heard too, from the microphone, as speaker `local` named `You`: on Windows even while muted in the app, on a Quest only while not muted. (When the agent has the body, the microphone isn't listened to.) Each utterance is transcribed when the speaker pauses, or after 15 seconds of talking without a pause, and arrives as a `speech_transcript` event. If transcription falls behind, at most 3 utterances wait; older ones are dropped with an `error` event.
+
+Each language needs its model. The first time one is used it downloads in the background, and the answer says so: the talking events arrive meanwhile, and transcripts start by themselves when it's here.
 
 ### get_model_status
 
-No arguments. Lists the speech recognition models and which are downloaded. `active` is the best one downloaded, which isn't necessarily loaded: `ready` and `engine` under `listening` say what's actually loaded.
+No arguments. Every speech model, each with its `id`, whether it's `on_device` or `downloading`, and its `size_mb`. Under `listening`, `language`, `translate_to` and `ready` say what transcription is set to.
 
 ### download_model
 
 | Argument | What it does |
 |---|---|
-| `model` | Required. One of the models below. |
+| `model` | Required. An `id` from `get_model_status`, such as `hear-de`. |
 
-Returns straight away and downloads in the background; `model_progress` events report progress, and a failed download sends an `error` event with `source` `model_download`.
+Gets a model ahead of its first use. Returns straight away and downloads in the background; `model_progress` events report progress, the last one with `done`, and a failed download sends an `error` event with `source` `model_download`.
 
-!> **Restart the app after the first download.** The model is loaded when the app starts, so one downloaded during a session isn't used until the next one. Until then `set_listening` works but no transcripts arrive.
+### Speech models
 
-### Speech recognition models
+Hearing, translating and the app's voices run on the device, with the models players use for voice typing and **Voice Language**. The app downloads each one once.
 
-Transcription runs on your PC with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). The models are downloaded from Hugging Face once, into `%USERPROFILE%\AppData\LocalLow\SideQuest\AltspaceVR\greenfield-mcp\models`. Each time the app starts, it loads the most accurate model downloaded. The app transcribes in English only, whichever model it uses.
-
-| Model | Size | Notes |
-|---|---|---|
-| `tiny.en` | 74 MB | Fastest, least accurate. |
-| `base.en` | 141 MB | More accurate and still quick on a PC: the usual choice. |
-| `small.en` | 465 MB | Most accurate, slowest. |
-| `tiny`, `base` | 74 MB, 141 MB | Multilingual versions, but the app still transcribes English only, so they add nothing here. |
+| Id | What it's for | Languages | Size |
+|---|---|---|---|
+| `hear-<language>` | Transcribing | `en`, `de`, `es`, `fr`, `ja`, `zh`, `ar`, `vi`, `tl` | 31 to 63 MB |
+| `speak-<language>` | Speaking, in the language's own voice | `en`, `de`, `es`, `fr`, `it` | 17 to 47 MB |
+| `speak-<language>-<voice>` | Speaking, in another voice, such as `speak-de-john` | The same | 7 to 47 MB, less when the language is already here |
+| `translate-<from>-<to>` | Translating | From `en`, `de`, `es`, `fr`, `ja`, `zh`, `ar` or `vi`, into `en`, `de`, `es`, `fr` or `it` | 102 to 130 MB, or two of them when it goes through English |
 
 ## Events
 
@@ -331,7 +342,7 @@ Things the agent may want to react to. Each has a `seq` number that only goes up
 
 | Type | When | Payload |
 |---|---|---|
-| `speech_transcript` | Someone finished saying something. | `speaker_id`, `speaker_name`, `text`, `seconds` |
+| `speech_transcript` | Someone finished saying something. | `speaker_id`, `speaker_name`, `text`, `language`, `seconds`; with `translate_to`, `translation`, or `translation_error` when it couldn't be translated |
 | `user_started_talking` | Someone else in the space started talking (not the person using the app). Sent whether or not the agent is listening. | `peer_id`, `name`, `user_id` |
 | `user_stopped_talking` | They've been quiet for 0.6 seconds. | `peer_id`, `name`, `user_id` |
 | `user_joined` | Someone came into the space. | `peer_id`, `name`, `user_id` |
@@ -339,7 +350,7 @@ Things the agent may want to react to. Each has a `seq` number that only goes up
 | `connection_state` | The connection to the space's room changed. | `state` |
 | `walk_finished` | A `move` call ended, including turn-, look- and jump-only calls and calls answered `Busy`. | `outcome`, `position`, `yaw` |
 | `teleported` | A `teleport` landed. | `ring`, `position` |
-| `say_started` | The agent started speaking, or sent a tone (which has no `say_finished`). | `utterance_id`, `text`; for a tone `kind`, `frequency_hz`, `duration_ms` |
+| `say_started` | The agent started speaking, or sent a tone (which has no `say_finished`). | `utterance_id`, `text`, `original` when it was translated; for a tone `kind`, `frequency_hz`, `duration_ms` |
 | `say_finished` | It finished, or was stopped. | `utterance_id`, `cancelled`, `spoken_seconds` |
 | `model_progress` | A model download moved on. | `model`, `percent`, `received_mb`, `total_mb`; `done` at the end |
 | `dropped_events` | Events were missed (see below). | `count`, `reason` |
@@ -373,9 +384,10 @@ For writing your own client, or checking the server by hand.
 | Responses | A request is answered with a single JSON object, a batch (the `2024-11-05` revision) with a JSON array, and a notification with an empty `202`. |
 | Event stream | `GET /mcp` with `Accept: text/event-stream` opens a stream that repeats every event as a `notifications/message` notification, with a heartbeat every 15 seconds. It needs no session, so you can watch it with curl. |
 | Health check | `GET /healthz` answers `{"ok":true,"server":"greenfield-mcp","version":"0.1.0"}`. |
-| Authentication | With `-mcp-token`, every request to `/mcp` needs `Authorization: Bearer <secret>`; without it the answer is 401. `/healthz` needs no token. |
+| Authentication | With `-mcp-token`, and always on a Quest, every request to `/mcp` needs `Authorization: Bearer <secret>`; without it the answer is 401. `/healthz` needs no token. |
+| Host | Without a token, the address has to name this device: `127.0.0.1`, `localhost` or `[::1]`, with any port. Others get 403. |
 | Origin | Requests with an `Origin` header are accepted only from `localhost`, `127.0.0.1` or `::1`; others get 403. |
-| Limits | 8 connections at once, 8 MB per request body, 5 minutes per tool call. |
+| Limits | 8 connections at once, 1 MB per request body, 5 minutes per tool call. |
 
 Tool results are MCP content: text holding a JSON object for most tools, and a JPEG image for `take_snapshot`. A tool that couldn't do what was asked sets `isError`.
 

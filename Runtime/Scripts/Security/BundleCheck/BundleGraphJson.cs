@@ -38,6 +38,8 @@ namespace BS.Security
             internal readonly HashSet<string> Types = new HashSet<string>(StringComparer.Ordinal);
             /// <summary>Distinct (type name, string content) pairs of objects with both: a boxed System.Type value when the type is a Type.</summary>
             internal readonly HashSet<KeyValuePair<string, string>> TypedContents = new HashSet<KeyValuePair<string, string>>();
+            /// <summary>Distinct (target type name, member name) pairs of member-shaped objects; only collected when asked for.</summary>
+            internal readonly HashSet<KeyValuePair<string, string>> Members = new HashSet<KeyValuePair<string, string>>();
         }
 
         /// <summary>
@@ -69,14 +71,19 @@ namespace BS.Security
             internal HashSet<string> Keys; // duplicate keys make FullSerializer throw
             internal string TypeName;      // this object's "$type" string
             internal string ContentText;   // this object's "$content" when it is a string
+            internal string Target, TargetName, MemberName; // a member's "targetType", "targetTypeName" and "name" strings
+            internal bool OddTarget;       // its target is there, and is neither a string nor null
+            internal int Once;             // its keys that count once, whatever their casing (OnceBit)
+            internal bool TwoMembers;      // a key naming its member is there in two casings
         }
 
         static bool Is(string key, string a) => string.Equals(key, a, StringComparison.OrdinalIgnoreCase);
 
-        internal static Result Scan(string json) => Scan(json, 0, 0);
+        /// <summary><paramref name="members"/>: collect <see cref="Result.Members"/> too.</summary>
+        internal static Result Scan(string json, bool members = false) => Scan(json, members, 0, 0);
 
         /// <summary><paramref name="baseDepth"/>: containers already open around this JSON (a formerValue replaces its unit in place).</summary>
-        static Result Scan(string json, int nesting, int baseDepth)
+        static Result Scan(string json, bool members, int nesting, int baseDepth)
         {
             var result = new Result();
             if (string.IsNullOrEmpty(json)) return result;
@@ -84,7 +91,7 @@ namespace BS.Security
             BundleCheckBudget.ChargeCurrent(json.Length);
             try
             {
-                new Reader(json, result, nesting, baseDepth).Run();
+                new Reader(json, result, members, nesting, baseDepth).Run();
             }
             catch (FormatException e)
             {
@@ -98,6 +105,7 @@ namespace BS.Security
         {
             readonly string s;
             readonly Result result;
+            readonly bool members;
             readonly int nesting;
             readonly int baseDepth;
             int p;
@@ -112,8 +120,9 @@ namespace BS.Security
                 BundleCheckBudget.CheckCurrent();
             }
 
-            internal Reader(string json, Result result, int nesting, int baseDepth)
+            internal Reader(string json, Result result, bool members, int nesting, int baseDepth)
             {
+                this.members = members;
                 this.baseDepth = baseDepth;
                 s = json;
                 this.result = result;
@@ -201,6 +210,13 @@ namespace BS.Security
                         var key = ReadString();
                         if (frame.Keys == null) frame.Keys = new HashSet<string>(StringComparer.Ordinal);
                         if (!frame.Keys.Add(key)) throw Fail("duplicate key");
+                        var once = OnceBit(key);
+                        if ((frame.Once & once) != 0)
+                        {
+                            if (key[0] == '$') throw Fail("duplicate key");
+                            frame.TwoMembers = true; // plain data may have both; a member may not (Close)
+                        }
+                        frame.Once |= once;
                         SkipSpace();
                         if (!Has() || s[p] != ':') throw Fail("expected ':'");
                         p++;
@@ -220,6 +236,7 @@ namespace BS.Security
                             AfterValue();
                             continue;
                         }
+                        if (members && s[p] != 'n' && (Is(key, "targetType") || Is(key, "targetTypeName"))) frame.OddTarget = true;
                         ParseOne(frame.PendingValue);
                     }
                     else
@@ -229,8 +246,21 @@ namespace BS.Security
                 }
             }
 
-            static bool IsJudgedString(Frame frame, string key) =>
-                Is(key, "$type") || Is(key, "$content") || Is(key, "functionName") || Is(key, "m_FunctionName")
+            /// <summary>
+            /// A bit for each key an object has one value of, 0 for any other. Keys are matched in any casing here, so two
+            /// casings of one are one key twice.
+            /// </summary>
+            int OnceBit(string key)
+            {
+                if (Is(key, "$type")) return 1;
+                if (Is(key, "$content")) return 2;
+                if (!members) return 0;
+                return Is(key, "targetType") ? 4 : Is(key, "targetTypeName") ? 8 : Is(key, "name") ? 16 : 0;
+            }
+
+            bool IsJudgedString(Frame frame, string key) =>
+                (members && (Is(key, "targetType") || Is(key, "targetTypeName") || Is(key, "name")))
+                || Is(key, "$type") || Is(key, "$content") || Is(key, "functionName") || Is(key, "m_FunctionName")
                 || Is(key, "formerType") || Is(key, "formerValue")
                 || (frame.Role == Expect.Call && (Is(key, "m_MethodName") || Is(key, "methodName")));
 
@@ -249,9 +279,19 @@ namespace BS.Security
                 result.Types.Add(name);
             }
 
+            void AddMember(string target, string name)
+            {
+                if (result.Members.Count >= MaxDistinctTypes) throw Fail("too many distinct members");
+                result.Members.Add(new KeyValuePair<string, string>(target, name ?? ""));
+            }
+
             /// <summary>On an object's close: a "$type" with a string "$content" may be a boxed System.Type value.</summary>
             void Close(Frame frame)
             {
+                if (frame.TwoMembers && (frame.OddTarget || frame.Target != null || frame.TargetName != null)) throw Fail("duplicate key");
+                if (frame.OddTarget) AddMember("", frame.MemberName);
+                if (frame.Target != null) AddMember(frame.Target, frame.MemberName);
+                if (frame.TargetName != null) AddMember(frame.TargetName, frame.MemberName);
                 if (frame.TypeName == null || frame.ContentText == null) return;
                 var pair = new KeyValuePair<string, string>(frame.TypeName, frame.ContentText);
                 if (result.TypedContents.Count >= MaxDistinctTypes && !result.TypedContents.Contains(pair)) throw Fail("too many distinct type values");
@@ -277,6 +317,13 @@ namespace BS.Security
                     frame.ContentText = text;
                     return;
                 }
+                if (members && (Is(key, "targetType") || Is(key, "targetTypeName") || Is(key, "name")))
+                {
+                    if (Is(key, "targetType")) frame.Target = text;
+                    else if (Is(key, "targetTypeName")) frame.TargetName = text;
+                    else frame.MemberName = text;
+                    return;
+                }
                 if (Is(key, "formerType"))
                 {
                     AddType(text);
@@ -287,11 +334,12 @@ namespace BS.Security
                     // FullSerializer parses a MissingType's former value again when its type is back: read it as JSON too.
                     if (text.Length == 0) return;
                     if (nesting + 1 > MaxFormerValueNesting) throw Fail("formerValue nested too deeply");
-                    var inner = Scan(text, nesting + 1, baseDepth + stack.Count - 1);
+                    var inner = Scan(text, members, nesting + 1, baseDepth + stack.Count - 1);
                     if (inner.Unreadable) throw Fail("formerValue: " + inner.Error);
                     result.PersistentCalls.AddRange(inner.PersistentCalls);
                     result.AnimationEvents.AddRange(inner.AnimationEvents);
                     foreach (var name in inner.Types) AddType(name);
+                    foreach (var member in inner.Members) AddMember(member.Key, member.Value);
                     foreach (var pair in inner.TypedContents)
                     {
                         if (result.TypedContents.Count >= MaxDistinctTypes && !result.TypedContents.Contains(pair)) throw Fail("too many distinct type values");

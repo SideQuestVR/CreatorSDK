@@ -177,6 +177,8 @@ namespace BS
                     return gameObject.AddComponent<BSLargeWorld>();
                 case ComponentType.VerifyGroup:
                     return gameObject.AddComponent<BSVerifyGroup>();
+                case ComponentType.InstanceJoin:
+                    return gameObject.AddComponent<BSInstanceJoin>();
                 default:
                     return null;
             }

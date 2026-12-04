@@ -17,13 +17,19 @@ window.addEventListener("bs-loaded", async () => {
 
 ## How settings are applied
 
+- **Settings saved on altvr.app win.** Once your world has settings saved on its **Edit world** page at altvr.app, they take effect as a player joins, over anything your page or a Scene Settings object has set, and nothing in the world changes them until the player leaves. One you left alone there has its default. This covers every setting in the tables below except the ones listed under [What stays the world's](#what-stays-the-worlds). A world with no settings saved there works as described in the rest of this list.
 - **`SetSettings` sends every setting.** Anything you didn't set goes out at its default from the tables below, so a second call that only changes `EnableTeleport` also puts everything else back to the defaults. Keep one `BS.SceneSettings` object, change it, and send it again.
 - **Call it early**, as above, before the space finishes loading. `EnableGuests` and `SpawnPoint` are acted on while the space loads.
 - **Every space starts from the defaults.** The settings are reset when the player leaves, so nothing carries over to the next space.
-- **A [Scene Settings](../components/player-setup.md#settings) object in the scene** (see [Easy Prefabs](../building-in-unity/easy-prefabs.md#scene-settings-bssettings)) sets the same values when it starts, again whenever the page reloads, and whenever one of its properties changes. Whichever runs last wins: a `SetSettings` call after it replaces all of its values, and it replaces yours. Use one or the other, or lock them.
-- **Locks.** Once `SettingsLocked` is `true`, nothing can change the general settings (the first table) until the player leaves: later `SetSettings` calls and Scene Settings objects are ignored for them. `PhysicsSettingsLocked` does the same for the physics settings. The call that sets a lock still applies its own values first, and a lock can't be undone. A Scene Settings object that set a lock can still change its own values.
-- **The megaphone lock.** `MegaphoneLocked` works on its own: `true` keeps the megaphone to moderators until the player leaves or rejoins, and nothing can unlock it before then (`false` is ignored). `SettingsLocked` doesn't stop a page setting it. See [Megaphone](#megaphone).
+- **A [Scene Settings](../components/player-setup.md#settings) object in the scene** (see [Easy Prefabs](../building-in-unity/easy-prefabs.md#scene-settings-bssettings)) sets the same values when it starts, again whenever the page reloads, and whenever one of its properties changes. Between the two, whichever runs last wins: a `SetSettings` call after it replaces all of its values, and it replaces yours. Use one or the other, or lock them. Neither changes what altvr.app sets.
+- **Locks.** Once `SettingsLocked` is `true`, nothing can change the general settings (the first table) until the player leaves: later `SetSettings` calls and Scene Settings objects are ignored for them. `PhysicsSettingsLocked` does the same for the physics settings. The call that sets a lock still applies its own values first, and a lock can't be undone. A Scene Settings object that set a lock can still change its own values. Locks don't hold against settings saved on altvr.app.
+- **The megaphone lock.** `MegaphoneLocked` works on its own: `true` keeps the megaphone to moderators until the player leaves or rejoins, and nothing can unlock it before then (`false` is ignored). `SettingsLocked` doesn't stop a page setting it. In a world whose settings are saved on altvr.app, those decide instead. See [Megaphone](#megaphone).
+- **The object spawning lock.** `ObjectSpawningLocked` works the same way: `true` keeps object spawning to moderators until the player leaves or rejoins, nothing can unlock it before then (`false` is ignored), and `SettingsLocked` doesn't stop a page setting it. See [Object spawning](#object-spawning). `CustomAvatarsLocked` and `CustomAvatarScriptingLocked` lock the same way, but have [no effect yet](#not-working-yet).
 - **In SDK Play Mode** only `ClippingPlane` has an effect. Everything else needs the app.
+
+### What stays the world's
+
+These are always set by your page or a Scene Settings object, also in a world whose settings are saved on altvr.app: `SpawnPoint`, `EnableGuests`, `EnableObjectSpawning` and `ObjectSpawningLocked`, the custom avatar settings and their locks, `SettingsLocked` and `PhysicsSettingsLocked`, and [Visual Scripting acceleration](#visual-scripting-acceleration). (altvr.app has its own switches for guests and object spawning, which apply as well; see the notes on [guests](#general-settings) and [object spawning](#object-spawning).)
 
 ## General Settings
 
@@ -34,8 +40,8 @@ window.addEventListener("bs-loaded", async () => {
 | `EnableBirdFlight` | boolean | true | Space permission for bird flight with tracked controllers. Missing values allow flight; explicitly set `false` to forbid it. The player's **Controls > Bird Flight** preference must also be enabled. Draw both hands forward from beside the shoulders while holding both triggers to deploy wings, then release the triggers and flap or glide. In A-Frame, use `sq-enablebirdflight="false"` or `sq-disablebirdflight` to forbid flight. |
 | `AvatarSyncMode` | string | "social" | How often players far from each other see each other move. `"social"`: full rate within 15 m, thinning to once a second past 70 m, which keeps big gatherings cheap. `"action"`: full rate within 10 m, then 24, 15 and 8 updates a second out to 150 m, and 2 past that, for games and flight where distant players must move smoothly; it costs more bandwidth per distant player. Any other value acts as `"social"`. |
 | `VoiceDistanceMultiplier` | number | 1 | Scales how far voices carry in this space, on top of each player's own Voice Distance setting (default 30 m, 1-50 m): 2 = twice as far, 0.5 = half. The app clamps it to 0.1-10. The fade applies at once, and how far away voices are received at all follows within about a second. A large multiplier in a crowded space costs players bandwidth. |
-| `MegaphoneDistanceMultiplier` | number | 0 | Scales how far megaphones and friends' walkie-talkies carry in this space, apart from normal voices: they're at full volume to 40 m and silent at 100 m, times this. 10 = silent at 1 km, 25 = full volume to 1 km, while normal voices stay as `VoiceDistanceMultiplier` sets them. 0 (the default) uses `VoiceDistanceMultiplier` for them too, as before. The app clamps it to 0.1-100, and a megaphone never goes quiet nearer than a normal voice would. They're received at any distance anyway, so a large value costs players no bandwidth. |
-| `EnableForceGrab` | boolean | true | Players can grab objects from a distance. On unless you set `false` (it was off unless set until November 2026). Each player can also switch their own distance grab off in **Controls > Distance Grab**. A-Frame pages: `sq-disableforcegrab` on the scene. |
+| `MegaphoneDistanceMultiplier` | number | 0 | Scales how far megaphones carry in this space, apart from normal voices: they're at full volume to 40 m and silent at 100 m, times this. 10 = silent at 1 km, 25 = full volume to 1 km, while normal voices stay as `VoiceDistanceMultiplier` sets them. 0 (the default) uses `VoiceDistanceMultiplier` for them too, as before. The app clamps it to 0.1-100, and a megaphone never goes quiet nearer than a normal voice would. They're received at any distance anyway, so a large value costs players no bandwidth. |
+| `EnableForceGrab` | boolean | true | Players can grab objects from a distance. On unless you set `false` (it was off unless set until November 2026). Each player can also switch their own distance grab off in **Controls > Distance Grab**. A-Frame pages: `sq-disableforcegrab` on the scene. A distance grab is a grab like any other: On Grab and On Release fire once each, and a synced object changes owner as it does when grabbed by hand. Trigger, stick and button events start when the object reaches the hand. What another player holds, wears or rides is not taken from a distance. |
 | `EnableRun` | boolean | true | Players can run: hold Shift on desktop, or click the left stick while moving in VR (it lasts until the stick is let go). Running is 1.4 times `PhysicsMoveSpeed`. Set `false` to keep everyone at walking speed. A-Frame pages: `sq-disablerun` on the scene. |
 | `TeleportMaxRange` | number | 0 | The furthest players can teleport in this space, in metres along the ground. `0` sets no limit: each player's own **Controls > Teleport Range** applies (8 m unless they change it, 1 to 100 m). Above `0` it caps every player's range at that distance; it never lengthens one. The teleport arc is thrown slower for a shorter range and stops at the limit; a straight teleport line reaches the same distance along the ground. A-Frame pages: `sq-teleportmaxrange="3"` on the scene. |
 | `EnableSafetyNet` | boolean | true | The fall safety net: a player who falls below `SafetyNetHeight` is put back at their spawn point (or wherever the world last moved them). Set `false` to let players fall as far as the world goes (for a bottomless pit, a long drop or a world far below the origin). A player flung right out of the world (100 km or more away, unless `EnableDistanceLimit` is `false`, or broken physics) is still brought back. Works whether or not teleport is on. A-Frame pages: `sq-disablesafetynet` on the scene. |
@@ -50,8 +56,14 @@ window.addEventListener("bs-loaded", async () => {
 | `ClippingPlane` | Vector2 | (0.02, 1500) | The player's camera near (`x`) and far (`y`) clipping planes, in metres. |
 | `SpawnPoint` | Vector4 | (0, 0, 0, 1) | Where players arrive: `x`, `y`, `z`, and in `w` the Y rotation in degrees. They're placed here as the loading screen opens, and the menu's **Respawn** brings them back. The default (0, 0, 0, 1) means "none": then a [Spawn](../components/player-setup.md#spawn) in the scene picks the spot, or players start at the origin. A spawn point you set wins over Spawn objects. In a large world it doesn't move with the origin; see [Respawn from the menu](../building-in-unity/large-worlds.md#respawn-from-the-menu). |
 | `EnableMegaphone` | boolean | false | Anyone in the space can turn their own megaphone on from the radial menu, so they're heard across the room. Off by default: only moderators can megaphone people. [Megaphone Volumes](../components/special.md#megaphonevolume) work either way. A-Frame pages: `sq-enablemegaphone` on the scene. |
-| `SettingsLocked` | boolean | false | Locks the settings in this table (not `MegaphoneLocked`). See [Locks](#how-settings-are-applied). |
+| `EnableObjectSpawning` | boolean | true | Players can spawn objects from their inventory in this space. On by default; the space's moderators always can. A-Frame pages: `sq-disableobjectspawning` on the scene. |
+| `CustomAvatarsAllowed` | boolean | true | [No effect yet.](#not-working-yet) Players will be able to wear custom avatars in this space. A-Frame pages: `sq-disablecustomavatars` on the scene. |
+| `CustomAvatarScriptingAllowed` | boolean | false | [No effect yet.](#not-working-yet) Custom avatars will be able to run their scripts in this space. A-Frame pages: `sq-customavatarscriptingallowed` on the scene. |
+| `SettingsLocked` | boolean | false | Locks the settings in this table (not the four locks below it). See [Locks](#how-settings-are-applied). |
 | `MegaphoneLocked` | boolean | false | Locks the megaphone: only moderators can megaphone people, and Megaphone Volumes and `EnableMegaphone` stop working. Players can still turn their own megaphone off. Once `true` it stays on until the player leaves or rejoins the space: nothing can unlock it before then. A-Frame pages: `sq-megaphonelocked` on the scene. |
+| `ObjectSpawningLocked` | boolean | false | Locks object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `EnableObjectSpawning` says. Once `true` it stays on until the player leaves or rejoins the space: nothing can unlock it before then. A-Frame pages: `sq-objectspawninglocked` on the scene. |
+| `CustomAvatarsLocked` | boolean | false | [No effect yet.](#not-working-yet) The lock for custom avatars. Once `true` it stays on until the player leaves or rejoins the space. A-Frame pages: `sq-customavatarslocked` on the scene. |
+| `CustomAvatarScriptingLocked` | boolean | false | [No effect yet.](#not-working-yet) The lock for custom avatars' scripts. Once `true` it stays on until the player leaves or rejoins the space. A-Frame pages: `sq-customavatarscriptinglocked` on the scene. |
 
 `EnableGuests` is a check in the app, made as your space loads. To really keep guests out, use your world's settings on altvr.app: **Edit world > Who is turned away > Guests**. That stops guests at the door, before they get in.
 
@@ -69,6 +81,19 @@ A megaphoned player is heard across the room. Who can turn it on:
 - **It ends when the player leaves or rejoins.** Nobody arrives megaphoned.
 - **Walkie-talkies carry the same way.** A player can turn on walkie-talkie for a friend in the same instance (from the friend's profile): that friend then hears them like a megaphone, and nobody else hears any difference. The world can't turn it on or off; `MegaphoneDistanceMultiplier` sets its range too.
 - **It is not the mirror.** A moderator can also *mirror* someone: show them, and let them be heard, in every instance of the world. A mirrored player who is also megaphoned is megaphoned in every instance they're mirrored into.
+
+## Object spawning
+
+Players can spawn objects from their inventory into the space. Who can:
+
+- **Moderators** (the owner, moderators and staff) always can.
+- **Everyone else** can while `EnableObjectSpawning` is `true`, which it is unless you set it `false`.
+
+`ObjectSpawningLocked` turns the second one off: only moderators are left until the player leaves or rejoins.
+
+Objects already in the space go with the permission: when you turn spawning off or lock it, everyone's disappear at once except the moderators'. Turning it back on lets players spawn them again.
+
+A world's owner can also turn object spawning off on the world's Edit page at altvr.app, without publishing the world again. Players can spawn objects only while that and `EnableObjectSpawning` are both on.
 
 ## Physics Settings
 
@@ -129,6 +154,8 @@ How many players share an instance of your world isn't a page setting: `MaxOccup
 - `EnableRadar`: a marker over other players, so they can be found through walls.
 - `EnablePortals`: players will be able to drop portals to other spaces from the menu. Portals you place already work.
 - `EnableDevTools`: whether players can open your page's developer tools in the app.
+- `CustomAvatarsAllowed`, `CustomAvatarsLocked`: whether players can wear custom avatars in your space, and the lock for it.
+- `CustomAvatarScriptingAllowed`, `CustomAvatarScriptingLocked`: whether custom avatars can run their scripts in your space, and the lock for it.
 - `PhysicsFreeFallAngularDrag`: how quickly a tumbling player's spin slows. The app applies it, but players don't tumble yet.
 - `EnableQuaternionPose`, `EnableControllerExtras`: extra pose data for A-Frame pages.
 
@@ -228,7 +255,9 @@ Like the abilities above, blocks stay until you lift them. Blocking a control on
 
 ### Controller Input Events
 
-The app sends your page the local player's VR controller input. They don't fire on desktop or in SDK Play Mode.
+The app sends your page the local player's controller input: a VR controller's own buttons and sticks, the grab and
+trigger of each hand from any device, and in 2D the sticks and buttons of a gamepad or the touchscreen controls (see
+[which device sends what](#which-device-sends-what)). They don't fire in SDK Play Mode.
 
 ```js
 // A button went down or up
@@ -252,9 +281,33 @@ scene.On("trigger-axis-update", (e) => {
 
 | Event | `detail` |
 |---|---|
-| `button-pressed`, `button-released` | `button`: a `BS.ButtonType` (`TRIGGER`, `GRIP`, `PRIMARY` (A or X), `SECONDARY` (B or Y), `THUMBSTICKCLICK`). `side`: a `BS.HandSide` (`LEFT`, `RIGHT`). |
+| `button-pressed`, `button-released` | `button`: a `BS.ButtonType` (`TRIGGER`, `GRIP`, `PRIMARY` (A or X), `SECONDARY` (B or Y), `THUMBSTICKCLICK`: a VR controller's buttons; `GRAB_ACTION`, `TRIGGER_ACTION`: the hand's grab and trigger from any device, see [enums](../reference/enums.md#buttontype)). `side`: a `BS.HandSide` (`LEFT`, `RIGHT`). |
 | `controller-axis-update` | `hand`: a `BS.HandSide`. `x` and `y`: the thumbstick, -1 to 1 (left/right, down/up). Sent when the stick moves by more than 0.01. |
 | `trigger-axis-update` | `hand`: a `BS.HandSide`. `value`: how far the trigger is pressed, 0 to 1. Sent when it changes by more than 0.01. |
+
+#### Which device sends what
+
+| Event / `ButtonType` | VR controller | Hand tracking | Gamepad (2D) | Touchscreen (2D) | Desktop keyboard and mouse |
+|---|---|---|---|---|---|
+| `TRIGGER` (0) | trigger | | | | |
+| `GRIP` (1) | grip | | | | |
+| `PRIMARY` (2) | A (right), X (left) | | A (left), B (right) | jump (left) | |
+| `SECONDARY` (3) | B (right), Y (left) | | X (left), Y (right) | | |
+| `THUMBSTICKCLICK` (4) | stick press | | stick press (L3, R3) | the stick-click buttons | |
+| `GRAB_ACTION` (5) | grip | grab | shoulder buttons (LB, RB) | the Grab buttons | G (left), H (right), changeable |
+| `TRIGGER_ACTION` (6) | trigger | pinch | triggers (LT, RT) | the Trigger buttons | 1 (left), 3 (right) |
+| `controller-axis-update` | thumbsticks | the pinch joysticks (middle finger) | left and right stick | move stick (left), look stick (right) | |
+| `trigger-axis-update` | how far the trigger is pressed | | | | |
+
+- `GRAB_ACTION` and `TRIGGER_ACTION` are the ones to use for anything that should work on every device; keep `GRIP`
+  and `TRIGGER` for what really is about a VR controller. Each press comes with its hand in `side`, so a grab with both
+  hands is two presses.
+- A press is sent past halfway and its release below about a third, once per hand. They aren't sent while something
+  else has that hand: a held object that uses the trigger (its own `OnTrigger` fires instead), the hand camera, typing
+  into a text field.
+- Desktop keyboard and mouse sends no stick events (its look is the mouse); keys and mouse buttons come as
+  `key-press` / `key-release`.
+- Switching from one kind of control to another releases anything still held and centres the sticks.
 
 ### Pointer Over UI
 

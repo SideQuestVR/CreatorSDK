@@ -45,6 +45,9 @@ namespace BS
         public const string EnableBrowserStreaming = "EnableBrowserStreaming";
         public const string EnableUserUICollider = "EnableUserUICollider";
         public const string EnableMegaphone = "EnableMegaphone";
+        public const string EnableObjectSpawning = "EnableObjectSpawning";
+        public const string CustomAvatarsAllowed = "CustomAvatarsAllowed";
+        public const string CustomAvatarScriptingAllowed = "CustomAvatarScriptingAllowed";
         public const string EnableHandHold = "EnableHandHold";
         public const string EnableRadar = "EnableRadar";
         public const string EnableNametags = "EnableNametags";
@@ -77,6 +80,9 @@ namespace BS
         public const string SettingsLocked = "SettingsLocked";
         public const string PhysicsSettingsLocked = "PhysicsSettingsLocked";
         public const string MegaphoneLocked = "MegaphoneLocked";
+        public const string ObjectSpawningLocked = "ObjectSpawningLocked";
+        public const string CustomAvatarsLocked = "CustomAvatarsLocked";
+        public const string CustomAvatarScriptingLocked = "CustomAvatarScriptingLocked";
     }
     /// <summary>
     /// How <see cref="BSScene.Cancel"/> fails a load: the join was refused, the page failed, or the player
@@ -4153,13 +4159,28 @@ namespace BS
                          }
                          continue;
                      }
-                     // Not under SettingsLocked either: a latch that only ever locks ("0" does nothing, see
-                     // BSSceneSettings.IsMegaphoneLocked), and a page that sends SettingsLocked in the same call
-                     // (it comes first) must still get it.
-                     if (setting[0] == SettingsMap.MegaphoneLocked)
+                     // The world's settings come from altvr.app: what is set there is not the page's to change.
+                     if (settings.IsSiteControlled && BSSiteSettings.Owns(setting[0]))
                      {
-                         if (setting[1] == "1") settings.IsMegaphoneLocked = true;
                          continue;
+                     }
+                     // Not under SettingsLocked either: latches that only ever lock ("0" does nothing, see
+                     // BSSceneSettings.IsMegaphoneLocked), and a page that sends SettingsLocked in the same call
+                     // (it comes first) must still get them.
+                     switch (setting[0])
+                     {
+                         case SettingsMap.MegaphoneLocked:
+                             if (setting[1] == "1") settings.IsMegaphoneLocked = true;
+                             continue;
+                         case SettingsMap.ObjectSpawningLocked:
+                             if (setting[1] == "1") settings.IsObjectSpawningLocked = true;
+                             continue;
+                         case SettingsMap.CustomAvatarsLocked:
+                             if (setting[1] == "1") settings.IsCustomAvatarsLocked = true;
+                             continue;
+                         case SettingsMap.CustomAvatarScriptingLocked:
+                             if (setting[1] == "1") settings.IsCustomAvatarScriptingLocked = true;
+                             continue;
                      }
                      if (!settings.IsSettingsLocked)
                      {
@@ -4212,6 +4233,15 @@ namespace BS
                                  break;
                              case SettingsMap.EnableMegaphone:
                                  settings.EnableMegaphone = setting[1] == "1";
+                                 break;
+                             case SettingsMap.EnableObjectSpawning:
+                                 settings.EnableObjectSpawning = PageAbility(setting[1], settings.EnableObjectSpawning, SettingsMap.EnableObjectSpawning, c => c.enableObjectSpawning);
+                                 break;
+                             case SettingsMap.CustomAvatarsAllowed:
+                                 settings.CustomAvatarsAllowed = setting[1] == "1";
+                                 break;
+                             case SettingsMap.CustomAvatarScriptingAllowed:
+                                 settings.CustomAvatarScriptingAllowed = setting[1] == "1";
                                  break;
                              case SettingsMap.EnableHandHold:
                                  settings.EnableHandHold = setting[1] == "1";

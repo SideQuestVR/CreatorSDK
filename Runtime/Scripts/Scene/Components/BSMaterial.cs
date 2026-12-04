@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -55,6 +56,19 @@ namespace BS
         [Tooltip("Normal map strength multiplier.")]
         [See(initial = "1")][SerializeField] internal float normalStrength = 1f;
 
+        /// <summary>The widest a picture on the SideQuest CDN is fetched for a material (Get.Sized).</summary>
+#if UNITY_ANDROID
+        internal const int PictureMaxSize = 1024;
+#else
+        internal const int PictureMaxSize = 2048;
+#endif
+        /// <summary>
+        /// The width of the small copy shown while the full picture downloads. A picker that shows its tiles at this
+        /// same size (through <see cref="Get.Sized"/> and <see cref="Get.Texture"/>) leaves the copy in Get's cache,
+        /// so a picture picked there shows at once.
+        /// </summary>
+        public const int PicturePreviewSize = 256;
+
         static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         static readonly int NormalMapId = Shader.PropertyToID("_NormalMap");
         static readonly int RoughnessMapId = Shader.PropertyToID("_RoughnessMap");
@@ -81,6 +95,8 @@ namespace BS
         static readonly HashSet<Material> cachedMaterials = new HashSet<Material>();
         // The main textures SetTexture is loading, so an object that asks for the same material waits for the same load.
         static readonly Dictionary<Material, Task<bool>> textureLoads = new Dictionary<Material, Task<bool>>();
+        // The latest request for the main texture of a creator's own material, which is written directly.
+        static readonly ConditionalWeakTable<Material, object> ownTextureRequests = new ConditionalWeakTable<Material, object>();
 
         public static void ClearCache()
         {
@@ -404,6 +420,15 @@ namespace BS
                 {
                     return true;
                 }
+                // A cached material has the one texture its signature names, so what arrives for it always belongs.
+                // Of several requests for a creator's own material the latest counts: a slower one must not undo it.
+                object request = null;
+                if (isMain && !cachedMaterials.Contains(material))
+                {
+                    request = new object();
+                    ownTextureRequests.Remove(material);
+                    ownTextureRequests.Add(material, request);
+                }
 
                 if (reference.StartsWith("asset_"))
                 {
@@ -429,11 +454,11 @@ namespace BS
                     var task = source.Resolve(path, linear, true, preview =>
                     {
                         previewed |= preview != null;
-                        Assign(material, propertyId, preview, isMain);
+                        if (StillWanted(material, request)) Assign(material, propertyId, preview, isMain);
                     });
                     // The preview (when the source has one) is already showing; the full-size file
                     // must not gate the LOADED event or the world load behind a 4K download.
-                    var swap = SwapWhenDone(material, propertyId, task, isMain, reference);
+                    var swap = SwapWhenDone(material, propertyId, task, isMain, reference, request);
                     return !waitForTexture || previewed || await swap;
                 }
 
@@ -442,8 +467,31 @@ namespace BS
                 {
                     return false;
                 }
+                // A picture on the SideQuest CDN: fetched at most PictureMaxSize wide, and a small copy shown first
+                // (the size the world editor's picture tiles use, so a picture picked there is usually already held).
+                var sized = Get.Sized(reference, PictureMaxSize);
+                if (sized != reference)
+                {
+                    var fullTask = Get.Texture(sized, linear, generateMipMaps);
+                    var previewed = false;
+                    try
+                    {
+                        var preview = await Get.Texture(Get.Sized(reference, PicturePreviewSize), linear, false);
+                        if (!fullTask.IsCompleted && preview != null)
+                        {
+                            if (StillWanted(material, request)) Assign(material, propertyId, preview, isMain);
+                            previewed = true;
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Debug.Log("Could not get the preview of " + reference + ": " + e.Message);
+                    }
+                    var swap = SwapWhenDone(material, propertyId, fullTask, isMain, reference, request);
+                    return !waitForTexture || previewed || await swap;
+                }
                 var downloaded = await Get.Texture(reference, linear, generateMipMaps);
-                Assign(material, propertyId, downloaded, isMain);
+                if (StillWanted(material, request)) Assign(material, propertyId, downloaded, isMain);
                 return downloaded != null;
             }
             catch (Exception e)
@@ -454,12 +502,12 @@ namespace BS
             }
         }
 
-        async Task<bool> SwapWhenDone(Material material, int propertyId, Task<Texture2D> task, bool isMain, string reference)
+        async Task<bool> SwapWhenDone(Material material, int propertyId, Task<Texture2D> task, bool isMain, string reference, object request)
         {
             try
             {
                 var final = await task;
-                Assign(material, propertyId, final, isMain);
+                if (StillWanted(material, request)) Assign(material, propertyId, final, isMain);
                 return final != null;
             }
             catch (Exception e)
@@ -469,6 +517,13 @@ namespace BS
                 return false;
             }
         }
+
+        /// <summary>
+        /// Whether what <paramref name="request"/> (null for a cached material) fetched may still be assigned. Not by this
+        /// component's fields: SetTexture puts the old value back while it loads, and other objects can draw the material.
+        /// </summary>
+        static bool StillWanted(Material material, object request) =>
+            request == null || (ownTextureRequests.TryGetValue(material, out var latest) && ReferenceEquals(latest, request));
 
         void Assign(Material material, int propertyId, Texture2D tex, bool isMain)
         {

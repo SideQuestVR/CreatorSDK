@@ -1114,6 +1114,18 @@ namespace BS.SDKEditor.Tests
             Assert.IsTrue(BSUnityEventGuard.IsWorldEscapee(mixed), "a singleton type does not hide world content");
             Assert.IsTrue(BSUnityEventGuard.IsWorldEscapee(runner), "every AsyncCoroutineRunner persists itself; this one is not the client's");
 
+            // The On GUI half of the Visual Scripting listener: a component of its own on the listener's root.
+            Type guiListener = null;
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                guiListener = assembly.GetType("Unity.VisualScripting.GlobalGUIListener");
+                if (guiListener != null) break;
+            }
+            Assert.IsNotNull(guiListener, "GlobalGUIListener was renamed or removed: hostSingletonTypes has to follow");
+            var gui = Make("VisualScripting GlobalEventListener");
+            gui.AddComponent(guiListener);
+            Assert.IsFalse(BSUnityEventGuard.IsWorldEscapee(gui), "the On GUI listener is the client's");
+
             var registry = Make("BSAssetRegistry");
             var component = registry.AddComponent<BSAssetRegistry>();
             var instance = typeof(BSAssetRegistry).GetField("_instance", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);

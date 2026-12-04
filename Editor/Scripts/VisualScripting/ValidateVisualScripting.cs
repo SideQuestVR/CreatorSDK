@@ -300,6 +300,42 @@ namespace BS.SDKEditor
             return everything.Distinct().Where(IsDisallowed).ToList();
         }
 
+        /// <summary>
+        /// What an inventory object's graphs use that objects may not, each named once with where it is: every machine under
+        /// <paramref name="root"/> (a prefab or an instance), the graph assets they use, everything nested in those, and the
+        /// variables on it. Empty when there is nothing. A graph that can't be read is in the list too.
+        /// </summary>
+        internal static List<string> CollectDisallowedInObject(GameObject root)
+        {
+            var sink = new ObjectNodeRules.Sink();
+            if (root == null) return sink.Found;
+            foreach (var behaviour in root.GetComponentsInChildren<LudiqBehaviour>(true))
+            {
+                sink.At(HierarchyPath(behaviour.transform), null, behaviour.gameObject);
+                try
+                {
+                    switch (behaviour)
+                    {
+                        case ScriptMachine machine:
+                            if (machine.graph != null) GetElementsDeep(machine.graph, machine.GetReference().AsReference(), 0, sink);
+                            break;
+                        case StateMachine machine:
+                            if (machine.graph != null) GetElementsFromStateGraph(machine.GetReference().AsReference(), machine.graph, sink);
+                            break;
+                        case Variables variables:
+                            sink.JudgeDeclarations(variables.declarations, "Variable");
+                            break;
+                    }
+                }
+                catch (Exception e)
+                {
+                    sink.Add("A graph that couldn't be checked (" + e.Message + ")");
+                }
+            }
+            sink.End();
+            return sink.Found;
+        }
+
         static string HierarchyPath(Transform transform)
         {
             var path = new StringBuilder(transform.name);
@@ -393,7 +429,7 @@ namespace BS.SDKEditor
         }
 
         /// <summary>Gathers <see cref="UnlistedUse"/>s while the graphs are walked. Never throws into the walk.</summary>
-        internal sealed class UnlistedSink
+        internal class UnlistedSink
         {
             public readonly List<UnlistedUse> Uses = new List<UnlistedUse>();
             readonly HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
@@ -415,7 +451,7 @@ namespace BS.SDKEditor
                 Uses.Add(new UnlistedUse { Node = node, Where = where, Asset = asset, SceneObject = sceneObject });
             }
 
-            public void Judge(IGraphElement element)
+            public virtual void Judge(IGraphElement element)
             {
                 try
                 {
@@ -428,7 +464,7 @@ namespace BS.SDKEditor
                 }
             }
 
-            public void JudgeVariables(IGraph graph)
+            public virtual void JudgeVariables(IGraph graph)
             {
                 if (!(graph is IGraphWithVariables withVariables)) return;
                 try
@@ -446,7 +482,7 @@ namespace BS.SDKEditor
                 }
             }
 
-            public void TooDeep() => Add($"Graphs nested more than {MaxNestDepth} levels deep");
+            public virtual void TooDeep() => Add($"Graphs nested more than {MaxNestDepth} levels deep");
         }
 
         /// <summary>

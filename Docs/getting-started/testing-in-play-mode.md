@@ -5,7 +5,7 @@ Press **Play** and your world runs in the Editor: your page loads, its scripts r
 ## What happens when you press Play
 
 - **The open scene is the world.** Play mode runs the scene you have open, not a built bundle, so there's nothing to build first.
-- **Your page loads from your project.** The SDK serves `Assets/WebRoot` from your machine at `http://localhost:42068/`, and the space browser opens it a couple of seconds after Play starts. Every file in the folder is served, so stylesheets, images and extra scripts all work here. Only some of them are published, though: see [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
+- **Your page loads from your project.** The SDK serves `Assets/WebRoot` from your machine at `http://localhost:42068/`, and the space browser opens it a couple of seconds after Play starts. Every file in the folder is served, folders included. Publishing uploads the files directly in `Assets/WebRoot`, and only some kinds: see [What gets uploaded](../building-in-unity/publishing.md#what-gets-uploaded).
 - **Nothing needs adding to the scene.** If the scene has no BSStarterUpper (the object that runs the page and links it to Unity), Play adds one and the Console says `BSStarterUpper not found, adding one.` Builds leave it out. If `Assets/WebRoot/index.html` doesn't exist yet, Play creates a starter page.
 - **A desktop player appears** at the world origin and is moved to one of your active [spawn points](../building-in-unity/easy-prefabs.md#spawn-point-and-spawn-range-bsspawn), if the scene has any.
 
@@ -60,7 +60,7 @@ While you hold an object, these keys are the right controller's buttons, for the
 
 The desktop player brings its own camera (60° field of view) and Audio Listener. When Play starts, and whenever a scene loads, the SDK switches off every other enabled camera tagged **MainCamera** (the Console says `[Desktop] Disabled scene camera '…'`) and every other Audio Listener. Cameras with other tags keep running.
 
-In the app the player brings their camera and listener too, so remove your scene's: the Builder's checklist warns about scene cameras that draw to the screen and about Audio Listeners, with a button to fix each.
+In the app the player brings their camera and listener too, so remove your scene's: the World Builder's checklist warns about scene cameras that draw to the screen and about Audio Listeners, with a button to fix each.
 
 ## Page logs and developer tools
 

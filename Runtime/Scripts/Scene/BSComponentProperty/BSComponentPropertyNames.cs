@@ -341,5 +341,14 @@ namespace BS
         enableSafetyNet,
         safetyNetHeight,
         enableDistanceLimit,
+        access,
+        instanceKey,
+        joinCode,
+        enableObjectSpawning,
+        isObjectSpawningLocked,
+        customAvatarsAllowed,
+        isCustomAvatarsLocked,
+        customAvatarScriptingAllowed,
+        isCustomAvatarScriptingLocked,
     }
 }
