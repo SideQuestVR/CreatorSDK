@@ -95,7 +95,7 @@ public class BSPipe
         return text;
     }
 
-    public CountingLogger IncomingLogger =new CountingLogger("Pipe: Web -> Unity");
+    public CountingLogger IncomingLogger = new CountingLogger("Pipe: Web -> Unity");
     public CountingLogger OutgoingLogger = new CountingLogger("Pipe: Unity -> Web");
 
     // The space view starts on about:blank. On Windows, Ora's Electron injects the SDK into that document too, but it

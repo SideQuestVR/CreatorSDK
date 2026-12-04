@@ -232,6 +232,6 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 
 Locks only ever lock: setting one back to `false` doesn't unlock the settings. A lock someone else set first also stops this component: it leaves those settings alone.
 
-`scene.SetSettings(...)` sends every setting, so a call that runs after this component started replaces all of its values, unless they're locked.
+`scene.SetSettings(...)` sends every setting, so a call that runs after this component started replaces all of its values, unless they're locked. [Settings saved on altvr.app](../javascript-api/scene-settings.md#how-settings-are-applied) win over both.
 
 It has no methods.

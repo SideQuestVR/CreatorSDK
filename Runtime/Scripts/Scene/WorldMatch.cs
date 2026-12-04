@@ -94,7 +94,8 @@ namespace BS
             MatchInfo match = null;
             try { match = JsonConvert.DeserializeObject<MatchInfo>(json ?? "null"); }
             catch (JsonException) { }
-            Current = match;
+            // As the page does: "changed" comes first and says what is true now. "ended" can carry the match that was left.
+            if (evt == ChangedEvent) Current = match;
             Changed?.Invoke(evt, match);
         }
     }

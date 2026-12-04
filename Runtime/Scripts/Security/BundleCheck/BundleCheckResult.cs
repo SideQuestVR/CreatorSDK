@@ -335,8 +335,12 @@ namespace BS.Security
         internal static BundleCheckOptions Kit() => new BundleCheckOptions { MaxScenes = 0, NarrowPatterns = BundleSeverity.Refuse };
         internal static BundleCheckOptions Object() => new BundleCheckOptions
         {
-            MaxScenes = 0, NarrowPatterns = BundleSeverity.Refuse, EnforceAllowList = true, ObjectRules = true,
-            WallClockBudget = TimeSpan.FromSeconds(20), ByteBudget = 1024L * 1024 * 1024,
+            MaxScenes = 0,
+            NarrowPatterns = BundleSeverity.Refuse,
+            EnforceAllowList = true,
+            ObjectRules = true,
+            WallClockBudget = TimeSpan.FromSeconds(20),
+            ByteBudget = 1024L * 1024 * 1024,
         };
     }
 

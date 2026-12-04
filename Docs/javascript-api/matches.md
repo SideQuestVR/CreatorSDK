@@ -92,7 +92,7 @@ All three never reject: check `ok`, and `error` when it's `false`:
 
 | Node | What it does |
 |---|---|
-| **On Match Changed** | Fires on any change, and once after the world loads in a match's room. Outputs `In Match`, `Status`, `Player Count`, `Accepted Seats`, `Open Seats`, `Is Host`, `Match Key` |
+| **On Match Changed** | Fires on any change, and once after the world loads in a match's room. Outputs `In Match`, `Status`, `Player Count`, `Accepted Seats`, `Open Seats`, `Is Host`, `Match Key`. `In Match` is false outside a match's room and once the match is over |
 | **On Match Started** | Fires when the match starts. Same outputs |
 | **On Match Ended** | Fires when the match is over. Same outputs |
 | **Get Match** | The match now: the outputs above plus `Kind`, `Player Uids` (everybody seated), `Present Uids` (those in the room) and `Host Uid` |

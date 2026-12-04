@@ -8,8 +8,8 @@ namespace BS.VisualScripting
     /// The match this world is being played in, as the app last said: its status, its seats and who is here.
     /// </summary>
     /// <remarks>
-    /// <c>In Match</c> is false outside a match's room (and always in SDK Play Mode). <c>Status</c> is <c>lobby</c>
-    /// (filling), <c>inProgress</c> or <c>ended</c>; <c>Kind</c> is <c>matchmade</c>, <c>custom</c> or <c>solo</c>.
+    /// <c>In Match</c> is false outside a match's room (and always in SDK Play Mode), and once the match is over.
+    /// <c>Status</c> is <c>lobby</c> (filling), <c>inProgress</c> or <c>ended</c>; <c>Kind</c> is <c>matchmade</c>, <c>custom</c> or <c>solo</c>.
     /// <c>Player Uids</c> lists everybody with a seat, and <c>Present Uids</c> those in the room now: the same uids as
     /// the scene's users. Port keys are serialized into saved graphs: never rename them.
     /// </remarks>
@@ -50,7 +50,7 @@ namespace BS.VisualScripting
                         if (seat.isPresent) present.Add(seat.uid ?? "");
                         if (seat.isHost) host = seat.uid ?? "";
                     }
-                flow.SetValue(inMatch, m != null);
+                flow.SetValue(inMatch, MatchUnitSupport.IsInMatch(m));
                 flow.SetValue(matchKey, m?.key ?? "");
                 flow.SetValue(status, m?.status ?? "");
                 flow.SetValue(kind, m?.kind ?? "");

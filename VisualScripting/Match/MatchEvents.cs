@@ -6,7 +6,7 @@ namespace BS.VisualScripting
     /// <summary>
     /// Fires whenever the match this world is being played in changes: a seat taken or given up, somebody arriving
     /// or dropping out, its status changing. Also once after the world has loaded in a match's room, and with
-    /// <c>In Match</c> false when the player is no longer in one.
+    /// <c>In Match</c> false when the player is no longer in one or it is over.
     /// </summary>
     /// <remarks>
     /// For a matchmade game (one its creator set up as one on altvr.app). Use <see cref="GetMatch"/> for the seats.
@@ -143,7 +143,7 @@ namespace BS.VisualScripting
             // Positional; MatchEventUnit reads them by index.
             EventBus.Trigger(hook, new CustomEventArgs(hook, new object[]
             {
-                match != null && evt != WorldMatch.EndedEvent,
+                evt != WorldMatch.EndedEvent && IsInMatch(match),
                 match?.status ?? "",
                 match?.playerCount ?? 0,
                 match?.acceptedSeats ?? 0,
@@ -152,6 +152,9 @@ namespace BS.VisualScripting
                 match?.key ?? "",
             }));
         }
+
+        /// <summary>What <c>In Match</c> says: a match that is over is still read, but the player is not in it.</summary>
+        internal static bool IsInMatch(MatchInfo match) => match != null && match.status != WorldMatch.StatusEnded;
 
         // Positional; OnMatchResult reads them by index. Main thread (BSHostExtensions replies there).
         internal static void Raise(string op, MatchReply reply)

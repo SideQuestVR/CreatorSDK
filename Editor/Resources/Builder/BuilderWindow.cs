@@ -1220,12 +1220,29 @@ public class BuilderWindow : EditorWindow
     /// </summary>
     private SqEditorWorld uploadWorld;
 
-    private void SetUploading(bool uploading)
+    /// <summary>A build is running. Uploads wait for it, because it can end in one of its own.</summary>
+    [NonSerialized] private bool building;
+
+    private void SetUploading(bool uploading) => SetUploading(uploading ? selectedWorld : null);
+
+    private void SetUploading(SqEditorWorld world)
     {
-        uploadWorld = uploading ? selectedWorld : null;
-        uploadWebOnly.SetEnabled(!uploading);
-        uploadEverything.SetEnabled(!uploading);
-        worldDropdown.SetEnabled(!uploading);
+        uploadWorld = world;
+        RefreshUploadControls();
+    }
+
+    private void SetBuilding(bool running)
+    {
+        building = running;
+        RefreshUploadControls();
+    }
+
+    private void RefreshUploadControls()
+    {
+        var free = uploadWorld == null && !building;
+        uploadWebOnly.SetEnabled(free);
+        uploadEverything.SetEnabled(free);
+        worldDropdown.SetEnabled(free);
     }
 
     /// <summary>
@@ -2109,6 +2126,11 @@ public class BuilderWindow : EditorWindow
             status.AddStatus("Wait for the upload to finish before building.");
             return;
         }
+        if (building)
+        {
+            status.AddStatus("Wait for the build to finish before building again.");
+            return;
+        }
         if (mode == BSBuilderBundleMode.None)
         {
             status.AddStatus("Nothing to build...");
@@ -2141,8 +2163,11 @@ public class BuilderWindow : EditorWindow
             // reload lands after we're done.
             bool reloadLockHeld = false;
             bool lockHandedToUpload = false;
+            // The one the confirmation named: signing in or creating a world can change the selection while it builds.
+            var world = HasSelectedWorld ? selectedWorld : null;
             try
             {
+                SetBuilding(true);
                 if (checklist.HasProblems)
                 {
                     status.AddStatus("Building anyway: " + checklist.Summary + ".");
@@ -2204,12 +2229,12 @@ public class BuilderWindow : EditorWindow
 
                 if (autoUpload.value && sq.User != null)
                 {
-                    if (!HasSelectedWorld)
+                    if (world == null)
                     {
                         status.AddStatus("No world selected, please select or create a world to upload.");
                         return;
                     }
-                    SetUploading(true);
+                    SetUploading(world);
                     // Hand the reload lock to the upload: it releases in UploadEverything's callback
                     // (which always fires, even on failure), so the deferred reload lands only after
                     // the upload is done rather than mid-flight.
@@ -2230,6 +2255,7 @@ public class BuilderWindow : EditorWindow
                 // locked (which would otherwise wedge script recompilation until an editor restart).
                 if (reloadLockHeld && !lockHandedToUpload)
                     EditorApplication.UnlockReloadAssemblies();
+                SetBuilding(false);
             }
         };
     }
