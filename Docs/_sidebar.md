@@ -31,6 +31,14 @@
 - Multiplayer
   - [Overview](/multiplayer/overview.md)
   - [Testing Multiplayer Locally](/multiplayer/local-testing.md)
+- Settings & Anti-cheat
+  - [World Settings](/settings/overview.md)
+  - [Every Setting](/settings/all-settings.md)
+  - [Player Physics in Play](/settings/player-physics.md)
+  - [Zones](/settings/zones.md)
+  - [Signed Changes](/settings/signed-changes.md)
+  - [Anti-cheat](/settings/anti-cheat.md)
+  - [Moving from SetSettings](/settings/migrating.md)
 - Components
   - [Overview](/components/overview.md)
   - [Physics](/components/physics.md)
