@@ -1,6 +1,6 @@
 # Special Components
 
-Kit assets, synced, spawned and world objects, platform filters, world options, host checks, megaphone volumes, Quest Home, script graphs and AO baking.
+Kit assets, content packs, synced, spawned and world objects, platform filters, world options, host checks, megaphone volumes, Quest Home, script graphs and AO baking.
 
 ## KitAsset
 
@@ -23,6 +23,63 @@ await obj.AddComponent(new BS.KitAsset({
 </div>
 
 In Play mode a kit asset only appears when the library package (`com.sidequest.low-poly-assets-processed`) is in your project; without it the object stays empty and the Console says the path couldn't be resolved.
+
+## ContentPack
+
+Loads a prefab from an asset bundle after the world has opened. Your world can stay small and open fast, with its heavier parts arriving later. You can also replace that content by uploading a new bundle, without building the world again. Add it with **Add Component > BS > Content Pack**. The prefab appears as a child named `Content`.
+
+The world's loading screen never waits for a content pack. A pack that fails to load logs a warning and leaves the world running.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `windowsUrl` | string | "" | The bundle for Windows |
+| `androidUrl` | string | "" | The bundle for Android (Quest) |
+| `prefabPath` | string | "" | The prefab in the bundle, as Unity names it: lower case, such as `assets/props/lamp.prefab`. Empty takes the first prefab |
+| `loadWhen` | number | 0 | 0: when the world has opened. 1: when the player's head is inside one of this object's colliders. 2: when the player's head is within `distance`. 3: only when `Load()` is called |
+| `distance` | number | 20 | For `loadWhen` 2: how near the player has to come, in metres |
+| `unloadWhen` | number | 0 | 0: never. 1: `unloadDelay` seconds after the player has left the colliders or gone further than `distance` |
+| `unloadDelay` | number | 5 | For `unloadWhen` 1: how long the player has to be away, in seconds |
+| `state` | string | "waiting" | Read only: `waiting`, `loading`, `loaded`, `failed` or `unloaded` |
+
+These settings are only in the Inspector:
+
+| Setting | Description |
+|---------|-------------|
+| **Placeholder** | An object shown until the prefab has loaded, and again once the prefab has gone. Optional |
+| **On Loaded** | Raised when the prefab has appeared |
+| **On Failed** | Raised when the prefab couldn't be loaded |
+| **On Unloaded** | Raised when the prefab has been removed |
+
+How the conditions work:
+
+- **Inside (1)**: uses the colliders on the pack's own object, not its children. A box trigger works well. A Mesh Collider that isn't convex counts by its bounds. With no collider, the pack never loads, and the Console says so.
+- **Near (2)**: the player has left once they are more than 10% further than `distance`. Walking back and forth along the edge doesn't reload the prefab.
+- **`Load()`**: loads now, whatever `loadWhen` says.
+- **`Unload()`**: removes the prefab. It loads again the next time its condition starts to apply, or on `Load()`.
+- **A failed load**: it's tried again the next time its condition starts to apply, or on `Load()`.
+
+Packs that use the same bundle share one download. Unloading frees the bundle once no pack uses it.
+
+<div class="docs-tabs">
+
+```js
+const pack = await new BS.GameObject("Furniture").AddComponent(new BS.ContentPack({
+    windowsUrl: "https://example.com/furniture_windows.banter",
+    androidUrl: "https://example.com/furniture_android.banter",
+    loadWhen: 3
+}));
+pack.Load();
+```
+
+</div>
+
+In a script graph, the component's properties and its `_Load` and `_Unload` methods are available as nodes.
+
+What to keep in mind:
+
+- **Each player loads the pack on their own, at a different moment.** Don't put networked objects (synced objects, held props) in it.
+- **Lighting**: the world's baked lighting doesn't reach the prefab. Light it with light probes or realtime lights.
+- **Building the bundles**: build one bundle for Windows and one for Android, with Unity's asset bundle build. The Builder doesn't make content packs yet.
 
 ## SyncedObject
 
