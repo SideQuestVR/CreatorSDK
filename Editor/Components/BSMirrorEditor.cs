@@ -25,7 +25,7 @@ namespace BS.SDKEditor
 
             return BSComponentInspector.Build(
                 editor,
-                new string[] { "renderTextureSize", "cameraClear", "backgroundColor", "display" },
+                new string[] { "renderTextureSize", "cameraClear", "backgroundColor", "display", "avatars" },
                 new string[] { });
         }
     }

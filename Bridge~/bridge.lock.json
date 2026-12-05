@@ -441,7 +441,8 @@
     {"id": 346, "name": "customAvatarScriptingAllowed"},
     {"id": 347, "name": "isCustomAvatarScriptingLocked"},
     {"id": 348, "name": "display"},
-    {"id": 349, "name": "walkThrough"}
+    {"id": 349, "name": "walkThrough"},
+    {"id": 350, "name": "avatars"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -2568,7 +2569,8 @@
         {"name": "renderTextureSize", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 173, "initial": "1024"},
         {"name": "cameraClear", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 174, "initial": "1"},
         {"name": "backgroundColor", "attr": "See", "type": "System.String", "wire": "String", "propId": 175, "initial": "'#000000'"},
-        {"name": "display", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 348, "initial": "0"}
+        {"name": "display", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 348, "initial": "0"},
+        {"name": "avatars", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 350, "initial": "0"}
       ],
       "methods": [
         {
@@ -2586,7 +2588,7 @@
           ]
         }
       ],
-      "tsConstructor": ["renderTextureSize: number | any = 1024", "cameraClear: number = 1", "backgroundColor: String = new String('#000000')", "display: number = 0"]
+      "tsConstructor": ["renderTextureSize: number | any = 1024", "cameraClear: number = 1", "backgroundColor: String = new String('#000000')", "display: number = 0", "avatars: number = 0"]
     },
     {
       "name": "Mobius",

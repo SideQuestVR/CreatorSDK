@@ -1578,6 +1578,7 @@ BS.BSMeshCollider.tag
 BS.BSMeshCollider.transform
 BS.BSMeshCollider.transformHandle
 BS.BSMeshCollider.useGUILayout
+BS.BSMirror.Avatars
 BS.BSMirror.BackgroundColor
 BS.BSMirror.CameraClear
 BS.BSMirror.CompareTag
@@ -1598,6 +1599,11 @@ BS.BSMirror.IsLoaded
 BS.BSMirror.ReferenceEquals
 BS.BSMirror.Refresh
 BS.BSMirror.RenderTextureSize
+BS.BSMirror.ShowAllAvatars
+BS.BSMirror.ShowAvatarsOnly
+BS.BSMirror.ShowEverything
+BS.BSMirror.ShowLocalAvatarOnly
+BS.BSMirror.ShowWorldOnly
 BS.BSMirror.ToString
 BS.BSMirror.TryGetComponent
 BS.BSMirror._AddCullingLayer
@@ -4725,6 +4731,7 @@ BS.BanterMeshCollider.tag
 BS.BanterMeshCollider.transform
 BS.BanterMeshCollider.transformHandle
 BS.BanterMeshCollider.useGUILayout
+BS.BanterMirror.Avatars
 BS.BanterMirror.BackgroundColor
 BS.BanterMirror.CameraClear
 BS.BanterMirror.CompareTag
@@ -4745,6 +4752,11 @@ BS.BanterMirror.IsLoaded
 BS.BanterMirror.ReferenceEquals
 BS.BanterMirror.Refresh
 BS.BanterMirror.RenderTextureSize
+BS.BanterMirror.ShowAllAvatars
+BS.BanterMirror.ShowAvatarsOnly
+BS.BanterMirror.ShowEverything
+BS.BanterMirror.ShowLocalAvatarOnly
+BS.BanterMirror.ShowWorldOnly
 BS.BanterMirror.ToString
 BS.BanterMirror.TryGetComponent
 BS.BanterMirror._AddCullingLayer
@@ -8002,6 +8014,7 @@ Banter.SDK.BSMeshCollider.tag
 Banter.SDK.BSMeshCollider.transform
 Banter.SDK.BSMeshCollider.transformHandle
 Banter.SDK.BSMeshCollider.useGUILayout
+Banter.SDK.BSMirror.Avatars
 Banter.SDK.BSMirror.BackgroundColor
 Banter.SDK.BSMirror.CameraClear
 Banter.SDK.BSMirror.CompareTag
@@ -8022,6 +8035,11 @@ Banter.SDK.BSMirror.IsLoaded
 Banter.SDK.BSMirror.ReferenceEquals
 Banter.SDK.BSMirror.Refresh
 Banter.SDK.BSMirror.RenderTextureSize
+Banter.SDK.BSMirror.ShowAllAvatars
+Banter.SDK.BSMirror.ShowAvatarsOnly
+Banter.SDK.BSMirror.ShowEverything
+Banter.SDK.BSMirror.ShowLocalAvatarOnly
+Banter.SDK.BSMirror.ShowWorldOnly
 Banter.SDK.BSMirror.ToString
 Banter.SDK.BSMirror.TryGetComponent
 Banter.SDK.BSMirror._AddCullingLayer
@@ -11149,6 +11167,7 @@ Banter.SDK.BanterMeshCollider.tag
 Banter.SDK.BanterMeshCollider.transform
 Banter.SDK.BanterMeshCollider.transformHandle
 Banter.SDK.BanterMeshCollider.useGUILayout
+Banter.SDK.BanterMirror.Avatars
 Banter.SDK.BanterMirror.BackgroundColor
 Banter.SDK.BanterMirror.CameraClear
 Banter.SDK.BanterMirror.CompareTag
@@ -11169,6 +11188,11 @@ Banter.SDK.BanterMirror.IsLoaded
 Banter.SDK.BanterMirror.ReferenceEquals
 Banter.SDK.BanterMirror.Refresh
 Banter.SDK.BanterMirror.RenderTextureSize
+Banter.SDK.BanterMirror.ShowAllAvatars
+Banter.SDK.BanterMirror.ShowAvatarsOnly
+Banter.SDK.BanterMirror.ShowEverything
+Banter.SDK.BanterMirror.ShowLocalAvatarOnly
+Banter.SDK.BanterMirror.ShowWorldOnly
 Banter.SDK.BanterMirror.ToString
 Banter.SDK.BanterMirror.TryGetComponent
 Banter.SDK.BanterMirror._AddCullingLayer

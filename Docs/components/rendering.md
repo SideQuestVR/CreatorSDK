@@ -199,6 +199,7 @@ Creates a reflective mirror surface: 2.5 × 2.5 m, seen from the object's back (
 | `cameraClear` | number | 1 | What fills the reflection behind objects: 1 = Skybox, 2 = Solid Color, 3 = Depth Only, 4 = Nothing |
 | `backgroundColor` | string | "#000000" | Colour used with Solid Color, as a hex string |
 | `display` | number | 0 | What it shows: 0 = everything on its culling layers, 1 = only the players' avatars, 2 = its layers without the avatars |
+| `avatars` | number | 0 | Whose avatars: 0 = everyone's, 1 = only the local player's own |
 
 <div class="docs-tabs">
 
@@ -207,8 +208,11 @@ const mirror = await obj.AddComponent(new BS.Mirror({
     renderTextureSize: 1024,
     cameraClear: 2,
     backgroundColor: "#202030",
-    display: 1          // only the players' avatars, see-through around them
+    display: 1,         // only the players' avatars, see-through around them
+    avatars: 1          // ...and only your own
 }));
+
+mirror.display = 0;     // change either one any time
 ```
 
 ![BS Mirror in the Unity Inspector](../images/components/mirror.png)
@@ -221,6 +225,14 @@ const mirror = await obj.AddComponent(new BS.Mirror({
 mirror.SetCullingLayer(5);   // Show only this layer in the mirror
 mirror.AddCullingLayer(6);   // Also show this layer
 ```
+
+**In the Inspector** every setting is a drop-down (Camera Clear, Display, Avatars) or a colour picker (Background Color).
+
+**At runtime, without code:** BS Mirror has one-call methods you can pick from a UnityEvent (a button's On Click) or a Visual Scripting node: `ShowEverything`, `ShowAvatarsOnly`, `ShowWorldOnly`, `ShowAllAvatars`, `ShowLocalAvatarOnly`. Visual Scripting can also set `Display` and `Avatars` directly.
+
+**A-Frame:** `<a-entity sq-mirror="display: avatars; avatars: local">`. `display` takes `everything`, `avatars` or `world`; `avatars` takes `all` or `local` (numbers work too). Changing the attribute later changes the mirror.
+
+**Only your own avatar:** with `avatars` 1 each player sees only themself (and the copies on Avatar Mirrors, which show them too). With `display` 0 the world stays and other players drop out of the reflection; with `display` 1 it shows just you, see-through around you. Each client decides for itself, so everyone in the room sees their own reflection in the same mirror.
 
 **Avatars only:** with `display` 1 the mirror shows every player's avatar (yours, everyone else's and the copies standing on [Avatar Mirrors](../building-in-unity/easy-prefabs.md#avatar-mirror-bsavatarmirror)) and nothing else, whatever its culling layers say. Around them the mirror is see-through, so they stand over whatever is behind it; `cameraClear` and `backgroundColor` don't apply. `display` 2 does the opposite: the world without anyone in it. Avatars only exist in the client, so in SDK Play Mode an avatars-only mirror shows everything on its culling layers instead.
 

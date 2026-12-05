@@ -78,6 +78,8 @@ public class VRPortalRenderer : MonoBehaviour {
     [SerializeField] private CameraClearFlags cameraClear = CameraClearFlags.Skybox;
     [Tooltip("0 Everything (the culling layers), 1 Avatars Only, 2 World Only (the culling layers without avatars).")]
     [SerializeField] private int display;
+    [Tooltip("0 every player's avatar, 1 only the local player's own.")]
+    [SerializeField] private int avatars;
     [Tooltip("The surface's material while it shows only avatars: see-through where there is no avatar.")]
     [SerializeField] private Material avatarsOnlyMaterial;
     Material homeMaterial;
@@ -139,6 +141,11 @@ public class VRPortalRenderer : MonoBehaviour {
     public void SetDisplay(int value) {
         display = value;
         ApplySurfaceMaterial();
+    }
+
+    /// <summary>0 every player's avatar, 1 only the local player's own.</summary>
+    public void SetAvatars(int value) {
+        avatars = value;
     }
 
     public void SetCameraClear(int clear) {
@@ -483,6 +490,11 @@ public class VRPortalRenderer : MonoBehaviour {
     // (BS.MirrorAvatars) and back.
     static readonly List<Renderer> avatarRenderers = new List<Renderer>();
     static readonly List<int> avatarHomeLayers = new List<int>();
+    static readonly List<Renderer> otherRenderers = new List<Renderer>();
+    static readonly List<Renderer> localRenderers = new List<Renderer>();
+    static readonly HashSet<Renderer> localSet = new HashSet<Renderer>();
+
+    bool LocalOnly() => avatars == 1 && BS.MirrorAvatars.Collect != null && BS.MirrorAvatars.CollectLocal != null;
 
     // The layers avatars are seen on, as the jiggle budget tests them (at their home layers): all of them while this mirror
     // shows only avatars, none while it hides them.
@@ -521,7 +533,7 @@ public class VRPortalRenderer : MonoBehaviour {
 
     // Moving avatars costs a pass over every renderer; a mirror nobody can see does not need them.
     bool SurfaceSeen() {
-        if (display == 0) return false;
+        if (display == 0 && !LocalOnly()) return false;
         var viewer = Camera.main;
         if (viewer == null) return true;
         GeometryUtility.CalculateFrustumPlanes(viewer.cullingMatrix, viewerPlanes);
@@ -533,7 +545,10 @@ public class VRPortalRenderer : MonoBehaviour {
         if (display == 0 || layer < 0 || layer > 31 || BS.MirrorAvatars.Collect == null) return false;
         avatarRenderers.Clear();
         avatarHomeLayers.Clear();
-        try { BS.MirrorAvatars.Collect(avatarRenderers); }
+        try {
+            if (display == 1 && LocalOnly()) BS.MirrorAvatars.CollectLocal(avatarRenderers);
+            else BS.MirrorAvatars.Collect(avatarRenderers);
+        }
         catch (System.Exception e) { Debug.LogException(e); }
         for (int i = 0; i < avatarRenderers.Count; i++) {
             var r = avatarRenderers[i];
@@ -552,6 +567,36 @@ public class VRPortalRenderer : MonoBehaviour {
         }
         avatarRenderers.Clear();
         avatarHomeLayers.Clear();
+    }
+
+    // Showing everything but only the local avatar: everyone else's renderers sit out this mirror's render.
+    bool HideOthers() {
+        if (display != 0 || !LocalOnly()) return false;
+        otherRenderers.Clear();
+        localRenderers.Clear();
+        localSet.Clear();
+        try {
+            BS.MirrorAvatars.Collect(otherRenderers);
+            BS.MirrorAvatars.CollectLocal(localRenderers);
+        }
+        catch (System.Exception e) { Debug.LogException(e); }
+        foreach (var r in localRenderers) if (r) localSet.Add(r);
+        int kept = 0;
+        for (int i = 0; i < otherRenderers.Count; i++) {
+            var r = otherRenderers[i];
+            if (!r || r.forceRenderingOff || localSet.Contains(r)) continue;
+            r.forceRenderingOff = true;
+            otherRenderers[kept++] = r;
+        }
+        otherRenderers.RemoveRange(kept, otherRenderers.Count - kept);
+        localRenderers.Clear();
+        localSet.Clear();
+        return kept > 0;
+    }
+
+    void ShowOthers() {
+        foreach (var r in otherRenderers) if (r) r.forceRenderingOff = false;
+        otherRenderers.Clear();
     }
 
     #endregion
@@ -596,7 +641,9 @@ public class VRPortalRenderer : MonoBehaviour {
         if (!renderCam || !renderTexL || !renderTexR || !_srcCamera || (!XRSettings.isDeviceActive && !Camera.main)) return;
         updateEyePos();
         bool rendered = false;
-        bool swapped = SurfaceSeen() && MoveAvatars();
+        bool seen = SurfaceSeen();
+        bool swapped = seen && MoveAvatars();
+        bool hidden = seen && HideOthers();
         try {
             if (renderToTexture(renderTexL, worldEyePoseL, out Matrix4x4 viewL, out Matrix4x4 projL)) {
                 eyeViewL = viewL;
@@ -610,6 +657,7 @@ public class VRPortalRenderer : MonoBehaviour {
             }
         } finally {
             if (swapped) RestoreAvatars();
+            if (hidden) ShowOthers();
         }
         // An eye that saw no reflection keeps its last image. A mirror that drew nothing leaves the shared shader
         // globals to one that did.

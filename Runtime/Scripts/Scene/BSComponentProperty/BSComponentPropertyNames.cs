@@ -352,5 +352,6 @@ namespace BS
         isCustomAvatarScriptingLocked,
         display,
         walkThrough,
+        avatars,
     }
 }
