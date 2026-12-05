@@ -761,7 +761,12 @@ namespace BS
                 {
                     float rate = NumberFormat.Parse(GetMsgData(msg, APICommands.LEGACY_SET_REFRESH_RATE));
                     if (scene.settings == null) scene.events.OnRefreshRateChanged.Invoke(rate);
-                    else if (!scene.settings.IsSiteControlled) scene.settings.RefreshRate = rate;
+                    else if (!scene.settings.IsSiteControlled || scene.settings.ScriptsMayChangePhysics)
+                    {
+                        // The world's own choice: with "Any script" the site's value doesn't replace it at the join.
+                        scene.settings.MarkScriptSet(SettingsMap.RefreshRate);
+                        scene.settings.RefreshRate = rate;
+                    }
                 }
                 else if (msg.StartsWith(APICommands.LEGACY_GORILLA_PLAYER))
                 {
@@ -1456,6 +1461,12 @@ namespace BS
         void SendPointerHit(string command, GameObject obj, Vector3 point, Vector3 normal, HandSide side)
         {
             Send(APICommands.EVENT + command + MessageDelimiters.PRIMARY + BSScene.UnityId(obj) + MessageDelimiters.SECONDARY + NumberFormat.Format(point.x) + MessageDelimiters.SECONDARY + NumberFormat.Format(point.y) + MessageDelimiters.SECONDARY + NumberFormat.Format(point.z) + MessageDelimiters.SECONDARY + NumberFormat.Format(normal.x) + MessageDelimiters.SECONDARY + NumberFormat.Format(normal.y) + MessageDelimiters.SECONDARY + NumberFormat.Format(normal.z) + MessageDelimiters.SECONDARY + (int)side);
+        }
+
+        /// <summary>A BS Movement Watch report: one JSON object (scene "player-anomaly", BSScene.PlayerAnomaly).</summary>
+        public void OnPlayerAnomaly(string json)
+        {
+            Send(APICommands.EVENT + APICommands.PLAYER_ANOMALY + MessageDelimiters.PRIMARY + json);
         }
 
         public void OnPlayerTeleported(Vector3 position, Vector3 rotation, bool isSpawn)

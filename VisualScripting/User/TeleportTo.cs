@@ -43,7 +43,10 @@ namespace BS.VisualScripting
                 var spawn = flow.GetValue<bool>(isSpawn);
                 UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() =>
                 {
-                    BSScene.Instance().events.OnTeleport.Invoke(position, rotation > 0 ? new Vector3(0f, rotation, 0f) : rotationVec, stop, spawn);
+                    var scene = BSScene.Instance();
+                    // altvr.app's "Scripts may move players".
+                    if (!scene.ScriptMayTeleport(spawn, "Teleport To")) return;
+                    scene.events.OnTeleport.Invoke(position, rotation > 0 ? new Vector3(0f, rotation, 0f) : rotationVec, stop, spawn);
                 }, $"{nameof(TeleportTo)}.{nameof(Definition)}"));
                 return outputTrigger;
             });

@@ -22,13 +22,26 @@ namespace BS.VisualScripting
         [DoNotSerialize]
         public ValueInput forceMode;
 
+        static BSSceneSettings _warnedFor;
+
+        static void ForceRefused()
+        {
+            var settings = BSScene.Instance().settings;
+            if (_warnedFor == settings) return;
+            _warnedFor = settings;
+            Debug.LogWarning("[WorldSettings] Add Player Force did nothing: " + BSScene.NeedsAnyScript + ".");
+        }
+
         protected override void Definition()
         {
             inputTrigger = ControlInput("", (flow) =>
             {
                 var _force = flow.GetValue<Vector3>(force);
                 var _forceMode = flow.GetValue<ForceMode>(forceMode);
-                BSScene.Instance().events.OnAddPlayerForce?.Invoke(_force, _forceMode);
+                var scene = BSScene.Instance();
+                // altvr.app's "Scripts may change physics": pushes need Any script.
+                if (scene.ScriptsMayChangePhysics) scene.events.OnAddPlayerForce?.Invoke(_force, _forceMode);
+                else ForceRefused();
 
                 return outputTrigger;
             });

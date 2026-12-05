@@ -57,7 +57,7 @@ Any JWT library that supports EdDSA does the same.
 const holder = new BS.GameObject("Signed");
 const physics = await holder.AddComponent(new BS.PlayerPhysics());
 
-const result = await physics.ApplySigned(grant);
+const result = await physics.ApplySigned(grant);   // whether or not the component is enabled
 if (!result.ok) console.warn("Not taken:", result.reason);
 ```
 
@@ -72,7 +72,7 @@ if (!result.ok) console.warn("Not taken:", result.reason);
 | `expired`, `not_yet` | By the room's clock, which every player shares |
 | `out_of_order` | Its `seq` isn't above the last one taken |
 | `bad_setting` | A key that can't change in play, or a value outside its limits. Nothing of it is applied |
-| `no_clock` | The room's clock isn't ready; try again in a moment |
+| `no_clock` | The room's clock isn't ready, or the app hasn't looked your world up yet; try again in a moment |
 
 One is in force at a time. It ends at `exp`, when a newer one is taken, or when the player's session ends. Send a new one before `exp` for what should last longer.
 

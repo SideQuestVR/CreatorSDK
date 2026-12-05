@@ -179,6 +179,10 @@ namespace BS
                     return gameObject.AddComponent<BSVerifyGroup>();
                 case ComponentType.InstanceJoin:
                     return gameObject.AddComponent<BSInstanceJoin>();
+                case ComponentType.PlayerPhysics:
+                    return gameObject.AddComponent<BSPlayerPhysics>();
+                case ComponentType.MovementWatch:
+                    return gameObject.AddComponent<BSMovementWatch>();
                 default:
                     return null;
             }

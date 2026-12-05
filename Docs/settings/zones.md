@@ -6,7 +6,7 @@ The app reads your zones out of the published world when it loads and watches th
 
 ## Making one
 
-1. Add an empty object where the zone should be, and add **BS Settings Zone** (or use **BS > Easy Prefabs > Settings Zone**).
+1. Add an empty object where the zone should be, and add **BS Settings Zone** (or use **GameObject > BS > Player > Settings Zone**).
 2. Choose **Box** or **Sphere** and its size. The Scene view shows it.
 3. Under **Changes**, add the settings it changes: for example **Gravity** 0.
 4. Choose when it applies.
@@ -21,8 +21,8 @@ The app reads your zones out of the published world when it loads and watches th
 
 | Property | Default | What it does |
 |---|---|---|
-| Shape, Center, Size, Radius | Box, 1 m | Where it is, in the object's own space. Position, rotation and scale all count. |
-| Changes | none | Settings by name, with their values. See [Every Setting](all-settings.md). |
+| Shape, Center, Size, Radius | Box, 3 m (a sphere 1.5 m) | Where it is, in the object's own space. Position, rotation and scale all count. |
+| Changes | none | Settings, chosen from a list, with their values: a tick for a switch. See [Every Setting](all-settings.md). |
 | Applies | While inside | See above. |
 | Seconds, Cooldown | 5, 0 | For **For a time**. |
 | Group | empty | For **Until another zone**. A zone with no changes ends the others in its group. |
