@@ -226,6 +226,8 @@ mirror.SetCullingLayer(5);   // Show only this layer in the mirror
 mirror.AddCullingLayer(6);   // Also show this layer
 ```
 
+**Ready-made:** **GameObject > BS > Objects > Mirror with Controls** is a mirror with a panel where players pick Everything, People or Just me for themselves; see [Easy Prefabs](../building-in-unity/easy-prefabs.md#mirror-with-controls).
+
 **In the Inspector** every setting is a drop-down (Camera Clear, Display, Avatars) or a colour picker (Background Color).
 
 **At runtime, without code:** BS Mirror has one-call methods you can pick from a UnityEvent (a button's On Click) or a Visual Scripting node: `ShowEverything`, `ShowAvatarsOnly`, `ShowWorldOnly`, `ShowAllAvatars`, `ShowLocalAvatarOnly`. Visual Scripting can also set `Display` and `Avatars` directly.

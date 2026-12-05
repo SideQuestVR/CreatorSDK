@@ -130,6 +130,7 @@ Each object is one SDK component, set up for the usual case:
 | Object | What you get |
 |---|---|
 | Mirror | `BSMirror`: a 2.5 × 2.5 m mirror, seen from the object's back (−Z). |
+| Mirror with Controls | A 2 × 2 m mirror with a small panel beside it: players pick what they see; see [Mirror with Controls](#mirror-with-controls). |
 | Avatar Mirror | `BSAvatarMirror` on an empty object on the floor: a still copy of the player's avatar that mirrors their movements and faces them; see [Avatar Mirror](#avatar-mirror-bsavatarmirror). |
 | Photo Wall | `BSPhotoWall` on one object, its middle 1.5 m up: a 2 × 1.2 m corkboard players pin their photos to; see [Photo Wall](#photo-wall-bsphotowall). |
 | Browser | `BSBrowser` showing `https://sidequestvr.com`; see [Browser](#browser-bsbrowser). |
@@ -145,6 +146,12 @@ Each object is one SDK component, set up for the usual case:
 | Collider Events | A 2 m trigger box standing on the object, with `BSColliderEvents` reporting enter and exit to the page and Visual Scripting. |
 | Verify Host | `BSVerifyHost` on an empty object, checking the world is running from its own address. Set its **Url** and choose what happens at any other address; see [VerifyHost](../components/special.md#verifyhost). |
 | Verify Group | `BSVerifyGroup` on an empty object, checking the player is a member of a SideQuest group. Set its **Group Id** and choose what happens to anyone else; see [VerifyGroup](../components/special.md#verifygroup). |
+
+### Mirror with Controls
+
+A mirror on the floor (its middle 1.1 m up) and, at hand height to its right, a UI Kit panel with one choice: **Everything**, **People** (only avatars, see-through around them) or **Just me** (only your own avatar). Each player's choice is their own; nobody else's mirror changes.
+
+The panel is a `BSUIPanel` with the page `MirrorControls.uxml` and `BSMirrorControls`, which links it to the mirror. Move or scale either part. To build your own page for a mirror, add **BS > Mirror Controls** next to your panel's UI Document, set its **Mirror**, and name a pill `KitTabs` `view` with the keys `everything`, `people`, `me` (and `world` for the world without avatars).
 
 ### Avatar Mirror (`BSAvatarMirror`)
 

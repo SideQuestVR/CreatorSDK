@@ -1,0 +1,7 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:kit="BS.UIKit">
+    <!-- Mirror Controls, designed at 400 x 72: one choice of what you see in the mirror.
+         BS Mirror Controls finds "view" by name; its keys are everything, people, me (and world). -->
+    <kit:KitSurface variant="Card" radius="Panel" padding="S3" class="alt-fill alt-column--centre">
+        <kit:KitTabs name="view" variant="Pill" choices="everything:Everything;people:People;me:Just me" value="everything" />
+    </kit:KitSurface>
+</ui:UXML>
