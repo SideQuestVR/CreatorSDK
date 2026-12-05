@@ -410,7 +410,7 @@ namespace BS
         /// <summary>The site's "Scripts may change physics": <see cref="BSSiteSettings.ScriptPhysicsOff"/>,
         /// <see cref="BSSiteSettings.ScriptPhysicsSigned"/> or <see cref="BSSiteSettings.ScriptPhysicsAny"/>. Only
         /// read while <see cref="IsSiteControlled"/>.</summary>
-        public string ScriptPhysics { get; private set; } = BSSiteSettings.ScriptPhysicsOff;
+        public string ScriptPhysics { get; private set; } = BSSiteSettings.ScriptPhysicsAny;
 
         /// <summary>
         /// Whether the world's scripts may change player physics, gravity, time and abilities in play: BS Player Physics,
@@ -486,7 +486,8 @@ namespace BS
             const float physicsMax = 10000f, distanceMax = 1000000f;
             IsSiteControlled = true;
             _warnedSiteOwned = false;
-            ScriptPhysics = from.Choice("script_physics", BSSiteSettings.ScriptPhysicsOff,
+            // Any script unless the owner chose otherwise (the site's default since 2026-12-05; it was Never).
+            ScriptPhysics = from.Choice("script_physics", BSSiteSettings.ScriptPhysicsAny,
                 BSSiteSettings.ScriptPhysicsOff, BSSiteSettings.ScriptPhysicsSigned, BSSiteSettings.ScriptPhysicsAny);
             _AllowScriptTeleport = from.On("allow_script_teleport", true);
             bool keepWorlds = ScriptPhysics == BSSiteSettings.ScriptPhysicsAny;
@@ -636,7 +637,7 @@ namespace BS
             IsPhysicsSettingsLocked = false;
             // What zones, components and a signed change had in force goes with the world; then the world's own values.
             PhysicsLayers.Clear();
-            ScriptPhysics = BSSiteSettings.ScriptPhysicsOff;
+            ScriptPhysics = BSSiteSettings.ScriptPhysicsAny;
             _AllowScriptTeleport = true;
             _scriptSet.Clear();
             _pageSent.Clear();

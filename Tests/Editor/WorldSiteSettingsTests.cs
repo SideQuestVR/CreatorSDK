@@ -40,6 +40,16 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void SavedSettingsWithoutAChoiceAreAnyScript()
+        {
+            _settings.ApplySite(Site(("enable_run", false)));
+            Assert.That(_settings.IsSiteControlled, Is.True);
+            Assert.That(_settings.ScriptPhysics, Is.EqualTo(BSSiteSettings.ScriptPhysicsAny));
+            Assert.That(_settings.ScriptsMayChangePhysics, Is.True);
+            Assert.That(_settings.SignedChangesAllowed, Is.True);
+        }
+
+        [Test]
         public void AnyScriptKeepsWhatThePageChoseBeforeTheJoin()
         {
             Assert.That(_settings.PageChanged(SettingsMap.EnableNametags, "0"), Is.True);

@@ -41,7 +41,7 @@ Numbers go from 0 to 10,000 unless it says otherwise (the grapple's range to 1,0
 
 | Setting | Key | Default | In play | What it does |
 |---|---|---|---|---|
-| Scripts may change physics | `script_physics` | `off` | no | `off`, `signed` or `any`. See [World Settings](overview.md#scripts-may-change-physics). |
+| Scripts may change physics | `script_physics` | `any` | no | `off`, `signed` or `any`. See [World Settings](overview.md#scripts-may-change-physics). |
 | Scripts may move players | `allow_script_teleport` | on | no | Scripts can teleport players. |
 
 ## Players, voice, safety net, display and network
