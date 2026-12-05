@@ -1582,6 +1582,7 @@ BS.BSMirror.BackgroundColor
 BS.BSMirror.CameraClear
 BS.BSMirror.CompareTag
 BS.BSMirror.Destroy
+BS.BSMirror.Display
 BS.BSMirror.Equals
 BS.BSMirror.GetComponent
 BS.BSMirror.GetComponentInChildren
@@ -2853,6 +2854,7 @@ BS.BSTeleporter.ToString
 BS.BSTeleporter.TryGetComponent
 BS.BSTeleporter.UpdateEditorPortalPreview
 BS.BSTeleporter.UseDestinationPosition
+BS.BSTeleporter.WalkThrough
 BS.BSTeleporter.destroyCancellationToken
 BS.BSTeleporter.didAwake
 BS.BSTeleporter.didStart
@@ -4727,6 +4729,7 @@ BS.BanterMirror.BackgroundColor
 BS.BanterMirror.CameraClear
 BS.BanterMirror.CompareTag
 BS.BanterMirror.Destroy
+BS.BanterMirror.Display
 BS.BanterMirror.Equals
 BS.BanterMirror.GetComponent
 BS.BanterMirror.GetComponentInChildren
@@ -5998,6 +6001,7 @@ BS.BanterTeleporter.ToString
 BS.BanterTeleporter.TryGetComponent
 BS.BanterTeleporter.UpdateEditorPortalPreview
 BS.BanterTeleporter.UseDestinationPosition
+BS.BanterTeleporter.WalkThrough
 BS.BanterTeleporter.destroyCancellationToken
 BS.BanterTeleporter.didAwake
 BS.BanterTeleporter.didStart
@@ -8002,6 +8006,7 @@ Banter.SDK.BSMirror.BackgroundColor
 Banter.SDK.BSMirror.CameraClear
 Banter.SDK.BSMirror.CompareTag
 Banter.SDK.BSMirror.Destroy
+Banter.SDK.BSMirror.Display
 Banter.SDK.BSMirror.Equals
 Banter.SDK.BSMirror.GetComponent
 Banter.SDK.BSMirror.GetComponentInChildren
@@ -9273,6 +9278,7 @@ Banter.SDK.BSTeleporter.ToString
 Banter.SDK.BSTeleporter.TryGetComponent
 Banter.SDK.BSTeleporter.UpdateEditorPortalPreview
 Banter.SDK.BSTeleporter.UseDestinationPosition
+Banter.SDK.BSTeleporter.WalkThrough
 Banter.SDK.BSTeleporter.destroyCancellationToken
 Banter.SDK.BSTeleporter.didAwake
 Banter.SDK.BSTeleporter.didStart
@@ -11147,6 +11153,7 @@ Banter.SDK.BanterMirror.BackgroundColor
 Banter.SDK.BanterMirror.CameraClear
 Banter.SDK.BanterMirror.CompareTag
 Banter.SDK.BanterMirror.Destroy
+Banter.SDK.BanterMirror.Display
 Banter.SDK.BanterMirror.Equals
 Banter.SDK.BanterMirror.GetComponent
 Banter.SDK.BanterMirror.GetComponentInChildren
@@ -12418,6 +12425,7 @@ Banter.SDK.BanterTeleporter.ToString
 Banter.SDK.BanterTeleporter.TryGetComponent
 Banter.SDK.BanterTeleporter.UpdateEditorPortalPreview
 Banter.SDK.BanterTeleporter.UseDestinationPosition
+Banter.SDK.BanterTeleporter.WalkThrough
 Banter.SDK.BanterTeleporter.destroyCancellationToken
 Banter.SDK.BanterTeleporter.didAwake
 Banter.SDK.BanterTeleporter.didStart
