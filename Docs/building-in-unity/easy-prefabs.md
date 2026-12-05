@@ -60,6 +60,7 @@ Turn on **Walk Through** to make the teleporter a doorway instead of a trap: the
 - The trigger collider sets the doorway's size: the head has to pass the plane inside it. With the trigger off (or no trigger), the doorway is closed.
 - They come out at the destination facing its Y rotation, turned by however much they were turned from the teleporter, still moving at the same speed (now heading the destination's way). **Stop Velocity** and **Cooldown** are not used.
 - Keep the teleporter upright: only its Y rotation is carried over.
+- Reaching in works like a doorway too: a hand, arm or anything of a player's avatar pushed through the doorway comes out of the destination, seen through the portal and by anyone standing there. Leave a little room behind each portal: whatever is pushed in stays hidden behind its surface only from the front.
 - Right after arriving (or any teleport), head sway at the other end of a pair never sends a player back: they go back once they step back through it by a few centimetres, or walk into it again after standing 15 cm or more in front of it.
 
 ### Portal Pair
