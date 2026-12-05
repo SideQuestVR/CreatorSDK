@@ -175,8 +175,9 @@ namespace BS
         public bool EnableRadar { get { return _EnableRadar; } set { _EnableRadar = value; scene.events.OnEnableRadarChanged.Invoke(value); } }
         private bool _EnableNametags = true;
         public bool EnableNametags { get { return _EnableNametags; } set { _EnableNametags = value; scene.events.OnEnableNametagsChanged.Invoke(value); } }
-        // TODO(not wired up in the app yet): let players drop portals to other spaces from the menu (Banter's Drop Portal
-        // button). The client's menu has no drop-portal action; portals placed in the scene work regardless.
+        /// <summary>Players can open portals to other worlds from their menu here, and see the ones other players open
+        /// (the app's PortalService, a game lobby's portal too). On unless the site turns it off. The world's own portals
+        /// (BS Portal, placed or made by its scripts) work regardless.</summary>
         private bool _EnablePortals = true;
         public bool EnablePortals { get { return _EnablePortals; } set { _EnablePortals = value; scene.events.OnEnablePortalsChanged.Invoke(value); } }
         private bool _EnableGuests = true;
@@ -507,6 +508,7 @@ namespace BS
             if (Site("enable_avatars")) Change(_EnableAvatars, from.On("enable_avatars", true), v => EnableAvatars = v);
             if (Site("enable_user_ui_collider")) Change(_EnableUserUICollider, from.On("enable_user_ui_collider", true), v => EnableUserUICollider = v);
             if (Site("enable_browser_streaming")) Change(_EnableBrowserStreaming, from.On("enable_browser_streaming", true), v => EnableBrowserStreaming = v);
+            if (Site("enable_portals")) Change(_EnablePortals, from.On("enable_portals", true), v => EnablePortals = v);
 
             if (Site("voice_distance_multiplier")) Change(_VoiceDistanceMultiplier, from.Number("voice_distance_multiplier", 1f, 0.1f, 10f), v => VoiceDistanceMultiplier = v);
             if (Site("megaphone"))

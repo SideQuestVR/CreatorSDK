@@ -96,6 +96,17 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void PortalsComeFromTheSite()
+        {
+            Assert.That(_settings.EnablePortals, Is.True);
+            _settings.PageChanged(SettingsMap.EnablePortals, "1");
+            _settings.ApplySite(Site(("enable_portals", false)));
+            Assert.That(_settings.EnablePortals, Is.False);
+            Assert.That(_settings.PageChanged(SettingsMap.EnablePortals, "1", named: true), Is.True);
+            Assert.That(BSSiteSettings.Owns(SettingsMap.EnablePortals), "a page can't turn them back on without Any script");
+        }
+
+        [Test]
         public void GravityOnlyWhenTheSiteHasOne()
         {
             _settings.ApplySite(Site(("script_physics", "off")));
