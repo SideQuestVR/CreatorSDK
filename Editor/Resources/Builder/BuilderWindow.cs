@@ -156,6 +156,19 @@ public class BuilderWindow : EditorWindow
     }
 
 
+    [MenuItem("Assets/BS/Build Content Pack", false)]
+    static void OpenWithContentPackPrefab()
+    {
+        var prefab = (GameObject)Selection.activeObject;
+        ShowMainWindow();
+        var window = GetWindow<BuilderWindow>();
+        window.contentPacksView?.SetPrefab(prefab);
+        window.RefreshView();
+    }
+
+    [MenuItem("Assets/BS/Build Content Pack", true)]
+    static bool CanOpenWithContentPackPrefab() => Selection.activeObject is GameObject go && EditorUtility.IsPersistent(go);
+
     // The Creator SDK menu has only Setup, World Builder and Inventory Builder; creators find everything else in the
     // Setup panel. Greenfield has no Setup panel, so its SDK tools live in its own menu.
 #if GREENFIELD_PROJECT
@@ -1477,8 +1490,14 @@ public class BuilderWindow : EditorWindow
     {
         if (!isScene)
         {
-            // Only scene files are accepted; the old prefab-drop flow no longer exists.
-            status.AddStatus("Only .unity scene files can be dropped here.");
+            // A prefab goes to the Content packs section, to build as a pack.
+            if (gameObject != null && EditorUtility.IsPersistent(gameObject) && contentPacksView != null)
+            {
+                contentPacksView.SetPrefab(gameObject);
+                status.AddStatus($"{gameObject.transform.root.name} is ready to build as a content pack: press Build prefab.");
+                return;
+            }
+            status.AddStatus("Drop a .unity scene file, or a prefab to build as a content pack.");
             return;
         }
         scenePathLabel.text = scenePath = sceneFile;
@@ -1581,7 +1600,9 @@ public class BuilderWindow : EditorWindow
         else
         {
             checklistSection.style.display = DisplayStyle.None;
-            if (contentPacksSection != null) contentPacksSection.style.display = DisplayStyle.None;
+            // A prefab can be built as a content pack without a scene.
+            if (contentPacksSection != null) contentPacksSection.style.display = DisplayStyle.Flex;
+            contentPacksView?.Refresh();
             loggedInViewScene.style.display = DisplayStyle.None;
             buildOptions.style.display = DisplayStyle.None;
             loggedInCTAScene.style.display = DisplayStyle.None;

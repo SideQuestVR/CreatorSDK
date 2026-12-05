@@ -78,6 +78,36 @@ namespace BS.SDKEditor
             return Targets.Any(t => File.GetLastWriteTimeUtc(LocalFile(prefabPath, t.suffix)) < changed);
         }
 
+        /// <summary>Has a file for one platform but not both, or is older than its prefab: needs building again.</summary>
+        internal static bool NeedsRebuild(string prefabPath) =>
+            prefabPath != null && (!IsBuilt(prefabPath) || IsOutOfDate(prefabPath));
+
+        static string builtKey;
+        static List<string> builtPrefabs = new List<string>();
+
+        /// <summary>
+        /// Every prefab with a build in ContentPacks, matched by the GUID start in the file names. Each bundle holds one
+        /// prefab, so its file names stay the same when it's built again and its hosted addresses don't change.
+        /// </summary>
+        internal static List<string> BuiltPrefabs()
+        {
+            var files = Directory.Exists(Folder) ? Directory.GetFiles(Folder, "*.banter") : Array.Empty<string>();
+            var key = string.Join("|", files.Select(f => f + File.GetLastWriteTimeUtc(f).Ticks));
+            if (key == builtKey) return builtPrefabs;
+            var prefixes = new HashSet<string>(files
+                .Select(f => Regex.Match(Path.GetFileName(f), @"-([0-9a-f]{1,8})_[a-z]+\.banter$"))
+                .Where(m => m.Success).Select(m => m.Groups[1].Value));
+            builtPrefabs = prefixes.Count == 0
+                ? new List<string>()
+                : AssetDatabase.FindAssets("t:Prefab")
+                    .Where(g => prefixes.Contains(g.Substring(0, Math.Min(8, g.Length))))
+                    .Select(AssetDatabase.GUIDToAssetPath)
+                    .Where(p => Targets.Any(t => File.Exists(LocalFile(p, t.suffix))))
+                    .Distinct().OrderBy(p => p, StringComparer.Ordinal).ToList();
+            builtKey = key;
+            return builtPrefabs;
+        }
+
         static string FileUrl(string path) => new Uri(path).AbsoluteUri;
 
         /// <summary>SDK Play mode: the local build, while the Builder's setting is on and both files exist.</summary>

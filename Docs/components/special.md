@@ -83,6 +83,8 @@ What to keep in mind:
 - **Each player loads the pack on their own, at a different moment.** Don't put networked objects (synced objects, held props) in it.
 - **Lighting**: the world's baked lighting doesn't reach the prefab. Light it with light probes or realtime lights.
 - **Building the bundles**: set each pack's **Source Prefab**, then press **Build content packs** in the Builder's Content packs section. It builds a `_windows.banter` and an `_android.banter` file for each prefab into the `ContentPacks` folder beside `Assets`. It doesn't switch your project's platform, but each platform's first build can take a few minutes.
+- **One prefab per bundle**: each bundle holds exactly one prefab. To build a prefab without a scene, drop it on the Builder (or right-click it > **BS > Build Content Pack**) and press **Build prefab**. Any world can then load it with a Content Pack.
+- **Updating**: the Content packs section lists every prefab built in `ContentPacks` and marks the ones changed since their build. **Rebuild changed prefabs** builds them again under the same file names, so upload the new files over the old ones and every pack's addresses keep working.
 - **Hosting**: the Builder can't upload content packs yet. Put the files on a web host and paste their https addresses into **Windows Url** and **Android Url**. The Checklist warns about packs without them.
 - **Testing**: in SDK Play mode, with **Use local builds in Play mode** on, a pack whose prefab is built loads that build instead of its addresses.
 
