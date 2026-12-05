@@ -45,6 +45,7 @@ These settings are only in the Inspector:
 
 | Setting | Description |
 |---------|-------------|
+| **Source Prefab** | The prefab the Builder builds into this pack's bundles. It's kept by id, so the world's own build doesn't include it |
 | **Placeholder** | An object shown until the prefab has loaded, and again once the prefab has gone. Optional |
 | **On Loaded** | Raised when the prefab has appeared |
 | **On Failed** | Raised when the prefab couldn't be loaded |
@@ -81,7 +82,9 @@ What to keep in mind:
 
 - **Each player loads the pack on their own, at a different moment.** Don't put networked objects (synced objects, held props) in it.
 - **Lighting**: the world's baked lighting doesn't reach the prefab. Light it with light probes or realtime lights.
-- **Building the bundles**: build one bundle for Windows and one for Android, with Unity's asset bundle build. The Builder doesn't make content packs yet.
+- **Building the bundles**: set each pack's **Source Prefab**, then press **Build content packs** in the Builder's Content packs section. It builds a `_windows.banter` and an `_android.banter` file for each prefab into the `ContentPacks` folder beside `Assets`. It doesn't switch your project's platform, but each platform's first build can take a few minutes.
+- **Hosting**: the Builder can't upload content packs yet. Put the files on a web host and paste their https addresses into **Windows Url** and **Android Url**. The Checklist warns about packs without them.
+- **Testing**: in SDK Play mode, with **Use local builds in Play mode** on, a pack whose prefab is built loads that build instead of its addresses.
 
 ## SyncedObject
 

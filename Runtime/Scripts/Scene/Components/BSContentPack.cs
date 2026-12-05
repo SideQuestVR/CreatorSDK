@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
@@ -107,6 +108,9 @@ namespace BS
         [Tooltip("Read only: waiting, loading, loaded, failed or unloaded.")]
         [See(initial = "\"waiting\"")][SerializeField] internal string state = StateWaiting;
 
+        [Tooltip("The prefab the Builder's Build Content Packs makes this pack's bundles from. Kept by id, so the world's own build doesn't include it.")]
+        [PrefabByGuid][SerializeField] internal string sourcePrefab = "";
+
         [Tooltip("Shown until the prefab has loaded, and again once it has gone. Optional.")]
         public GameObject placeholder;
 
@@ -138,6 +142,14 @@ namespace BS
 
         public ContentPackUnloadWhen EffectiveUnloadWhen =>
             unloadWhen == (int)ContentPackUnloadWhen.PlayerAway ? ContentPackUnloadWhen.PlayerAway : ContentPackUnloadWhen.Never;
+
+#if UNITY_EDITOR
+        /// <summary>SDK Play mode: the pack's local build (Windows and Android URLs) to load instead of its URLs, or null.</summary>
+        internal static Func<BSContentPack, (string windows, string android)?> LocalBuildFor;
+#endif
+
+        /// <summary>The prefab's GUID in the project; empty when none is set.</summary>
+        internal string SourcePrefabGuid => sourcePrefab ?? "";
 
         /// <summary>The prefab's copy while loading or loaded; null otherwise.</summary>
         public GameObject Content => _content;
@@ -297,6 +309,15 @@ namespace BS
             var bundle = _content.AddComponent<BSAssetBundle>();
             bundle.windowsUrl = windowsUrl ?? "";
             bundle.androidUrl = androidUrl ?? "";
+#if UNITY_EDITOR
+            var local = LocalBuildFor?.Invoke(this);
+            if (local.HasValue)
+            {
+                bundle.windowsUrl = local.Value.windows;
+                bundle.androidUrl = local.Value.android;
+                Debug.Log($"[ContentPack] '{BSLoadGate.Printable(name)}' loads its local build (SDK Play mode).");
+            }
+#endif
             var item = _content.AddComponent<BSKitItem>();
             item.fromOwnBundle = true;
             item.path = string.IsNullOrWhiteSpace(prefabPath) ? BSKitItem.FirstPrefabPath : prefabPath.Trim().ToLowerInvariant();

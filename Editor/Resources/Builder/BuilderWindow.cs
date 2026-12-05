@@ -85,6 +85,8 @@ public class BuilderWindow : EditorWindow
 
     VisualElement checklistSection;
     BuildChecklistView checklistView;
+    VisualElement contentPacksSection;
+    ContentPacksView contentPacksView;
     BuildChecklistResult lastChecklist;
 
     Button confirmBuild;
@@ -210,6 +212,8 @@ public class BuilderWindow : EditorWindow
         loginManager?.OnWindowFocused();
         // The editor theme can change while the window is open.
         ApplySkinClass();
+        // Packs may have been added or given a prefab meanwhile.
+        contentPacksView?.Refresh();
     }
 
     // The stylesheet follows the editor theme; only the white icons need telling which skin this is.
@@ -892,6 +896,8 @@ public class BuilderWindow : EditorWindow
 
         checklistSection = rootVisualElement.Q<VisualElement>("ChecklistSection");
         checklistView = new BuildChecklistView(checklistSection);
+        contentPacksSection = rootVisualElement.Q<VisualElement>("ContentPacksSection");
+        contentPacksView = new ContentPacksView(contentPacksSection, () => scenePath, message => status.AddStatus(message));
         checklistView.RunRequested += () => RunChecklist(forBuild: false);
         checklistView.SelectRequested += issue =>
         {
@@ -1561,6 +1567,8 @@ public class BuilderWindow : EditorWindow
 
             ShowSceneStats(new[] { scenePath });
             checklistSection.style.display = DisplayStyle.Flex;
+            if (contentPacksSection != null) contentPacksSection.style.display = DisplayStyle.Flex;
+            contentPacksView?.Refresh();
             if (lastChecklist == null || lastChecklist.ScenePath != scenePath)
                 checklistView.ShowNotRun();
             loggedInViewScene.style.display = sq.User == null ? DisplayStyle.None : DisplayStyle.Flex;
@@ -1573,6 +1581,7 @@ public class BuilderWindow : EditorWindow
         else
         {
             checklistSection.style.display = DisplayStyle.None;
+            if (contentPacksSection != null) contentPacksSection.style.display = DisplayStyle.None;
             loggedInViewScene.style.display = DisplayStyle.None;
             buildOptions.style.display = DisplayStyle.None;
             loggedInCTAScene.style.display = DisplayStyle.None;

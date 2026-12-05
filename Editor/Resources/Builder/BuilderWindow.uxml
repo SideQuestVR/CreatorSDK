@@ -83,6 +83,7 @@
                                 <ui:Button text="Analyze bundle" name="AnalyzeBundle" tooltip="Preview the AssetBundle contents and estimated size of the currently open scene using Bundle Analyzer." />
                             </ui:VisualElement>
                         </ui:VisualElement>
+                        <ui:VisualElement name="ContentPacksSection" class="builder__content-packs" />
                         <ui:VisualElement name="ChecklistSection" class="builder__checklist" />
                         <ui:VisualElement class="builder__section-row">
                             <ui:Label tabindex="-1" text="Logs" class="builder__section builder__section--inline" />

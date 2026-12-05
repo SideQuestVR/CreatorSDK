@@ -542,6 +542,14 @@ namespace BS
         /// bundle cache, as before.
         /// </summary>
         /// <param name="cancellation">Stops the download (it throws OperationCanceledException), as when its bundle is unloaded first.</param>
+        /// <summary>A file: URL's write time and size, or null for any other URL or a missing file.</summary>
+        static string LocalFileStamp(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !uri.IsFile) return null;
+            var file = new System.IO.FileInfo(uri.LocalPath);
+            return file.Exists ? file.LastWriteTimeUtc.Ticks + "-" + file.Length : null;
+        }
+
         internal static async Task<AssetBundle> AssetBundle(string url, Action<float> progress,
             System.Threading.CancellationToken cancellation, BasisPreLoadCheck.Kind checkKind)
         {
@@ -576,6 +584,14 @@ namespace BS
                 if (!string.IsNullOrWhiteSpace(etag))
                 {
                     hash.Append(etag);
+                }
+
+                // A local file (a content pack's local build in SDK Play mode) has no validators: its write time and
+                // size stand in, so a rebuild is loaded instead of the cached first build.
+                if (string.IsNullOrWhiteSpace(lastModified) && string.IsNullOrWhiteSpace(etag) && LocalFileStamp(url) is string stamp)
+                {
+                    lastModified = stamp;
+                    hash.Append(stamp);
                 }
 
                 if (string.IsNullOrWhiteSpace(lastModified) && string.IsNullOrWhiteSpace(etag))
