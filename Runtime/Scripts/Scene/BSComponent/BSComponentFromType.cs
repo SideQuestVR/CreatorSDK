@@ -179,6 +179,8 @@ namespace BS
                     return gameObject.AddComponent<BSVerifyGroup>();
                 case ComponentType.InstanceJoin:
                     return gameObject.AddComponent<BSInstanceJoin>();
+                case ComponentType.ContentPack:
+                    return gameObject.AddComponent<BSContentPack>();
                 default:
                     return null;
             }

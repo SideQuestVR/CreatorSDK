@@ -89,7 +89,8 @@
     {"id": 84, "name": "GaussianSplat"},
     {"id": 85, "name": "LargeWorld"},
     {"id": 86, "name": "VerifyGroup"},
-    {"id": 87, "name": "InstanceJoin"}
+    {"id": 87, "name": "InstanceJoin"},
+    {"id": 88, "name": "ContentPack"}
   ],
   "propertyNames": [
     {"id": 0, "name": "hasUnity"},
@@ -443,7 +444,13 @@
     {"id": 348, "name": "display"},
     {"id": 349, "name": "walkThrough"},
     {"id": 350, "name": "avatars"},
-    {"id": 351, "name": "antiAliasing"}
+    {"id": 351, "name": "antiAliasing"},
+    {"id": 352, "name": "distance"},
+    {"id": 353, "name": "loadWhen"},
+    {"id": 354, "name": "prefabPath"},
+    {"id": 355, "name": "state"},
+    {"id": 356, "name": "unloadDelay"},
+    {"id": 357, "name": "unloadWhen"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -3520,6 +3527,26 @@
         {"name": "_Leave", "returns": "System.Void", "params": []}
       ],
       "tsConstructor": ["access: String | any = new String()", "instanceKey: String = new String()", "joinCode: String = new String()"]
+    },
+    {
+      "name": "ContentPack",
+      "cs": "BS.BSContentPack",
+      "base": "BS.BSComponentBase",
+      "fields": [
+        {"name": "windowsUrl", "attr": "See", "type": "System.String", "wire": "String", "propId": 19},
+        {"name": "androidUrl", "attr": "See", "type": "System.String", "wire": "String", "propId": 22},
+        {"name": "prefabPath", "attr": "See", "type": "System.String", "wire": "String", "propId": 354},
+        {"name": "loadWhen", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 353, "initial": "0"},
+        {"name": "distance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 352, "initial": "20"},
+        {"name": "unloadWhen", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 357, "initial": "0"},
+        {"name": "unloadDelay", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 356, "initial": "5"},
+        {"name": "state", "attr": "See", "type": "System.String", "wire": "String", "propId": 355, "initial": "\"waiting\""}
+      ],
+      "methods": [
+        {"name": "_Load", "returns": "System.Void", "params": []},
+        {"name": "_Unload", "returns": "System.Void", "params": []}
+      ],
+      "tsConstructor": ["windowsUrl: String | any = new String()", "androidUrl: String = new String()", "prefabPath: String = new String()", "loadWhen: number = 0", "distance: number = 20", "unloadWhen: number = 0", "unloadDelay: number = 5", "state: String = new String(\"waiting\")"]
     }
   ],
   "jsAliases": [
