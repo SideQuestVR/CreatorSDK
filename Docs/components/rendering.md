@@ -207,7 +207,7 @@ const mirror = await obj.AddComponent(new BS.Mirror({
     renderTextureSize: 1024,
     cameraClear: 2,
     backgroundColor: "#202030",
-    display: 1          // only the players' avatars, on the plain colour
+    display: 1          // only the players' avatars, see-through around them
 }));
 ```
 
@@ -222,7 +222,7 @@ mirror.SetCullingLayer(5);   // Show only this layer in the mirror
 mirror.AddCullingLayer(6);   // Also show this layer
 ```
 
-**Avatars only:** with `display` 1 the mirror shows every player's avatar (yours, everyone else's and the copies standing on [Avatar Mirrors](../building-in-unity/easy-prefabs.md#avatar-mirror-bsavatarmirror)) and nothing else, whatever its culling layers say. Pair it with `cameraClear` 2 for a plain backdrop. `display` 2 does the opposite: the world without anyone in it. Avatars only exist in the client, so in SDK Play Mode an avatars-only mirror shows just its background.
+**Avatars only:** with `display` 1 the mirror shows every player's avatar (yours, everyone else's and the copies standing on [Avatar Mirrors](../building-in-unity/easy-prefabs.md#avatar-mirror-bsavatarmirror)) and nothing else, whatever its culling layers say. Around them the mirror is see-through, so they stand over whatever is behind it; `cameraClear` and `backgroundColor` don't apply. `display` 2 does the opposite: the world without anyone in it. Avatars only exist in the client, so in SDK Play Mode an avatars-only mirror shows everything on its culling layers instead.
 
 ## InvertedMesh
 

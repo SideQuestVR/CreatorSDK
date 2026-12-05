@@ -78,6 +78,11 @@ public class VRPortalRenderer : MonoBehaviour {
     [SerializeField] private CameraClearFlags cameraClear = CameraClearFlags.Skybox;
     [Tooltip("0 Everything (the culling layers), 1 Avatars Only, 2 World Only (the culling layers without avatars).")]
     [SerializeField] private int display;
+    [Tooltip("The surface's material while it shows only avatars: see-through where there is no avatar.")]
+    [SerializeField] private Material avatarsOnlyMaterial;
+    Material homeMaterial;
+    Color cameraColor;
+    bool hasCameraColor;
 
     [Header("Portals")]
     [Tooltip("When true the mirror mode will be used (reflection). When false, the portal mode is used.")]
@@ -133,6 +138,7 @@ public class VRPortalRenderer : MonoBehaviour {
     /// <summary>0 everything the culling layers hold, 1 only players' avatars, 2 the culling layers without them.</summary>
     public void SetDisplay(int value) {
         display = value;
+        ApplySurfaceMaterial();
     }
 
     public void SetCameraClear(int clear) {
@@ -140,9 +146,9 @@ public class VRPortalRenderer : MonoBehaviour {
     }
 
     public void SetCameraColor(string color) {
-        if (renderCam) {
-            renderCam.backgroundColor = ColorUtility.TryParseHtmlString(color, out Color c) ? c : Color.black;
-        }
+        cameraColor = ColorUtility.TryParseHtmlString(color, out Color c) ? c : Color.black;
+        hasCameraColor = true;
+        if (renderCam) renderCam.backgroundColor = cameraColor;
     }
 
     public void SetCullingLayer(int mask) {
@@ -183,6 +189,7 @@ public class VRPortalRenderer : MonoBehaviour {
     void OnEnable() {
         if (!Active.Contains(this)) Active.Add(this);
         _surface = GetComponent<Renderer>();
+        ApplySurfaceMaterial();
         DropInheritedObjects();
         CreateRenderTextures();
 
@@ -196,6 +203,8 @@ public class VRPortalRenderer : MonoBehaviour {
         // It looks from behind the glass: baked occlusion would hide what stands behind whatever is between it and the
         // mirror.
         renderCam.useOcclusionCulling = false;
+        if (hasCameraColor) renderCam.backgroundColor = cameraColor;
+        else cameraColor = renderCam.backgroundColor;
         // Never an XR camera. stereoTargetEye only applies to the built-in renderer (a scriptable pipeline such as URP
         // logs a warning and ignores it); there, what keeps it out of XR is that it is only ever set up and rendered
         // while targeting a texture (see RenderEye).
@@ -354,7 +363,12 @@ public class VRPortalRenderer : MonoBehaviour {
         float viewerAspect = srcCam.aspect;
         renderCam.aspect = mirrorMode && viewerAspect > 1f && float.IsFinite(viewerAspect) ? viewerAspect : 1f;
         renderCam.cullingMask = DisplayMask();
-        renderCam.clearFlags = cameraClear;
+        // Avatars only: transparent around them, so the surface shows the world behind it. HDR would render through a
+        // target without alpha.
+        bool seeThrough = SeeThrough();
+        renderCam.clearFlags = seeThrough ? CameraClearFlags.SolidColor : cameraClear;
+        renderCam.backgroundColor = seeThrough ? Color.clear : cameraColor;
+        renderCam.allowHDR = !seeThrough;
 
         viewMat = renderCam.worldToCameraMatrix;
 
@@ -485,6 +499,25 @@ public class VRPortalRenderer : MonoBehaviour {
     }
 
     static readonly Plane[] viewerPlanes = new Plane[6];
+
+    bool SeeThrough() {
+        int layer = BS.MirrorAvatars.Layer;
+        return display == 1 && avatarsOnlyMaterial && layer >= 0 && layer <= 31 && BS.MirrorAvatars.Collect != null;
+    }
+
+    // Only at runtime: the scene's or prefab's own material stays as authored.
+    void ApplySurfaceMaterial() {
+        if (!_surface || !Application.isPlaying) return;
+        if (SeeThrough()) {
+            if (_surface.sharedMaterial != avatarsOnlyMaterial) {
+                homeMaterial = _surface.sharedMaterial;
+                _surface.sharedMaterial = avatarsOnlyMaterial;
+            }
+        } else if (homeMaterial) {
+            _surface.sharedMaterial = homeMaterial;
+            homeMaterial = null;
+        }
+    }
 
     // Moving avatars costs a pass over every renderer; a mirror nobody can see does not need them.
     bool SurfaceSeen() {
