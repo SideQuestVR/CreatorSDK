@@ -12,7 +12,9 @@ None of it stops a modified app. That is what the rest of this page is for.
 
 ## BS Movement Watch
 
-Add one **BS Movement Watch** to your world to be told about abnormal movement. Without one, nothing is watched.
+Add one **BS Movement Watch** to your world to be told about abnormal movement (**GameObject > BS > Player > Movement Watch**). Without one, nothing is watched.
+
+Once a watch has been on during a visit, the app keeps watching until the player leaves, with the strictest values any watch had: disabling it, destroying it or loosening its values changes nothing, so code injected into a cheater's page can't switch their reports off.
 
 <div class="docs-tabs">
 
@@ -30,17 +32,17 @@ const watch = await new BS.GameObject("Watch").AddComponent(new BS.MovementWatch
 
 | Property | Default | What it does |
 |---|---|---|
-| `kinds` | all | What to watch for; see below |
+| `kinds` | all | What to watch for, as a list or text with commas (`"speed,teleport"`); see below |
 | `margin` | 1.5 | How far past what is allowed counts: 1.5 is half as much again. For `speed`, `teleport` and `hover` |
-| `seconds` | 0.5 | How long it must go on. `teleport`, `wall`, `gravity` and `time` count at once |
-| Ignore areas (Unity) | none | Boxes where movement isn't judged: vehicles, launch pads, moving platforms |
+| `seconds` | 0.5 | How long speeding or hovering must go on. The other kinds count at once |
+| Ignore Areas (Unity) | none | Boxes, in the object's space, where movement isn't judged: vehicles, launch pads, moving platforms |
 
 ## The event
 
 ```js
 scene.On("player-anomaly", (e) => {
-    const { user, kind, value, limit, source, seenBy } = e.detail;
-    if (kind === "gravity" || seenBy >= 2) scores.void(user.uid);
+    const { user, kind, value, limit, seconds, source } = e.detail;
+    if (kind === "gravity" || kind === "time") scores.void(user.uid);
 });
 ```
 
@@ -52,29 +54,30 @@ Visual Scripting: **On Player Anomaly**, with the same values.
 | `kind` | See below |
 | `value`, `limit` | What was seen, and the most that was allowed |
 | `seconds` | How long it went on |
-| `source` | `self` when the player's own app noticed, `seen` when other apps did |
-| `seenBy` | How many players' apps saw it |
+| `source` | `self`: the player's own app noticed it |
+| `seenBy` | How many players' apps reported it: 1 |
 
-| Kind | Noticed by | What it means |
-|---|---|---|
-| `gravity`, `time` | their own app, exactly | Gravity or the speed of time isn't what the app set |
-| `ability`, `physics` | their own app, exactly | An ability or the player's body was changed from outside |
-| `teleport` | both | A jump in position no teleport explains |
-| `speed` | both | Faster than the settings in force for that player allow |
-| `hover` | both | Off the ground and not falling, with no flight, grapple, seat or zero gravity to explain it |
-| `wall` | both | Passed through a solid collider |
+Each player's app judges its own player, with everything it knows: the settings, zones and signed change in force, seats, flight, the grapple, pushes, teleports and moving floors. It tells your world, and every other player's app tells theirs, over a channel only the app writes: injected code can't send a report, hide one or make one about somebody else. A kind is reported at most every 2 seconds per player.
 
-A player with a [signed change](signed-changes.md) in force is judged by it: a boost isn't speeding. Zones, seats, vehicles, the grapple and flight are accounted for too.
+| Kind | What it means |
+|---|---|
+| `gravity`, `time` | Gravity or the speed of time isn't what the app set. Only where scripts may not change them (*Never* or *Signed*); the app puts them back at once |
+| `ability` | An ability the settings turn off (run, jump, crouch, grab, teleport, grapple, flight) was switched on from outside |
+| `teleport` | A jump in position that no teleport, and no reach of the player's own teleport, explains |
+| `speed` | Faster than the settings in force for that player allow |
+| `hover` | Off the ground and not falling, with no flight, grapple, seat or low gravity to explain it |
+| `wall` | Passed through a solid collider |
+
+A player with a [signed change](signed-changes.md) in force is judged by it: a boost isn't speeding, nor is the moment after it ends. Zones are accounted for the same way, and so are seats, Ride Zones, climbing, a smooth teleport and being pulled along by a friend's hand.
 
 ## What a report is worth
 
 | | |
 |---|---|
-| `self` | Exact, and injected code can't hide it. A modified app won't send it. |
-| `seen` | Other players' apps judging what they see. The player it is about can't hide it. Lag and world physics can look like cheating. |
-| Your own bot | Watch `client.transforms` from altspace.js on your server. Nobody can hide from it or fake it. |
+| A report | Exact for `gravity`, `time` and `ability`. Injected code can't hide it or fake it. A modified app won't send it. |
+| Your own bot | Watch `client.transforms` from altspace.js on your server. Nobody can hide from it or fake it, a modified app included. |
 
-**One page's word proves nothing.** A cheater's page can tell your server anything, about anyone. For scores, kicks and bans, rely on several players (`seenBy`), or on your own bot.
+**One page's word proves nothing.** A cheater's page can tell your server anything, about anyone. For scores, kicks and bans, rely on what your page heard from the app, checked on your server where it matters, or on your own bot.
 
 ## Building a game that holds up
 
@@ -87,6 +90,6 @@ A player with a [signed change](signed-changes.md) in force is judged by it: a b
 
 ## What it can't do
 
-- A modified app can ignore your settings. Other players' apps and your bot may still see it.
+- A modified app can ignore your settings and send no reports. Your bot may still see it.
 - Something that looks like ordinary play, such as aiming help or a second account, isn't noticed.
 - Objects aren't watched, only players.

@@ -75,6 +75,21 @@ internal static class CreatorConveniencesMenu
         Finish(go, "Scene Settings");
     }
 
+    // Part of the world with its own player physics (no gravity, a speed pad, a grapple area). Settings > Zones in the docs.
+    [MenuItem(Root + "Player/Settings Zone", false, 15)]
+    private static void CreateSettingsZone(MenuCommand command)
+    {
+        var go = Begin("Settings Zone", command);
+        Add<BSSettingsZone>(go);
+        Finish(go, "Settings Zone");
+    }
+
+    [MenuItem(Root + "Player/Player Physics", false, 16)]
+    private static void CreatePlayerPhysics(MenuCommand command) => CreateComponentObject<BSPlayerPhysics>("Player Physics", command);
+
+    [MenuItem(Root + "Player/Movement Watch", false, 17)]
+    private static void CreateMovementWatch(MenuCommand command) => CreateComponentObject<BSMovementWatch>("Movement Watch", command);
+
     // ------------------------------------------------------------------ Grab
     // Each preset is one grab type, set up the way the SDK samples are: a rigidbody root with
     // BSWorldObject (and BSSyncedObject, so everyone sees it move), and a Grabbable-layer (20) collider

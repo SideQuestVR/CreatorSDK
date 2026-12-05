@@ -12,7 +12,7 @@ Under **Settings > Scripts**:
 |---|---|---|
 | **Never** (default) | Only [zones](zones.md) built into your world | No |
 | **Only when signed by your server** | Zones, and [changes your own server signs](signed-changes.md) | No, as long as your server decides by its own rules |
-| **Any script** | Zones, signed changes, and any script in the world with [BS Player Physics](player-physics.md) | Yes |
+| **Any script** | Zones, and any script in the world: [BS Player Physics](player-physics.md), and `SetSettings`, BS Settings, gravity, time scale and pushes as before | Yes |
 
 "No" means by injecting code. Nothing that runs on a player's machine can stop a modified app: see [Anti-cheat](anti-cheat.md).
 
@@ -37,10 +37,10 @@ Under **Settings > Scripts**:
 For each setting, the last of these that has one wins:
 
 1. The default.
-2. The site's setting for your world.
+2. The site's setting for your world. With *Any script*, a setting your page (`SetSettings`) or BS Settings changed is the world's own value instead, as it was before settings moved to the site.
 3. The zones the player is in, in the order they entered.
 4. BS Player Physics components, in the order they were enabled (*Any script* only).
-5. The signed change in force (*Signed* and *Any script*).
+5. The signed change in force (*Signed* only).
 
 When a zone, component or signed change ends, the one below it is back. Everything is put back when the player leaves.
 

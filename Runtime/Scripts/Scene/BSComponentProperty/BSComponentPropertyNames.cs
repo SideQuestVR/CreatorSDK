@@ -350,5 +350,9 @@ namespace BS
         isCustomAvatarsLocked,
         customAvatarScriptingAllowed,
         isCustomAvatarScriptingLocked,
+        changes,
+        kinds,
+        margin,
+        seconds,
     }
 }

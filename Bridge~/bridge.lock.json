@@ -89,7 +89,9 @@
     {"id": 84, "name": "GaussianSplat"},
     {"id": 85, "name": "LargeWorld"},
     {"id": 86, "name": "VerifyGroup"},
-    {"id": 87, "name": "InstanceJoin"}
+    {"id": 87, "name": "InstanceJoin"},
+    {"id": 88, "name": "PlayerPhysics"},
+    {"id": 89, "name": "MovementWatch"}
   ],
   "propertyNames": [
     {"id": 0, "name": "hasUnity"},
@@ -439,7 +441,11 @@
     {"id": 344, "name": "customAvatarsAllowed"},
     {"id": 345, "name": "isCustomAvatarsLocked"},
     {"id": 346, "name": "customAvatarScriptingAllowed"},
-    {"id": 347, "name": "isCustomAvatarScriptingLocked"}
+    {"id": 347, "name": "isCustomAvatarScriptingLocked"},
+    {"id": 348, "name": "changes"},
+    {"id": 349, "name": "kinds"},
+    {"id": 350, "name": "margin"},
+    {"id": 351, "name": "seconds"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -710,7 +716,8 @@
     {"name": "POINTER_ENTER", "code": "pen!"},
     {"name": "POINTER_MOVE", "code": "pmv!"},
     {"name": "POINTER_EXIT", "code": "pex!"},
-    {"name": "WATCH_POINTER", "code": "!wptr!"}
+    {"name": "WATCH_POINTER", "code": "!wptr!"},
+    {"name": "PLAYER_ANOMALY", "code": "pan!"}
   ],
   "uiCommands": [
     {"name": "CREATE_UI_ELEMENT", "code": "!cui!"},
@@ -3507,6 +3514,36 @@
         {"name": "_Leave", "returns": "System.Void", "params": []}
       ],
       "tsConstructor": ["access: String | any = new String()", "instanceKey: String = new String()", "joinCode: String = new String()"]
+    },
+    {
+      "name": "PlayerPhysics",
+      "cs": "BS.BSPlayerPhysics",
+      "base": "BS.BSComponentBase",
+      "fields": [
+        {"name": "changes", "attr": "See", "type": "System.String", "wire": "String", "propId": 348}
+      ],
+      "methods": [
+        {
+          "name": "_ApplySigned",
+          "returns": "System.String",
+          "params": [
+            ["grant", "System.String"]
+          ]
+        }
+      ],
+      "tsConstructor": ["changes: String | any = new String()"]
+    },
+    {
+      "name": "MovementWatch",
+      "cs": "BS.BSMovementWatch",
+      "base": "BS.BSComponentBase",
+      "fields": [
+        {"name": "kinds", "attr": "See", "type": "System.String", "wire": "String", "propId": 349},
+        {"name": "margin", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 350, "initial": "1.5"},
+        {"name": "seconds", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 351, "initial": "0.5"}
+      ],
+      "methods": [],
+      "tsConstructor": ["kinds: String | any = new String()", "margin: number = 1.5", "seconds: number = 0.5"]
     }
   ],
   "jsAliases": [

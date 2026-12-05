@@ -284,54 +284,70 @@ namespace BS
                 // Not loaded yet; OnLoad applies them.
                 return;
             }
-            // What the world's page on altvr.app sets is not this component's to change.
+            // The settings on the world's page on altvr.app are not this component's to change, unless the owner chose
+            // "Scripts may change physics: Any script". Then, as before the site had them, it changes the ones it sets
+            // (all of them that differ from where everything starts, or the ones a script just changed).
             bool site = settings.IsSiteControlled;
-            bool Has(PropertyName name) => (changed == null || changed.Contains(name)) && !(site && BSSiteSettings.Owns(name.ToString()));
+            bool Has(PropertyName name, object value)
+            {
+                if (changed != null && !changed.Contains(name)) return false;
+                string key = name.ToString();
+                if (!BSSiteSettings.Owns(key)) return true;
+                bool chose = changed != null || !BSSiteSettings.IsDefault(key, value);
+                if (chose) settings.MarkScriptSet(key);
+                if (!site) return true;
+                if (!settings.ScriptsMayChangePhysics)
+                {
+                    if (chose) settings.WarnSiteOwned(key, $"BS Settings (\"{name}\" on {gameObject.name})");
+                    return false;
+                }
+                return chose;
+            }
 
             if (!settings.IsSettingsLocked || lockedSettings == settings)
             {
-                if (Has(PropertyName.enableTeleport)) settings.EnableTeleport = enableTeleport;
-                if (Has(PropertyName.enableForceGrab)) settings.EnableForceGrab = enableForceGrab;
-                if (Has(PropertyName.enableSpiderMan)) settings.EnableSpiderMan = enableSpiderMan;
-                if (Has(PropertyName.enableBirdFlight)) settings.EnableBirdFlight = enableBirdFlight;
-                if (Has(PropertyName.avatarSyncMode)) settings.AvatarSyncMode = avatarSyncMode;
-                if (Has(PropertyName.voiceDistanceMultiplier)) settings.VoiceDistanceMultiplier = voiceDistanceMultiplier;
-                if (Has(PropertyName.enableRun)) settings.EnableRun = enableRun;
-                if (Has(PropertyName.teleportMaxRange)) settings.TeleportMaxRange = teleportMaxRange;
-                if (Has(PropertyName.enableBrowserStreaming)) settings.EnableBrowserStreaming = enableBrowserStreaming;
-                if (Has(PropertyName.enableUserUICollider)) settings.EnableUserUICollider = enableUserUICollider;
-                if (Has(PropertyName.enableMegaphone)) settings.EnableMegaphone = enableMegaphone;
-                if (Has(PropertyName.megaphoneDistanceMultiplier)) settings.MegaphoneDistanceMultiplier = megaphoneDistanceMultiplier;
-                if (Has(PropertyName.enableSafetyNet)) settings.EnableSafetyNet = enableSafetyNet;
-                if (Has(PropertyName.safetyNetHeight)) settings.SafetyNetHeight = safetyNetHeight;
-                if (Has(PropertyName.enableDistanceLimit)) settings.EnableDistanceLimit = enableDistanceLimit;
-                if (Has(PropertyName.enableObjectSpawning)) settings.EnableObjectSpawning = enableObjectSpawning;
-                if (Has(PropertyName.customAvatarsAllowed)) settings.CustomAvatarsAllowed = customAvatarsAllowed;
-                if (Has(PropertyName.customAvatarScriptingAllowed)) settings.CustomAvatarScriptingAllowed = customAvatarScriptingAllowed;
-                if (Has(PropertyName.enableHandHold)) settings.EnableHandHold = enableHandHold;
-                if (Has(PropertyName.enableRadar)) settings.EnableRadar = enableRadar;
-                if (Has(PropertyName.enableNametags)) settings.EnableNametags = enableNametags;
-                if (Has(PropertyName.enablePortals)) settings.EnablePortals = enablePortals;
-                if (Has(PropertyName.enableGuests)) settings.EnableGuests = enableGuests;
-                if (Has(PropertyName.refreshRate)) settings.RefreshRate = refreshRate;
-                if (Has(PropertyName.clippingPlane)) settings.ClippingPlane = clippingPlane;
+                if (Has(PropertyName.enableTeleport, enableTeleport)) settings.EnableTeleport = enableTeleport;
+                if (Has(PropertyName.enableForceGrab, enableForceGrab)) settings.EnableForceGrab = enableForceGrab;
+                if (Has(PropertyName.enableSpiderMan, enableSpiderMan)) settings.EnableSpiderMan = enableSpiderMan;
+                if (Has(PropertyName.enableBirdFlight, enableBirdFlight)) settings.EnableBirdFlight = enableBirdFlight;
+                if (Has(PropertyName.avatarSyncMode, avatarSyncMode)) settings.AvatarSyncMode = avatarSyncMode;
+                if (Has(PropertyName.voiceDistanceMultiplier, voiceDistanceMultiplier)) settings.VoiceDistanceMultiplier = voiceDistanceMultiplier;
+                if (Has(PropertyName.enableRun, enableRun)) settings.EnableRun = enableRun;
+                if (Has(PropertyName.teleportMaxRange, teleportMaxRange)) settings.TeleportMaxRange = teleportMaxRange;
+                if (Has(PropertyName.enableBrowserStreaming, enableBrowserStreaming)) settings.EnableBrowserStreaming = enableBrowserStreaming;
+                if (Has(PropertyName.enableUserUICollider, enableUserUICollider)) settings.EnableUserUICollider = enableUserUICollider;
+                if (Has(PropertyName.enableMegaphone, enableMegaphone)) settings.EnableMegaphone = enableMegaphone;
+                if (Has(PropertyName.megaphoneDistanceMultiplier, megaphoneDistanceMultiplier)) settings.MegaphoneDistanceMultiplier = megaphoneDistanceMultiplier;
+                if (Has(PropertyName.enableSafetyNet, enableSafetyNet)) settings.EnableSafetyNet = enableSafetyNet;
+                if (Has(PropertyName.safetyNetHeight, safetyNetHeight)) settings.SafetyNetHeight = safetyNetHeight;
+                if (Has(PropertyName.enableDistanceLimit, enableDistanceLimit)) settings.EnableDistanceLimit = enableDistanceLimit;
+                if (Has(PropertyName.enableObjectSpawning, enableObjectSpawning)) settings.EnableObjectSpawning = enableObjectSpawning;
+                if (Has(PropertyName.customAvatarsAllowed, customAvatarsAllowed)) settings.CustomAvatarsAllowed = customAvatarsAllowed;
+                if (Has(PropertyName.customAvatarScriptingAllowed, customAvatarScriptingAllowed)) settings.CustomAvatarScriptingAllowed = customAvatarScriptingAllowed;
+                if (Has(PropertyName.enableHandHold, enableHandHold)) settings.EnableHandHold = enableHandHold;
+                if (Has(PropertyName.enableRadar, enableRadar)) settings.EnableRadar = enableRadar;
+                if (Has(PropertyName.enableNametags, enableNametags)) settings.EnableNametags = enableNametags;
+                if (Has(PropertyName.enablePortals, enablePortals)) settings.EnablePortals = enablePortals;
+                if (Has(PropertyName.enableGuests, enableGuests)) settings.EnableGuests = enableGuests;
+                if (Has(PropertyName.refreshRate, refreshRate)) settings.RefreshRate = refreshRate;
+                if (Has(PropertyName.clippingPlane, clippingPlane)) settings.ClippingPlane = clippingPlane;
             }
             if (!settings.IsPhysicsSettingsLocked || lockedPhysicsSettings == settings)
             {
-                if (Has(PropertyName.physicsMoveSpeed)) settings.PhysicsMoveSpeed = physicsMoveSpeed;
-                if (Has(PropertyName.physicsMoveAcceleration)) settings.PhysicsMoveAcceleration = physicsMoveAcceleration;
-                if (Has(PropertyName.physicsAirControlSpeed)) settings.PhysicsAirControlSpeed = physicsAirControlSpeed;
-                if (Has(PropertyName.physicsAirControlAcceleration)) settings.PhysicsAirControlAcceleration = physicsAirControlAcceleration;
-                if (Has(PropertyName.physicsDrag)) settings.PhysicsDrag = physicsDrag;
-                if (Has(PropertyName.physicsFreeFallAngularDrag)) settings.PhysicsFreeFallAngularDrag = physicsFreeFallAngularDrag;
-                if (Has(PropertyName.physicsJumpStrength)) settings.PhysicsJumpStrength = physicsJumpStrength;
-                if (Has(PropertyName.physicsHandPositionStrength)) settings.PhysicsHandPositionStrength = physicsHandPositionStrength;
-                if (Has(PropertyName.physicsHandRotationStrength)) settings.PhysicsHandRotationStrength = physicsHandRotationStrength;
-                if (Has(PropertyName.physicsHandSpringiness)) settings.PhysicsHandSpringiness = physicsHandSpringiness;
-                if (Has(PropertyName.physicsGrappleRange)) settings.PhysicsGrappleRange = physicsGrappleRange;
-                if (Has(PropertyName.physicsGrappleReelSpeed)) settings.PhysicsGrappleReelSpeed = physicsGrappleReelSpeed;
-                if (Has(PropertyName.physicsGrappleSpringiness)) settings.PhysicsGrappleSpringiness = physicsGrappleSpringiness;
-                if (Has(PropertyName.physicsGorillaMode)) settings.PhysicsGorillaMode = physicsGorillaMode;
+                if (Has(PropertyName.physicsMoveSpeed, physicsMoveSpeed)) settings.PhysicsMoveSpeed = physicsMoveSpeed;
+                if (Has(PropertyName.physicsMoveAcceleration, physicsMoveAcceleration)) settings.PhysicsMoveAcceleration = physicsMoveAcceleration;
+                if (Has(PropertyName.physicsAirControlSpeed, physicsAirControlSpeed)) settings.PhysicsAirControlSpeed = physicsAirControlSpeed;
+                if (Has(PropertyName.physicsAirControlAcceleration, physicsAirControlAcceleration)) settings.PhysicsAirControlAcceleration = physicsAirControlAcceleration;
+                if (Has(PropertyName.physicsDrag, physicsDrag)) settings.PhysicsDrag = physicsDrag;
+                if (Has(PropertyName.physicsFreeFallAngularDrag, physicsFreeFallAngularDrag)) settings.PhysicsFreeFallAngularDrag = physicsFreeFallAngularDrag;
+                if (Has(PropertyName.physicsJumpStrength, physicsJumpStrength)) settings.PhysicsJumpStrength = physicsJumpStrength;
+                if (Has(PropertyName.physicsHandPositionStrength, physicsHandPositionStrength)) settings.PhysicsHandPositionStrength = physicsHandPositionStrength;
+                if (Has(PropertyName.physicsHandRotationStrength, physicsHandRotationStrength)) settings.PhysicsHandRotationStrength = physicsHandRotationStrength;
+                if (Has(PropertyName.physicsHandSpringiness, physicsHandSpringiness)) settings.PhysicsHandSpringiness = physicsHandSpringiness;
+                if (Has(PropertyName.physicsGrappleRange, physicsGrappleRange)) settings.PhysicsGrappleRange = physicsGrappleRange;
+                if (Has(PropertyName.physicsGrappleReelSpeed, physicsGrappleReelSpeed)) settings.PhysicsGrappleReelSpeed = physicsGrappleReelSpeed;
+                if (Has(PropertyName.physicsGrappleSpringiness, physicsGrappleSpringiness)) settings.PhysicsGrappleSpringiness = physicsGrappleSpringiness;
+                if (Has(PropertyName.physicsGorillaMode, physicsGorillaMode)) settings.PhysicsGorillaMode = physicsGorillaMode;
             }
 
             // Locks go last, so this component's own values get in first. They only ever lock.

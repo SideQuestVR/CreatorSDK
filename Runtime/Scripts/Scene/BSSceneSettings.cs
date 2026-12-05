@@ -40,15 +40,15 @@ namespace BS
         private bool _EnableDevTools = true;
         public bool EnableDevTools { get { return _EnableDevTools; } set { _EnableDevTools = value; scene.events.OnEnableDevToolsChanged.Invoke(value); } }
         private bool _EnableTeleport = true;
-        public bool EnableTeleport { get { return _EnableTeleport; } set { _EnableTeleport = value; scene.events.OnEnableTeleportChanged.Invoke(value); } }
+        public bool EnableTeleport { get { return InPlay("enable_teleport", _EnableTeleport); } set { _EnableTeleport = value; scene.events.OnEnableTeleportChanged.Invoke(EnableTeleport); } }
         // On unless the space turns it off (it was off unless the space turned it on until Nov 2026). Each player can
         // still switch their own distance grab off in Controls.
         private bool _EnableForceGrab = true;
-        public bool EnableForceGrab { get { return _EnableForceGrab; } set { _EnableForceGrab = value; scene.events.OnEnableForceGrabChanged.Invoke(value); } }
+        public bool EnableForceGrab { get { return InPlay("enable_force_grab", _EnableForceGrab); } set { _EnableForceGrab = value; scene.events.OnEnableForceGrabChanged.Invoke(EnableForceGrab); } }
         private bool _EnableSpiderMan = false;
-        public bool EnableSpiderMan { get { return _EnableSpiderMan; } set { _EnableSpiderMan = value; scene.events.OnEnableSpiderManChanged.Invoke(value); } }
+        public bool EnableSpiderMan { get { return InPlay("enable_spider_man", _EnableSpiderMan); } set { _EnableSpiderMan = value; scene.events.OnEnableSpiderManChanged.Invoke(EnableSpiderMan); } }
         private bool _EnableBirdFlight = true;
-        public bool EnableBirdFlight { get { return _EnableBirdFlight; } set { _EnableBirdFlight = value; scene.events.OnEnableBirdFlightChanged.Invoke(value); } }
+        public bool EnableBirdFlight { get { return InPlay("enable_bird_flight", _EnableBirdFlight); } set { _EnableBirdFlight = value; scene.events.OnEnableBirdFlightChanged.Invoke(EnableBirdFlight); } }
         /// <summary>How often distant players' movement is sent: <see cref="AvatarSyncModes.Social"/> (the default) or
         /// <see cref="AvatarSyncModes.Action"/>. A string so more modes can follow; the client treats one it doesn't
         /// know as Social.</summary>
@@ -81,12 +81,12 @@ namespace BS
         /// <summary>Players can run (hold Shift on desktop, click the left stick in VR). On unless the space turns it off;
         /// off, everyone moves at the space's walking speed only.</summary>
         private bool _EnableRun = true;
-        public bool EnableRun { get { return _EnableRun; } set { _EnableRun = value; scene.events.OnEnableRunChanged.Invoke(value); } }
+        public bool EnableRun { get { return InPlay("enable_run", _EnableRun); } set { _EnableRun = value; scene.events.OnEnableRunChanged.Invoke(EnableRun); } }
         /// <summary>The furthest players can teleport in this space, in metres along the ground. 0 = the space sets no
         /// limit and each player's own Teleport Range applies (8 m unless they change it, up to 100 m). Above 0 it
         /// caps every player's range; it never lengthens one. Stored as given; the app ignores negative values.</summary>
         private float _TeleportMaxRange = 0f;
-        public float TeleportMaxRange { get { return _TeleportMaxRange; } set { _TeleportMaxRange = value; scene.events.OnTeleportMaxRangeChanged.Invoke(value); } }
+        public float TeleportMaxRange { get { return InPlay("teleport_max_range", _TeleportMaxRange); } set { _TeleportMaxRange = value; scene.events.OnTeleportMaxRangeChanged.Invoke(TeleportMaxRange); } }
         /// <summary>Players can stream their menu browser into the space for everyone to see and hear. On unless the
         /// space turns it off; off, the menu browser's stream controls are hidden, a running stream is stopped, and
         /// streams shared by other players are not shown. Browsers placed in the scene are not affected.</summary>
@@ -303,49 +303,180 @@ namespace BS
 
         // Physics settings
         private float _physicsMoveSpeed = Defaults.PhysicsMoveSpeed;
-        public float PhysicsMoveSpeed { get { return _physicsMoveSpeed; } set { _physicsMoveSpeed = value; scene.events.OnPhysicsMoveSpeedChanged.Invoke(value); } }
+        public float PhysicsMoveSpeed { get { return InPlay("physics_move_speed", _physicsMoveSpeed); } set { _physicsMoveSpeed = value; scene.events.OnPhysicsMoveSpeedChanged.Invoke(PhysicsMoveSpeed); } }
         private float _physicsMoveAcceleration = Defaults.PhysicsMoveAcceleration;
-        public float PhysicsMoveAcceleration { get { return _physicsMoveAcceleration; } set { _physicsMoveAcceleration = value; scene.events.OnPhysicsMoveAccelerationChanged.Invoke(value); } }
+        public float PhysicsMoveAcceleration { get { return InPlay("physics_move_acceleration", _physicsMoveAcceleration); } set { _physicsMoveAcceleration = value; scene.events.OnPhysicsMoveAccelerationChanged.Invoke(PhysicsMoveAcceleration); } }
         private float _physicsAirControlSpeed = Defaults.PhysicsAirControlSpeed;
-        public float PhysicsAirControlSpeed { get { return _physicsAirControlSpeed; } set { _physicsAirControlSpeed = value; scene.events.OnPhysicsAirControlSpeedChanged.Invoke(value); } }
+        public float PhysicsAirControlSpeed { get { return InPlay("physics_air_control_speed", _physicsAirControlSpeed); } set { _physicsAirControlSpeed = value; scene.events.OnPhysicsAirControlSpeedChanged.Invoke(PhysicsAirControlSpeed); } }
         private float _physicsAirControlAcceleration = Defaults.PhysicsAirControlAcceleration;
-        public float PhysicsAirControlAcceleration { get { return _physicsAirControlAcceleration; } set { _physicsAirControlAcceleration = value; scene.events.OnPhysicsAirControlAccelerationChanged.Invoke(value); } }
+        public float PhysicsAirControlAcceleration { get { return InPlay("physics_air_control_acceleration", _physicsAirControlAcceleration); } set { _physicsAirControlAcceleration = value; scene.events.OnPhysicsAirControlAccelerationChanged.Invoke(PhysicsAirControlAcceleration); } }
         private float _physicsDrag = Defaults.PhysicsDrag;
-        public float PhysicsDrag { get { return _physicsDrag; } set { _physicsDrag = value; scene.events.OnPhysicsDragChanged.Invoke(value); } }
+        public float PhysicsDrag { get { return InPlay("physics_drag", _physicsDrag); } set { _physicsDrag = value; scene.events.OnPhysicsDragChanged.Invoke(PhysicsDrag); } }
         // TODO(not wired up in the app yet): angular drag while the player's body tumbles freely (zero gravity, ragdoll
         // falls). The client applies it to the torso (ScenePhysicsApplier), but the torso's rotation is always frozen,
         // so it has no effect until free rotation is used.
         private float _physicsFreeFallAngularDrag = Defaults.PhysicsFreeFallAngularDrag;
         public float PhysicsFreeFallAngularDrag { get { return _physicsFreeFallAngularDrag; } set { _physicsFreeFallAngularDrag = value; scene.events.OnPhysicsFreeFallAngularDragChanged.Invoke(value); } }
         private float _physicsJumpStrength = Defaults.PhysicsJumpStrength;
-        public float PhysicsJumpStrength { get { return _physicsJumpStrength; } set { _physicsJumpStrength = value; scene.events.OnPhysicsJumpStrengthChanged.Invoke(value); } }
+        public float PhysicsJumpStrength { get { return InPlay("physics_jump_strength", _physicsJumpStrength); } set { _physicsJumpStrength = value; scene.events.OnPhysicsJumpStrengthChanged.Invoke(PhysicsJumpStrength); } }
         private float _physicsHandPositionStrength = Defaults.PhysicsHandPositionStrength;
-        public float PhysicsHandPositionStrength { get { return _physicsHandPositionStrength; } set { _physicsHandPositionStrength = value; scene.events.OnPhysicsHandPositionStrengthChanged.Invoke(value); } }
+        public float PhysicsHandPositionStrength { get { return InPlay("physics_hand_position_strength", _physicsHandPositionStrength); } set { _physicsHandPositionStrength = value; scene.events.OnPhysicsHandPositionStrengthChanged.Invoke(PhysicsHandPositionStrength); } }
         private float _physicsHandRotationStrength = Defaults.PhysicsHandRotationStrength;
-        public float PhysicsHandRotationStrength { get { return _physicsHandRotationStrength; } set { _physicsHandRotationStrength = value; scene.events.OnPhysicsHandRotationStrengthChanged.Invoke(value); } }
+        public float PhysicsHandRotationStrength { get { return InPlay("physics_hand_rotation_strength", _physicsHandRotationStrength); } set { _physicsHandRotationStrength = value; scene.events.OnPhysicsHandRotationStrengthChanged.Invoke(PhysicsHandRotationStrength); } }
         private float _physicsHandSpringiness = Defaults.PhysicsHandSpringiness;
-        public float PhysicsHandSpringiness { get { return _physicsHandSpringiness; } set { _physicsHandSpringiness = value; scene.events.OnPhysicsHandSpringinessChanged.Invoke(value); } }
+        public float PhysicsHandSpringiness { get { return InPlay("physics_hand_springiness", _physicsHandSpringiness); } set { _physicsHandSpringiness = value; scene.events.OnPhysicsHandSpringinessChanged.Invoke(PhysicsHandSpringiness); } }
         private float _physicsGrappleRange = Defaults.PhysicsGrappleRange;
-        public float PhysicsGrappleRange { get { return _physicsGrappleRange; } set { _physicsGrappleRange = value; scene.events.OnPhysicsGrappleRangeChanged.Invoke(value); } }
+        public float PhysicsGrappleRange { get { return InPlay("physics_grapple_range", _physicsGrappleRange); } set { _physicsGrappleRange = value; scene.events.OnPhysicsGrappleRangeChanged.Invoke(PhysicsGrappleRange); } }
         private float _physicsGrappleReelSpeed = Defaults.PhysicsGrappleReelSpeed;
-        public float PhysicsGrappleReelSpeed { get { return _physicsGrappleReelSpeed; } set { _physicsGrappleReelSpeed = value; scene.events.OnPhysicsGrappleReelSpeedChanged.Invoke(value); } }
+        public float PhysicsGrappleReelSpeed { get { return InPlay("physics_grapple_reel_speed", _physicsGrappleReelSpeed); } set { _physicsGrappleReelSpeed = value; scene.events.OnPhysicsGrappleReelSpeedChanged.Invoke(PhysicsGrappleReelSpeed); } }
         private float _physicsGrappleSpringiness = Defaults.PhysicsGrappleSpringiness;
-        public float PhysicsGrappleSpringiness { get { return _physicsGrappleSpringiness; } set { _physicsGrappleSpringiness = value; scene.events.OnPhysicsGrappleSpringinessChanged.Invoke(value); } }
+        public float PhysicsGrappleSpringiness { get { return InPlay("physics_grapple_springiness", _physicsGrappleSpringiness); } set { _physicsGrappleSpringiness = value; scene.events.OnPhysicsGrappleSpringinessChanged.Invoke(PhysicsGrappleSpringiness); } }
         private bool _physicsGorillaMode = false;
-        public bool PhysicsGorillaMode { get { return _physicsGorillaMode; } set { _physicsGorillaMode = value; scene.events.OnPhysicsGorillaModeChanged.Invoke(value); } }
+        public bool PhysicsGorillaMode { get { return InPlay("physics_gorilla_mode", _physicsGorillaMode); } set { _physicsGorillaMode = value; scene.events.OnPhysicsGorillaModeChanged.Invoke(PhysicsGorillaMode); } }
 
+
+        // Abilities and gravity that only the site, zones, BS Player Physics and signed changes set (no SetSettings name).
+        private bool _EnableJump = true;
+        /// <summary>Players can jump. On unless the site, a zone, BS Player Physics or a signed change turns it off. A
+        /// page's SetCanJump can't turn on what this turns off.</summary>
+        public bool EnableJump { get { return InPlay("enable_jump", _EnableJump); } set { _EnableJump = value; scene.events.OnEnableJumpChanged.Invoke(EnableJump); } }
+        private bool _EnableCrouch = true;
+        /// <summary>Players can crouch. As <see cref="EnableJump"/>.</summary>
+        public bool EnableCrouch { get { return InPlay("enable_crouch", _EnableCrouch); } set { _EnableCrouch = value; scene.events.OnEnableCrouchChanged.Invoke(EnableCrouch); } }
+        private bool _EnableGrab = true;
+        /// <summary>Players can pick objects up by hand. As <see cref="EnableJump"/>.</summary>
+        public bool EnableGrab { get { return InPlay("enable_grab", _EnableGrab); } set { _EnableGrab = value; scene.events.OnEnableGrabChanged.Invoke(EnableGrab); } }
+        private float _physicsGravity = float.NaN;
+        /// <summary>
+        /// Gravity in metres per second squared, straight down (a negative number pulls up). NaN: nothing in force sets
+        /// it, and the world's own gravity stands (a script's, or the project's). The site sets it only when the owner
+        /// chose a value; zones, BS Player Physics and signed changes over it.
+        /// </summary>
+        public float PhysicsGravity { get { return InPlay("physics_gravity", _physicsGravity); } set { _physicsGravity = value; scene.events.OnPhysicsGravityChanged.Invoke(PhysicsGravity); } }
+
+        /// <summary>
+        /// What is in force over the world's own values of the settings that can change in play
+        /// (<see cref="BSPhysicsSetting"/>): zones, then BS Player Physics components, then a signed change. The
+        /// properties above read through it, and their events are raised with the value in force when it changes.
+        /// </summary>
+        public BSPhysicsLayers PhysicsLayers { get; } = new BSPhysicsLayers();
+
+        bool InPlay(string key, bool own) => PhysicsLayers.TryGet(key, out var value) ? value > 0.5f : own;
+        float InPlay(string key, float own) => PhysicsLayers.TryGet(key, out var value) ? value : own;
+
+        // A layer began, changed or ended: the settings it touched are told their value in force.
+        void RaiseInPlay(IReadOnlyList<string> keys)
+        {
+            foreach (string key in keys)
+            {
+                switch (key)
+                {
+                    case "enable_teleport": scene.events.OnEnableTeleportChanged.Invoke(EnableTeleport); break;
+                    case "teleport_max_range": scene.events.OnTeleportMaxRangeChanged.Invoke(TeleportMaxRange); break;
+                    case "enable_run": scene.events.OnEnableRunChanged.Invoke(EnableRun); break;
+                    case "enable_jump": scene.events.OnEnableJumpChanged.Invoke(EnableJump); break;
+                    case "enable_crouch": scene.events.OnEnableCrouchChanged.Invoke(EnableCrouch); break;
+                    case "enable_grab": scene.events.OnEnableGrabChanged.Invoke(EnableGrab); break;
+                    case "enable_force_grab": scene.events.OnEnableForceGrabChanged.Invoke(EnableForceGrab); break;
+                    case "enable_spider_man": scene.events.OnEnableSpiderManChanged.Invoke(EnableSpiderMan); break;
+                    case "enable_bird_flight": scene.events.OnEnableBirdFlightChanged.Invoke(EnableBirdFlight); break;
+                    case "physics_gravity": scene.events.OnPhysicsGravityChanged.Invoke(PhysicsGravity); break;
+                    case "physics_move_speed": scene.events.OnPhysicsMoveSpeedChanged.Invoke(PhysicsMoveSpeed); break;
+                    case "physics_move_acceleration": scene.events.OnPhysicsMoveAccelerationChanged.Invoke(PhysicsMoveAcceleration); break;
+                    case "physics_air_control_speed": scene.events.OnPhysicsAirControlSpeedChanged.Invoke(PhysicsAirControlSpeed); break;
+                    case "physics_air_control_acceleration": scene.events.OnPhysicsAirControlAccelerationChanged.Invoke(PhysicsAirControlAcceleration); break;
+                    case "physics_drag": scene.events.OnPhysicsDragChanged.Invoke(PhysicsDrag); break;
+                    case "physics_jump_strength": scene.events.OnPhysicsJumpStrengthChanged.Invoke(PhysicsJumpStrength); break;
+                    case "physics_hand_position_strength": scene.events.OnPhysicsHandPositionStrengthChanged.Invoke(PhysicsHandPositionStrength); break;
+                    case "physics_hand_rotation_strength": scene.events.OnPhysicsHandRotationStrengthChanged.Invoke(PhysicsHandRotationStrength); break;
+                    case "physics_hand_springiness": scene.events.OnPhysicsHandSpringinessChanged.Invoke(PhysicsHandSpringiness); break;
+                    case "physics_grapple_range": scene.events.OnPhysicsGrappleRangeChanged.Invoke(PhysicsGrappleRange); break;
+                    case "physics_grapple_reel_speed": scene.events.OnPhysicsGrappleReelSpeedChanged.Invoke(PhysicsGrappleReelSpeed); break;
+                    case "physics_grapple_springiness": scene.events.OnPhysicsGrappleSpringinessChanged.Invoke(PhysicsGrappleSpringiness); break;
+                    case "physics_gorilla_mode": scene.events.OnPhysicsGorillaModeChanged.Invoke(PhysicsGorillaMode); break;
+                }
+            }
+        }
 
         public bool IsSettingsLocked = false;
         public bool IsPhysicsSettingsLocked = false;
 
         /// <summary>The settings on the world's edit page on altvr.app are in force (<see cref="ApplySite"/>): the page,
-        /// a BS Settings component and the locks no longer change those. False until the space is joined.</summary>
+        /// a BS Settings component and the locks no longer change those, unless <see cref="ScriptPhysics"/> is "any".
+        /// False until the space is joined.</summary>
         public bool IsSiteControlled { get; private set; }
+
+        /// <summary>The site's "Scripts may change physics": <see cref="BSSiteSettings.ScriptPhysicsOff"/>,
+        /// <see cref="BSSiteSettings.ScriptPhysicsSigned"/> or <see cref="BSSiteSettings.ScriptPhysicsAny"/>. Only
+        /// read while <see cref="IsSiteControlled"/>.</summary>
+        public string ScriptPhysics { get; private set; } = BSSiteSettings.ScriptPhysicsOff;
+
+        /// <summary>
+        /// Whether the world's scripts may change player physics, gravity, time and abilities in play: BS Player Physics,
+        /// SetSettings, BS Settings, gravity and time scale, pushes. A world whose settings never came from the site
+        /// keeps every freedom it had.
+        /// </summary>
+        public bool ScriptsMayChangePhysics => !IsSiteControlled || ScriptPhysics == BSSiteSettings.ScriptPhysicsAny;
+
+        /// <summary>Whether changes signed by the owner's server are taken (signed, or any).</summary>
+        public bool SignedChangesAllowed => IsSiteControlled && (ScriptPhysics == BSSiteSettings.ScriptPhysicsSigned || ScriptPhysics == BSSiteSettings.ScriptPhysicsAny);
+
+        private bool _AllowScriptTeleport = true;
+        /// <summary>The site's "Scripts may move players": off, a page's or graph's TeleportTo does nothing. Spawns,
+        /// teleporters, portals and players' own teleports are not scripts.</summary>
+        public bool AllowScriptTeleport => _AllowScriptTeleport;
+
+        // Site keys the world's own scripts (SetSettings, BS Settings) changed since this load, and the values a page last
+        // sent, by SetSettings name. With "any", the site's value does not replace one the world chose itself.
+        readonly HashSet<string> _scriptSet = new HashSet<string>(StringComparer.Ordinal);
+        readonly Dictionary<string, string> _pageSent = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// A page's SetSettings sends every setting, so only the ones whose value differs from what it sent last time
+        /// (or, the first time, from the starting value) are ones it changed. Records the value, and the site key as the
+        /// world's own choice. True when this one changed.
+        /// </summary>
+        /// <param name="named">The page named this one alone (SetSomeSettings, or SetSettings' spawn point): it is meant, whatever its value.</param>
+        internal bool PageChanged(string setting, string raw, bool named = false)
+        {
+            bool changed = named || (_pageSent.TryGetValue(setting, out var before)
+                ? before != raw
+                : !BSSiteSettings.IsDefault(setting, BSSiteSettings.ReadPageValue(setting, raw)));
+            _pageSent[setting] = raw;
+            // A value a lock kept out never became the world's.
+            if (changed && !IsLockedFor(setting)) MarkScriptSet(setting);
+            return changed;
+        }
+
+        /// <summary>Whether the world's own lock keeps a SetSettings value out (the megaphone lock is a latch apart).</summary>
+        bool IsLockedFor(string setting) =>
+            setting != SettingsMap.MegaphoneLocked &&
+            (setting.StartsWith("Physics", StringComparison.Ordinal) ? IsPhysicsSettingsLocked : IsSettingsLocked);
+
+        /// <summary>The world's own script chose this one (by SetSettings name or BS Settings property).</summary>
+        internal void MarkScriptSet(string setting)
+        {
+            var key = BSSiteSettings.SiteKey(setting);
+            if (key != null) _scriptSet.Add(key);
+        }
+
+        bool _warnedSiteOwned;
+
+        /// <summary>Once a load: the world tried to change a setting the site decides, and why it didn't.</summary>
+        internal void WarnSiteOwned(string setting, string by)
+        {
+            if (_warnedSiteOwned) return;
+            _warnedSiteOwned = true;
+            Debug.LogWarning($"[WorldSettings] {by} can't change {setting}: this world's settings are set on altvr.app " +
+                             "(Edit world > Settings). To let scripts change them, choose Scripts may change physics: Any script there.");
+        }
 
         /// <summary>
         /// Puts the owner's settings from altvr.app in force, over anything the world set while it loaded: each one the
         /// website has (<see cref="BSSiteSettings"/>) takes its value in <paramref name="site"/>, or its default. Values
-        /// are bool, number or string. Nothing is raised for a setting that is already right.
+        /// are bool, number or string. Nothing is raised for a setting that is already right. With "Scripts may change
+        /// physics: Any script", a setting the world's own page or BS Settings already changed this load keeps the
+        /// world's value, as it did before the site had settings.
         /// </summary>
         public void ApplySite(IReadOnlyDictionary<string, object> site)
         {
@@ -353,57 +484,75 @@ namespace BS
             var from = new BSSiteSettings.Reader(site);
             const float physicsMax = 10000f, distanceMax = 1000000f;
             IsSiteControlled = true;
+            _warnedSiteOwned = false;
+            ScriptPhysics = from.Choice("script_physics", BSSiteSettings.ScriptPhysicsOff,
+                BSSiteSettings.ScriptPhysicsOff, BSSiteSettings.ScriptPhysicsSigned, BSSiteSettings.ScriptPhysicsAny);
+            _AllowScriptTeleport = from.On("allow_script_teleport", true);
+            bool keepWorlds = ScriptPhysics == BSSiteSettings.ScriptPhysicsAny;
+            bool Site(string key) => !(keepWorlds && _scriptSet.Contains(key));
 
-            Change(EnableTeleport, from.On("enable_teleport", true), v => EnableTeleport = v);
-            Change(TeleportMaxRange, from.Number("teleport_max_range", 0f, 0f, 100f), v => TeleportMaxRange = v);
-            Change(EnableRun, from.On("enable_run", true), v => EnableRun = v);
-            Change(EnableForceGrab, from.On("enable_force_grab", true), v => EnableForceGrab = v);
-            Change(EnableSpiderMan, from.On("enable_spider_man", false), v => EnableSpiderMan = v);
-            Change(EnableBirdFlight, from.On("enable_bird_flight", true), v => EnableBirdFlight = v);
+            if (Site("enable_teleport")) Change(_EnableTeleport, from.On("enable_teleport", true), v => EnableTeleport = v);
+            if (Site("teleport_max_range")) Change(_TeleportMaxRange, from.Number("teleport_max_range", 0f, 0f, 100f), v => TeleportMaxRange = v);
+            if (Site("enable_run")) Change(_EnableRun, from.On("enable_run", true), v => EnableRun = v);
+            Change(_EnableJump, from.On("enable_jump", true), v => EnableJump = v);
+            Change(_EnableCrouch, from.On("enable_crouch", true), v => EnableCrouch = v);
+            Change(_EnableGrab, from.On("enable_grab", true), v => EnableGrab = v);
+            if (Site("enable_force_grab")) Change(_EnableForceGrab, from.On("enable_force_grab", true), v => EnableForceGrab = v);
+            if (Site("enable_spider_man")) Change(_EnableSpiderMan, from.On("enable_spider_man", false), v => EnableSpiderMan = v);
+            if (Site("enable_bird_flight")) Change(_EnableBirdFlight, from.On("enable_bird_flight", true), v => EnableBirdFlight = v);
 
-            Change(EnableNametags, from.On("enable_nametags", true), v => EnableNametags = v);
-            Change(EnableRadar, from.On("enable_radar", true), v => EnableRadar = v);
-            Change(EnableHandHold, from.On("enable_hand_hold", true), v => EnableHandHold = v);
-            Change(EnableAvatars, from.On("enable_avatars", true), v => EnableAvatars = v);
-            Change(EnableUserUICollider, from.On("enable_user_ui_collider", true), v => EnableUserUICollider = v);
-            Change(EnableBrowserStreaming, from.On("enable_browser_streaming", true), v => EnableBrowserStreaming = v);
+            if (Site("enable_nametags")) Change(_EnableNametags, from.On("enable_nametags", true), v => EnableNametags = v);
+            if (Site("enable_radar")) Change(_EnableRadar, from.On("enable_radar", true), v => EnableRadar = v);
+            if (Site("enable_hand_hold")) Change(_EnableHandHold, from.On("enable_hand_hold", true), v => EnableHandHold = v);
+            if (Site("enable_avatars")) Change(_EnableAvatars, from.On("enable_avatars", true), v => EnableAvatars = v);
+            if (Site("enable_user_ui_collider")) Change(_EnableUserUICollider, from.On("enable_user_ui_collider", true), v => EnableUserUICollider = v);
+            if (Site("enable_browser_streaming")) Change(_EnableBrowserStreaming, from.On("enable_browser_streaming", true), v => EnableBrowserStreaming = v);
 
-            Change(VoiceDistanceMultiplier, from.Number("voice_distance_multiplier", 1f, 0.1f, 10f), v => VoiceDistanceMultiplier = v);
-            string megaphone = from.Choice("megaphone", BSSiteSettings.MegaphoneVolumes,
-                BSSiteSettings.MegaphoneModerators, BSSiteSettings.MegaphoneVolumes, BSSiteSettings.MegaphoneEveryone);
-            Change(EnableMegaphone, megaphone == BSSiteSettings.MegaphoneEveryone, v => EnableMegaphone = v);
-            // Past the latch: the world's lock doesn't hold against its owner's choice.
-            bool megaphoneLocked = megaphone == BSSiteSettings.MegaphoneModerators;
-            if (_IsMegaphoneLocked != megaphoneLocked)
+            if (Site("voice_distance_multiplier")) Change(_VoiceDistanceMultiplier, from.Number("voice_distance_multiplier", 1f, 0.1f, 10f), v => VoiceDistanceMultiplier = v);
+            if (Site("megaphone"))
             {
-                _IsMegaphoneLocked = megaphoneLocked;
-                scene.events.OnIsMegaphoneLockedChanged.Invoke(megaphoneLocked);
+                string megaphone = from.Choice("megaphone", BSSiteSettings.MegaphoneVolumes,
+                    BSSiteSettings.MegaphoneModerators, BSSiteSettings.MegaphoneVolumes, BSSiteSettings.MegaphoneEveryone);
+                Change(_EnableMegaphone, megaphone == BSSiteSettings.MegaphoneEveryone, v => EnableMegaphone = v);
+                // Past the latch: the world's lock doesn't hold against its owner's choice.
+                bool megaphoneLocked = megaphone == BSSiteSettings.MegaphoneModerators;
+                if (_IsMegaphoneLocked != megaphoneLocked)
+                {
+                    _IsMegaphoneLocked = megaphoneLocked;
+                    scene.events.OnIsMegaphoneLockedChanged.Invoke(megaphoneLocked);
+                }
             }
             // 0 (follow voices) is below its range, and what it falls back to.
-            Change(MegaphoneDistanceMultiplier, from.Number("megaphone_distance_multiplier", 0f, 0.1f, 100f), v => MegaphoneDistanceMultiplier = v);
+            if (Site("megaphone_distance_multiplier")) Change(_MegaphoneDistanceMultiplier, from.Number("megaphone_distance_multiplier", 0f, 0.1f, 100f), v => MegaphoneDistanceMultiplier = v);
 
-            Change(EnableSafetyNet, from.On("enable_safety_net", true), v => EnableSafetyNet = v);
-            Change(SafetyNetHeight, from.Number("safety_net_height", -250f, -distanceMax, distanceMax), v => SafetyNetHeight = v);
-            Change(EnableDistanceLimit, from.On("enable_distance_limit", true), v => EnableDistanceLimit = v);
+            if (Site("enable_safety_net")) Change(_EnableSafetyNet, from.On("enable_safety_net", true), v => EnableSafetyNet = v);
+            if (Site("safety_net_height")) Change(_SafetyNetHeight, from.Number("safety_net_height", -250f, -distanceMax, distanceMax), v => SafetyNetHeight = v);
+            if (Site("enable_distance_limit")) Change(_EnableDistanceLimit, from.On("enable_distance_limit", true), v => EnableDistanceLimit = v);
 
-            Change(RefreshRate, from.Number("refresh_rate", 72f, 60f, 144f), v => RefreshRate = v);
-            var clipping = new Vector2(from.Number("clipping_near", 0.02f, 0.001f, 10f), from.Number("clipping_far", 1500f, 1f, distanceMax));
-            Change(ClippingPlane, clipping.x < clipping.y ? clipping : new Vector2(0.02f, 1500f), v => ClippingPlane = v);
-            Change(AvatarSyncMode, from.Choice("avatar_sync_mode", AvatarSyncModes.Social, AvatarSyncModes.Social, AvatarSyncModes.Action), v => AvatarSyncMode = v);
+            if (Site("refresh_rate")) Change(_RefreshRate, from.Number("refresh_rate", 72f, 60f, 144f), v => RefreshRate = v);
+            if (Site("clipping_near"))
+            {
+                var clipping = new Vector2(from.Number("clipping_near", 0.02f, 0.001f, 10f), from.Number("clipping_far", 1500f, 1f, distanceMax));
+                Change(_ClippingPlane, clipping.x < clipping.y ? clipping : new Vector2(0.02f, 1500f), v => ClippingPlane = v);
+            }
+            if (Site("avatar_sync_mode")) Change(_AvatarSyncMode, from.Choice("avatar_sync_mode", AvatarSyncModes.Social, AvatarSyncModes.Social, AvatarSyncModes.Action), v => AvatarSyncMode = v);
 
-            Change(PhysicsMoveSpeed, from.Number("physics_move_speed", Defaults.PhysicsMoveSpeed, 0f, physicsMax), v => PhysicsMoveSpeed = v);
-            Change(PhysicsMoveAcceleration, from.Number("physics_move_acceleration", Defaults.PhysicsMoveAcceleration, 2.2f, physicsMax), v => PhysicsMoveAcceleration = v);
-            Change(PhysicsAirControlSpeed, from.Number("physics_air_control_speed", Defaults.PhysicsAirControlSpeed, 0f, physicsMax), v => PhysicsAirControlSpeed = v);
-            Change(PhysicsAirControlAcceleration, from.Number("physics_air_control_acceleration", Defaults.PhysicsAirControlAcceleration, 0f, physicsMax), v => PhysicsAirControlAcceleration = v);
-            Change(PhysicsDrag, from.Number("physics_drag", Defaults.PhysicsDrag, 0f, physicsMax), v => PhysicsDrag = v);
-            Change(PhysicsJumpStrength, from.Number("physics_jump_strength", Defaults.PhysicsJumpStrength, 0f, physicsMax), v => PhysicsJumpStrength = v);
-            Change(PhysicsHandPositionStrength, from.Number("physics_hand_position_strength", Defaults.PhysicsHandPositionStrength, 0f, physicsMax), v => PhysicsHandPositionStrength = v);
-            Change(PhysicsHandRotationStrength, from.Number("physics_hand_rotation_strength", Defaults.PhysicsHandRotationStrength, 0f, physicsMax), v => PhysicsHandRotationStrength = v);
-            Change(PhysicsHandSpringiness, from.Number("physics_hand_springiness", Defaults.PhysicsHandSpringiness, 0.01f, physicsMax), v => PhysicsHandSpringiness = v);
-            Change(PhysicsGrappleRange, from.Number("physics_grapple_range", Defaults.PhysicsGrappleRange, 0f, distanceMax), v => PhysicsGrappleRange = v);
-            Change(PhysicsGrappleReelSpeed, from.Number("physics_grapple_reel_speed", Defaults.PhysicsGrappleReelSpeed, 0f, physicsMax), v => PhysicsGrappleReelSpeed = v);
-            Change(PhysicsGrappleSpringiness, from.Number("physics_grapple_springiness", Defaults.PhysicsGrappleSpringiness, 0.01f, physicsMax), v => PhysicsGrappleSpringiness = v);
-            Change(PhysicsGorillaMode, from.On("physics_gorilla_mode", false), v => PhysicsGorillaMode = v);
+            // Gravity only when the owner chose one: a world with none keeps its own (a script's, or the project's).
+            if (site.ContainsKey("physics_gravity"))
+                Change(_physicsGravity, from.Number("physics_gravity", 9.8f, -100f, 100f), v => PhysicsGravity = v);
+            if (Site("physics_move_speed")) Change(_physicsMoveSpeed, from.Number("physics_move_speed", Defaults.PhysicsMoveSpeed, 0f, physicsMax), v => PhysicsMoveSpeed = v);
+            if (Site("physics_move_acceleration")) Change(_physicsMoveAcceleration, from.Number("physics_move_acceleration", Defaults.PhysicsMoveAcceleration, 2.2f, physicsMax), v => PhysicsMoveAcceleration = v);
+            if (Site("physics_air_control_speed")) Change(_physicsAirControlSpeed, from.Number("physics_air_control_speed", Defaults.PhysicsAirControlSpeed, 0f, physicsMax), v => PhysicsAirControlSpeed = v);
+            if (Site("physics_air_control_acceleration")) Change(_physicsAirControlAcceleration, from.Number("physics_air_control_acceleration", Defaults.PhysicsAirControlAcceleration, 0f, physicsMax), v => PhysicsAirControlAcceleration = v);
+            if (Site("physics_drag")) Change(_physicsDrag, from.Number("physics_drag", Defaults.PhysicsDrag, 0f, physicsMax), v => PhysicsDrag = v);
+            if (Site("physics_jump_strength")) Change(_physicsJumpStrength, from.Number("physics_jump_strength", Defaults.PhysicsJumpStrength, 0f, physicsMax), v => PhysicsJumpStrength = v);
+            if (Site("physics_hand_position_strength")) Change(_physicsHandPositionStrength, from.Number("physics_hand_position_strength", Defaults.PhysicsHandPositionStrength, 0f, physicsMax), v => PhysicsHandPositionStrength = v);
+            if (Site("physics_hand_rotation_strength")) Change(_physicsHandRotationStrength, from.Number("physics_hand_rotation_strength", Defaults.PhysicsHandRotationStrength, 0f, physicsMax), v => PhysicsHandRotationStrength = v);
+            if (Site("physics_hand_springiness")) Change(_physicsHandSpringiness, from.Number("physics_hand_springiness", Defaults.PhysicsHandSpringiness, 0.01f, physicsMax), v => PhysicsHandSpringiness = v);
+            if (Site("physics_grapple_range")) Change(_physicsGrappleRange, from.Number("physics_grapple_range", Defaults.PhysicsGrappleRange, 0f, distanceMax), v => PhysicsGrappleRange = v);
+            if (Site("physics_grapple_reel_speed")) Change(_physicsGrappleReelSpeed, from.Number("physics_grapple_reel_speed", Defaults.PhysicsGrappleReelSpeed, 0f, physicsMax), v => PhysicsGrappleReelSpeed = v);
+            if (Site("physics_grapple_springiness")) Change(_physicsGrappleSpringiness, from.Number("physics_grapple_springiness", Defaults.PhysicsGrappleSpringiness, 0.01f, physicsMax), v => PhysicsGrappleSpringiness = v);
+            if (Site("physics_gorilla_mode")) Change(_physicsGorillaMode, from.On("physics_gorilla_mode", false), v => PhysicsGorillaMode = v);
         }
 
         static void Change<T>(T now, T wanted, Action<T> set)
@@ -440,6 +589,7 @@ namespace BS
             newParent.AddComponent<DontDestroyOnLoad>();
             parentTransform = newParent.transform;
             scene = BSScene.Instance();
+            PhysicsLayers.Changed += RaiseInPlay;
             LogLine.Do(LogLine.banterColor, LogTag.Banter, "Creating instance: " + instanceId);
         }
         public string instanceId { get; private set; }
@@ -482,6 +632,13 @@ namespace BS
             IsSiteControlled = false;
             IsSettingsLocked = false;
             IsPhysicsSettingsLocked = false;
+            // What zones, components and a signed change had in force goes with the world; then the world's own values.
+            PhysicsLayers.Clear();
+            ScriptPhysics = BSSiteSettings.ScriptPhysicsOff;
+            _AllowScriptTeleport = true;
+            _scriptSet.Clear();
+            _pageSent.Clear();
+            _warnedSiteOwned = false;
 
             EnableDevTools = true;
             EnableTeleport = true;
@@ -549,6 +706,10 @@ namespace BS
             PhysicsGrappleReelSpeed = Defaults.PhysicsGrappleReelSpeed;
             PhysicsGrappleSpringiness = Defaults.PhysicsGrappleSpringiness;
             PhysicsGorillaMode = false;
+            EnableJump = true;
+            EnableCrouch = true;
+            EnableGrab = true;
+            PhysicsGravity = float.NaN;
 
             if (SceneAssetBundle != null)
             {

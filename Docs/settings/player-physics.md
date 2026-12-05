@@ -2,7 +2,7 @@
 
 **BS Player Physics** changes how the local player moves while it is enabled: gravity, speeds, jumping, the grapple and the other settings marked "in play" in [Every Setting](all-settings.md).
 
-It needs **Scripts may change physics** set to **Any script** on altvr.app. With the other choices it does nothing and logs one warning; use [zones](zones.md) or [signed changes](signed-changes.md) instead.
+It needs **Scripts may change physics** set to **Any script** on altvr.app, or a world whose settings were never saved there. With the other choices it does nothing and logs one warning; use [zones](zones.md) or [signed changes](signed-changes.md) instead.
 
 <div class="docs-tabs">
 
@@ -28,13 +28,13 @@ await boost.SetActive(true);
 
 | Property | Type | What it does |
 |---|---|---|
-| `changes` | object | Settings by their key. What it leaves out stays as it is. A key that can't change in play, or a value outside its limits, is left out with a warning. |
+| `changes` | object or text | Settings by their key: `{ physics_gravity: 1.6 }`, or as text, `"physics_gravity=1.6;enable_spider_man=on"` (the Inspector's form). What it leaves out stays as it is. A key that can't change in play, or a value outside its limits, is left out with a warning. Reading it back after Unity has sent it gives the text form. |
 
 ## Methods
 
 | Method | What it does |
 |---|---|
-| `ApplySigned(grant)` | Takes a [signed change](signed-changes.md). Resolves with `{ ok, reason, expires }`. |
+| `ApplySigned(grant)` | Takes a [signed change](signed-changes.md), in a world set to *Only when signed by your server*. Resolves with `{ ok, reason, expires }`. It works whether or not this component is enabled. |
 
 ## Good to know
 
@@ -59,7 +59,9 @@ room.On("trigger-exit", (e) => { if (e.detail.user?.isLocal) low.SetActive(false
 
 ## Visual Scripting
 
-Enable and disable the component (or its object) like any other. **Set Player Physics** sets one key to a number or a switch on it, and **Clear Player Physics** takes one off again.
+Enable and disable the component (or its object) like any other. **Set Player Physics** (BS > Player > Physics) sets one key on it: **Value** for a number, **On** for a switch. **Clear Player Physics** takes one off again.
+
+The Unity menu has it as **GameObject > BS > Player > Player Physics**.
 
 ## Pushing players
 
