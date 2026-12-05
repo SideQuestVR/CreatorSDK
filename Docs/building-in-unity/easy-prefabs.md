@@ -2,7 +2,7 @@
 
 Ready-made objects for common space features, under `GameObject > BS` (also the Hierarchy's right-click menu). They ship with the Creator SDK package; there is nothing to import.
 
-- **Player**: Spawn Point, Spawn Range, Seat, Teleporter, Scene Settings.
+- **Player**: Spawn Point, Spawn Range, Seat, Teleporter, Portal Pair, Scene Settings.
 - **Grab**: one preset per grab type (Point, Point as a gun, Cylinder, Ball, Soft) and a climbable handhold.
 - **Objects**: Mirror, Avatar Mirror, Photo Wall, Browser, Video Player, Text, Audio Source, Portal, GLTF Model, Synced Object, UI Panel, Billboard, Collider Events, Verify Host, Verify Group.
 
@@ -51,6 +51,20 @@ Enable **Realtime When Nearby** for a live perspective view while the player is 
 Expand **Advanced** to adjust per-eye resolution (64–1024), live distance (default 8 m), and live refresh rate (0 means every frame). Lower resolution reduces rendering cost; a refresh cap reduces work but makes head-motion updates less smooth in VR. Live rendering is opt-in and renders the destination again for each eye. Single-pass VR captures both eyes once per frame; multipass updates the active eye, with a both-eyes-per-pass fallback if Unity cannot identify the active eye. Device performance and headset comfort need checking in the target world.
 
 **Show Runtime Visual** defaults to on. Turning it off hides the full portal mesh and releases its captured image without disabling the teleport trigger. Editor destination images and the selected route remain available. Temporary capture data and the live capture camera are released when no longer needed or when the component is disabled.
+
+### Walk-through portals
+
+Turn on **Walk Through** to make the teleporter a doorway instead of a trap: the player steps through it and keeps walking out of the destination, with no stop or fade. Travel happens when the player's head passes the teleporter's plane, just before the plane would cut into their view, so with **Realtime When Nearby** on the view carries straight on into the destination.
+
+- Players enter from the front: the side facing away from the blue axis, walking along it. From behind, nothing happens.
+- The trigger collider sets the doorway's size: the head has to pass the plane inside it. With the trigger off (or no trigger), the doorway is closed.
+- They come out at the destination facing its Y rotation, turned by however much they were turned from the teleporter, still moving at the same speed (now heading the destination's way). **Stop Velocity** and **Cooldown** are not used.
+- Keep the teleporter upright: only its Y rotation is carried over.
+- Right after arriving (or any teleport), head sway at the other end of a pair never sends a player back: they go back once they step back through it by a few centimetres, or walk into it again after standing 15 cm or more in front of it.
+
+### Portal Pair
+
+`GameObject > BS > Player > Portal Pair` makes two walk-through teleporters, **Portal A** and **Portal B**, 4 m apart, each showing a live view of the other's side and leading there. Each has an **Exit** child facing out of its front, and each portal's **Override** points at the other one's Exit. Move or rotate either portal anywhere in the space (they don't need to stay together) and the link stays: walk into A, come out of B's front, and the other way round.
 
 ## Scene Settings (`BSSettings`)
 

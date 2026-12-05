@@ -12,6 +12,7 @@ namespace BS
         public System.Int32 RenderTextureSize { get { return renderTextureSize; } set { renderTextureSize = value; UpdateCallback(new List<PropertyName> { PropertyName.renderTextureSize }); } }
         public System.Int32 CameraClear { get { return cameraClear; } set { cameraClear = value; UpdateCallback(new List<PropertyName> { PropertyName.cameraClear }); } }
         public System.String BackgroundColor { get { return backgroundColor; } set { backgroundColor = value; UpdateCallback(new List<PropertyName> { PropertyName.backgroundColor }); } }
+        public System.Int32 Display { get { return display; } set { display = value; UpdateCallback(new List<PropertyName> { PropertyName.display }); } }
 
         BSScene _scene;
         public BSScene scene
@@ -34,12 +35,12 @@ namespace BS
 
         internal override void ReSetup()
         {
-            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.renderTextureSize, PropertyName.cameraClear, PropertyName.backgroundColor, };
+            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.renderTextureSize, PropertyName.cameraClear, PropertyName.backgroundColor, PropertyName.display, };
             UpdateCallback(changedProperties);
         }
         internal override string GetSignature()
         {
-            return "Mirror" +  PropertyName.renderTextureSize + renderTextureSize + PropertyName.cameraClear + cameraClear + PropertyName.backgroundColor + backgroundColor;
+            return "Mirror" +  PropertyName.renderTextureSize + renderTextureSize + PropertyName.cameraClear + cameraClear + PropertyName.backgroundColor + backgroundColor + PropertyName.display + display;
         }
 
         internal override void Init(List<object> constructorProperties = null)
@@ -134,6 +135,15 @@ namespace BS
                         changedProperties.Add(PropertyName.backgroundColor);
                     }
                 }
+                if (values[i] is BSInt)
+                {
+                    var valdisplay = (BSInt)values[i];
+                    if (valdisplay.n == PropertyName.display)
+                    {
+                        display = valdisplay.x;
+                        changedProperties.Add(PropertyName.display);
+                    }
+                }
             }
             if (values.Count > 0) { UpdateCallback(changedProperties); }
         }
@@ -172,6 +182,18 @@ namespace BS
                     name = PropertyName.backgroundColor,
                     type = PropertyType.String,
                     value = backgroundColor,
+                    componentType = ComponentType.Mirror,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.display,
+                    type = PropertyType.Int,
+                    value = display,
                     componentType = ComponentType.Mirror,
                     oid = oid,
                     cid = cid

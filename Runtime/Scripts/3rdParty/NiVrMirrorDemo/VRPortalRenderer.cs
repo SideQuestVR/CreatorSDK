@@ -11,7 +11,7 @@ public class VRPortalRenderer : MonoBehaviour {
     public bool TryGetJiggleView(bool rightEye, out Matrix4x4 worldToClip, out Vector3 position, out int mask) {
         worldToClip = Matrix4x4.identity;
         position = default;
-        mask = cameraViewMask;
+        mask = JiggleMask();
         Camera camera = _srcCamera;
         if (!camera) return false;
         // updateEyePos uses the main-camera pose in non-XR, even with a source override.
@@ -41,7 +41,7 @@ public class VRPortalRenderer : MonoBehaviour {
         out Matrix4x4 worldToClip, out Vector3 position, out int mask) {
         worldToClip = Matrix4x4.identity;
         position = default;
-        mask = cameraViewMask;
+        mask = JiggleMask();
         if (!isActiveAndEnabled || !float.IsFinite(near) || !float.IsFinite(far) || near <= 0f || far <= near
             || !float.IsFinite(cameraFov) || cameraFov <= 0f || cameraFov >= 180f || !Finite(eyePosition)
             || !float.IsFinite(eyeRotation.x) || !float.IsFinite(eyeRotation.y)
@@ -76,6 +76,8 @@ public class VRPortalRenderer : MonoBehaviour {
     [SerializeField] public int renderTargetSize = 1024;
     [SerializeField] private float cameraFov = 120.0f;
     [SerializeField] private CameraClearFlags cameraClear = CameraClearFlags.Skybox;
+    [Tooltip("0 Everything (the culling layers), 1 Avatars Only, 2 World Only (the culling layers without avatars).")]
+    [SerializeField] private int display;
 
     [Header("Portals")]
     [Tooltip("When true the mirror mode will be used (reflection). When false, the portal mode is used.")]
@@ -126,6 +128,11 @@ public class VRPortalRenderer : MonoBehaviour {
         renderTargetSize = size;
         if (isActiveAndEnabled) CreateRenderTextures();
         else DestroyRenderTextures(); // OnEnable creates them at the new size.
+    }
+
+    /// <summary>0 everything the culling layers hold, 1 only players' avatars, 2 the culling layers without them.</summary>
+    public void SetDisplay(int value) {
+        display = value;
     }
 
     public void SetCameraClear(int clear) {
@@ -186,6 +193,9 @@ public class VRPortalRenderer : MonoBehaviour {
         renderCam = renderCamObj.AddComponent<Camera>();
         renderCam.hideFlags = HideFlags.DontSave;
         renderCam.enabled = false;
+        // It looks from behind the glass: baked occlusion would hide what stands behind whatever is between it and the
+        // mirror.
+        renderCam.useOcclusionCulling = false;
         // Never an XR camera. stereoTargetEye only applies to the built-in renderer (a scriptable pipeline such as URP
         // logs a warning and ignores it); there, what keeps it out of XR is that it is only ever set up and rendered
         // while targeting a texture (see RenderEye).
@@ -343,7 +353,7 @@ public class VRPortalRenderer : MonoBehaviour {
         // to stay frozen; a portal keeps the square aspect it always had.
         float viewerAspect = srcCam.aspect;
         renderCam.aspect = mirrorMode && viewerAspect > 1f && float.IsFinite(viewerAspect) ? viewerAspect : 1f;
-        renderCam.cullingMask = cameraViewMask;
+        renderCam.cullingMask = DisplayMask();
         renderCam.clearFlags = cameraClear;
 
         viewMat = renderCam.worldToCameraMatrix;
@@ -404,6 +414,8 @@ public class VRPortalRenderer : MonoBehaviour {
         }
 
         projMat = renderCam.projectionMatrix;
+        // Cull with the plain frustum: the oblique cut tilts the far plane and would drop distant objects.
+        renderCam.cullingMatrix = projMat * renderCam.worldToCameraMatrix;
         if (useOblique) {
             Vector3 camSpacePos = renderCam.worldToCameraMatrix.MultiplyPoint(clipPlanePos);
             Vector3 camSpaceNormal = renderCam.worldToCameraMatrix.MultiplyVector(clipPlaneNormal);
@@ -451,9 +463,83 @@ public class VRPortalRenderer : MonoBehaviour {
 
     #endregion
 
+    #region Avatars
+
+    // Avatars share layers with the world, so for its own render this mirror moves them onto the client's avatar layer
+    // (BS.MirrorAvatars) and back.
+    static readonly List<Renderer> avatarRenderers = new List<Renderer>();
+    static readonly List<int> avatarHomeLayers = new List<int>();
+
+    // The layers avatars are seen on, as the jiggle budget tests them (at their home layers): all of them while this mirror
+    // shows only avatars, none while it hides them.
+    int JiggleMask() {
+        int layer = BS.MirrorAvatars.Layer;
+        if (display == 0 || layer < 0 || layer > 31 || BS.MirrorAvatars.Collect == null) return cameraViewMask;
+        return display == 1 ? ~0 : 0;
+    }
+
+    int DisplayMask() {
+        int layer = BS.MirrorAvatars.Layer;
+        if (display == 0 || layer < 0 || layer > 31 || BS.MirrorAvatars.Collect == null) return cameraViewMask;
+        return display == 1 ? 1 << layer : cameraViewMask & ~(1 << layer);
+    }
+
+    static readonly Plane[] viewerPlanes = new Plane[6];
+
+    // Moving avatars costs a pass over every renderer; a mirror nobody can see does not need them.
+    bool SurfaceSeen() {
+        if (display == 0) return false;
+        var viewer = Camera.main;
+        if (viewer == null) return true;
+        GeometryUtility.CalculateFrustumPlanes(viewer.cullingMatrix, viewerPlanes);
+        return SurfaceInView(viewerPlanes, ~0);
+    }
+
+    bool MoveAvatars() {
+        int layer = BS.MirrorAvatars.Layer;
+        if (display == 0 || layer < 0 || layer > 31 || BS.MirrorAvatars.Collect == null) return false;
+        avatarRenderers.Clear();
+        avatarHomeLayers.Clear();
+        try { BS.MirrorAvatars.Collect(avatarRenderers); }
+        catch (System.Exception e) { Debug.LogException(e); }
+        for (int i = 0; i < avatarRenderers.Count; i++) {
+            var r = avatarRenderers[i];
+            var go = r ? r.gameObject : null;
+            avatarHomeLayers.Add(go ? go.layer : 0);
+            if (go) go.layer = layer;
+        }
+        return avatarRenderers.Count > 0;
+    }
+
+    void RestoreAvatars() {
+        // Backwards, so a renderer listed twice ends on its first (real) home layer.
+        for (int i = avatarRenderers.Count - 1; i >= 0; i--) {
+            var r = avatarRenderers[i];
+            if (r) r.gameObject.layer = avatarHomeLayers[i];
+        }
+        avatarRenderers.Clear();
+        avatarHomeLayers.Clear();
+    }
+
+    #endregion
+
     #region Shader Setup
 
+    MaterialPropertyBlock surfaceProperties;
+
     void setShaderParams() {
+        // Per surface: the globals below hold only the last mirror's views, so two mirrors in a world drew the same one.
+        if (_surface) {
+            surfaceProperties ??= new MaterialPropertyBlock();
+            _surface.GetPropertyBlock(surfaceProperties);
+            surfaceProperties.SetMatrix(eyeProjMatLParam, eyeProjL);
+            surfaceProperties.SetMatrix(eyeProjMatRParam, eyeProjR);
+            surfaceProperties.SetMatrix(eyeViewMatLParam, eyeViewL);
+            surfaceProperties.SetMatrix(eyeViewMatRParam, eyeViewR);
+            surfaceProperties.SetTexture(eyeTexLParam, renderTexL);
+            surfaceProperties.SetTexture(eyeTexRParam, renderTexR);
+            _surface.SetPropertyBlock(surfaceProperties);
+        }
         if (targetMaterial) {
             targetMaterial.SetMatrix(eyeProjMatLParam, eyeProjL);
             targetMaterial.SetMatrix(eyeProjMatRParam, eyeProjR);
@@ -477,15 +563,20 @@ public class VRPortalRenderer : MonoBehaviour {
         if (!renderCam || !renderTexL || !renderTexR || !_srcCamera || (!XRSettings.isDeviceActive && !Camera.main)) return;
         updateEyePos();
         bool rendered = false;
-        if (renderToTexture(renderTexL, worldEyePoseL, out Matrix4x4 viewL, out Matrix4x4 projL)) {
-            eyeViewL = viewL;
-            eyeProjL = projL;
-            rendered = true;
-        }
-        if (renderToTexture(renderTexR, worldEyePoser, out Matrix4x4 viewR, out Matrix4x4 projR)) {
-            eyeViewR = viewR;
-            eyeProjR = projR;
-            rendered = true;
+        bool swapped = SurfaceSeen() && MoveAvatars();
+        try {
+            if (renderToTexture(renderTexL, worldEyePoseL, out Matrix4x4 viewL, out Matrix4x4 projL)) {
+                eyeViewL = viewL;
+                eyeProjL = projL;
+                rendered = true;
+            }
+            if (renderToTexture(renderTexR, worldEyePoser, out Matrix4x4 viewR, out Matrix4x4 projR)) {
+                eyeViewR = viewR;
+                eyeProjR = projR;
+                rendered = true;
+            }
+        } finally {
+            if (swapped) RestoreAvatars();
         }
         // An eye that saw no reflection keeps its last image. A mirror that drew nothing leaves the shared shader
         // globals to one that did.

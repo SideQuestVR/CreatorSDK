@@ -198,6 +198,7 @@ namespace BS
             DisableOtherMainCameras();
             SceneManager.sceneLoaded += OnSceneLoaded;
             _scene?.events.OnTeleport.AddListener(OnTeleport);
+            _scene?.events.OnPortalTravel.AddListener(OnPortalTravel);
             _scene?.events.OnClippingPlaneChanged.AddListener(OnClippingPlaneChanged);
         }
 
@@ -209,6 +210,7 @@ namespace BS
                 Instance = null;
             SceneManager.sceneLoaded -= OnSceneLoaded;
             _scene?.events.OnTeleport.RemoveListener(OnTeleport);
+            _scene?.events.OnPortalTravel.RemoveListener(OnPortalTravel);
             _scene?.events.OnClippingPlaneChanged.RemoveListener(OnClippingPlaneChanged);
             if (_flying)
                 EndFly();
@@ -891,6 +893,27 @@ namespace BS
             _hand.OnRigTeleported(fromPosition, fromRotation, _head.position, _head.rotation);
 
             if (_scene != null) _scene.PlayerTeleported(position, new Vector3(0f, rotation.y, 0f), isSpawn);
+        }
+
+        // Through a Walk Through teleporter: the same offset and facing relative to the other side.
+        void OnPortalTravel(Vector3 fromPosition, Quaternion fromRotation, Vector3 toPosition, Quaternion toRotation)
+        {
+            Unseat(true);
+
+            var headPosition = _head.position;
+            var headRotation = _head.rotation;
+            var toLocal = Quaternion.Inverse(fromRotation);
+            Vector3 turned = toRotation * (toLocal * Vector3.forward);
+            float turn = Mathf.Atan2(turned.x, turned.z) * Mathf.Rad2Deg;
+
+            transform.position = toPosition + toRotation * (toLocal * (transform.position - fromPosition));
+            _yaw += turn;
+            _lockedYaw += turn;
+            ApplyLook();
+
+            _hand.OnRigTeleported(headPosition, headRotation, _head.position, _head.rotation);
+
+            if (_scene != null) _scene.PlayerTeleported(transform.position, new Vector3(0f, _yaw, 0f), false);
         }
 
         void OnClippingPlaneChanged(Vector2 planes)

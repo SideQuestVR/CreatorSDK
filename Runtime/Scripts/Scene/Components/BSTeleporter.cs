@@ -14,6 +14,7 @@ namespace BS
     **Properties**
     - `stopVelocity` - Stop the player's movement when they arrive.
     - `cooldown` - Seconds before the teleporter can fire again.
+    - `walkThrough` - Walk through it like a doorway: the player keeps where they stand, which way they look and their speed, and passes as their head crosses the portal from the front. Two teleporters landing on each other make a two-way portal.
 
     **Code Example**
     ```js
@@ -59,6 +60,11 @@ namespace BS
         [Tooltip("Seconds before the teleporter can fire again.")]
         [See(initial = "0.5")][SerializeField] internal float cooldown = 0.5f;
 
+        [Tooltip("Walk through it like a doorway: the player keeps where they stand, which way they look and their speed, " +
+                 "and passes as their head crosses the portal from the front (not on entering the trigger). Two teleporters " +
+                 "landing on each other make a two-way portal.")]
+        [See(initial = "false")][SerializeField] internal bool walkThrough = false;
+
         // Banter's local player torso and the SDK's desktop player body both carry this tag.
         internal const string LocalPlayerTag = "BSLocalCharacter";
 
@@ -67,7 +73,7 @@ namespace BS
 
         void OnTriggerEnter(Collider other)
         {
-            if (!isActiveAndEnabled || !other.CompareTag(LocalPlayerTag) || Time.time < readyAt)
+            if (!isActiveAndEnabled || walkThrough || !other.CompareTag(LocalPlayerTag) || Time.time < readyAt)
             {
                 return;
             }

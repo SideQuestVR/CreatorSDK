@@ -4,9 +4,36 @@ using System.Threading.Tasks;
 using UnityEngine;
 namespace BS
 {
+    /// <summary>What a mirror shows.</summary>
+    public enum MirrorDisplay
+    {
+        /// <summary>Everything on its culling layers (all but UI unless a script changes them).</summary>
+        Everything = 0,
+        /// <summary>Only the players' avatars, against the background (Camera Clear).</summary>
+        AvatarsOnly = 1,
+        /// <summary>Its culling layers without the players' avatars.</summary>
+        WorldOnly = 2,
+    }
+
+    /// <summary>
+    /// How mirrors tell players' avatars apart: they share layers with the world. The client fills both in; without
+    /// them (SDK Play Mode) every mirror shows everything on its layers.
+    /// </summary>
+    public static class MirrorAvatars
+    {
+        /// <summary>A layer only avatars use, which a mirror moves them onto for its own render. -1: none.</summary>
+        public static int Layer = -1;
+
+        /// <summary>Adds every renderer of the players' avatars to the list.</summary>
+        public static Action<List<Renderer>> Collect;
+    }
+
     /* 
     #### Banter Mirror
     Add a mirror to the object.
+
+    **Properties**
+    - `display` - What it shows: 0 everything on its culling layers, 1 only the players' avatars, 2 its layers without the avatars.
 
     **Code Example**
     ```js
@@ -27,6 +54,10 @@ namespace BS
 
         [Tooltip("The background color of the mirror when using solid color clearing (Hex format, e.g., #000000 for black).")]
         [See(initial = "'#000000'")][SerializeField] internal string backgroundColor = "#000000";
+
+        [Tooltip("What the mirror shows: everything on its culling layers, only the players' avatars, or the world without them.")]
+        [ShowAsEnum(typeof(MirrorDisplay))]
+        [See(initial = "0")][SerializeField] internal int display = 0;
 
 
         VRPortalRenderer _renderer;
@@ -91,6 +122,7 @@ namespace BS
             {
                 _renderer.SetCameraColor(backgroundColor);
             }
+            _renderer.SetDisplay(display);
             SetLoadedIfNot();
         }
     }

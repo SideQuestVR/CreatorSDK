@@ -11,6 +11,7 @@ namespace BS
     {
         public System.Boolean StopVelocity { get { return stopVelocity; } set { stopVelocity = value; UpdateCallback(new List<PropertyName> { PropertyName.stopVelocity }); } }
         public System.Single Cooldown { get { return cooldown; } set { cooldown = value; UpdateCallback(new List<PropertyName> { PropertyName.cooldown }); } }
+        public System.Boolean WalkThrough { get { return walkThrough; } set { walkThrough = value; UpdateCallback(new List<PropertyName> { PropertyName.walkThrough }); } }
 
         BSScene _scene;
         public BSScene scene
@@ -33,12 +34,12 @@ namespace BS
 
         internal override void ReSetup()
         {
-            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.stopVelocity, PropertyName.cooldown, };
+            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.stopVelocity, PropertyName.cooldown, PropertyName.walkThrough, };
             UpdateCallback(changedProperties);
         }
         internal override string GetSignature()
         {
-            return "Teleporter" +  PropertyName.stopVelocity + stopVelocity + PropertyName.cooldown + cooldown;
+            return "Teleporter" +  PropertyName.stopVelocity + stopVelocity + PropertyName.cooldown + cooldown + PropertyName.walkThrough + walkThrough;
         }
 
         internal override void Init(List<object> constructorProperties = null)
@@ -100,6 +101,15 @@ namespace BS
                         changedProperties.Add(PropertyName.cooldown);
                     }
                 }
+                if (values[i] is BSBool)
+                {
+                    var valwalkThrough = (BSBool)values[i];
+                    if (valwalkThrough.n == PropertyName.walkThrough)
+                    {
+                        walkThrough = valwalkThrough.x;
+                        changedProperties.Add(PropertyName.walkThrough);
+                    }
+                }
             }
             if (values.Count > 0) { UpdateCallback(changedProperties); }
         }
@@ -126,6 +136,18 @@ namespace BS
                     name = PropertyName.cooldown,
                     type = PropertyType.Float,
                     value = cooldown,
+                    componentType = ComponentType.Teleporter,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.walkThrough,
+                    type = PropertyType.Bool,
+                    value = walkThrough,
                     componentType = ComponentType.Teleporter,
                     oid = oid,
                     cid = cid

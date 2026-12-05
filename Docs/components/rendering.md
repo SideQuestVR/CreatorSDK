@@ -198,6 +198,7 @@ Creates a reflective mirror surface: 2.5 × 2.5 m, seen from the object's back (
 | `renderTextureSize` | number | 1024 | Resolution of the reflection; higher is sharper and costs more |
 | `cameraClear` | number | 1 | What fills the reflection behind objects: 1 = Skybox, 2 = Solid Color, 3 = Depth Only, 4 = Nothing |
 | `backgroundColor` | string | "#000000" | Colour used with Solid Color, as a hex string |
+| `display` | number | 0 | What it shows: 0 = everything on its culling layers, 1 = only the players' avatars, 2 = its layers without the avatars |
 
 <div class="docs-tabs">
 
@@ -205,7 +206,8 @@ Creates a reflective mirror surface: 2.5 × 2.5 m, seen from the object's back (
 const mirror = await obj.AddComponent(new BS.Mirror({
     renderTextureSize: 1024,
     cameraClear: 2,
-    backgroundColor: "#202030"
+    backgroundColor: "#202030",
+    display: 1          // only the players' avatars, on the plain colour
 }));
 ```
 
@@ -219,6 +221,8 @@ const mirror = await obj.AddComponent(new BS.Mirror({
 mirror.SetCullingLayer(5);   // Show only this layer in the mirror
 mirror.AddCullingLayer(6);   // Also show this layer
 ```
+
+**Avatars only:** with `display` 1 the mirror shows every player's avatar (yours, everyone else's and the copies standing on [Avatar Mirrors](../building-in-unity/easy-prefabs.md#avatar-mirror-bsavatarmirror)) and nothing else, whatever its culling layers say. Pair it with `cameraClear` 2 for a plain backdrop. `display` 2 does the opposite: the world without anyone in it. Avatars only exist in the client, so in SDK Play Mode an avatars-only mirror shows just its background.
 
 ## InvertedMesh
 

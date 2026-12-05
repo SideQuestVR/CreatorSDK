@@ -350,5 +350,7 @@ namespace BS
         isCustomAvatarsLocked,
         customAvatarScriptingAllowed,
         isCustomAvatarScriptingLocked,
+        display,
+        walkThrough,
     }
 }
