@@ -32,7 +32,7 @@ namespace BS
     and its content can be replaced by uploading a new bundle without building the world again. The world's loading
     screen never waits for a content pack, and a pack that fails to load doesn't stop the world.
 
-    The prefab appears as a child of this object. Load it when the world opens, when the player walks into this
+    The prefab appears under a child of this object named Content. Load it when the world opens, when the player walks into this
     object's colliders, when the player comes near, or only when `Load()` is called. Unloading removes the prefab and
     frees what it used (once no other pack uses the same bundle).
 
@@ -46,7 +46,7 @@ namespace BS
     - `prefabPath` - The prefab in the bundle, as Unity names it (lower case, e.g. `assets/props/lamp.prefab`). Empty takes the first prefab.
     - `loadWhen` - 0 when the world has opened, 1 when the player is inside one of this object's colliders, 2 when the player is within `distance`, 3 only when `Load()` is called.
     - `distance` - For `loadWhen` 2: how near the player has to come, in metres.
-    - `unloadWhen` - 0 never, 1 `unloadDelay` seconds after the player has left the colliders or gone further than `distance`.
+    - `unloadWhen` - 0 never, 1 `unloadDelay` seconds after the player has left the colliders or gone further than `distance` (only with `loadWhen` 1 or 2).
     - `unloadDelay` - For `unloadWhen` 1: how long the player has to be away, in seconds.
     - `state` - Read only: "waiting", "loading", "loaded", "failed" or "unloaded".
 
@@ -93,10 +93,10 @@ namespace BS
         [ShowAsEnum(typeof(ContentPackLoadWhen))]
         [See(initial = "0")][SerializeField] internal int loadWhen = (int)ContentPackLoadWhen.WorldOpened;
 
-        [Tooltip("Player Near: how near the player has to come, in metres.")]
+        [Tooltip("Player Near only: how near the player has to come, in metres.")]
         [See(initial = "20")][SerializeField] internal float distance = 20f;
 
-        [Tooltip("When the prefab goes again.")]
+        [Tooltip("When the prefab goes again. Player Away works with Player Inside and Player Near.")]
         [ShowAsEnum(typeof(ContentPackUnloadWhen))]
         [See(initial = "0")][SerializeField] internal int unloadWhen = (int)ContentPackUnloadWhen.Never;
 
@@ -125,9 +125,12 @@ namespace BS
         bool _calledLoad;
         bool _calledUnload;
         bool _wasWanted;
+        // The first check takes the condition as it finds it, so a Load() or Unload() from before the world opened stays.
+        bool _checkedOnce;
         float _nextCheck;
         float _awaySince = -1f;
         bool _warnedNoCollider;
+        readonly List<Collider> _colliders = new List<Collider>();
 
         /// <summary>The setting as the pack uses it: an unknown number (a page can write anything) loads when the world opens.</summary>
         public ContentPackLoadWhen EffectiveLoadWhen =>
@@ -150,7 +153,16 @@ namespace BS
 
         internal override void DestroyStuff()
         {
-            DropContent();
+            // Going away: the placeholder isn't shown again.
+            if (_content != null) Destroy(_content);
+            _content = null;
+        }
+
+        void OnEnable()
+        {
+            // Time spent disabled doesn't count as away.
+            _awaySince = -1f;
+            _nextCheck = 0f;
         }
 
         internal void UpdateCallback(List<PropertyName> changedProperties)
@@ -161,6 +173,10 @@ namespace BS
                 state = _state;
                 if (alreadyStarted) SyncProperties(true);
             }
+            // New bundle or prefab: a failed pack tries again. A loaded one keeps its prefab until it next loads.
+            if (_state == StateFailed && (changedProperties.Contains(PropertyName.windowsUrl)
+                || changedProperties.Contains(PropertyName.androidUrl) || changedProperties.Contains(PropertyName.prefabPath)))
+                SetState(StateWaiting);
             _nextCheck = 0f;
         }
 
@@ -188,9 +204,21 @@ namespace BS
             // A bundle made before the world has opened would hold its loading screen.
             if (!scene.loaded) return;
 
+            // The prefab was destroyed by something else: counts as unloaded.
+            if (_state == StateLoaded && _content == null)
+            {
+                _calledLoad = false;
+                Drop(StateUnloaded);
+            }
+
             var wanted = Wanted(out var away);
+            if (!_checkedOnce)
+            {
+                _checkedOnce = true;
+                _wasWanted = wanted;
+            }
             // A changed condition ends what Load() or Unload() asked for.
-            if (wanted != _wasWanted)
+            else if (wanted != _wasWanted)
             {
                 _wasWanted = wanted;
                 _calledLoad = _calledUnload = false;
@@ -242,7 +270,8 @@ namespace BS
         bool PlayerInside(Vector3 p)
         {
             var any = false;
-            foreach (var c in GetComponents<Collider>())
+            GetComponents(_colliders);
+            foreach (var c in _colliders)
             {
                 if (c == null || !c.enabled) continue;
                 any = true;
@@ -269,6 +298,7 @@ namespace BS
             bundle.windowsUrl = windowsUrl ?? "";
             bundle.androidUrl = androidUrl ?? "";
             var item = _content.AddComponent<BSKitItem>();
+            item.fromOwnBundle = true;
             item.path = string.IsNullOrWhiteSpace(prefabPath) ? BSKitItem.FirstPrefabPath : prefabPath.Trim().ToLowerInvariant();
             var content = _content;
             item.loaded.AddListener((success, message) => ItemLoaded(content, success, message));
@@ -293,7 +323,7 @@ namespace BS
 
         void Drop(string newState)
         {
-            var had = _content != null;
+            var had = _state == StateLoaded;
             DropContent();
             SetState(newState);
             if (had) onUnloaded?.Invoke();

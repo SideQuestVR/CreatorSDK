@@ -32,10 +32,14 @@ namespace BS
          */
         public const string FirstPrefabPath = "*";
 
+        // Set by BSContentPack: an explicit path comes from the sibling bundle too, never from another bundle that
+        // registered the same path first.
+        internal bool fromOwnBundle;
+
         private async Task SetupKitItem()
         {
             string loadPath = path;
-            if (path == FirstPrefabPath)
+            if (path == FirstPrefabPath || fromOwnBundle)
             {
                 // No scene.bundlesLoaded gate here: snippets are added after scene load and must
                 // not depend on the initial-load latch.
@@ -67,15 +71,19 @@ namespace BS
                     SetLoadedIfNot(false, "KitItem '*': sibling bundle failed to load.");
                     return;
                 }
-                loadPath = KitBundle.GetAllAssetNames()
-                    .Where(p => p.EndsWith(".prefab"))
-                    .OrderBy(p => p, StringComparer.Ordinal) // GetAllAssetNames order is unspecified; make "first" deterministic
-                    .FirstOrDefault();
-                if (loadPath == null)
+                // An explicit path (fromOwnBundle) that the bundle lacks fails below, at LoadAssetAsync.
+                if (path == FirstPrefabPath)
                 {
-                    Debug.LogWarning($"[BSKitItem] '{name}' bundle contains no .prefab assets.");
-                    SetLoadedIfNot(false, "KitItem '*': bundle contains no prefabs.");
-                    return;
+                    loadPath = KitBundle.GetAllAssetNames()
+                        .Where(p => p.EndsWith(".prefab"))
+                        .OrderBy(p => p, StringComparer.Ordinal) // GetAllAssetNames order is unspecified; make "first" deterministic
+                        .FirstOrDefault();
+                    if (loadPath == null)
+                    {
+                        Debug.LogWarning($"[BSKitItem] '{name}' bundle contains no .prefab assets.");
+                        SetLoadedIfNot(false, "KitItem '*': bundle contains no prefabs.");
+                        return;
+                    }
                 }
             }
             else
