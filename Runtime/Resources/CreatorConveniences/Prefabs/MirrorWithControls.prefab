@@ -193,7 +193,7 @@ MonoBehaviour:
       m_Calls: []
   valuesApplied: 0
   renderTexture: {fileID: 0}
-  resolution: {x: 400, y: 72}
+  resolution: {x: 400, y: 124}
   screenSpace: 0
   meshInput: 0
   enableHaptics: 0

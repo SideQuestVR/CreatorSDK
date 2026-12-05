@@ -4,9 +4,9 @@ using UnityEngine.UIElements;
 namespace BS
 {
     /// <summary>
-    /// Connects a UI Panel's page to a mirror through one choice, the element named <see cref="viewElement"/> (a pill
-    /// KitTabs): "everything", "people" (only avatars), "me" (only your own avatar) or "world" (no avatars). Each
-    /// player's choice is their own.
+    /// Connects a UI Panel's page to a mirror through two choices (pill KitTabs): the element named
+    /// <see cref="viewElement"/> picks "everything", "people" (only avatars), "me" (only your own avatar) or "world"
+    /// (no avatars); the one named <see cref="qualityElement"/> picks "high" or "low". Each player's choice is their own.
     /// </summary>
     [AddComponentMenu("BS/Mirror Controls")]
     [RequireComponent(typeof(UIDocument))]
@@ -16,11 +16,14 @@ namespace BS
         public BSMirror mirror;
         [Tooltip("Name of the element that picks the view. Its keys: everything, people, me, world.")]
         public string viewElement = "view";
+        [Tooltip("Name of the element that picks the quality. Its keys: high, low. Leave it out of the page to hide the choice.")]
+        public string qualityElement = "quality";
 
         UIDocument document;
         VisualElement bound;
         VisualElement view;
-        string shown;
+        VisualElement quality;
+        string shown, shownQuality;
 
         void Awake() => document = GetComponent<UIDocument>();
 
@@ -31,11 +34,19 @@ namespace BS
         {
             var root = document ? document.rootVisualElement : null;
             if (root != bound) Bind(root);
-            if (!mirror || !(view is INotifyValueChanged<string> v)) return;
+            if (!mirror) return;
             var key = KeyOf(mirror.Display, mirror.Avatars);
-            if (key == shown) return;
-            shown = key;
-            v.SetValueWithoutNotify(key);
+            if (key != shown && view is INotifyValueChanged<string> v)
+            {
+                shown = key;
+                v.SetValueWithoutNotify(key);
+            }
+            var level = mirror.Quality == (int)MirrorQuality.Low ? "low" : "high";
+            if (level != shownQuality && quality is INotifyValueChanged<string> q)
+            {
+                shownQuality = level;
+                q.SetValueWithoutNotify(level);
+            }
         }
 
         // A mix the panel doesn't offer (set from a script) shows no choice selected.
@@ -55,13 +66,16 @@ namespace BS
             if (root == null) return;
             view = root.Q(viewElement);
             view?.RegisterCallback<ChangeEvent<string>>(OnView);
-            shown = null;
+            quality = root.Q(qualityElement);
+            quality?.RegisterCallback<ChangeEvent<string>>(OnQuality);
+            shown = shownQuality = null;
         }
 
         void Unbind()
         {
             view?.UnregisterCallback<ChangeEvent<string>>(OnView);
-            view = bound = null;
+            quality?.UnregisterCallback<ChangeEvent<string>>(OnQuality);
+            view = quality = bound = null;
         }
 
         void OnView(ChangeEvent<string> e)
@@ -74,6 +88,15 @@ namespace BS
                 case "me": Set(MirrorDisplay.AvatarsOnly, MirrorAvatarScope.LocalOnly); break;
                 case "world": Set(MirrorDisplay.WorldOnly, MirrorAvatarScope.All); break;
             }
+        }
+
+        void OnQuality(ChangeEvent<string> e)
+        {
+            if (e.target != quality || !mirror) return;
+            if (e.newValue == "high") mirror.Quality = (int)MirrorQuality.High;
+            else if (e.newValue == "low") mirror.Quality = (int)MirrorQuality.Low;
+            else return;
+            shownQuality = e.newValue;
         }
 
         void Set(MirrorDisplay display, MirrorAvatarScope avatars)

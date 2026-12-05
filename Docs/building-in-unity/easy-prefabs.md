@@ -149,9 +149,9 @@ Each object is one SDK component, set up for the usual case:
 
 ### Mirror with Controls
 
-A mirror on the floor (its middle 1.1 m up) and, at hand height to its right, a UI Kit panel with one choice: **Everything**, **People** (only avatars, see-through around them) or **Just me** (only your own avatar). Each player's choice is their own; nobody else's mirror changes.
+A mirror on the floor (its middle 1.1 m up) and, at hand height to its right, a UI Kit panel with two choices: **Everything**, **People** (only avatars, see-through around them) or **Just me** (only your own avatar), and **High quality** or **Low quality** (half the resolution, no anti-aliasing or shadows; easier on slower headsets). Each player's choice is their own; nobody else's mirror changes.
 
-The panel is a `BSUIPanel` with the page `MirrorControls.uxml` and `BSMirrorControls`, which links it to the mirror. Move or scale either part. To build your own page for a mirror, add **BS > Mirror Controls** next to your panel's UI Document, set its **Mirror**, and name a pill `KitTabs` `view` with the keys `everything`, `people`, `me` (and `world` for the world without avatars).
+The panel is a `BSUIPanel` with the page `MirrorControls.uxml` and `BSMirrorControls`, which links it to the mirror. Move or scale either part. To build your own page for a mirror, add **BS > Mirror Controls** next to your panel's UI Document, set its **Mirror**, and name a pill `KitTabs` `view` with the keys `everything`, `people`, `me` (and `world` for the world without avatars). A second pill named `quality` with the keys `high` and `low` picks the quality; leave it out to keep the quality fixed.
 
 ### Avatar Mirror (`BSAvatarMirror`)
 

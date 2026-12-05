@@ -353,5 +353,6 @@ namespace BS
         display,
         walkThrough,
         avatars,
+        antiAliasing,
     }
 }
