@@ -2156,6 +2156,12 @@ public class BuilderWindow : EditorWindow
             status.AddStatus("Wait for the upload to finish before building.");
             return;
         }
+        // Basis builds switch platforms and change shared settings while they run.
+        if (BS.SDKEditor.Objects.ObjectBundleBuilder.Running)
+        {
+            status.AddStatus("Wait for the object or content pack build to finish before building.");
+            return;
+        }
         if (building)
         {
             status.AddStatus("Wait for the build to finish before building again.");

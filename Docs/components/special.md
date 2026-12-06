@@ -26,14 +26,13 @@ In Play mode a kit asset only appears when the library package (`com.sidequest.l
 
 ## ContentPack
 
-Loads a prefab from an asset bundle after the world has opened. Each bundle holds one prefab. Your world can stay small and open fast, with its heavier parts arriving later. You can also replace that content by uploading a new bundle, without building the world again. Add it with **Add Component > BS > Content Pack**. The prefab appears under a child named `Content`.
+Loads a prefab from a `.bee` bundle after the world has opened. Each bundle holds one prefab, for Windows and Quest in one file. Your world can stay small and open fast, with its heavier parts arriving later. You can also replace that content by uploading a new bundle, without building the world again. Add it with **Add Component > BS > Content Pack**. The prefab appears under a child named `Content`.
 
 The world's loading screen never waits for a content pack. A pack that fails to load logs a warning and leaves the world running.
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `windowsUrl` | string | "" | The bundle for Windows |
-| `androidUrl` | string | "" | The bundle for Android (Quest) |
+| `url` | string | "" | The pack's `.bee` file, as the Builder builds it |
 | `loadWhen` | number | 0 | 0: when the world has opened. 1: when the player's head is inside one of this object's colliders. 2: when the player's head is within `distance`. 3: only when `Load()` is called |
 | `distance` | number | 20 | For `loadWhen` 2: how near the player has to come, in metres |
 | `unloadWhen` | number | 0 | 0: never. 1: `unloadDelay` seconds after the player has left the colliders or gone further than `distance`. Only with `loadWhen` 1 or 2 |
@@ -56,7 +55,7 @@ How the conditions work:
 - **Near (2)**: the player has left once they are more than 10% further than `distance`. Walking back and forth along the edge doesn't reload the prefab.
 - **`Load()`**: loads now, whatever `loadWhen` says.
 - **`Unload()`**: removes the prefab. It loads again the next time its condition starts to apply, or on `Load()`.
-- **A failed load**: it's tried again the next time its condition starts to apply, on `Load()`, or when `windowsUrl` or `androidUrl` changes. A loaded prefab stays until it next loads.
+- **A failed load**: it's tried again the next time its condition starts to apply, on `Load()`, or when `url` changes. A loaded prefab stays until it next loads.
 - **The prefab comes from the pack's own bundle**, even when another bundle in the world has a prefab at the same path.
 - **While the component is disabled** it checks nothing: the prefab stays, and nothing loads or unloads until it's enabled again.
 
@@ -66,8 +65,7 @@ Packs that use the same bundle share one download. Unloading frees the bundle on
 
 ```js
 const pack = await new BS.GameObject("Furniture").AddComponent(new BS.ContentPack({
-    windowsUrl: "https://example.com/furniture_windows.banter",
-    androidUrl: "https://example.com/furniture_android.banter",
+    url: "https://example.com/furniture-1a2b3c4d.bee",
     loadWhen: 3
 }));
 pack.Load();
@@ -81,11 +79,11 @@ What to keep in mind:
 
 - **Each player loads the pack on their own, at a different moment.** Don't put networked objects (synced objects, held props) in it.
 - **Lighting**: the world's baked lighting doesn't reach the prefab. Light it with light probes or realtime lights.
-- **Building the bundles**: set each pack's **Source Prefab**, then press **Build content packs** in the Builder's Content packs section. It builds a `_windows.banter` and an `_android.banter` file for each prefab into the `ContentPacks` folder beside `Assets`. It doesn't switch your project's platform, but each platform's first build can take a few minutes.
+- **Building the bundles**: set each pack's **Source Prefab**, then press **Build content packs** in the Builder's Content packs section. It builds one `.bee` file per prefab (Windows and Quest in one, encrypted like inventory items) into the `ContentPacks` folder beside `Assets`. Each takes a few minutes: Unity switches to Android and back while it builds.
 - **One prefab per bundle**: each bundle holds exactly one prefab. To build a prefab without a scene, drop it on the Builder (or right-click it > **BS > Build Content Pack**) and press **Build prefab**. Any world can then load it with a Content Pack.
-- **Updating**: the Content packs section lists every prefab built in `ContentPacks` and marks the ones changed since their build. **Rebuild changed prefabs** builds them again under the same file names, so upload the new files over the old ones and every pack's addresses keep working.
-- **Hosting**: the Builder can't upload content packs yet. Put the files on a web host and paste their https addresses into **Windows Url** and **Android Url**. The Checklist warns about packs without them.
-- **Testing**: in SDK Play mode, with **Use local builds in Play mode** on, a pack whose prefab is built loads that build instead of its addresses.
+- **Updating**: the Content packs section lists every prefab built in `ContentPacks` and marks the ones changed since their build. **Rebuild changed prefabs** builds them again under the same file names, so upload the new files over the old ones and every pack's Url keeps working. Players who already have a pack check for a new file at most every 5 minutes, and only when your host sends an ETag or Last-Modified header. Renaming the prefab changes its file name.
+- **Hosting**: the Builder can't upload content packs yet. Put each file on a web host and paste its https address into its pack's **Url**. The Checklist warns about packs without one.
+- **Testing**: in SDK Play mode, with **Use local builds in Play mode** on, a pack whose prefab is built loads that build instead of its Url.
 
 ## SyncedObject
 

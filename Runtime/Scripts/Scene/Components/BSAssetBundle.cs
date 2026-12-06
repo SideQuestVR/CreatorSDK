@@ -41,6 +41,9 @@ namespace BS
         [Tooltip("Indicates whether this asset bundle contains a scene or a collection of prefabs.")]
         [See(initial = "false")][SerializeField] internal bool isScene = false;
 
+        /// <summary>Set by a content pack: its url is a .bee (Basis, both platforms in one), loaded as a kit bundle.</summary>
+        [NonSerialized] internal bool bee;
+
         [Tooltip("Enables a legacy shader fix for compatibility with older lighting models.")]
         [See(initial = "false")][SerializeField] internal bool legacyShaderFix = false;
 
@@ -416,7 +419,7 @@ namespace BS
         // So we can't branch on the URL; we branch on content. A raw Unity bundle begins with the ASCII
         // "Unity" signature ("UnityFS"/"UnityWeb"/...); a .bee begins with an encrypted length header. Peek
         // the first bytes (a small ranged request) and route accordingly, falling back to raw if unsure.
-        // Only scene bundles are ever encrypted — kits and other bundles are always raw, so skip the peek.
+        // Only scene bundles are sniffed: a content pack's kit says it is a .bee (bee), and other kits are raw.
         internal async Task<AssetBundle> LoadPlatformBundle(string url, Action<float> progress = null)
         {
             sceneRenderingPath = null;
@@ -526,6 +529,12 @@ namespace BS
             if (PageUrl.Refuse(url, nameof(BSAssetBundle)))
             {
                 throw new InvalidOperationException(BSAssetKey.WebAddressesOnly);
+            }
+            if (bee && !isScene && !string.IsNullOrEmpty(url))
+            {
+                // A local file is read off disk every time; a hosted one is cached and revalidated like a world.
+                string packTag = await BasisContentVersion.ResolveRequestedTagAsync(url, cancellation);
+                return (await Get.EncryptedAssetBundleWithSection(url, GreenfieldBundleCrypto.Password, progress, packTag, cancellation, BasisPreLoadCheck.Kind.Kit)).bundle;
             }
             if (isScene && !string.IsNullOrEmpty(url))
             {

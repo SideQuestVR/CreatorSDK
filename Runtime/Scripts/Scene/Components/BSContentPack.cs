@@ -42,8 +42,7 @@ namespace BS
     probes or realtime lights.
 
     **Properties**
-    - `windowsUrl` - The bundle for Windows.
-    - `androidUrl` - The bundle for Android (Quest).
+    - `url` - The pack's .bee file (Windows and Quest in one), as the Builder builds it.
     - `loadWhen` - 0 when the world has opened, 1 when the player is inside one of this object's colliders, 2 when the player is within `distance`, 3 only when `Load()` is called.
     - `distance` - For `loadWhen` 2: how near the player has to come, in metres.
     - `unloadWhen` - 0 never, 1 `unloadDelay` seconds after the player has left the colliders or gone further than `distance` (only with `loadWhen` 1 or 2).
@@ -57,8 +56,7 @@ namespace BS
     **Code Example**
     ```js
         const pack = await new BS.GameObject("Furniture").AddComponent(new BS.ContentPack({
-            windowsUrl: "https://example.com/furniture_windows.banter",
-            androidUrl: "https://example.com/furniture_android.banter",
+            url: "https://example.com/furniture-1a2b3c4d.bee",
             loadWhen: 3
         }));
         pack.Load();
@@ -80,11 +78,8 @@ namespace BS
         // Coming back within this much more than `distance` doesn't count as having left.
         const float LeaveMargin = 1.1f;
 
-        [Tooltip("The bundle for Windows.")]
-        [See(initial = "")][SerializeField] internal string windowsUrl = "";
-
-        [Tooltip("The bundle for Android (Quest).")]
-        [See(initial = "")][SerializeField] internal string androidUrl = "";
+        [Tooltip("The pack's .bee file (Windows and Quest in one), as the Builder builds it.")]
+        [See(initial = "")][SerializeField] internal string url = "";
 
         [Tooltip("When the prefab loads. The world's loading screen never waits for it.")]
         [ShowAsEnum(typeof(ContentPackLoadWhen))]
@@ -140,8 +135,8 @@ namespace BS
             unloadWhen == (int)ContentPackUnloadWhen.PlayerAway ? ContentPackUnloadWhen.PlayerAway : ContentPackUnloadWhen.Never;
 
 #if UNITY_EDITOR
-        /// <summary>SDK Play mode: the pack's local build (Windows and Android URLs) to load instead of its URLs, or null.</summary>
-        internal static Func<BSContentPack, (string windows, string android)?> LocalBuildFor;
+        /// <summary>SDK Play mode: the address of the pack's local build to load instead of its url, or null.</summary>
+        internal static Func<BSContentPack, string> LocalBuildFor;
 #endif
 
         /// <summary>The prefab's GUID in the project; empty when none is set.</summary>
@@ -182,8 +177,7 @@ namespace BS
                 if (alreadyStarted) SyncProperties(true);
             }
             // New bundle: a failed pack tries again. A loaded one keeps its prefab until it next loads.
-            if (_state == StateFailed && (changedProperties.Contains(PropertyName.windowsUrl)
-                || changedProperties.Contains(PropertyName.androidUrl)))
+            if (_state == StateFailed && changedProperties.Contains(PropertyName.url))
                 SetState(StateWaiting);
             _nextCheck = 0f;
         }
@@ -303,17 +297,18 @@ namespace BS
             _content.transform.SetParent(transform, false);
             // Set before their Start, which is when they load what they were given.
             var bundle = _content.AddComponent<BSAssetBundle>();
-            bundle.windowsUrl = windowsUrl ?? "";
-            bundle.androidUrl = androidUrl ?? "";
+            var from = url ?? "";
 #if UNITY_EDITOR
             var local = LocalBuildFor?.Invoke(this);
-            if (local.HasValue)
+            if (local != null)
             {
-                bundle.windowsUrl = local.Value.windows;
-                bundle.androidUrl = local.Value.android;
+                from = local;
                 Debug.Log($"[ContentPack] '{BSLoadGate.Printable(name)}' loads its local build (SDK Play mode).");
             }
 #endif
+            // One .bee holds both platforms.
+            bundle.windowsUrl = bundle.androidUrl = from;
+            bundle.bee = true;
             var item = _content.AddComponent<BSKitItem>();
             // A pack's bundle holds one prefab.
             item.path = BSKitItem.FirstPrefabPath;

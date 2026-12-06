@@ -737,7 +737,6 @@ BS.BSConfigurableJoint.tag
 BS.BSConfigurableJoint.transform
 BS.BSConfigurableJoint.transformHandle
 BS.BSConfigurableJoint.useGUILayout
-BS.BSContentPack.AndroidUrl
 BS.BSContentPack.CompareTag
 BS.BSContentPack.Content
 BS.BSContentPack.Destroy
@@ -769,7 +768,7 @@ BS.BSContentPack.ToString
 BS.BSContentPack.TryGetComponent
 BS.BSContentPack.UnloadDelay
 BS.BSContentPack.UnloadWhen
-BS.BSContentPack.WindowsUrl
+BS.BSContentPack.Url
 BS.BSContentPack._Load
 BS.BSContentPack._Unload
 BS.BSContentPack.destroyCancellationToken
@@ -3955,7 +3954,6 @@ BS.BanterConfigurableJoint.tag
 BS.BanterConfigurableJoint.transform
 BS.BanterConfigurableJoint.transformHandle
 BS.BanterConfigurableJoint.useGUILayout
-BS.BanterContentPack.AndroidUrl
 BS.BanterContentPack.CompareTag
 BS.BanterContentPack.Content
 BS.BanterContentPack.Destroy
@@ -3987,7 +3985,7 @@ BS.BanterContentPack.ToString
 BS.BanterContentPack.TryGetComponent
 BS.BanterContentPack.UnloadDelay
 BS.BanterContentPack.UnloadWhen
-BS.BanterContentPack.WindowsUrl
+BS.BanterContentPack.Url
 BS.BanterContentPack._Load
 BS.BanterContentPack._Unload
 BS.BanterContentPack.destroyCancellationToken
@@ -7299,7 +7297,6 @@ Banter.SDK.BSConfigurableJoint.tag
 Banter.SDK.BSConfigurableJoint.transform
 Banter.SDK.BSConfigurableJoint.transformHandle
 Banter.SDK.BSConfigurableJoint.useGUILayout
-Banter.SDK.BSContentPack.AndroidUrl
 Banter.SDK.BSContentPack.CompareTag
 Banter.SDK.BSContentPack.Content
 Banter.SDK.BSContentPack.Destroy
@@ -7331,7 +7328,7 @@ Banter.SDK.BSContentPack.ToString
 Banter.SDK.BSContentPack.TryGetComponent
 Banter.SDK.BSContentPack.UnloadDelay
 Banter.SDK.BSContentPack.UnloadWhen
-Banter.SDK.BSContentPack.WindowsUrl
+Banter.SDK.BSContentPack.Url
 Banter.SDK.BSContentPack._Load
 Banter.SDK.BSContentPack._Unload
 Banter.SDK.BSContentPack.destroyCancellationToken
@@ -10513,7 +10510,6 @@ Banter.SDK.BanterConfigurableJoint.tag
 Banter.SDK.BanterConfigurableJoint.transform
 Banter.SDK.BanterConfigurableJoint.transformHandle
 Banter.SDK.BanterConfigurableJoint.useGUILayout
-Banter.SDK.BanterContentPack.AndroidUrl
 Banter.SDK.BanterContentPack.CompareTag
 Banter.SDK.BanterContentPack.Content
 Banter.SDK.BanterContentPack.Destroy
@@ -10545,7 +10541,7 @@ Banter.SDK.BanterContentPack.ToString
 Banter.SDK.BanterContentPack.TryGetComponent
 Banter.SDK.BanterContentPack.UnloadDelay
 Banter.SDK.BanterContentPack.UnloadWhen
-Banter.SDK.BanterContentPack.WindowsUrl
+Banter.SDK.BanterContentPack.Url
 Banter.SDK.BanterContentPack._Load
 Banter.SDK.BanterContentPack._Unload
 Banter.SDK.BanterContentPack.destroyCancellationToken

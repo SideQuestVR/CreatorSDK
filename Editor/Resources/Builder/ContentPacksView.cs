@@ -49,14 +49,14 @@ namespace BS.SDKEditor
             build = new Button(Build)
             {
                 text = "Build content packs",
-                tooltip = "Builds each pack's Source Prefab for Windows and Android into the ContentPacks folder beside Assets. " +
-                          "Doesn't build or upload the world.",
+                tooltip = "Builds each pack's Source Prefab into one .bee file (Windows and Quest) in the ContentPacks folder " +
+                          "beside Assets. Doesn't build or upload the world.",
             };
             row.Add(build);
             row.Add(new Button(() => EditorUtility.RevealInFinder(ContentPackBuilder.Folder + "/"))
             {
                 text = "Show folder",
-                tooltip = "Opens the ContentPacks folder. Put these files on a web host and paste their addresses into each pack.",
+                tooltip = "Opens the ContentPacks folder. Put these files on a web host and paste each address into its pack's Url.",
             });
             host.Add(row);
 
@@ -73,8 +73,8 @@ namespace BS.SDKEditor
             buildPrefab = new Button(() => BuildPaths(new[] { AssetDatabase.GetAssetPath(prefabField.value) }))
             {
                 text = "Build prefab",
-                tooltip = "Builds this prefab for Windows and Android into the ContentPacks folder. Put the files on a web host " +
-                          "and paste their addresses into a Content Pack in any world.",
+                tooltip = "Builds this prefab into one .bee file (Windows and Quest) in the ContentPacks folder. Put it on a web " +
+                          "host and paste its address into a Content Pack's Url in any world.",
             };
             prefabRow.Add(buildPrefab);
             host.Add(prefabRow);
@@ -88,7 +88,7 @@ namespace BS.SDKEditor
             rebuildChanged = new Button(() => BuildPaths(ContentPackBuilder.BuiltPrefabs().Where(ContentPackBuilder.NeedsRebuild).ToList()))
             {
                 tooltip = "Builds again every prefab in the ContentPacks folder that changed since its build. The file names " +
-                          "stay the same: upload the new files over the old ones and the packs' addresses keep working.",
+                          "stay the same: upload the new files over the old ones and the packs' Urls keep working.",
             };
             rebuildRow.Add(rebuildChanged);
             host.Add(rebuildRow);
@@ -96,7 +96,7 @@ namespace BS.SDKEditor
             var useLocal = new Toggle("Use local builds in Play mode")
             {
                 value = ContentPackBuilder.UseLocalBuilds,
-                tooltip = "In SDK Play mode, a pack whose prefab is built here loads that build instead of its addresses.",
+                tooltip = "In SDK Play mode, a pack whose prefab is built here loads that build instead of its Url.",
             };
             useLocal.AddToClassList("alt-toggle");
             useLocal.RegisterValueChangedCallback(e => ContentPackBuilder.UseLocalBuilds = e.newValue);
@@ -118,7 +118,8 @@ namespace BS.SDKEditor
         internal void Refresh()
         {
             var picked = prefabField.value != null;
-            buildPrefab.SetEnabled(picked && !EditorApplication.isPlaying);
+            var idle = !EditorApplication.isPlaying && !ContentPackBuilder.Building && !ObjectBundleBuilder.Running;
+            buildPrefab.SetEnabled(picked && idle);
             buildPrefab.text = picked ? $"Build prefab ({StateOf(AssetDatabase.GetAssetPath(prefabField.value))})" : "Build prefab";
             var builtPrefabs = ContentPackBuilder.BuiltPrefabs();
             var changed = builtPrefabs.Count(ContentPackBuilder.NeedsRebuild);
@@ -126,7 +127,7 @@ namespace BS.SDKEditor
                 ? "No prefab is built yet."
                 : "Built prefabs:\n" + string.Join("\n", builtPrefabs.Select(p => $"{System.IO.Path.GetFileNameWithoutExtension(p)}: {StateOf(p)}"));
             rebuildChanged.text = changed == 0 ? "Rebuild changed prefabs" : $"Rebuild changed prefabs ({changed})";
-            rebuildChanged.SetEnabled(changed > 0 && !EditorApplication.isPlaying);
+            rebuildChanged.SetEnabled(changed > 0 && idle);
             if (string.IsNullOrEmpty(scenePath()))
             {
                 summary.text = "Pick a prefab to build it as a content pack, or drop a scene on the Builder to see its packs.";
@@ -154,7 +155,7 @@ namespace BS.SDKEditor
             var withPrefab = packs.Where(p => ContentPackBuilder.PrefabPathOf(p) != null).ToList();
             summary.text = $"{packs.Count} pack(s) in this scene, {withPrefab.Count} with a Source Prefab.";
             list.text = string.Join("\n", packs.Select(Line));
-            build.SetEnabled(withPrefab.Count > 0 && !EditorApplication.isPlaying);
+            build.SetEnabled(withPrefab.Count > 0 && idle);
         }
 
         static string Line(BSContentPack pack)
@@ -165,15 +166,14 @@ namespace BS.SDKEditor
         }
 
         static string StateOf(string path) =>
-            !ContentPackBuilder.IsBuilt(path)
-                ? ContentPackBuilder.Targets.Any(t => System.IO.File.Exists(ContentPackBuilder.LocalFile(path, t.suffix))) ? "one platform only" : "not built"
+            !ContentPackBuilder.IsBuilt(path) ? "not built"
             : ContentPackBuilder.IsOutOfDate(path) ? "built, older than the prefab"
             : "built";
 
         void Build() =>
             BuildPaths(ContentPackBuilder.PacksIn(Scene()).Select(ContentPackBuilder.PrefabPathOf).Where(p => p != null).Distinct().ToList());
 
-        void BuildPaths(System.Collections.Generic.IReadOnlyCollection<string> paths)
+        async void BuildPaths(System.Collections.Generic.IReadOnlyCollection<string> paths)
         {
             if (paths.Count == 0 || paths.Any(string.IsNullOrEmpty))
             {
@@ -185,13 +185,18 @@ namespace BS.SDKEditor
                 log("Wait for the world build to finish, then build content packs.");
                 return;
             }
-            log($"Building {paths.Count} content pack(s) for Windows and Android. The first build for a platform can take a few minutes.");
+            if (ContentPackBuilder.Building || ObjectBundleBuilder.Running)
+            {
+                log("Wait for the object or content pack build to finish.");
+                return;
+            }
+            log($"Building {paths.Count} content pack(s). Each takes a few minutes: Unity switches to Android and back while it builds.");
             try
             {
-                var built = ContentPackBuilder.Build(paths);
-                foreach (var file in built)
-                    log($"Built {System.IO.Path.GetFileName(file.File)} ({ObjectUploadLogic.FormatBytes(file.Bytes)}).");
-                log("Content packs built in " + ContentPackBuilder.Folder + ". Host the files and paste their addresses into each pack.");
+                var building = ContentPackBuilder.Build(paths, log);
+                Refresh();
+                await building;
+                log("Content packs built in " + ContentPackBuilder.Folder + ". Host each file and paste its address into its pack's Url.");
             }
             catch (Exception e)
             {

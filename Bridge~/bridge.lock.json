@@ -3533,8 +3533,7 @@
       "cs": "BS.BSContentPack",
       "base": "BS.BSComponentBase",
       "fields": [
-        {"name": "windowsUrl", "attr": "See", "type": "System.String", "wire": "String", "propId": 19},
-        {"name": "androidUrl", "attr": "See", "type": "System.String", "wire": "String", "propId": 22},
+        {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61},
         {"name": "loadWhen", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 353, "initial": "0"},
         {"name": "distance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 352, "initial": "20"},
         {"name": "unloadWhen", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 357, "initial": "0"},
@@ -3545,7 +3544,7 @@
         {"name": "_Load", "returns": "System.Void", "params": []},
         {"name": "_Unload", "returns": "System.Void", "params": []}
       ],
-      "tsConstructor": ["windowsUrl: String | any = new String()", "androidUrl: String = new String()", "loadWhen: number = 0", "distance: number = 20", "unloadWhen: number = 0", "unloadDelay: number = 5", "state: String = new String(\"waiting\")"]
+      "tsConstructor": ["url: String | any = new String()", "loadWhen: number = 0", "distance: number = 20", "unloadWhen: number = 0", "unloadDelay: number = 5", "state: String = new String(\"waiting\")"]
     }
   ],
   "jsAliases": [
