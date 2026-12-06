@@ -5,7 +5,7 @@ The app can tell your world when a player moves in a way your settings don't all
 ## What protects your world already
 
 - **Settings live on altvr.app.** Injected code can't change them.
-- **[Scripts may change physics](overview.md#scripts-may-change-physics)** is *Never* unless you change it.
+- **[Scripts may change physics](overview.md#scripts-may-change-physics)** can be set to *Never* or *Signed* (it is *Any script* unless you change it).
 - **[Zones](zones.md)** and **[signed changes](signed-changes.md)** let your game change physics without opening that up.
 
 None of it stops a modified app. That is what the rest of this page is for.

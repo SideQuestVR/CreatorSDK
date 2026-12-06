@@ -10,9 +10,9 @@ Under **Settings > Scripts**:
 
 | Choice | Who can change player physics, gravity and abilities in play | Players can cheat |
 |---|---|---|
-| **Never** (default) | Only [zones](zones.md) built into your world | No |
+| **Never** | Only [zones](zones.md) built into your world | No |
 | **Only when signed by your server** | Zones, and [changes your own server signs](signed-changes.md) | No, as long as your server decides by its own rules |
-| **Any script** | Zones, and any script in the world: [BS Player Physics](player-physics.md), and `SetSettings`, BS Settings, gravity, time scale and pushes as before | Yes |
+| **Any script** (default) | Zones, and any script in the world: [BS Player Physics](player-physics.md), and `SetSettings`, BS Settings, gravity, time scale and pushes as before | Yes |
 
 "No" means by injecting code. Nothing that runs on a player's machine can stop a modified app: see [Anti-cheat](anti-cheat.md).
 
