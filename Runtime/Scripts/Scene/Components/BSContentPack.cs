@@ -29,7 +29,7 @@ namespace BS
 
     /*
     #### Banter Content Pack
-    Loads a prefab from an asset bundle after the world has opened, so the world itself can stay small and open fast,
+    Loads the prefab in an asset bundle (one prefab per bundle) after the world has opened, so the world itself can stay small and open fast,
     and its content can be replaced by uploading a new bundle without building the world again. The world's loading
     screen never waits for a content pack, and a pack that fails to load doesn't stop the world.
 
@@ -44,7 +44,6 @@ namespace BS
     **Properties**
     - `windowsUrl` - The bundle for Windows.
     - `androidUrl` - The bundle for Android (Quest).
-    - `prefabPath` - The prefab in the bundle, as Unity names it (lower case, e.g. `assets/props/lamp.prefab`). Empty takes the first prefab.
     - `loadWhen` - 0 when the world has opened, 1 when the player is inside one of this object's colliders, 2 when the player is within `distance`, 3 only when `Load()` is called.
     - `distance` - For `loadWhen` 2: how near the player has to come, in metres.
     - `unloadWhen` - 0 never, 1 `unloadDelay` seconds after the player has left the colliders or gone further than `distance` (only with `loadWhen` 1 or 2).
@@ -86,9 +85,6 @@ namespace BS
 
         [Tooltip("The bundle for Android (Quest).")]
         [See(initial = "")][SerializeField] internal string androidUrl = "";
-
-        [Tooltip("The prefab in the bundle, as Unity names it (lower case, e.g. assets/props/lamp.prefab). Empty takes the first prefab.")]
-        [See(initial = "")][SerializeField] internal string prefabPath = "";
 
         [Tooltip("When the prefab loads. The world's loading screen never waits for it.")]
         [ShowAsEnum(typeof(ContentPackLoadWhen))]
@@ -185,9 +181,9 @@ namespace BS
                 state = _state;
                 if (alreadyStarted) SyncProperties(true);
             }
-            // New bundle or prefab: a failed pack tries again. A loaded one keeps its prefab until it next loads.
+            // New bundle: a failed pack tries again. A loaded one keeps its prefab until it next loads.
             if (_state == StateFailed && (changedProperties.Contains(PropertyName.windowsUrl)
-                || changedProperties.Contains(PropertyName.androidUrl) || changedProperties.Contains(PropertyName.prefabPath)))
+                || changedProperties.Contains(PropertyName.androidUrl)))
                 SetState(StateWaiting);
             _nextCheck = 0f;
         }
@@ -319,8 +315,8 @@ namespace BS
             }
 #endif
             var item = _content.AddComponent<BSKitItem>();
-            item.fromOwnBundle = true;
-            item.path = string.IsNullOrWhiteSpace(prefabPath) ? BSKitItem.FirstPrefabPath : prefabPath.Trim().ToLowerInvariant();
+            // A pack's bundle holds one prefab.
+            item.path = BSKitItem.FirstPrefabPath;
             var content = _content;
             item.loaded.AddListener((success, message) => ItemLoaded(content, success, message));
             SetState(StateLoading);

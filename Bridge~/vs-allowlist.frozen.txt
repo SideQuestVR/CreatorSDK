@@ -757,7 +757,6 @@ BS.BSContentPack.GetReferenceObject
 BS.BSContentPack.Instantiate
 BS.BSContentPack.IsLoaded
 BS.BSContentPack.LoadWhen
-BS.BSContentPack.PrefabPath
 BS.BSContentPack.ReferenceEquals
 BS.BSContentPack.Refresh
 BS.BSContentPack.State
@@ -3976,7 +3975,6 @@ BS.BanterContentPack.GetReferenceObject
 BS.BanterContentPack.Instantiate
 BS.BanterContentPack.IsLoaded
 BS.BanterContentPack.LoadWhen
-BS.BanterContentPack.PrefabPath
 BS.BanterContentPack.ReferenceEquals
 BS.BanterContentPack.Refresh
 BS.BanterContentPack.State
@@ -7321,7 +7319,6 @@ Banter.SDK.BSContentPack.GetReferenceObject
 Banter.SDK.BSContentPack.Instantiate
 Banter.SDK.BSContentPack.IsLoaded
 Banter.SDK.BSContentPack.LoadWhen
-Banter.SDK.BSContentPack.PrefabPath
 Banter.SDK.BSContentPack.ReferenceEquals
 Banter.SDK.BSContentPack.Refresh
 Banter.SDK.BSContentPack.State
@@ -10536,7 +10533,6 @@ Banter.SDK.BanterContentPack.GetReferenceObject
 Banter.SDK.BanterContentPack.Instantiate
 Banter.SDK.BanterContentPack.IsLoaded
 Banter.SDK.BanterContentPack.LoadWhen
-Banter.SDK.BanterContentPack.PrefabPath
 Banter.SDK.BanterContentPack.ReferenceEquals
 Banter.SDK.BanterContentPack.Refresh
 Banter.SDK.BanterContentPack.State

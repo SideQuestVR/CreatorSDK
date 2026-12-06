@@ -25,7 +25,7 @@ namespace BS.SDKEditor
 
             return BSComponentInspector.Build(
                 editor,
-                new string[] { "windowsUrl", "androidUrl", "prefabPath", "loadWhen", "distance", "unloadWhen", "unloadDelay", "state" },
+                new string[] { "windowsUrl", "androidUrl", "loadWhen", "distance", "unloadWhen", "unloadDelay", "state" },
                 new string[] { });
         }
     }

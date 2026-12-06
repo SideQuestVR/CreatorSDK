@@ -26,7 +26,7 @@ In Play mode a kit asset only appears when the library package (`com.sidequest.l
 
 ## ContentPack
 
-Loads a prefab from an asset bundle after the world has opened. Your world can stay small and open fast, with its heavier parts arriving later. You can also replace that content by uploading a new bundle, without building the world again. Add it with **Add Component > BS > Content Pack**. The prefab appears under a child named `Content`.
+Loads a prefab from an asset bundle after the world has opened. Each bundle holds one prefab. Your world can stay small and open fast, with its heavier parts arriving later. You can also replace that content by uploading a new bundle, without building the world again. Add it with **Add Component > BS > Content Pack**. The prefab appears under a child named `Content`.
 
 The world's loading screen never waits for a content pack. A pack that fails to load logs a warning and leaves the world running.
 
@@ -34,7 +34,6 @@ The world's loading screen never waits for a content pack. A pack that fails to 
 |----------|------|---------|-------------|
 | `windowsUrl` | string | "" | The bundle for Windows |
 | `androidUrl` | string | "" | The bundle for Android (Quest) |
-| `prefabPath` | string | "" | The prefab in the bundle, as Unity names it: lower case, such as `assets/props/lamp.prefab`. Empty takes the first prefab |
 | `loadWhen` | number | 0 | 0: when the world has opened. 1: when the player's head is inside one of this object's colliders. 2: when the player's head is within `distance`. 3: only when `Load()` is called |
 | `distance` | number | 20 | For `loadWhen` 2: how near the player has to come, in metres |
 | `unloadWhen` | number | 0 | 0: never. 1: `unloadDelay` seconds after the player has left the colliders or gone further than `distance`. Only with `loadWhen` 1 or 2 |
@@ -57,7 +56,7 @@ How the conditions work:
 - **Near (2)**: the player has left once they are more than 10% further than `distance`. Walking back and forth along the edge doesn't reload the prefab.
 - **`Load()`**: loads now, whatever `loadWhen` says.
 - **`Unload()`**: removes the prefab. It loads again the next time its condition starts to apply, or on `Load()`.
-- **A failed load**: it's tried again the next time its condition starts to apply, on `Load()`, or when `windowsUrl`, `androidUrl` or `prefabPath` changes. A loaded prefab stays until it next loads.
+- **A failed load**: it's tried again the next time its condition starts to apply, on `Load()`, or when `windowsUrl` or `androidUrl` changes. A loaded prefab stays until it next loads.
 - **The prefab comes from the pack's own bundle**, even when another bundle in the world has a prefab at the same path.
 - **While the component is disabled** it checks nothing: the prefab stays, and nothing loads or unloads until it's enabled again.
 

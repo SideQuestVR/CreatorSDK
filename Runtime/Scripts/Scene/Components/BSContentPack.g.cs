@@ -11,7 +11,6 @@ namespace BS
     {
         public System.String WindowsUrl { get { return windowsUrl; } set { windowsUrl = value; UpdateCallback(new List<PropertyName> { PropertyName.windowsUrl }); } }
         public System.String AndroidUrl { get { return androidUrl; } set { androidUrl = value; UpdateCallback(new List<PropertyName> { PropertyName.androidUrl }); } }
-        public System.String PrefabPath { get { return prefabPath; } set { prefabPath = value; UpdateCallback(new List<PropertyName> { PropertyName.prefabPath }); } }
         public System.Int32 LoadWhen { get { return loadWhen; } set { loadWhen = value; UpdateCallback(new List<PropertyName> { PropertyName.loadWhen }); } }
         public System.Single Distance { get { return distance; } set { distance = value; UpdateCallback(new List<PropertyName> { PropertyName.distance }); } }
         public System.Int32 UnloadWhen { get { return unloadWhen; } set { unloadWhen = value; UpdateCallback(new List<PropertyName> { PropertyName.unloadWhen }); } }
@@ -39,12 +38,12 @@ namespace BS
 
         internal override void ReSetup()
         {
-            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.windowsUrl, PropertyName.androidUrl, PropertyName.prefabPath, PropertyName.loadWhen, PropertyName.distance, PropertyName.unloadWhen, PropertyName.unloadDelay, PropertyName.state, };
+            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.windowsUrl, PropertyName.androidUrl, PropertyName.loadWhen, PropertyName.distance, PropertyName.unloadWhen, PropertyName.unloadDelay, PropertyName.state, };
             UpdateCallback(changedProperties);
         }
         internal override string GetSignature()
         {
-            return "ContentPack" +  PropertyName.windowsUrl + windowsUrl + PropertyName.androidUrl + androidUrl + PropertyName.prefabPath + prefabPath + PropertyName.loadWhen + loadWhen + PropertyName.distance + distance + PropertyName.unloadWhen + unloadWhen + PropertyName.unloadDelay + unloadDelay + PropertyName.state + state;
+            return "ContentPack" +  PropertyName.windowsUrl + windowsUrl + PropertyName.androidUrl + androidUrl + PropertyName.loadWhen + loadWhen + PropertyName.distance + distance + PropertyName.unloadWhen + unloadWhen + PropertyName.unloadDelay + unloadDelay + PropertyName.state + state;
         }
 
         internal override void Init(List<object> constructorProperties = null)
@@ -128,15 +127,6 @@ namespace BS
                         changedProperties.Add(PropertyName.androidUrl);
                     }
                 }
-                if (values[i] is BSString)
-                {
-                    var valprefabPath = (BSString)values[i];
-                    if (valprefabPath.n == PropertyName.prefabPath)
-                    {
-                        prefabPath = valprefabPath.x;
-                        changedProperties.Add(PropertyName.prefabPath);
-                    }
-                }
                 if (values[i] is BSInt)
                 {
                     var valloadWhen = (BSInt)values[i];
@@ -208,18 +198,6 @@ namespace BS
                     name = PropertyName.androidUrl,
                     type = PropertyType.String,
                     value = androidUrl,
-                    componentType = ComponentType.ContentPack,
-                    oid = oid,
-                    cid = cid
-                });
-            }
-            if (force)
-            {
-                updates.Add(new BSComponentPropertyUpdate()
-                {
-                    name = PropertyName.prefabPath,
-                    type = PropertyType.String,
-                    value = prefabPath,
                     componentType = ComponentType.ContentPack,
                     oid = oid,
                     cid = cid

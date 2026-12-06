@@ -447,7 +447,7 @@
     {"id": 351, "name": "antiAliasing"},
     {"id": 352, "name": "distance"},
     {"id": 353, "name": "loadWhen"},
-    {"id": 354, "name": "prefabPath"},
+    {"id": 354, "name": "prefabPath", "retired": true},
     {"id": 355, "name": "state"},
     {"id": 356, "name": "unloadDelay"},
     {"id": 357, "name": "unloadWhen"}
@@ -3535,7 +3535,6 @@
       "fields": [
         {"name": "windowsUrl", "attr": "See", "type": "System.String", "wire": "String", "propId": 19},
         {"name": "androidUrl", "attr": "See", "type": "System.String", "wire": "String", "propId": 22},
-        {"name": "prefabPath", "attr": "See", "type": "System.String", "wire": "String", "propId": 354},
         {"name": "loadWhen", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 353, "initial": "0"},
         {"name": "distance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 352, "initial": "20"},
         {"name": "unloadWhen", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 357, "initial": "0"},
@@ -3546,7 +3545,7 @@
         {"name": "_Load", "returns": "System.Void", "params": []},
         {"name": "_Unload", "returns": "System.Void", "params": []}
       ],
-      "tsConstructor": ["windowsUrl: String | any = new String()", "androidUrl: String = new String()", "prefabPath: String = new String()", "loadWhen: number = 0", "distance: number = 20", "unloadWhen: number = 0", "unloadDelay: number = 5", "state: String = new String(\"waiting\")"]
+      "tsConstructor": ["windowsUrl: String | any = new String()", "androidUrl: String = new String()", "loadWhen: number = 0", "distance: number = 20", "unloadWhen: number = 0", "unloadDelay: number = 5", "state: String = new String(\"waiting\")"]
     }
   ],
   "jsAliases": [
