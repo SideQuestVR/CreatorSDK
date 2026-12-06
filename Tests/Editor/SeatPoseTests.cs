@@ -25,6 +25,90 @@ namespace BS.Tests
         }
 
         [Test]
+        public void ManualSeatLoopCurvesThroughTheAuthoredKeysAndWraps()
+        {
+            var seat = New("Animated seat").AddComponent<BSSeat>();
+            var basePose = seat.Pose;
+            basePose.chestHint = basePose.pelvisPosition + new Vector3(.1f, .4f, -.26f);
+            seat.Pose = basePose;
+            var points = new[]
+            {
+                new Vector3(-.2f, .22f, .32f), new Vector3(-.39f, .37f, .48f),
+                new Vector3(-.22f, .43f, .68f), new Vector3(-.08f, .24f, .46f)
+            };
+            var keys = new SeatPose[points.Length];
+            for (int i = 0; i < keys.Length; i++)
+            {
+                keys[i] = seat.Pose;
+                keys[i].leftHandPosition = points[i];
+                keys[i].leftHandRotation = Quaternion.Euler(i * 12f, 0f, 0f);
+                keys[i].chestHint = keys[i].pelvisPosition + new Vector3(i * .05f, .45f, .1f);
+            }
+
+            Assert.That(seat.SetPoseAnimationKeys(keys, 4f), Is.True);
+            Assert.That(seat.PoseAnimationLength, Is.EqualTo(4f).Within(.0001f));
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var sample = seat.SamplePoseAnimation(i);
+                Assert.That(Vector3.Distance(sample.leftHandPosition, keys[i].leftHandPosition), Is.LessThan(.0001f));
+                Assert.That(Vector3.Distance(sample.chestHint, keys[i].chestHint), Is.LessThan(.0001f));
+                Assert.That(Quaternion.Angle(sample.LeftHandRotation, keys[i].LeftHandRotation), Is.LessThan(.1f));
+            }
+
+            var midpoint = seat.SamplePoseAnimation(.5f).leftHandPosition;
+            Assert.That(Vector3.Distance(midpoint, Vector3.Lerp(points[0], points[1], .5f)), Is.GreaterThan(.005f));
+            var incoming = points[0] - seat.SamplePoseAnimation(3.96f).leftHandPosition;
+            var outgoing = seat.SamplePoseAnimation(.04f).leftHandPosition - points[0];
+            Assert.That(Vector3.Distance(incoming, outgoing), Is.LessThan(.006f), "The loop joins with a continuous tangent.");
+        }
+
+        [Test]
+        public void ManualSeatLoopPersistsItsKeysAndMovesWithTheSeatContact()
+        {
+            var seat = New("Animated seat").AddComponent<BSSeat>();
+            var first = seat.Pose;
+            var second = first;
+            second.rightFootPosition += Vector3.forward * .18f;
+            seat.SetPoseAnimation(new[] { first, second }, 15f, "Existing clip", "existing-clip");
+            Assert.That(seat.SetPoseAnimationKeys(new[] { first, second }, .25f), Is.False);
+            Assert.That(seat.PoseAnimationClipGuid, Is.EqualTo("existing-clip"));
+            Assert.That(seat.PoseAnimationKeyCount, Is.Zero);
+
+            Assert.That(seat.SetPoseAnimationKeys(new[] { first, second, second }, 3f), Is.True);
+            var copy = New("Reloaded seat").AddComponent<BSSeat>();
+            EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(seat), copy);
+            Assert.That(copy.PoseAnimationKeyCount, Is.EqualTo(3));
+            Assert.That(copy.PoseAnimationClipGuid, Is.Empty);
+            Assert.That(Vector3.Distance(copy.SamplePoseAnimation(1.5f).rightFootPosition, second.rightFootPosition), Is.LessThan(.0001f));
+
+            var moved = copy.Pose;
+            var shift = new Vector3(.2f, -.05f, .15f);
+            moved.pelvisPosition += shift;
+            copy.Pose = moved;
+            Assert.That(Vector3.Distance(copy.GetPoseAnimationKey(1).rightFootPosition, second.rightFootPosition + shift), Is.LessThan(.0001f));
+            Assert.That(Vector3.Distance(copy.SamplePoseAnimation(1f).pelvisPosition, moved.pelvisPosition), Is.LessThan(.0001f));
+            Assert.That(Vector3.Distance(copy.SamplePoseAnimation(1f).rightFootPosition, second.rightFootPosition + shift), Is.LessThan(.0001f));
+        }
+
+        [Test]
+        public void ManualElbowOnlyKeyUsesARestingWristInPlayback()
+        {
+            var seat = New("Elbow animation").AddComponent<BSSeat>();
+            var first = seat.Pose;
+            var second = first;
+            second.leftElbowHint = second.pelvisPosition + new Vector3(-.2f, .3f, .12f);
+            Assert.That(seat.SetPoseAnimationKeys(new[] { first, second }, 2f), Is.True);
+            Assert.That(seat.GetPoseAnimationKey(1).HasLeftHand, Is.False);
+
+            var sample = seat.SamplePoseAnimation(1f);
+            var expectedWrist = second.pelvisPosition + second.pelvisRotation * new Vector3(-.2f, 0f, .25f);
+            Assert.That(sample.HasLeftHand, Is.True);
+            Assert.That(sample.HasRightHand, Is.False);
+            Assert.That(Vector3.Distance(sample.leftHandPosition, expectedWrist), Is.LessThan(.0001f));
+            Assert.That(Vector3.Distance(sample.leftElbowHint, second.leftElbowHint), Is.LessThan(.0001f));
+        }
+
+        [Test]
         public void SerializedPose_PreservesQuaternionAndIndependentLegs()
         {
             var pose = SeatPose.Default;

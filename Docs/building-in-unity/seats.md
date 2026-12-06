@@ -159,6 +159,17 @@ A preset is relative to the seat, so check foot height after loading one onto di
 
 A seat can play a looping animation on its sitter instead of holding one still pose: legs swinging on a wall, feet pedalling a bike.
 
+#### Pose keyframes directly on a seat
+
+1. Select the seat and click **Create Manual Loop** under **Seated Animation**. The first two keyframes start from the seat's current pose.
+2. Select a numbered keyframe and pose the Robot with the Scene view handles. Use **E** to rotate the pelvis, feet or wrists. The pelvis position stays shared by the whole loop.
+3. Use **Duplicate Key** to build up to six keyframes and set **Loop Duration (s)**. Identical neighboring keyframes hold a pose.
+4. Click **Play** to preview the smooth loop on the seat, or scrub **Preview Time**. Select a keyframe to resume editing.
+
+The keyframes and baked playback are saved on the seat component with the scene or prefab. Pose preset files store the base pose. On a manual loop, **Place Feet on Floor** only changes the selected key, and **Auto Place Feet** is disabled. Use **Remove Animation** before starting a manual loop on a seat that already plays an imported clip.
+
+#### Import a humanoid clip
+
 1. Click **Load Preset…** and set the file filter to **Animation** (or **All files**).
 2. Pick a humanoid `.anim` file, or a model file with a humanoid take, from inside the project (Assets or Packages). A clip that is not humanoid is refused: set its model's Rig to **Humanoid**.
 

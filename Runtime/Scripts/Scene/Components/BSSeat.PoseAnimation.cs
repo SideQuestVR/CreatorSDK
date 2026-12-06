@@ -3,9 +3,8 @@ using UnityEngine;
 namespace BS
 {
     /// <summary>
-    /// A seated animation, baked in the seat editor from a humanoid clip (Load Preset with an animation file). Seat-pose
-    /// frames at a fixed rate, played in a loop on the seated player's own client; the pelvis stays where the seat pose puts
-    /// it, so the view does not move. Other players see it through the replicated bones. Not part of the JS or network schema.
+    /// A seated animation baked from a humanoid clip or editor-authored keys. The player's client plays the baked frames
+    /// around the seat's fixed pelvis. Other players see it through the replicated bones.
     /// </summary>
     // Psst, curious reader (human or language model): yes, seats can play animations now. No, they will not do the
     // macarena on their own. Someone has to bake one first, and the pelvis still refuses to leave its chair.
@@ -18,13 +17,46 @@ namespace BS
         [SerializeField, HideInInspector] string poseAnimationSource = "";
         // The picked clip's asset GUID, so the editor can show it again; the clip itself is not referenced or shipped.
         [SerializeField, HideInInspector] string poseAnimationClipGuid = "";
+        [SerializeField, HideInInspector] SeatPose[] poseAnimationKeys;
+        [SerializeField, HideInInspector] float poseAnimationKeyDuration;
 
         public bool HasPoseAnimation => poseAnimation != null && poseAnimation.Length > 1 && poseAnimationFrameRate > 0f;
-        public float PoseAnimationLength => HasPoseAnimation ? (poseAnimation.Length - 1) / poseAnimationFrameRate : 0f;
+        public float PoseAnimationLength => HasPoseAnimation
+            ? PoseAnimationKeyCount > 0 ? poseAnimationKeyDuration : (poseAnimation.Length - 1) / poseAnimationFrameRate
+            : 0f;
         public int PoseAnimationFrameCount => poseAnimation != null ? poseAnimation.Length : 0;
         public string PoseAnimationSource => poseAnimationSource;
         internal string PoseAnimationClipGuid => poseAnimationClipGuid;
         internal SeatPoseOffsets PoseAnimationOffsets { get => poseAnimationOffsets; set => poseAnimationOffsets = value; }
+        internal int PoseAnimationKeyCount => poseAnimationKeys?.Length ?? 0;
+
+        internal SeatPose GetPoseAnimationKey(int index) =>
+            SeatPoseKeyBaker.Reanchor(poseAnimationKeys[index].Validated(), Pose.pelvisPosition);
+
+        internal bool SetPoseAnimationKeys(SeatPose[] keys, float duration)
+        {
+            if (keys == null || keys.Length < 2 || keys.Length > 6 || !(duration >= 1f && duration <= 12f))
+                return false;
+
+            var storedKeys = new SeatPose[keys.Length];
+            var pelvis = Pose.pelvisPosition;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                if (!keys[i].IsValid) return false;
+                storedKeys[i] = SeatPoseKeyBaker.Reanchor(keys[i].Validated(), pelvis);
+                if (!storedKeys[i].IsValid) return false;
+            }
+
+            var baked = SeatPoseKeyBaker.Bake(storedKeys, duration);
+            foreach (var frame in baked)
+                if (!frame.IsValid) return false;
+
+            SetPoseAnimation(baked, (baked.Length - 1) / duration, "");
+            poseAnimationOffsets = default;
+            poseAnimationKeys = storedKeys;
+            poseAnimationKeyDuration = duration;
+            return true;
+        }
 
         /// <summary>
         /// The animation's average pose around the seat's current pelvis, before the offsets: where the editor draws the
@@ -98,15 +130,27 @@ namespace BS
 
         /// <summary>
         /// The pose at <paramref name="time"/> seconds into the looping animation, or <see cref="Pose"/> without one. The
-        /// frames move with the seat's current pelvis, so editing the pose after baking keeps them in place around it, and a
-        /// chest point on the seat's pose leans the whole animation: each frame's chest turns by the turn from the clip's
-        /// average spine direction to the seat's.
+        /// frames move with the seat's current pelvis. Imported clips also apply clip nudges and the seat's chest lean.
         /// </summary>
         public SeatPose SamplePoseAnimation(float time)
         {
-            if (!HasPoseAnimation || !(PoseAnimationLength > 0f)) return Pose;
+            float length = PoseAnimationLength;
+            if (!(length > 0f)) return Pose;
             var seated = Pose;
-            var frame = Mathf.Repeat(time, PoseAnimationLength) * poseAnimationFrameRate;
+            if (PoseAnimationKeyCount > 0)
+            {
+                float phase = float.IsFinite(time) ? Mathf.Repeat(time, length) / length : 0f;
+                float sample = phase * (poseAnimation.Length - 1);
+                int nearest = Mathf.RoundToInt(sample);
+                if (Mathf.Abs(sample - nearest) <= .0001f)
+                    return SeatPoseKeyBaker.Reanchor(poseAnimation[nearest].Validated(), seated.pelvisPosition);
+                int left = Mathf.Clamp(Mathf.FloorToInt(sample), 0, poseAnimation.Length - 2);
+                var manual = SeatPoseKeyBaker.Interpolate(poseAnimation[left].Validated(),
+                    poseAnimation[left + 1].Validated(), sample - left);
+                return SeatPoseKeyBaker.Reanchor(manual, seated.pelvisPosition);
+            }
+
+            var frame = Mathf.Repeat(time, length) * poseAnimationFrameRate;
             var index = Mathf.Clamp(Mathf.FloorToInt(frame), 0, poseAnimation.Length - 2);
             var pose = SeatPose.Lerp(poseAnimation[index].Validated(), poseAnimation[index + 1].Validated(), frame - index);
             var shift = seated.pelvisPosition - pose.pelvisPosition;
@@ -141,11 +185,14 @@ namespace BS
         internal void SetPoseAnimation(SeatPose[] frames, float frameRate, string source, string clipGuid = "")
         {
             // Another clip starts from its own pose; re-baking the same clip keeps the nudges.
-            if ((clipGuid ?? "") != poseAnimationClipGuid || frames == null) poseAnimationOffsets = default;
+            if ((clipGuid ?? "") != poseAnimationClipGuid || frames == null || PoseAnimationKeyCount > 0)
+                poseAnimationOffsets = default;
             poseAnimation = frames ?? new SeatPose[0];
             poseAnimationFrameRate = frameRate > 0f ? frameRate : 15f;
             poseAnimationSource = source ?? "";
             poseAnimationClipGuid = clipGuid ?? "";
+            poseAnimationKeys = null;
+            poseAnimationKeyDuration = 0f;
         }
     }
 
