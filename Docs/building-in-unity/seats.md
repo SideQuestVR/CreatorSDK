@@ -54,7 +54,7 @@ Select a seat and a see-through robot sits on it in the seat's saved pose, weari
 
 The gizmo in this picture is Unity's own Move tool: it moves the seat, and the robot comes with it. The yellow box is the seat's click collider.
 
-The robot is a reference body, not the player's avatar. In the app each avatar keeps its own limb lengths, so a much taller or shorter avatar sits a little differently (see [What the pose stores](#what-the-pose-stores)).
+The preview uses the current Robot armature and Basic shoes as its reference. In the app each avatar keeps its own limb lengths, so a much taller or shorter avatar may sit differently (see [What the pose stores](#what-the-pose-stores)).
 
 If the robot does not show, check that the seat is selected, active and not hidden, that Gizmos are on and **BS Seat** is ticked in the Gizmos menu, that the seat's layer is visible, and that **Editor Robot Preview** is on. It never shows in Play mode.
 

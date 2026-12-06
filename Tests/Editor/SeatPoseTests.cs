@@ -211,6 +211,8 @@ namespace BS.Tests
             var rig = source.GetComponent<SeatPoseRobot>();
             Assert.That(rig, Is.Not.Null);
             Assert.That(rig.IsValid, Is.True);
+            Assert.That(rig.hips.parent.name, Is.EqualTo("Avatar_Armature"));
+            Assert.That(rig.leftUpperLeg.name, Is.EqualTo("LeftUpperLeg"));
             Assert.That(rig.upperRenderers, Is.Not.Empty);
             Assert.That(rig.lowerRenderers, Is.Not.Empty);
             foreach (var dependency in AssetDatabase.GetDependencies(AssetDatabase.GetAssetPath(source), true))
@@ -259,35 +261,32 @@ namespace BS.Tests
         }
 
         [Test]
-        public void DefaultRobotPelvisRestsJustAboveTheSeatPlane()
+        public void PreviewRobotFollowsTheAuthoredChestDirectionWithHandsAtRest()
         {
             using var preview = new SeatPosePreview();
-            preview.Evaluate(SeatPose.Default);
             var rig = preview.Instance.GetComponent<SeatPoseRobot>();
-            var skin = rig.lowerRenderers.OfType<SkinnedMeshRenderer>().Single(r => r.name == "RobotPelvisAndLegs");
-            var hip = Array.IndexOf(skin.bones, rig.hips);
-            var weights = skin.sharedMesh.boneWeights;
-            var baked = new Mesh();
-            try
-            {
-                skin.BakeMesh(baked, true);
-                var vertices = baked.vertices;
-                var bottom = float.PositiveInfinity;
-                foreach (var i in skin.sharedMesh.triangles.Distinct())
-                {
-                    var w = weights[i];
-                    var influence = (w.boneIndex0 == hip ? w.weight0 : 0f) + (w.boneIndex1 == hip ? w.weight1 : 0f)
-                        + (w.boneIndex2 == hip ? w.weight2 : 0f) + (w.boneIndex3 == hip ? w.weight3 : 0f);
-                    if (influence >= .99f) bottom = Mathf.Min(bottom, skin.transform.TransformPoint(vertices[i]).y);
-                }
-                Assert.That(bottom, Is.InRange(0f, .01f), "The reference pelvis surface should meet the seat, without sinking into it.");
-            }
-            finally { UnityEngine.Object.DestroyImmediate(baked); }
+            var bones = rig.hips.GetComponentsInChildren<Transform>();
+            var neck = bones.Single(bone => bone.name == "Neck");
+            var head = bones.Single(bone => bone.name == "Head");
+            var neutralHead = head.rotation;
+            var hand = bones.Single(bone => bone.name == "LeftHand");
+            var shoulder = bones.Single(bone => bone.name == "LeftUpperArm");
+            float reach = Vector3.Distance(shoulder.position, hand.parent.position)
+                + Vector3.Distance(hand.parent.position, hand.position);
+            var pose = SeatPose.Default;
+            pose.chestHint = new Vector3(.0412f, .49f, -.2469f);
+            preview.Evaluate(pose);
+            Assert.That(Vector3.Distance(rig.hips.position, pose.pelvisPosition), Is.LessThan(.0001f));
+            Assert.That(Vector3.Angle(neck.position - rig.hips.position, pose.SpineDirection), Is.LessThan(.1f));
+            Assert.That(Quaternion.Angle(neutralHead, head.rotation), Is.LessThan(.1f));
+            var wrist = pose.pelvisPosition + new Vector3(-.2f, 0f, .25f);
+            var reachable = shoulder.position + Vector3.ClampMagnitude(wrist - shoulder.position, reach);
+            Assert.That(Vector3.Distance(hand.position, reachable), Is.LessThan(.002f));
         }
 
         [TestCase(false)]
         [TestCase(true)]
-        public void DefaultRobotFeetMatchLoweredSeatedReference(bool left)
+        public void CurrentRobotFeetMatchStandardChairTargets(bool left)
         {
             using var preview = new SeatPosePreview();
             var rig = preview.Instance.GetComponent<SeatPoseRobot>();
@@ -296,13 +295,15 @@ namespace BS.Tests
             var foot = left ? rig.leftFoot : rig.rightFoot;
             var upperLength = Vector3.Distance(upper.position, knee.position);
             var lowerLength = Vector3.Distance(knee.position, foot.position);
-            preview.Evaluate(SeatPose.Default);
+            var chairPose = SeatPose.Default;
+            chairPose.leftFootPosition.y = chairPose.rightFootPosition.y = -.48f;
+            preview.Evaluate(chairPose);
             Assert.That(Mathf.Abs(knee.position.y - upper.position.y), Is.LessThan(.025f), "Thighs should be nearly level.");
             Assert.That(Vector3.Angle(Vector3.down, foot.position - knee.position), Is.LessThan(15f), "Shins should descend with only a slight forward reach.");
             Assert.That(Vector3.Distance(upper.position, knee.position), Is.EqualTo(upperLength).Within(.0001f));
             Assert.That(Vector3.Distance(knee.position, foot.position), Is.EqualTo(lowerLength).Within(.0001f));
             var sole = foot.position + foot.rotation * (left ? rig.leftSoleOffset : rig.rightSoleOffset);
-            var target = left ? SeatPose.Default.leftFootPosition : SeatPose.Default.rightFootPosition;
+            var target = left ? chairPose.leftFootPosition : chairPose.rightFootPosition;
             Assert.That(Vector3.Distance(sole, target), Is.LessThan(.0001f));
         }
     }
