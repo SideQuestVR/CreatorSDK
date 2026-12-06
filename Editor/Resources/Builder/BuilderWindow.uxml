@@ -42,10 +42,10 @@
                 <ui:ScrollView horizontal-scroller-visibility="Hidden" class="builder__scroll">
                     <ui:VisualElement class="builder__content">
                         <ui:VisualElement name="dropAreaContainer" class="builder__drop-container">
-                            <ui:VisualElement name="dropArea" tooltip="Drop a .unity scene file here to build the space bundle." class="builder__drop">
+                            <ui:VisualElement name="dropArea" tooltip="Drop a .unity scene file here to build the space bundle, or a prefab to build it as a content pack." class="builder__drop">
                                 <ui:VisualElement picking-mode="Ignore" class="builder__drop-icon" />
                                 <ui:Label picking-mode="Ignore" text="Drop a scene here to start" class="builder__drop-title" />
-                                <ui:Label picking-mode="Ignore" text="Drag a .unity scene file in from the Project window." class="builder__drop-hint" />
+                                <ui:Label picking-mode="Ignore" text="Drag a .unity scene file in from the Project window, or a prefab to build a content pack." class="builder__drop-hint" />
                             </ui:VisualElement>
                         </ui:VisualElement>
                         <!-- Hidden and shown as one with the scene: the Reset button lives inside this label. -->
@@ -83,6 +83,7 @@
                                 <ui:Button text="Analyze bundle" name="AnalyzeBundle" tooltip="Preview the AssetBundle contents and estimated size of the currently open scene using Bundle Analyzer." />
                             </ui:VisualElement>
                         </ui:VisualElement>
+                        <ui:VisualElement name="ContentPacksSection" class="builder__content-packs" />
                         <ui:VisualElement name="ChecklistSection" class="builder__checklist" />
                         <ui:VisualElement class="builder__section-row">
                             <ui:Label tabindex="-1" text="Logs" class="builder__section builder__section--inline" />

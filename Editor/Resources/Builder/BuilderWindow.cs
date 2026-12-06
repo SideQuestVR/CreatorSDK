@@ -85,6 +85,8 @@ public class BuilderWindow : EditorWindow
 
     VisualElement checklistSection;
     BuildChecklistView checklistView;
+    VisualElement contentPacksSection;
+    ContentPacksView contentPacksView;
     BuildChecklistResult lastChecklist;
 
     Button confirmBuild;
@@ -154,6 +156,19 @@ public class BuilderWindow : EditorWindow
     }
 
 
+    [MenuItem("Assets/BS/Build Content Pack", false)]
+    static void OpenWithContentPackPrefab()
+    {
+        var prefab = (GameObject)Selection.activeObject;
+        ShowMainWindow();
+        var window = GetWindow<BuilderWindow>();
+        window.contentPacksView?.SetPrefab(prefab);
+        window.RefreshView();
+    }
+
+    [MenuItem("Assets/BS/Build Content Pack", true)]
+    static bool CanOpenWithContentPackPrefab() => Selection.activeObject is GameObject go && EditorUtility.IsPersistent(go);
+
     // The Creator SDK menu has only Setup, World Builder and Inventory Builder; creators find everything else in the
     // Setup panel. Greenfield has no Setup panel, so its SDK tools live in its own menu.
 #if GREENFIELD_PROJECT
@@ -210,6 +225,8 @@ public class BuilderWindow : EditorWindow
         loginManager?.OnWindowFocused();
         // The editor theme can change while the window is open.
         ApplySkinClass();
+        // Packs may have been added or given a prefab meanwhile.
+        contentPacksView?.Refresh();
     }
 
     // The stylesheet follows the editor theme; only the white icons need telling which skin this is.
@@ -892,6 +909,8 @@ public class BuilderWindow : EditorWindow
 
         checklistSection = rootVisualElement.Q<VisualElement>("ChecklistSection");
         checklistView = new BuildChecklistView(checklistSection);
+        contentPacksSection = rootVisualElement.Q<VisualElement>("ContentPacksSection");
+        contentPacksView = new ContentPacksView(contentPacksSection, () => scenePath, message => status.AddStatus(message));
         checklistView.RunRequested += () => RunChecklist(forBuild: false);
         checklistView.SelectRequested += issue =>
         {
@@ -1471,8 +1490,14 @@ public class BuilderWindow : EditorWindow
     {
         if (!isScene)
         {
-            // Only scene files are accepted; the old prefab-drop flow no longer exists.
-            status.AddStatus("Only .unity scene files can be dropped here.");
+            // A prefab goes to the Content packs section, to build as a pack.
+            if (gameObject != null && EditorUtility.IsPersistent(gameObject) && contentPacksView != null)
+            {
+                contentPacksView.SetPrefab(gameObject);
+                status.AddStatus($"{gameObject.transform.root.name} is ready to build as a content pack: press Build prefab.");
+                return;
+            }
+            status.AddStatus("Drop a .unity scene file, or a prefab to build as a content pack.");
             return;
         }
         scenePathLabel.text = scenePath = sceneFile;
@@ -1561,6 +1586,8 @@ public class BuilderWindow : EditorWindow
 
             ShowSceneStats(new[] { scenePath });
             checklistSection.style.display = DisplayStyle.Flex;
+            if (contentPacksSection != null) contentPacksSection.style.display = DisplayStyle.Flex;
+            contentPacksView?.Refresh();
             if (lastChecklist == null || lastChecklist.ScenePath != scenePath)
                 checklistView.ShowNotRun();
             loggedInViewScene.style.display = sq.User == null ? DisplayStyle.None : DisplayStyle.Flex;
@@ -1573,6 +1600,9 @@ public class BuilderWindow : EditorWindow
         else
         {
             checklistSection.style.display = DisplayStyle.None;
+            // A prefab can be built as a content pack without a scene.
+            if (contentPacksSection != null) contentPacksSection.style.display = DisplayStyle.Flex;
+            contentPacksView?.Refresh();
             loggedInViewScene.style.display = DisplayStyle.None;
             buildOptions.style.display = DisplayStyle.None;
             loggedInCTAScene.style.display = DisplayStyle.None;
@@ -2124,6 +2154,12 @@ public class BuilderWindow : EditorWindow
         if (uploadWorld != null)
         {
             status.AddStatus("Wait for the upload to finish before building.");
+            return;
+        }
+        // Basis builds switch platforms and change shared settings while they run.
+        if (BS.SDKEditor.Objects.ObjectBundleBuilder.Running)
+        {
+            status.AddStatus("Wait for the object or content pack build to finish before building.");
             return;
         }
         if (building)

@@ -358,5 +358,11 @@ namespace BS
         walkThrough,
         avatars,
         antiAliasing,
+        distance,
+        loadWhen,
+        prefabPath,
+        state,
+        unloadDelay,
+        unloadWhen,
     }
 }
