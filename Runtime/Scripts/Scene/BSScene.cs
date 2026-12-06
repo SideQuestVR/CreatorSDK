@@ -554,6 +554,7 @@ namespace BS
         public void PlayerTeleported(Vector3 position, Vector3 rotation, bool isSpawn)
         {
             PlayerTeleportCount++;
+            BSTeleporter.ViewerJumped();
             try
             {
                 EventBus.Trigger("OnPlayerTeleported", new CustomEventArgs("", new object[] { position, rotation, isSpawn }));

@@ -2,7 +2,7 @@
 
 Ready-made objects for common space features, under `GameObject > BS` (also the Hierarchy's right-click menu). They ship with the Creator SDK package; there is nothing to import.
 
-- **Player**: Spawn Point, Spawn Range, Seat, Teleporter, Scene Settings.
+- **Player**: Spawn Point, Spawn Range, Seat, Teleporter, Portal Pair, Scene Settings.
 - **Grab**: one preset per grab type (Point, Point as a gun, Cylinder, Ball, Soft) and a climbable handhold.
 - **Objects**: Mirror, Avatar Mirror, Photo Wall, Browser, Video Player, Text, Audio Source, Portal, GLTF Model, Synced Object, UI Panel, Billboard, Collider Events, Verify Host, Verify Group.
 
@@ -51,6 +51,21 @@ Enable **Realtime When Nearby** for a live perspective view while the player is 
 Expand **Advanced** to adjust per-eye resolution (64–1024), live distance (default 8 m), and live refresh rate (0 means every frame). Lower resolution reduces rendering cost; a refresh cap reduces work but makes head-motion updates less smooth in VR. Live rendering is opt-in and renders the destination again for each eye. Single-pass VR captures both eyes once per frame; multipass updates the active eye, with a both-eyes-per-pass fallback if Unity cannot identify the active eye. Device performance and headset comfort need checking in the target world.
 
 **Show Runtime Visual** defaults to on. Turning it off hides the full portal mesh and releases its captured image without disabling the teleport trigger. Editor destination images and the selected route remain available. Temporary capture data and the live capture camera are released when no longer needed or when the component is disabled.
+
+### Walk-through portals
+
+Turn on **Walk Through** to make the teleporter a doorway instead of a trap: the player steps through it and keeps walking out of the destination, with no stop or fade. Travel happens when the player's head passes the teleporter's plane, just before the plane would cut into their view, so with **Realtime When Nearby** on the view carries straight on into the destination.
+
+- Players enter from the front: the side facing away from the blue axis, walking along it. From behind, nothing happens.
+- The trigger collider sets the doorway's size: the head has to pass the plane inside it. With the trigger off (or no trigger), the doorway is closed.
+- They come out at the destination facing its Y rotation, turned by however much they were turned from the teleporter, still moving at the same speed (now heading the destination's way). **Stop Velocity** and **Cooldown** are not used.
+- Keep the teleporter upright: only its Y rotation is carried over.
+- Reaching in works like a doorway too: a hand, arm or anything of a player's avatar pushed through the doorway comes out of the destination, seen through the portal and by anyone standing there. Leave a little room behind each portal: whatever is pushed in stays hidden behind its surface only from the front.
+- Right after arriving (or any teleport), head sway at the other end of a pair never sends a player back: they go back once they step back through it by a few centimetres, or walk into it again after standing 15 cm or more in front of it.
+
+### Portal Pair
+
+`GameObject > BS > Player > Portal Pair` makes two walk-through teleporters, **Portal A** and **Portal B**, 4 m apart, each showing a live view of the other's side and leading there. Each has an **Exit** child facing out of its front, and each portal's **Override** points at the other one's Exit. Move or rotate either portal anywhere in the space (they don't need to stay together) and the link stays: walk into A, come out of B's front, and the other way round.
 
 ## Scene Settings (`BSSettings`)
 
@@ -115,6 +130,7 @@ Each object is one SDK component, set up for the usual case:
 | Object | What you get |
 |---|---|
 | Mirror | `BSMirror`: a 2.5 × 2.5 m mirror, seen from the object's back (−Z). |
+| Mirror with Controls | A 2 × 2 m mirror with a small panel beside it: players pick what they see; see [Mirror with Controls](#mirror-with-controls). |
 | Avatar Mirror | `BSAvatarMirror` on an empty object on the floor: a still copy of the player's avatar that mirrors their movements and faces them; see [Avatar Mirror](#avatar-mirror-bsavatarmirror). |
 | Photo Wall | `BSPhotoWall` on one object, its middle 1.5 m up: a 2 × 1.2 m corkboard players pin their photos to; see [Photo Wall](#photo-wall-bsphotowall). |
 | Browser | `BSBrowser` showing `https://sidequestvr.com`; see [Browser](#browser-bsbrowser). |
@@ -130,6 +146,12 @@ Each object is one SDK component, set up for the usual case:
 | Collider Events | A 2 m trigger box standing on the object, with `BSColliderEvents` reporting enter and exit to the page and Visual Scripting. |
 | Verify Host | `BSVerifyHost` on an empty object, checking the world is running from its own address. Set its **Url** and choose what happens at any other address; see [VerifyHost](../components/special.md#verifyhost). |
 | Verify Group | `BSVerifyGroup` on an empty object, checking the player is a member of a SideQuest group. Set its **Group Id** and choose what happens to anyone else; see [VerifyGroup](../components/special.md#verifygroup). |
+
+### Mirror with Controls
+
+A mirror on the floor (its middle 1.1 m up) and, at hand height to its right, a UI Kit panel with two choices: **Everything**, **People** (only avatars, see-through around them) or **Just me** (only your own avatar), and **High quality** or **Low quality** (half the resolution, no anti-aliasing or shadows; easier on slower headsets). Each player's choice is their own; nobody else's mirror changes.
+
+The panel is a `BSUIPanel` with the page `MirrorControls.uxml` and `BSMirrorControls`, which links it to the mirror. Move or scale either part. To build your own page for a mirror, add **BS > Mirror Controls** next to your panel's UI Document, set its **Mirror**, and name a pill `KitTabs` `view` with the keys `everything`, `people`, `me` (and `world` for the world without avatars). A second pill named `quality` with the keys `high` and `low` picks the quality; leave it out to keep the quality fixed.
 
 ### Avatar Mirror (`BSAvatarMirror`)
 

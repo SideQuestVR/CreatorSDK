@@ -354,5 +354,9 @@ namespace BS
         kinds,
         margin,
         seconds,
+        display,
+        walkThrough,
+        avatars,
+        antiAliasing,
     }
 }

@@ -60,6 +60,11 @@ MeshRenderer:
   m_ReflectionProbeUsage: 1
   m_RayTracingMode: 2
   m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
@@ -81,9 +86,11 @@ MeshRenderer:
   m_AutoUVMaxDistance: 0.5
   m_AutoUVMaxAngle: 89
   m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!64 &4367445075663922003
 MeshCollider:
@@ -126,6 +133,10 @@ MonoBehaviour:
   renderTargetSize: 1024
   cameraFov: 120
   cameraClear: 1
+  display: 0
+  avatarsOnlyMaterial: {fileID: 2100000, guid: 6a86cab879b3fff4395c0fd6da8ed39e, type: 2}
+  mirrorMode: 1
+  portalTransform: {fileID: 0}
   eyeTexLParam: EyeTexL
   eyeTexRParam: EyeTexR
   eyeViewMatLParam: EyeViewMatrixL
@@ -136,13 +147,13 @@ MonoBehaviour:
   deviceEyePoseL:
     position: {x: 0, y: 0, z: 0}
     rotation: {x: 0, y: 0, z: 0, w: 0}
-  deviceEyePoseR:
+  deviceEyePoser:
     position: {x: 0, y: 0, z: 0}
     rotation: {x: 0, y: 0, z: 0, w: 0}
   worldEyePoseL:
     position: {x: 0, y: 0, z: 0}
     rotation: {x: 0, y: 0, z: 0, w: 0}
-  worldEyePoseR:
+  worldEyePoser:
     position: {x: 0, y: 0, z: 0}
     rotation: {x: 0, y: 0, z: 0, w: 0}
   renderCamObj: {fileID: 0}

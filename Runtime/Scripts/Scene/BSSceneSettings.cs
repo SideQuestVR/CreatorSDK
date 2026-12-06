@@ -175,8 +175,9 @@ namespace BS
         public bool EnableRadar { get { return _EnableRadar; } set { _EnableRadar = value; scene.events.OnEnableRadarChanged.Invoke(value); } }
         private bool _EnableNametags = true;
         public bool EnableNametags { get { return _EnableNametags; } set { _EnableNametags = value; scene.events.OnEnableNametagsChanged.Invoke(value); } }
-        // TODO(not wired up in the app yet): let players drop portals to other spaces from the menu (Banter's Drop Portal
-        // button). The client's menu has no drop-portal action; portals placed in the scene work regardless.
+        /// <summary>Players can open portals to other worlds from their menu here, and see the ones other players open
+        /// (the app's PortalService, a game lobby's portal too). On unless the site turns it off. The world's own portals
+        /// (BS Portal, placed or made by its scripts) work regardless.</summary>
         private bool _EnablePortals = true;
         public bool EnablePortals { get { return _EnablePortals; } set { _EnablePortals = value; scene.events.OnEnablePortalsChanged.Invoke(value); } }
         private bool _EnableGuests = true;
@@ -409,7 +410,7 @@ namespace BS
         /// <summary>The site's "Scripts may change physics": <see cref="BSSiteSettings.ScriptPhysicsOff"/>,
         /// <see cref="BSSiteSettings.ScriptPhysicsSigned"/> or <see cref="BSSiteSettings.ScriptPhysicsAny"/>. Only
         /// read while <see cref="IsSiteControlled"/>.</summary>
-        public string ScriptPhysics { get; private set; } = BSSiteSettings.ScriptPhysicsOff;
+        public string ScriptPhysics { get; private set; } = BSSiteSettings.ScriptPhysicsAny;
 
         /// <summary>
         /// Whether the world's scripts may change player physics, gravity, time and abilities in play: BS Player Physics,
@@ -485,7 +486,8 @@ namespace BS
             const float physicsMax = 10000f, distanceMax = 1000000f;
             IsSiteControlled = true;
             _warnedSiteOwned = false;
-            ScriptPhysics = from.Choice("script_physics", BSSiteSettings.ScriptPhysicsOff,
+            // Any script unless the owner chose otherwise (the site's default since 2026-12-05; it was Never).
+            ScriptPhysics = from.Choice("script_physics", BSSiteSettings.ScriptPhysicsAny,
                 BSSiteSettings.ScriptPhysicsOff, BSSiteSettings.ScriptPhysicsSigned, BSSiteSettings.ScriptPhysicsAny);
             _AllowScriptTeleport = from.On("allow_script_teleport", true);
             bool keepWorlds = ScriptPhysics == BSSiteSettings.ScriptPhysicsAny;
@@ -507,6 +509,7 @@ namespace BS
             if (Site("enable_avatars")) Change(_EnableAvatars, from.On("enable_avatars", true), v => EnableAvatars = v);
             if (Site("enable_user_ui_collider")) Change(_EnableUserUICollider, from.On("enable_user_ui_collider", true), v => EnableUserUICollider = v);
             if (Site("enable_browser_streaming")) Change(_EnableBrowserStreaming, from.On("enable_browser_streaming", true), v => EnableBrowserStreaming = v);
+            if (Site("enable_portals")) Change(_EnablePortals, from.On("enable_portals", true), v => EnablePortals = v);
 
             if (Site("voice_distance_multiplier")) Change(_VoiceDistanceMultiplier, from.Number("voice_distance_multiplier", 1f, 0.1f, 10f), v => VoiceDistanceMultiplier = v);
             if (Site("megaphone"))
@@ -634,7 +637,7 @@ namespace BS
             IsPhysicsSettingsLocked = false;
             // What zones, components and a signed change had in force goes with the world; then the world's own values.
             PhysicsLayers.Clear();
-            ScriptPhysics = BSSiteSettings.ScriptPhysicsOff;
+            ScriptPhysics = BSSiteSettings.ScriptPhysicsAny;
             _AllowScriptTeleport = true;
             _scriptSet.Clear();
             _pageSent.Clear();

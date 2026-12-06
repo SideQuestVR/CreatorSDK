@@ -40,10 +40,15 @@ namespace BS
         // Inspector callbacks only invalidate; captures run later or before the live viewer renders.
         public void RefreshPortalPreview() => portalImageDirty = true;
 
-        void LateUpdate() => UpdatePortalPreview();
+        void LateUpdate()
+        {
+            UpdateWalkThrough();
+            UpdatePortalPreview();
+        }
         void OnEnable()
         {
             enabledPortals.Add(this);
+            walkHasPrevious = false;
             RenderPipelineManager.beginCameraRendering += BeforePortalViewer;
             earliestPortalFrame = Time.frameCount + 2;
             RefreshPortalPreview();
@@ -52,6 +57,7 @@ namespace BS
         {
             RenderPipelineManager.beginCameraRendering -= BeforePortalViewer;
             enabledPortals.Remove(this);
+            walkHasPrevious = false;
             ReleasePortalPreview();
             RestoreRuntimePortalVisibility();
         }
@@ -251,6 +257,9 @@ namespace BS
                 camera.aspect = 1f;
                 camera.allowHDR = false;
                 camera.allowMSAA = false;
+                // The mapped viewer stands behind the exit: baked occlusion would hide what is past whatever is between
+                // it and the exit.
+                camera.useOcclusionCulling = false;
                 camera.ResetWorldToCameraMatrix();
                 camera.ResetProjectionMatrix();
                 var projection = camera.projectionMatrix;
@@ -294,6 +303,8 @@ namespace BS
                             Quaternion.LookRotation(-inverseView.GetColumn(2), inverseView.GetColumn(1)));
                         camera.worldToCameraMatrix = view;
                         camera.projectionMatrix = sourceProjection;
+                        // Cull with the plain frustum: the oblique cut below tilts the far plane and drops distant objects.
+                        camera.cullingMatrix = sourceProjection * view;
                         var normal = pose.rotation * Vector3.forward;
                         var side = Vector3.Dot(normal, camera.transform.position - pose.position) < 0f ? 1f : -1f;
                         var clipNormal = view.MultiplyVector(normal * side).normalized;
@@ -309,6 +320,7 @@ namespace BS
                         camera.transform.position = pose.position + Vector3.up * 1.6f + pose.rotation * Vector3.right * offset;
                         projection.m02 = -projection.m00 * offset / convergence;
                         camera.projectionMatrix = projection;
+                        camera.ResetCullingMatrix();
                     }
                     if (renderContext.HasValue)
                     {
