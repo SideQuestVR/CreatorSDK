@@ -108,6 +108,7 @@ namespace BS.SDKEditor
                 : "Seat tilt affects the pelvis and legs. The tracked head and hands remain free; unreachable feet keep natural leg lengths.", MessageType.Info);
             if (seat.ViewMode != SeatViewMode.UprightIndependent)
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("viewSmoothing"), new GUIContent("View Smoothing"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("personalPoseMode"), new GUIContent("Personal Pose"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("unseatOnMove"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("unseatOnJump"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("useExitPosition"));

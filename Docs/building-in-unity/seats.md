@@ -108,6 +108,7 @@ The exit is stored relative to the seat, including the seat's scale, so it moves
 |---|---|---|
 | **View Rotation** | Upright Follow Yaw | How the seat carries the player's view. See [View Rotation](#view-rotation). |
 | **View Smoothing** | 0 | Seconds the view takes to catch up with the seat's rotation. Not shown for Upright Independent. See [View Smoothing](#view-smoothing). |
+| **Personal Pose** | Default | Players who opt in can use their saved pose or sitting loop on static seats. **Allow Personal Pose** extends this to animated seats. **Use Seat Pose** keeps this seat's pose or animation for everyone. |
 | **Unseat On Move** | On | Pushing the move stick (WASD on desktop) stands the player up. |
 | **Unseat On Jump** | On | Jumping stands the player up. |
 | **Use Exit Position** | Off | Put the player at the [exit point](#exit-point) when they get off. |
@@ -118,6 +119,8 @@ The exit is stored relative to the seat, including the seat's scale, so it moves
 | **Reset Seated Pose** | | Replaces the whole pose with the default. |
 | **Place Feet on Floor** | | Drops both soles onto the colliders below them. See [Feet on the floor](#feet-on-the-floor). |
 | **Auto Place Feet** | Off | Re-drops the feet whenever you move the seat in the editor. |
+
+Personal sitting loops can animate the avatar's hips, chest, wrists, knees and feet. The seated view and physics stay anchored to the loop's starting contact. In VR, tracked head and hand movement continues while the loop plays.
 | **Save Preset…**, **Load Preset…**, **Folder Preset** | | Pose files. See [Presets](#presets). |
 
 The two holograms are independent: either, both or neither. They show only while the local player targets an empty seat within range, and hide when it is occupied. They are visual aids. Hiding them does not disable the collider, sitting, or the editor preview. The hint reads **Trigger to sit** in VR and **Click to sit** on desktop.
