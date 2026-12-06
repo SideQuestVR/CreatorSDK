@@ -17,6 +17,11 @@ public class BSSceneEvents
     public UnityEvent<int> OnAndroidMemoryChanged = new UnityEvent<int>();
     public UnityEvent<Vector3, Vector3, bool, bool> OnTeleport = new UnityEvent<Vector3, Vector3, bool, bool>();
     public UnityEvent<string> OnPortalEnter = new UnityEvent<string>();
+    /// <summary>
+    /// Walk the local player through a portal: move them as if the first pose (position, rotation) were the second,
+    /// keeping their offset, facing and momentum relative to it (BSTeleporter with Walk Through).
+    /// </summary>
+    public UnityEvent<Vector3, Quaternion, Vector3, Quaternion> OnPortalTravel = new UnityEvent<Vector3, Quaternion, Vector3, Quaternion>();
     public UnityEvent<bool> OnEnableDevToolsChanged = new UnityEvent<bool>();
     public UnityEvent<bool> OnEnableTeleportChanged = new UnityEvent<bool>();
     public UnityEvent<bool> OnEnableForceGrabChanged = new UnityEvent<bool>();
@@ -212,6 +217,7 @@ public class BSSceneEvents
         OnUnitySceneLoad.RemoveAllListeners();
         OnTeleport.RemoveAllListeners();
         OnPortalEnter.RemoveAllListeners();
+        OnPortalTravel.RemoveAllListeners();
         OnEnableDevToolsChanged.RemoveAllListeners();
         OnEnableTeleportChanged.RemoveAllListeners();
         OnEnableForceGrabChanged.RemoveAllListeners();

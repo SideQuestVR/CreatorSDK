@@ -1,0 +1,9 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:kit="BS.UIKit">
+    <!-- Mirror Controls, designed at 400 x 124: what you see in the mirror, and how sharp it is.
+         BS Mirror Controls finds "view" and "quality" by name. View keys: everything, people, me (and world);
+         quality keys: high, low. -->
+    <kit:KitSurface variant="Card" radius="Panel" padding="S3" class="alt-fill alt-column--centre">
+        <kit:KitTabs name="view" variant="Pill" choices="everything:Everything;people:People;me:Just me" value="everything" />
+        <kit:KitTabs name="quality" variant="Pill" choices="high:High quality;low:Low quality" value="high" class="alt-mt-2" />
+    </kit:KitSurface>
+</ui:UXML>

@@ -141,6 +141,7 @@ await gate.SetActive(false);       // switch it off; true turns it back on
 |---|---|---|---|
 | `stopVelocity` | boolean | true | Stops the player's movement when they land. |
 | `cooldown` | number | 0.5 | Seconds before the teleporter can fire again. |
+| `walkThrough` | boolean | false | Works as a doorway: the player passes through its front and comes out at the destination still moving, heading the destination's way. `stopVelocity` and `cooldown` don't apply. See [Walk Through](../building-in-unity/easy-prefabs.md#walk-through-portals). |
 
 It has no methods.
 

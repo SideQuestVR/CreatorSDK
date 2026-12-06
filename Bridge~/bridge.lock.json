@@ -445,7 +445,11 @@
     {"id": 348, "name": "changes"},
     {"id": 349, "name": "kinds"},
     {"id": 350, "name": "margin"},
-    {"id": 351, "name": "seconds"}
+    {"id": 351, "name": "seconds"},
+    {"id": 352, "name": "display"},
+    {"id": 353, "name": "walkThrough"},
+    {"id": 354, "name": "avatars"},
+    {"id": 355, "name": "antiAliasing"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -918,7 +922,9 @@
         {"name": "GRIP", "value": 1},
         {"name": "PRIMARY", "value": 2},
         {"name": "SECONDARY", "value": 3},
-        {"name": "THUMBSTICKCLICK", "value": 4}
+        {"name": "THUMBSTICKCLICK", "value": 4},
+        {"name": "GRAB_ACTION", "value": 5},
+        {"name": "TRIGGER_ACTION", "value": 6}
       ]
     },
     {
@@ -1014,7 +1020,8 @@
       "underlying": "Int32",
       "members": [
         {"name": "AttachToAvatar", "value": 0},
-        {"name": "AvatarAttachTo", "value": 1}
+        {"name": "AvatarAttachTo", "value": 1},
+        {"name": "RideZone", "value": 2}
       ]
     },
     {
@@ -2569,7 +2576,12 @@
       "fields": [
         {"name": "renderTextureSize", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 173, "initial": "1024"},
         {"name": "cameraClear", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 174, "initial": "1"},
-        {"name": "backgroundColor", "attr": "See", "type": "System.String", "wire": "String", "propId": 175, "initial": "'#000000'"}
+        {"name": "backgroundColor", "attr": "See", "type": "System.String", "wire": "String", "propId": 175, "initial": "'#000000'"},
+        {"name": "display", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 352, "initial": "0"},
+        {"name": "avatars", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 354, "initial": "0"},
+        {"name": "antiAliasing", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 355, "initial": "1"},
+        {"name": "shadows", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 167, "initial": "true"},
+        {"name": "quality", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 206, "initial": "0"}
       ],
       "methods": [
         {
@@ -2587,7 +2599,7 @@
           ]
         }
       ],
-      "tsConstructor": ["renderTextureSize: number | any = 1024", "cameraClear: number = 1", "backgroundColor: String = new String('#000000')"]
+      "tsConstructor": ["renderTextureSize: number | any = 1024", "cameraClear: number = 1", "backgroundColor: String = new String('#000000')", "display: number = 0", "avatars: number = 0", "antiAliasing: number = 1", "shadows: boolean = true", "quality: number = 0"]
     },
     {
       "name": "Mobius",
@@ -3348,10 +3360,11 @@
       "base": "BS.BSComponentBase",
       "fields": [
         {"name": "stopVelocity", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 281, "initial": "true"},
-        {"name": "cooldown", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 282, "initial": "0.5"}
+        {"name": "cooldown", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 282, "initial": "0.5"},
+        {"name": "walkThrough", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 353, "initial": "false"}
       ],
       "methods": [],
-      "tsConstructor": ["stopVelocity: boolean | any = true", "cooldown: number = 0.5"]
+      "tsConstructor": ["stopVelocity: boolean | any = true", "cooldown: number = 0.5", "walkThrough: boolean = false"]
     },
     {
       "name": "SpawnerObject",

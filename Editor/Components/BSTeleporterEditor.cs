@@ -53,8 +53,15 @@ namespace BS.SDKEditor
                 }
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Interaction", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("stopVelocity"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("cooldown"));
+            var walkThrough = serializedObject.FindProperty("walkThrough");
+            EditorGUILayout.PropertyField(walkThrough, new GUIContent("Walk Through", "Walk through it like a doorway, from the front: the player keeps where they stand, which way they look and their speed, and passes as their head crosses the portal. The trigger's size is the doorway."));
+            using (new EditorGUI.DisabledScope(walkThrough.boolValue))
+            {
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("stopVelocity"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("cooldown"));
+            }
+            if (walkThrough.boolValue)
+                EditorGUILayout.HelpBox("Players pass from the front, walking in along the blue axis, and come out at the destination heading its way. For a two-way portal, point each portal's Override at an exit facing out of the other's front: GameObject > BS > Player > Portal Pair is set up so.", MessageType.Info);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("showRuntimeVisual"), new GUIContent("Show Runtime Visual", "Hide the portal renderer during play without disabling teleportation or editor previews."));
             EditorGUILayout.Space();
             var destinationImage = serializedObject.FindProperty("portalPreviewEnabled");

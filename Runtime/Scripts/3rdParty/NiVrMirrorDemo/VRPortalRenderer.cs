@@ -11,7 +11,7 @@ public class VRPortalRenderer : MonoBehaviour {
     public bool TryGetJiggleView(bool rightEye, out Matrix4x4 worldToClip, out Vector3 position, out int mask) {
         worldToClip = Matrix4x4.identity;
         position = default;
-        mask = cameraViewMask;
+        mask = JiggleMask();
         Camera camera = _srcCamera;
         if (!camera) return false;
         // updateEyePos uses the main-camera pose in non-XR, even with a source override.
@@ -41,7 +41,7 @@ public class VRPortalRenderer : MonoBehaviour {
         out Matrix4x4 worldToClip, out Vector3 position, out int mask) {
         worldToClip = Matrix4x4.identity;
         position = default;
-        mask = cameraViewMask;
+        mask = JiggleMask();
         if (!isActiveAndEnabled || !float.IsFinite(near) || !float.IsFinite(far) || near <= 0f || far <= near
             || !float.IsFinite(cameraFov) || cameraFov <= 0f || cameraFov >= 180f || !Finite(eyePosition)
             || !float.IsFinite(eyeRotation.x) || !float.IsFinite(eyeRotation.y)
@@ -76,6 +76,20 @@ public class VRPortalRenderer : MonoBehaviour {
     [SerializeField] public int renderTargetSize = 1024;
     [SerializeField] private float cameraFov = 120.0f;
     [SerializeField] private CameraClearFlags cameraClear = CameraClearFlags.Skybox;
+    [Tooltip("0 Everything (the culling layers), 1 Avatars Only, 2 World Only (the culling layers without avatars).")]
+    [SerializeField] private int display;
+    [Tooltip("0 every player's avatar, 1 only the local player's own.")]
+    [SerializeField] private int avatars;
+    [Tooltip("MSAA samples: 1 (off), 2, 4 or 8.")]
+    [SerializeField] private int antiAliasing = 1;
+    [SerializeField] private bool shadows = true;
+    [Tooltip("0 high (as set), 1 low: half resolution, no anti-aliasing, no shadows.")]
+    [SerializeField] private int quality;
+    [Tooltip("The surface's material while it shows only avatars: see-through where there is no avatar.")]
+    [SerializeField] private Material avatarsOnlyMaterial;
+    Material homeMaterial;
+    Color cameraColor;
+    bool hasCameraColor;
 
     [Header("Portals")]
     [Tooltip("When true the mirror mode will be used (reflection). When false, the portal mode is used.")]
@@ -100,6 +114,7 @@ public class VRPortalRenderer : MonoBehaviour {
 
     [SerializeField] private GameObject renderCamObj;
     [SerializeField] private Camera renderCam;
+    UnityEngine.Rendering.Universal.UniversalAdditionalCameraData renderCamData;
     [SerializeField] private GameObject eyeDebugObjL;
     [SerializeField] private GameObject eyeDebugObjR;
 
@@ -118,14 +133,31 @@ public class VRPortalRenderer : MonoBehaviour {
 
     #region Public Methods
 
+    /// <summary>Pixels per eye; 0 (or less) is Auto, the headset's or screen's resolution up to 2048.</summary>
     public void SetRenderTextureSize(int size) {
-        // Set from JS/VS: 0 throws in new RenderTexture, and a huge size exhausts Quest memory. Even 4096 costs
-        // about 192 MB per mirror (two eyes, each 64 MB colour + 32 MB 16-bit depth).
-        size = Mathf.Clamp(size, MinTextureSize, MaxTextureSize);
-        if (ownedL && ownedR && ownedL.width == size) { renderTargetSize = size; return; }
-        renderTargetSize = size;
-        if (isActiveAndEnabled) CreateRenderTextures();
-        else DestroyRenderTextures(); // OnEnable creates them at the new size.
+        // Set from JS/VS: a huge size exhausts Quest memory. Even 4096 costs about 192 MB per mirror (two eyes,
+        // each 64 MB colour + 32 MB 16-bit depth).
+        renderTargetSize = size <= 0 ? 0 : Mathf.Clamp(size, MinTextureSize, MaxTextureSize);
+        UpdateTextures();
+    }
+
+    /// <summary>MSAA samples (1, 2, 4, 8), shadows, and 0 high / 1 low quality.</summary>
+    public void SetQuality(int msaa, bool drawShadows, int level) {
+        antiAliasing = msaa >= 8 ? 8 : msaa >= 4 ? 4 : msaa >= 2 ? 2 : 1;
+        shadows = drawShadows;
+        quality = level == 1 ? 1 : 0;
+        UpdateTextures();
+    }
+
+    /// <summary>0 everything the culling layers hold, 1 only players' avatars, 2 the culling layers without them.</summary>
+    public void SetDisplay(int value) {
+        display = value;
+        ApplySurfaceMaterial();
+    }
+
+    /// <summary>0 every player's avatar, 1 only the local player's own.</summary>
+    public void SetAvatars(int value) {
+        avatars = value;
     }
 
     public void SetCameraClear(int clear) {
@@ -133,9 +165,9 @@ public class VRPortalRenderer : MonoBehaviour {
     }
 
     public void SetCameraColor(string color) {
-        if (renderCam) {
-            renderCam.backgroundColor = ColorUtility.TryParseHtmlString(color, out Color c) ? c : Color.black;
-        }
+        cameraColor = ColorUtility.TryParseHtmlString(color, out Color c) ? c : Color.black;
+        hasCameraColor = true;
+        if (renderCam) renderCam.backgroundColor = cameraColor;
     }
 
     public void SetCullingLayer(int mask) {
@@ -159,16 +191,38 @@ public class VRPortalRenderer : MonoBehaviour {
 
     #region Initialization & Cleanup
 
-    const int MinTextureSize = 16, MaxTextureSize = 4096;
+    const int MinTextureSize = 16, MaxTextureSize = 4096, AutoMaxSize = 2048;
+
+    bool LowQuality => quality == 1;
+
+    // Auto follows the headset's eye texture (or the screen), as a mirror looked at up close fills it.
+    int TargetSize() {
+        int size = renderTargetSize > 0 ? renderTargetSize
+            : XRSettings.isDeviceActive ? Mathf.Max(XRSettings.eyeTextureWidth, XRSettings.eyeTextureHeight)
+            : Mathf.Max(Screen.width, Screen.height);
+        if (renderTargetSize <= 0) size = Mathf.Clamp(size, 256, AutoMaxSize);
+        if (LowQuality) size /= 2;
+        return Mathf.Clamp(size, MinTextureSize, MaxTextureSize);
+    }
+
+    int TargetSamples() => LowQuality ? 1 : antiAliasing;
+
+    // New textures only when the size or samples change (Auto: the headset or window changed).
+    void UpdateTextures() {
+        if (!isActiveAndEnabled) { DestroyRenderTextures(); return; } // OnEnable creates them.
+        if (ownedL && ownedR && ownedL.width == TargetSize() && ownedL.antiAliasing == TargetSamples()) return;
+        CreateRenderTextures();
+    }
 
     // The textures this instance made. The serialized fields may instead hold a copied mirror's (see OnEnable).
     [System.NonSerialized] RenderTexture ownedL, ownedR;
 
     void CreateRenderTextures() {
         DestroyRenderTextures(); // Re-creating (resize, re-enable) must not leak the previous pair.
-        int size = Mathf.Clamp(renderTargetSize, MinTextureSize, MaxTextureSize);
-        renderTexL = ownedL = new RenderTexture(size, size, 16) { hideFlags = HideFlags.DontSave };
-        renderTexR = ownedR = new RenderTexture(size, size, 16) { hideFlags = HideFlags.DontSave };
+        int size = TargetSize();
+        int samples = TargetSamples();
+        renderTexL = ownedL = new RenderTexture(size, size, 16) { hideFlags = HideFlags.DontSave, antiAliasing = samples };
+        renderTexR = ownedR = new RenderTexture(size, size, 16) { hideFlags = HideFlags.DontSave, antiAliasing = samples };
         renderTexL.Create();
         renderTexR.Create();
     }
@@ -176,6 +230,7 @@ public class VRPortalRenderer : MonoBehaviour {
     void OnEnable() {
         if (!Active.Contains(this)) Active.Add(this);
         _surface = GetComponent<Renderer>();
+        ApplySurfaceMaterial();
         DropInheritedObjects();
         CreateRenderTextures();
 
@@ -186,6 +241,13 @@ public class VRPortalRenderer : MonoBehaviour {
         renderCam = renderCamObj.AddComponent<Camera>();
         renderCam.hideFlags = HideFlags.DontSave;
         renderCam.enabled = false;
+        // It looks from behind the glass: baked occlusion would hide what stands behind whatever is between it and the
+        // mirror.
+        renderCam.useOcclusionCulling = false;
+        if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null)
+            renderCamData = renderCamObj.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+        if (hasCameraColor) renderCam.backgroundColor = cameraColor;
+        else cameraColor = renderCam.backgroundColor;
         // Never an XR camera. stereoTargetEye only applies to the built-in renderer (a scriptable pipeline such as URP
         // logs a warning and ignores it); there, what keeps it out of XR is that it is only ever set up and rendered
         // while targeting a texture (see RenderEye).
@@ -343,8 +405,13 @@ public class VRPortalRenderer : MonoBehaviour {
         // to stay frozen; a portal keeps the square aspect it always had.
         float viewerAspect = srcCam.aspect;
         renderCam.aspect = mirrorMode && viewerAspect > 1f && float.IsFinite(viewerAspect) ? viewerAspect : 1f;
-        renderCam.cullingMask = cameraViewMask;
-        renderCam.clearFlags = cameraClear;
+        renderCam.cullingMask = DisplayMask();
+        // Avatars only: transparent around them, so the surface shows the world behind it. HDR would render through a
+        // target without alpha.
+        bool seeThrough = SeeThrough();
+        renderCam.clearFlags = seeThrough ? CameraClearFlags.SolidColor : cameraClear;
+        renderCam.backgroundColor = seeThrough ? Color.clear : cameraColor;
+        renderCam.allowHDR = !seeThrough;
 
         viewMat = renderCam.worldToCameraMatrix;
 
@@ -401,9 +468,12 @@ public class VRPortalRenderer : MonoBehaviour {
             clipPlanePos = srcCoord.pos;
             clipPlaneNormal = mirrorNormal;
             useOblique = true;
+            FitToSurface(rt.width);
         }
 
         projMat = renderCam.projectionMatrix;
+        // Cull with the plain frustum: the oblique cut tilts the far plane and would drop distant objects.
+        renderCam.cullingMatrix = projMat * renderCam.worldToCameraMatrix;
         if (useOblique) {
             Vector3 camSpacePos = renderCam.worldToCameraMatrix.MultiplyPoint(clipPlanePos);
             Vector3 camSpaceNormal = renderCam.worldToCameraMatrix.MultiplyVector(clipPlaneNormal);
@@ -431,6 +501,38 @@ public class VRPortalRenderer : MonoBehaviour {
         return true;
     }
 
+    static readonly Vector3[] Corners = new Vector3[8];
+
+    // Narrows the view to the part of the mirror inside it, so the whole texture lands on the glass. The wide view left
+    // most of the texture outside the mirror: a third of the screen's sharpness, whatever the resolution. The shader
+    // projects with the same matrix, so any off-centre view lines up.
+    void FitToSurface(int size) {
+        if (!_surface) return;
+        Bounds local = _surface.localBounds;
+        Matrix4x4 toCam = renderCam.worldToCameraMatrix * _surface.localToWorldMatrix;
+        Vector3 c = local.center, e = local.extents;
+        for (int i = 0; i < 8; i++)
+            Corners[i] = c + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z);
+        float tanV = Mathf.Tan(renderCam.fieldOfView * 0.5f * Mathf.Deg2Rad), tanH = tanV * renderCam.aspect;
+        float left = float.MaxValue, right = float.MinValue, bottom = float.MaxValue, top = float.MinValue;
+        for (int i = 0; i < 8; i++) {
+            Vector3 p = toCam.MultiplyPoint(Corners[i]);
+            float depth = -p.z; // Camera space looks down -Z.
+            if (!(depth > 1e-3f)) return; // Glass beside or behind the eye: keep the wide view.
+            float x = p.x / depth, y = p.y / depth;
+            left = Mathf.Min(left, x); right = Mathf.Max(right, x);
+            bottom = Mathf.Min(bottom, y); top = Mathf.Max(top, y);
+        }
+        // Two texels of margin keep filtering at the glass's edge inside the picture.
+        float padX = (right - left) * 2f / size, padY = (top - bottom) * 2f / size;
+        left = Mathf.Max(left - padX, -tanH); right = Mathf.Min(right + padX, tanH);
+        bottom = Mathf.Max(bottom - padY, -tanV); top = Mathf.Min(top + padY, tanV);
+        if (!(right - left > 1e-4f) || !(top - bottom > 1e-4f)) return;
+        float near = renderCam.nearClipPlane;
+        renderCam.projectionMatrix = Matrix4x4.Frustum(left * near, right * near, bottom * near, top * near, near,
+            renderCam.farClipPlane);
+    }
+
     // Every point of the mirror is behind the eye: the eye can't see it, and the shader's projection of it is meaningless.
     bool SurfaceBehindEye(Pose eye) {
         if (!_surface) return false;
@@ -451,9 +553,140 @@ public class VRPortalRenderer : MonoBehaviour {
 
     #endregion
 
+    #region Avatars
+
+    // Avatars share layers with the world, so for its own render this mirror moves them onto the client's avatar layer
+    // (BS.MirrorAvatars) and back.
+    static readonly List<Renderer> avatarRenderers = new List<Renderer>();
+    static readonly List<int> avatarHomeLayers = new List<int>();
+    static readonly List<Renderer> otherRenderers = new List<Renderer>();
+    static readonly List<Renderer> localRenderers = new List<Renderer>();
+    static readonly HashSet<Renderer> localSet = new HashSet<Renderer>();
+
+    bool LocalOnly() => avatars == 1 && BS.MirrorAvatars.Collect != null && BS.MirrorAvatars.CollectLocal != null;
+
+    // The layers avatars are seen on, as the jiggle budget tests them (at their home layers): all of them while this mirror
+    // shows only avatars, none while it hides them.
+    int JiggleMask() {
+        int layer = BS.MirrorAvatars.Layer;
+        if (display == 0 || layer < 0 || layer > 31 || BS.MirrorAvatars.Collect == null) return cameraViewMask;
+        return display == 1 ? ~0 : 0;
+    }
+
+    int DisplayMask() {
+        int layer = BS.MirrorAvatars.Layer;
+        if (display == 0 || layer < 0 || layer > 31 || BS.MirrorAvatars.Collect == null) return cameraViewMask;
+        return display == 1 ? 1 << layer : cameraViewMask & ~(1 << layer);
+    }
+
+    static readonly Plane[] viewerPlanes = new Plane[6];
+
+    bool SeeThrough() {
+        int layer = BS.MirrorAvatars.Layer;
+        return display == 1 && avatarsOnlyMaterial && layer >= 0 && layer <= 31 && BS.MirrorAvatars.Collect != null;
+    }
+
+    // Only at runtime: the scene's or prefab's own material stays as authored.
+    void ApplySurfaceMaterial() {
+        if (!_surface || !Application.isPlaying) return;
+        if (SeeThrough()) {
+            if (_surface.sharedMaterial != avatarsOnlyMaterial) {
+                homeMaterial = _surface.sharedMaterial;
+                _surface.sharedMaterial = avatarsOnlyMaterial;
+            }
+        } else if (homeMaterial) {
+            _surface.sharedMaterial = homeMaterial;
+            homeMaterial = null;
+        }
+    }
+
+    // Moving avatars costs a pass over every renderer; a mirror nobody can see does not need them.
+    bool SurfaceSeen() {
+        if (display == 0 && !LocalOnly()) return false;
+        var viewer = Camera.main;
+        if (viewer == null) return true;
+        GeometryUtility.CalculateFrustumPlanes(viewer.cullingMatrix, viewerPlanes);
+        return SurfaceInView(viewerPlanes, ~0);
+    }
+
+    bool MoveAvatars() {
+        int layer = BS.MirrorAvatars.Layer;
+        if (display == 0 || layer < 0 || layer > 31 || BS.MirrorAvatars.Collect == null) return false;
+        avatarRenderers.Clear();
+        avatarHomeLayers.Clear();
+        try {
+            if (display == 1 && LocalOnly()) BS.MirrorAvatars.CollectLocal(avatarRenderers);
+            else BS.MirrorAvatars.Collect(avatarRenderers);
+        }
+        catch (System.Exception e) { Debug.LogException(e); }
+        for (int i = 0; i < avatarRenderers.Count; i++) {
+            var r = avatarRenderers[i];
+            var go = r ? r.gameObject : null;
+            avatarHomeLayers.Add(go ? go.layer : 0);
+            if (go) go.layer = layer;
+        }
+        return avatarRenderers.Count > 0;
+    }
+
+    void RestoreAvatars() {
+        // Backwards, so a renderer listed twice ends on its first (real) home layer.
+        for (int i = avatarRenderers.Count - 1; i >= 0; i--) {
+            var r = avatarRenderers[i];
+            if (r) r.gameObject.layer = avatarHomeLayers[i];
+        }
+        avatarRenderers.Clear();
+        avatarHomeLayers.Clear();
+    }
+
+    // Showing everything but only the local avatar: everyone else's renderers sit out this mirror's render.
+    bool HideOthers() {
+        if (display != 0 || !LocalOnly()) return false;
+        otherRenderers.Clear();
+        localRenderers.Clear();
+        localSet.Clear();
+        try {
+            BS.MirrorAvatars.Collect(otherRenderers);
+            BS.MirrorAvatars.CollectLocal(localRenderers);
+        }
+        catch (System.Exception e) { Debug.LogException(e); }
+        foreach (var r in localRenderers) if (r) localSet.Add(r);
+        int kept = 0;
+        for (int i = 0; i < otherRenderers.Count; i++) {
+            var r = otherRenderers[i];
+            if (!r || r.forceRenderingOff || localSet.Contains(r)) continue;
+            r.forceRenderingOff = true;
+            otherRenderers[kept++] = r;
+        }
+        otherRenderers.RemoveRange(kept, otherRenderers.Count - kept);
+        localRenderers.Clear();
+        localSet.Clear();
+        return kept > 0;
+    }
+
+    void ShowOthers() {
+        foreach (var r in otherRenderers) if (r) r.forceRenderingOff = false;
+        otherRenderers.Clear();
+    }
+
+    #endregion
+
     #region Shader Setup
 
+    MaterialPropertyBlock surfaceProperties;
+
     void setShaderParams() {
+        // Per surface: the globals below hold only the last mirror's views, so two mirrors in a world drew the same one.
+        if (_surface) {
+            surfaceProperties ??= new MaterialPropertyBlock();
+            _surface.GetPropertyBlock(surfaceProperties);
+            surfaceProperties.SetMatrix(eyeProjMatLParam, eyeProjL);
+            surfaceProperties.SetMatrix(eyeProjMatRParam, eyeProjR);
+            surfaceProperties.SetMatrix(eyeViewMatLParam, eyeViewL);
+            surfaceProperties.SetMatrix(eyeViewMatRParam, eyeViewR);
+            surfaceProperties.SetTexture(eyeTexLParam, renderTexL);
+            surfaceProperties.SetTexture(eyeTexRParam, renderTexR);
+            _surface.SetPropertyBlock(surfaceProperties);
+        }
         if (targetMaterial) {
             targetMaterial.SetMatrix(eyeProjMatLParam, eyeProjL);
             targetMaterial.SetMatrix(eyeProjMatRParam, eyeProjR);
@@ -477,15 +710,26 @@ public class VRPortalRenderer : MonoBehaviour {
         if (!renderCam || !renderTexL || !renderTexR || !_srcCamera || (!XRSettings.isDeviceActive && !Camera.main)) return;
         updateEyePos();
         bool rendered = false;
-        if (renderToTexture(renderTexL, worldEyePoseL, out Matrix4x4 viewL, out Matrix4x4 projL)) {
-            eyeViewL = viewL;
-            eyeProjL = projL;
-            rendered = true;
-        }
-        if (renderToTexture(renderTexR, worldEyePoser, out Matrix4x4 viewR, out Matrix4x4 projR)) {
-            eyeViewR = viewR;
-            eyeProjR = projR;
-            rendered = true;
+        if (renderTargetSize <= 0) UpdateTextures();
+        if (renderCamData) renderCamData.renderShadows = shadows && !LowQuality;
+        renderCam.allowMSAA = TargetSamples() > 1;
+        bool seen = SurfaceSeen();
+        bool swapped = seen && MoveAvatars();
+        bool hidden = seen && HideOthers();
+        try {
+            if (renderToTexture(renderTexL, worldEyePoseL, out Matrix4x4 viewL, out Matrix4x4 projL)) {
+                eyeViewL = viewL;
+                eyeProjL = projL;
+                rendered = true;
+            }
+            if (renderToTexture(renderTexR, worldEyePoser, out Matrix4x4 viewR, out Matrix4x4 projR)) {
+                eyeViewR = viewR;
+                eyeProjR = projR;
+                rendered = true;
+            }
+        } finally {
+            if (swapped) RestoreAvatars();
+            if (hidden) ShowOthers();
         }
         // An eye that saw no reflection keeps its last image. A mirror that drew nothing leaves the shared shader
         // globals to one that did.
