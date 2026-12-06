@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -9,15 +11,24 @@ namespace BS
 {
     public partial class BSTeleporter
     {
+        /// <summary>Brackets a live portal render inside the viewer camera's render.</summary>
+        public static event Action<Camera, bool> LiveCaptureRendering;
+
         static readonly int PortalImage = Shader.PropertyToID("_MainTex");
         static readonly int HasPortalImage = Shader.PropertyToID("_HasImage");
         static readonly int StereoPortalImage = Shader.PropertyToID("_StereoImage");
         static readonly int PerspectivePortalImage = Shader.PropertyToID("_PerspectiveImage");
+        static readonly int ClosedPortalBack = Shader.PropertyToID("_ClosedPortalBack");
         static readonly int PortalViewLeft = Shader.PropertyToID("_PortalViewProjectionL");
         static readonly int PortalViewRight = Shader.PropertyToID("_PortalViewProjectionR");
+        static readonly int PortalFogDepth = Shader.PropertyToID("_PortalFogDepth");
+        static readonly int PortalInvProjection = Shader.PropertyToID("_PortalInvProjection");
+        static readonly int PortalFogSettings = Shader.PropertyToID("_PortalFogSettings");
+        static readonly int PortalFogColor = Shader.PropertyToID("_PortalFogColor");
         static bool capturingPortal;
         static readonly HashSet<BSTeleporter> enabledPortals = new HashSet<BSTeleporter>();
         RenderTexture portalImage;
+        Material portalFogMaterial;
         MeshRenderer portalRenderer;
         MaterialPropertyBlock originalPortalProperties;
         Pose capturedDestination;
@@ -27,7 +38,7 @@ namespace BS
         bool portalImageDirty = true;
         double nextPortalCapture;
         int earliestPortalFrame;
-        bool capturedPerspective, wasLiveActive;
+        bool capturedPerspective, capturedWalkThrough, wasLiveActive, fullDetailCapture;
         int capturedResolution;
         MeshRenderer hiddenRuntimeRenderer;
         bool originalRuntimeForceOff;
@@ -42,6 +53,7 @@ namespace BS
 
         void LateUpdate()
         {
+            UpdatePortalBackstop();
             UpdateWalkThrough();
             UpdatePortalPreview();
         }
@@ -52,12 +64,16 @@ namespace BS
             RenderPipelineManager.beginCameraRendering += BeforePortalViewer;
             earliestPortalFrame = Time.frameCount + 2;
             RefreshPortalPreview();
+            if (Application.isPlaying) UpdatePortalBackstop();
         }
         void OnDisable()
         {
             RenderPipelineManager.beginCameraRendering -= BeforePortalViewer;
             enabledPortals.Remove(this);
             walkHasPrevious = false;
+            if (backstop != null) backstop.enabled = false;
+            backstopArrivalViewer = null;
+            backstopArrivalColliders?.Clear();
             ReleasePortalPreview();
             RestoreRuntimePortalVisibility();
         }
@@ -97,7 +113,9 @@ namespace BS
             var convergence = PortalConvergence();
             if (convergence <= 0f) { ReleasePortalPreview(); return; }
             if (!live && portalImage != null && !portalImageDirty && !capturedPerspective
+                && capturedWalkThrough == walkThrough
                 && capturedResolution == PortalResolution
+                && portalImage.graphicsFormat == PortalImageFormat(viewer)
                 && Mathf.Abs(eyeSeparation - capturedEyeSeparation) < .001f
                 && Mathf.Abs(convergence - capturedConvergence) < .001f
                 && (pose.position - capturedDestination.position).sqrMagnitude < .000001f
@@ -123,6 +141,7 @@ namespace BS
             capturedEyeSeparation = eyeSeparation;
             capturedConvergence = convergence;
             capturedPerspective = live;
+            capturedWalkThrough = walkThrough;
             capturedResolution = PortalResolution;
             portalImageDirty = false;
         }
@@ -135,8 +154,9 @@ namespace BS
             if (viewer == null) return false;
             if (portalRenderer == null) portalRenderer = GetComponent<MeshRenderer>();
             if (portalRenderer == null || !portalRenderer.enabled || portalRenderer.forceRenderingOff) return false;
+            float viewerDepth = Vector3.Dot(transform.forward, viewer.transform.position - transform.position);
             if ((viewer.cullingMask & 1 << portalRenderer.gameObject.layer) == 0
-                || Mathf.Abs(Vector3.Dot(transform.forward, viewer.transform.position - transform.position)) < .025f) return false;
+                || Mathf.Abs(viewerDepth) < .025f || walkThrough && viewerDepth > 0) return false;
             var bounds = portalRenderer.bounds;
             var distance = Mathf.Max(0f, realtimeDistance);
             if ((bounds.ClosestPoint(viewer.transform.position) - viewer.transform.position).sqrMagnitude > distance * distance) return false;
@@ -183,6 +203,126 @@ namespace BS
             Matrix4x4.TRS(destination.position, destination.rotation, Vector3.one)
             * Matrix4x4.TRS(entrance.position, entrance.rotation, Vector3.one).inverse;
 
+        static GraphicsFormat PortalImageFormat(Camera viewer)
+        {
+            var pipeline = UniversalRenderPipeline.asset;
+            if (viewer != null && viewer.allowHDR && pipeline != null && pipeline.supportsHDR)
+                return SystemInfo.GetGraphicsFormat(DefaultFormat.HDR);
+            return GraphicsFormatUtility.GetGraphicsFormat(RenderTextureFormat.ARGB32,
+                QualitySettings.activeColorSpace == ColorSpace.Linear);
+        }
+
+        Vector2Int CaptureTileSize(Camera viewer, bool stereo)
+        {
+            float depth = viewer != null ? Mathf.Abs(Vector3.Dot(transform.forward, viewer.transform.position - transform.position))
+                : float.PositiveInfinity;
+            fullDetailCapture = walkThrough && matchViewerResolution && depth < (fullDetailCapture ? 1.5f : 1.25f);
+            if (!fullDetailCapture) return new Vector2Int(PortalResolution, PortalResolution);
+
+            int width = stereo ? XRSettings.eyeTextureWidth : viewer.scaledPixelWidth;
+            int height = stereo ? XRSettings.eyeTextureHeight : viewer.scaledPixelHeight;
+            if (width <= 0 || height <= 0) return new Vector2Int(PortalResolution, PortalResolution);
+            int limit = Application.platform == RuntimePlatform.Android ? 1024 : 1536;
+            float scale = Mathf.Min(1f, (float)limit / Mathf.Max(width, height));
+            return new Vector2Int(Mathf.Max(64, Mathf.RoundToInt(width * scale)), Mathf.Max(64, Mathf.RoundToInt(height * scale)));
+        }
+
+        static void MatchCaptureRenderer(Camera viewer, Camera capture)
+        {
+            var pipeline = UniversalRenderPipeline.asset;
+            if (pipeline == null || !viewer.TryGetComponent<UniversalAdditionalCameraData>(out var source)) return;
+            var data = capture.GetUniversalAdditionalCameraData();
+            data.renderShadows = source.renderShadows;
+            var renderer = source.scriptableRenderer;
+            if (renderer == data.scriptableRenderer) return;
+            var renderers = pipeline.rendererDataList;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || pipeline.GetRenderer(i) != renderer) continue;
+                data.SetRenderer(i);
+                break;
+            }
+        }
+
+        Material GetPortalFogMaterial()
+        {
+            if (portalFogMaterial != null) return portalFogMaterial;
+            var shader = Resources.Load<Shader>("Shaders/PortalDistanceFog");
+            if (shader == null || !shader.isSupported) return null;
+            portalFogMaterial = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            return portalFogMaterial;
+        }
+
+        static void RequestPortalDepth(IPerFrameHistoryAccessTracker access) => access.RequestAccess<RawDepthHistory>();
+
+        static RenderTexture CapturePortalFogDepth(Camera camera, Camera viewer, ScriptableRenderContext? renderContext)
+        {
+            var data = camera.GetUniversalAdditionalCameraData();
+            var originalDepthOption = data.requiresDepthOption;
+            data.history.OnGatherHistoryRequests += RequestPortalDepth;
+            try
+            {
+                // URP may discard the target's depth or keep it in an intermediate attachment.
+                // Request the renderer's persistent copy of the actual depth used by this eye.
+                data.requiresDepthTexture = true;
+                RenderPortalEye(camera, viewer, renderContext, true);
+                return data.history.GetHistoryForRead<RawDepthHistory>()?.GetCurrentTexture()?.rt;
+            }
+            finally
+            {
+                data.history.OnGatherHistoryRequests -= RequestPortalDepth;
+                data.requiresDepthOption = originalDepthOption;
+            }
+        }
+
+        void ResolvePortalFog(Camera camera, RenderTexture source, RenderTexture depth, RenderTexture destination)
+        {
+            var mode = RenderSettings.fogMode;
+            float start = mode == FogMode.Linear ? RenderSettings.fogStartDistance : mode == FogMode.Exponential ? -1f : -2f;
+            var color = RenderSettings.fogColor;
+            if (QualitySettings.activeColorSpace == ColorSpace.Linear) color = color.linear;
+            portalFogMaterial.SetVector(PortalFogSettings,
+                new Vector4(camera.nearClipPlane, start, RenderSettings.fogEndDistance, RenderSettings.fogDensity));
+            portalFogMaterial.SetVector(PortalFogColor, color);
+            portalFogMaterial.SetMatrix(PortalInvProjection, GL.GetGPUProjectionMatrix(camera.projectionMatrix, true).inverse);
+
+            var previousDepth = Shader.GetGlobalTexture(PortalFogDepth);
+            Shader.SetGlobalTexture(PortalFogDepth, depth, depth.graphicsFormat == GraphicsFormat.None
+                ? RenderTextureSubElement.Depth : RenderTextureSubElement.Color);
+            try { Graphics.Blit(source, destination, portalFogMaterial); }
+            finally { Shader.SetGlobalTexture(PortalFogDepth, previousDepth); }
+        }
+
+        static void RenderPortalEye(Camera camera, Camera viewer, ScriptableRenderContext? renderContext, bool separateFog)
+        {
+            bool worldFog = RenderSettings.fog;
+            try
+            {
+                if (separateFog) RenderSettings.fog = false;
+                if (!renderContext.HasValue)
+                {
+                    camera.Render();
+                    return;
+                }
+                // Render in the current URP context without nesting the viewer's camera callbacks.
+                try
+                {
+                    LiveCaptureRendering?.Invoke(viewer, true);
+#pragma warning disable CS0618
+                    UniversalRenderPipeline.RenderSingleCamera(renderContext.Value, camera);
+#pragma warning restore CS0618
+                }
+                finally
+                {
+                    LiveCaptureRendering?.Invoke(viewer, false);
+                }
+            }
+            finally
+            {
+                if (separateFog) RenderSettings.fog = worldFog;
+            }
+        }
+
         internal void CapturePortalImage(Pose pose, float eyeSeparation, Camera perspectiveCamera = null,
             ScriptableRenderContext? renderContext = null, int captureEye = -1)
         {
@@ -195,12 +335,15 @@ namespace BS
                 portalRenderer.GetPropertyBlock(originalPortalProperties);
             }
             var stereo = eyeSeparation > 0f;
-            var resolution = PortalResolution;
-            var width = stereo ? resolution * 2 : resolution;
-            if (portalImage == null || portalImage.width != width || portalImage.height != resolution)
+            var tile = CaptureTileSize(perspectiveCamera, stereo);
+            var width = stereo ? tile.x * 2 : tile.x;
+            var main = perspectiveCamera != null ? perspectiveCamera : Camera.main;
+            var format = PortalImageFormat(main);
+            if (portalImage == null || portalImage.width != width || portalImage.height != tile.y
+                || portalImage.graphicsFormat != format)
             {
                 DestroyPortalImage();
-                portalImage = new RenderTexture(width, resolution, 0, RenderTextureFormat.ARGB32)
+                portalImage = new RenderTexture(width, tile.y, 0, format)
                 {
                     name = "Teleporter destination",
                     hideFlags = HideFlags.HideAndDontSave,
@@ -212,6 +355,7 @@ namespace BS
 
             GameObject cameraObject = null;
             RenderTexture captureTarget = null;
+            RenderTexture foggedTarget = null;
             var retainCamera = Application.isPlaying && perspectiveCamera != null;
             hiddenPortals.Clear();
 #if UNITY_EDITOR
@@ -247,15 +391,19 @@ namespace BS
                 if (!Application.isPlaying) camera.scene = gameObject.scene;
 #endif
                 camera.transform.SetPositionAndRotation(pose.position + Vector3.up * 1.6f, pose.rotation);
-                var main = perspectiveCamera != null ? perspectiveCamera : Camera.main;
-                camera.cullingMask = (main != null ? main.cullingMask : ~0) & ~(1 << 5) & ~(1 << 22);
+                var mask = main != null ? main.cullingMask : ~0;
+                var avatarLayer = MirrorAvatars.Layer;
+                if (avatarLayer >= 0 && avatarLayer < 32) mask |= 1 << avatarLayer;
+                camera.cullingMask = mask & ~(1 << 5) & ~(1 << 22);
                 camera.clearFlags = main != null ? main.clearFlags : CameraClearFlags.Skybox;
                 camera.backgroundColor = main != null ? main.backgroundColor : new Color(.04f, .07f, .1f);
                 camera.farClipPlane = main != null ? main.farClipPlane : 500f;
-                camera.nearClipPlane = .05f;
-                camera.fieldOfView = PortalFieldOfView;
-                camera.aspect = 1f;
-                camera.allowHDR = false;
+                camera.nearClipPlane = perspectiveCamera != null ? perspectiveCamera.nearClipPlane : .05f;
+                camera.fieldOfView = perspectiveCamera != null ? perspectiveCamera.fieldOfView : PortalFieldOfView;
+                camera.aspect = perspectiveCamera != null ? perspectiveCamera.aspect : 1f;
+                if (perspectiveCamera != null) MatchCaptureRenderer(perspectiveCamera, camera);
+                // The viewer post-processes the composited portal, so keep its highlights in scene color.
+                camera.allowHDR = GraphicsFormatUtility.IsHDRFormat(format);
                 camera.allowMSAA = false;
                 // The mapped viewer stands behind the exit: baked occlusion would hide what is past whatever is between
                 // it and the exit.
@@ -265,10 +413,19 @@ namespace BS
                 var projection = camera.projectionMatrix;
                 // Align the stereo convergence plane with this portal's physical width, without toe-in.
                 var descriptor = portalImage.descriptor;
-                descriptor.width = resolution;
+                descriptor.width = tile.x;
                 descriptor.depthBufferBits = 24;
                 captureTarget = RenderTexture.GetTemporary(descriptor);
                 camera.targetTexture = captureTarget;
+                // The oblique exit plane distorts clip-space depth. Apply distance fog from the recovered eye depth.
+                if (Application.isPlaying && perspectiveCamera != null && RenderSettings.fog
+                    && GraphicsSettings.TryGetRenderPipelineSettings<RenderGraphSettings>(out var graphSettings)
+                    && !graphSettings.enableRenderCompatibilityMode
+                    && GetPortalFogMaterial() != null)
+                {
+                    descriptor.depthBufferBits = 0;
+                    foggedTarget = RenderTexture.GetTemporary(descriptor);
+                }
                 // Avoid recursive portal pictures without changing collider or GameObject state.
                 hiddenPortals.Add((portalRenderer, portalRenderer.forceRenderingOff));
                 portalRenderer.forceRenderingOff = true;
@@ -322,22 +479,24 @@ namespace BS
                         camera.projectionMatrix = projection;
                         camera.ResetCullingMatrix();
                     }
-                    if (renderContext.HasValue)
+                    var depth = foggedTarget != null ? CapturePortalFogDepth(camera, perspectiveCamera, renderContext) : null;
+                    var eyeImage = captureTarget;
+                    if (depth != null)
                     {
-                        // This installed URP API uses the current context without nesting camera
-                        // callbacks or rebuilding the XR layout, unlike Camera.Render/render requests.
-#pragma warning disable CS0618
-                        UniversalRenderPipeline.RenderSingleCamera(renderContext.Value, camera);
-#pragma warning restore CS0618
+                        ResolvePortalFog(camera, captureTarget, depth, foggedTarget);
+                        eyeImage = foggedTarget;
                     }
-                    else camera.Render();
-                    Graphics.CopyTexture(captureTarget, 0, 0, 0, 0, resolution, resolution, portalImage, 0, 0, eye * resolution, 0);
+                    else RenderPortalEye(camera, perspectiveCamera, renderContext, false);
+
+                    Graphics.CopyTexture(eyeImage, 0, 0, 0, 0,
+                        tile.x, tile.y, portalImage, 0, 0, eye * tile.x, 0);
                 }
                 camera.targetTexture = null;
                 properties.SetTexture(PortalImage, portalImage);
                 properties.SetFloat(HasPortalImage, 1f);
                 properties.SetFloat(StereoPortalImage, stereo ? 1f : 0f);
                 properties.SetFloat(PerspectivePortalImage, perspectiveCamera != null ? 1f : 0f);
+                properties.SetFloat(ClosedPortalBack, walkThrough ? 1f : 0f);
                 properties.SetMatrix(PortalViewLeft, leftProjection);
                 properties.SetMatrix(PortalViewRight, stereo ? rightProjection : leftProjection);
                 portalRenderer.SetPropertyBlock(properties);
@@ -349,6 +508,7 @@ namespace BS
                 RenderTexture.active = previousTarget;
                 if (cameraObject != null) cameraObject.GetComponent<Camera>().targetTexture = null;
                 if (captureTarget != null) RenderTexture.ReleaseTemporary(captureTarget);
+                if (foggedTarget != null) RenderTexture.ReleaseTemporary(foggedTarget);
                 hiddenPortals.Clear();
                 if (cameraObject != null && !retainCamera)
                 {
@@ -394,6 +554,9 @@ namespace BS
                     ? originalPortalProperties.GetFloat(StereoPortalImage) : material != null ? material.GetFloat(StereoPortalImage) : 0f);
                 properties.SetFloat(PerspectivePortalImage, originalPortalProperties.HasFloat(PerspectivePortalImage)
                     ? originalPortalProperties.GetFloat(PerspectivePortalImage) : material != null ? material.GetFloat(PerspectivePortalImage) : 0f);
+                properties.SetFloat(ClosedPortalBack, originalPortalProperties.HasFloat(ClosedPortalBack)
+                    ? originalPortalProperties.GetFloat(ClosedPortalBack) : material != null && material.HasProperty(ClosedPortalBack)
+                        ? material.GetFloat(ClosedPortalBack) : 0f);
                 properties.SetMatrix(PortalViewLeft, originalPortalProperties.HasMatrix(PortalViewLeft)
                     ? originalPortalProperties.GetMatrix(PortalViewLeft) : material != null && material.HasMatrix(PortalViewLeft) ? material.GetMatrix(PortalViewLeft) : Matrix4x4.identity);
                 properties.SetMatrix(PortalViewRight, originalPortalProperties.HasMatrix(PortalViewRight)
@@ -403,9 +566,16 @@ namespace BS
             originalPortalProperties = null;
             portalRenderer = null;
             DestroyPortalImage();
+            if (portalFogMaterial != null)
+            {
+                if (Application.isPlaying) Destroy(portalFogMaterial);
+                else DestroyImmediate(portalFogMaterial);
+                portalFogMaterial = null;
+            }
             portalImageDirty = true;
             nextPortalCapture = 0;
             wasLiveActive = false;
+            fullDetailCapture = false;
             liveCaptureFrame = -1;
             liveCaptureEyes = 0;
         }

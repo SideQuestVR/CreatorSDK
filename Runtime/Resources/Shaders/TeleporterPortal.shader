@@ -7,6 +7,7 @@ Shader "BS/Teleporter Portal"
         [HideInInspector] _HasImage ("Has destination image", Float) = 0
         [HideInInspector] _StereoImage ("Stereo destination image", Float) = 0
         [HideInInspector] _PerspectiveImage ("Perspective destination image", Float) = 0
+        [HideInInspector] _ClosedPortalBack ("Closed portal back", Float) = 0
     }
     SubShader
     {
@@ -33,6 +34,7 @@ Shader "BS/Teleporter Portal"
                 float _HasImage;
                 float _StereoImage;
                 float _PerspectiveImage;
+                float _ClosedPortalBack;
                 float4x4 _PortalViewProjectionL;
                 float4x4 _PortalViewProjectionR;
             CBUFFER_END
@@ -46,7 +48,7 @@ Shader "BS/Teleporter Portal"
             {
                 float4 positionCS : SV_POSITION;
                 float2 uv : TEXCOORD0;
-                nointerpolation float reversePhoto : TEXCOORD1;
+                nointerpolation float2 sides : TEXCOORD1;
                 float4 portalPosition : TEXCOORD2;
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -57,7 +59,8 @@ Shader "BS/Teleporter Portal"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.uv = input.uv;
-                output.reversePhoto = TransformWorldToObject(GetCameraPositionWS()).z > input.positionOS.z ? 1 : 0;
+                float eyeZ = TransformWorldToObject(GetCameraPositionWS()).z;
+                output.sides = float2(eyeZ > input.positionOS.z ? 1 : 0, eyeZ > 0 ? 1 : 0);
                 float4 worldPosition = float4(TransformObjectToWorld(input.positionOS.xyz), 1);
                 output.portalPosition = mul(unity_StereoEyeIndex == 0 ? _PortalViewProjectionL : _PortalViewProjectionR, worldPosition);
                 return output;
@@ -65,13 +68,21 @@ Shader "BS/Teleporter Portal"
             half4 Fragment(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                float radius = length(input.uv * 2 - 1);
+                float2 center = input.uv * 2 - 1;
+                float radius = length(center);
                 half edge = smoothstep(.76, .91, radius);
                 half alpha = 1 - smoothstep(.91, 1, radius);
                 clip(alpha - .02h);
+                if (_ClosedPortalBack > .5 && input.sides.y > .5)
+                {
+                    half closedMark = (1 - smoothstep(.025, .045, abs(abs(center.x) - abs(center.y))))
+                        * (1 - smoothstep(.21, .29, radius));
+                    half3 backing = lerp(half3(.021, .034, .047), half3(.062, .10, .13), edge);
+                    return half4(lerp(backing, half3(.34, .44, .50), closedMark), 1);
+                }
                 half pulse = .9h + .1h * sin(_Time.y * 1.7 + input.uv.y * 5);
                 // The closed portal mesh's photo mapping reverses between its two viewing sides.
-                float2 imageUV = float2(lerp(1 - input.uv.x, input.uv.x, input.reversePhoto), input.uv.y);
+                float2 imageUV = float2(lerp(1 - input.uv.x, input.uv.x, input.sides.x), input.uv.y);
                 half hasImage = _HasImage;
                 if (_PerspectiveImage > .5)
                 {

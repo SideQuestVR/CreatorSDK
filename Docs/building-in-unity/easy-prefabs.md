@@ -56,7 +56,7 @@ Expand **Advanced** to adjust per-eye resolution (64–1024), live distance (def
 
 Turn on **Walk Through** to make the teleporter a doorway instead of a trap: the player steps through it and keeps walking out of the destination, with no stop or fade. Travel happens when the player's head passes the teleporter's plane, just before the plane would cut into their view, so with **Realtime When Nearby** on the view carries straight on into the destination.
 
-- Players enter from the front: the side facing away from the blue axis, walking along it. From behind, nothing happens.
+- Players enter from the front, walking along the blue axis. From behind, the surface shows a closed panel instead of the destination view. Portal Pair also blocks walking through the closed side.
 - The trigger collider sets the doorway's size: the head has to pass the plane inside it. With the trigger off (or no trigger), the doorway is closed.
 - They come out at the destination facing its Y rotation, turned by however much they were turned from the teleporter, still moving at the same speed (now heading the destination's way). **Stop Velocity** and **Cooldown** are not used.
 - Keep the teleporter upright: only its Y rotation is carried over.
@@ -65,7 +65,11 @@ Turn on **Walk Through** to make the teleporter a doorway instead of a trap: the
 
 ### Portal Pair
 
-`GameObject > BS > Player > Portal Pair` makes two walk-through teleporters, **Portal A** and **Portal B**, 4 m apart, each showing a live view of the other's side and leading there. Each has an **Exit** child facing out of its front, and each portal's **Override** points at the other one's Exit. Move or rotate either portal anywhere in the space (they don't need to stay together) and the link stays: walk into A, come out of B's front, and the other way round.
+`GameObject > BS > Player > Portal Pair` makes two walk-through teleporters, **Portal A** and **Portal B**, 4 m apart. Move or rotate the doorway objects to place either end. Their exit poses follow the linked doorway, and the Scene view shows the route. Duplicate the whole pair to keep both links within the copy. If you duplicate one end, select the copy and use **Link Both Ways** to redirect the other end to it.
+
+Portal Pair uses a sharper live image near the doorway. You can turn off **Match View Near Doorway** under **Advanced** to use **Resolution Per Eye** throughout.
+
+To pair two existing walk-through teleporters, choose the other doorway in **Linked Portal**, then click **Link Both Ways**. Existing pairs recognize their original aligned **Exit** children. An authored transform override still gives you a custom one-way destination.
 
 ## Scene Settings (`BSSettings`)
 
