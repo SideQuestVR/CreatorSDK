@@ -12,7 +12,7 @@ An inventory object is one Unity prefab that a player keeps in their account and
 4. **Pick the prefab**, and give the object a name (up to 80 characters) and a description (up to 500).
 5. **Read the checklist.** Red items stop the build, amber ones are worth a look, and the rest are just so you know.
 6. **Look at the pictures** (see [Pictures](#pictures)).
-7. **Press Build and upload.** The window builds the object for Windows and Quest into one file, checks that it fits in your storage, and uploads it. Building switches Unity between the two platforms, so it takes a while the first time, and scripts reload when it's done.
+7. **Press Build and upload.** The window builds the object for Windows and Quest into one [encrypted bundle](encrypted-bundles.md), checks that it fits in your storage, and uploads it. Building switches Unity between the two platforms, so it takes a while the first time, and scripts reload when it's done.
 
 **Cancel** stops between steps. Nothing is added to your inventory until every file has arrived.
 
@@ -41,7 +41,7 @@ A few things change when an object is spawned, so that it behaves in anyone's wo
 - **Physics.** With a Rigidbody that isn't kinematic and a collider of its own, the object falls (if it uses gravity) and can be pushed and thrown. Otherwise, it stays where it is put until someone picks it up.
 - **Mesh colliders** become convex.
 - **Lights** reach at most 15 m, are at most 5 bright and cast no shadows; directional and area lights are taken off.
-- **Audio** is 3D and heard up to 20 m away.
+- **Audio** is 3D and heard up to 20 m away. Players hear it through their own **Inventory Volume**, which is 20% unless they change it.
 - **Particles** push nothing and send no messages, and don't carry lights.
 - **Tags and layers** are cleared.
 - **Placement.** It is spawned standing on the floor in front of the player, its blue axis towards them.

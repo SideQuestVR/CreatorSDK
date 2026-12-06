@@ -147,7 +147,7 @@ Elements live between two markers, which the SDK creates the first time it needs
 | `title` | yes | Human-readable name, shown in the Inspector. |
 | `description` | no | What the snippet does; shown in the Inspector. |
 | `script` | either | URL of the snippet's JavaScript. |
-| `asset` | either | URL of an asset bundle; the first prefab in it is instantiated. |
+| `asset` | either | URL of an [encrypted bundle](encrypted-bundles.md) (a `.bee` file); its prefab is instantiated. A URL that doesn't end in `.bee` is loaded as a plain asset bundle, as older snippets use, and the first prefab in it is instantiated. |
 | `single` | no | `single="true"` allows only one of this snippet per world; further copies are ignored at runtime. Set by the snippet author, so it is not an editable field. |
 | `instance` | added by Unity | Pairs the element with one `BSSnippet` component. Hand-written elements can omit it. |
 | anything else | no | The snippet's own settings, editable in the Inspector. |
@@ -179,8 +179,12 @@ is loaded exactly once no matter how many instances share it — the script serv
 script that fails to load logs an error without disturbing anything else.
 
 **Asset snippets** create a GameObject named after the snippet, apply the `position`, `rotation` and
-`scale` attributes to it, load the bundle, and instantiate the first prefab it contains. Removing the
-element from the DOM destroys that object. (Script snippets can't be unloaded — JavaScript, once run,
+`scale` attributes to it, load the bundle, and instantiate its prefab. Removing the element from the
+DOM destroys that object. An [encrypted bundle](encrypted-bundles.md) (`.bee`) holds the prefab for
+Windows and Quest in one file; it loads once the world has opened, without holding the loading
+screen, and its prefab appears under a child named `Content`. Any other file is loaded as a plain
+asset bundle, so older snippets keep working, but a plain bundle only loads on the platform it was
+built for. (Script snippets can't be unloaded — JavaScript, once run,
 stays run — so removing one of those elements is up to the snippet to notice.)
 
 **Single-instance snippets** declare `single="true"`, for features where a second copy would do

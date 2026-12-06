@@ -815,6 +815,7 @@ namespace BS
             string url, string password, Action<float> progress, string versionTag,
             System.Threading.CancellationToken cancellation, BasisPreLoadCheck.Kind checkKind, long maxBytes = 4L * 1024 * 1024 * 1024)
         {
+            var requestedKind = checkKind;
             checkKind = BS.Security.BundlePreloadHooks.EffectiveKind(checkKind);
             await BasisLoadHandler.EnsureInitializationComplete();
 
@@ -825,6 +826,10 @@ namespace BS
             loadable.BasisRemoteBundleEncrypted.RemoteVersionTag = versionTag;
 
             var wrapper = new BasisTrackedBundleWrapper { AssetBundle = null, LoadableBundle = loadable };
+            // A kit's encrypted bundle (a content pack's or a snippet's) is any creator's file: its cache files are named from
+            // its url, not from the name its builder wrote in it, so it can't be stored over another bundle's. Basis does the
+            // same for objects; worlds keep their own names.
+            if (requestedKind == BasisPreLoadCheck.Kind.Kit) wrapper.CacheIdentity = BasisIOManagement.UrlCacheIdentity(url);
             var report = new BasisProgressReport();
             if (progress != null)
                 report.OnProgressReport += (_, percent, __) => progress(percent / 100f);

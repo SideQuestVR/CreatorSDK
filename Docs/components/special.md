@@ -26,7 +26,7 @@ In Play mode a kit asset only appears when the library package (`com.sidequest.l
 
 ## ContentPack
 
-Loads a prefab from a `.bee` bundle after the world has opened. Each bundle holds one prefab, for Windows and Quest in one file. Your world can stay small and open fast, with its heavier parts arriving later. You can also replace that content by uploading a new bundle, without building the world again. Add it with **Add Component > BS > Content Pack**. The prefab appears under a child named `Content`.
+Loads a prefab from an [encrypted bundle](../building-in-unity/encrypted-bundles.md) (a `.bee` file) after the world has opened. Each bundle holds one prefab, for Windows and Quest in one file. Your world can stay small and open fast, with its heavier parts arriving later. You can also replace that content by uploading a new bundle, without building the world again. Add it with **Add Component > BS > Content Pack**. The prefab appears under a child named `Content`.
 
 The world's loading screen never waits for a content pack. A pack that fails to load logs a warning and leaves the world running.
 
@@ -79,9 +79,9 @@ What to keep in mind:
 
 - **Each player loads the pack on their own, at a different moment.** Don't put networked objects (synced objects, held props) in it.
 - **Lighting**: the world's baked lighting doesn't reach the prefab. Light it with light probes or realtime lights.
-- **Building the bundles**: set each pack's **Source Prefab**, then press **Build content packs** in the Builder's Content packs section. It builds one `.bee` file per prefab (Windows and Quest in one, encrypted like inventory items) into the `ContentPacks` folder beside `Assets`. Each takes a few minutes: Unity switches to Android and back while it builds.
+- **Building the bundles**: set each pack's **Source Prefab**, then press **Build content packs** in the Builder's Content packs section. It builds one `.bee` file per prefab (Windows and Quest in one: an [encrypted bundle](../building-in-unity/encrypted-bundles.md), like inventory items) into the `ContentPacks` folder beside `Assets`. Each takes a few minutes: Unity switches to Android and back while it builds.
 - **One prefab per bundle**: each bundle holds exactly one prefab. To build a prefab without a scene, drop it on the Builder (or right-click it > **BS > Build Content Pack**) and press **Build prefab**. Any world can then load it with a Content Pack.
-- **Updating**: the Content packs section lists every prefab built in `ContentPacks` and marks the ones changed since their build. **Rebuild changed prefabs** builds them again under the same file names, so upload the new files over the old ones and every pack's Url keeps working. Players who already have a pack check for a new file at most every 5 minutes, and only when your host sends an ETag or Last-Modified header. Renaming the prefab changes its file name.
+- **Updating**: the Content packs section lists every prefab built in `ContentPacks` and marks the ones changed since their build. **Rebuild changed prefabs** builds them again under the same file names, so upload the new files over the old ones and every pack's Url keeps working. A player who already has a pack notices the new file the next time it loads, at most every 5 minutes: by your host's ETag or Last-Modified header, or, without either, by a change in the file's size. Renaming the prefab changes its file name.
 - **Hosting**: the Builder can't upload content packs yet. Put each file on a web host and paste its https address into its pack's **Url**. The Checklist warns about packs without one.
 - **Testing**: in SDK Play mode, with **Use local builds in Play mode** on, a pack whose prefab is built loads that build instead of its Url.
 
