@@ -1,0 +1,19 @@
+.mirror-controls {
+    align-items: stretch;
+    justify-content: center;
+}
+
+.mirror-controls .alt.alt-tabs--pill > .alt-tabs__strip {
+    flex-direction: column;
+    flex-grow: 1;
+    align-items: stretch;
+    height: auto;
+    border-radius: 14px;
+}
+
+.mirror-controls .alt.alt-tabs--pill .alt-tabs__tab {
+    height: 44px;
+    margin: 3px 0;
+    padding: 0 6px;
+    border-radius: 10px;
+}

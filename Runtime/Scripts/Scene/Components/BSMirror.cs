@@ -116,7 +116,7 @@ namespace BS
         [Tooltip("Draws shadows in the reflection. Off is cheaper.")]
         [See(initial = "true")][SerializeField] internal bool shadows = true;
 
-        [Tooltip("High uses the settings above. Low halves the resolution and turns off anti-aliasing and shadows; players can pick it on Mirror with Controls.")]
+        [Tooltip("High uses the settings above. Low halves the resolution and turns off anti-aliasing and shadows.")]
         [ShowAsEnum(typeof(MirrorQuality))]
         [See(initial = "0")][SerializeField] internal int quality = 0;
 
@@ -130,6 +130,7 @@ namespace BS
         public void UseLowQuality() => Quality = (int)MirrorQuality.Low;
 
 
+        [SerializeField, HideInInspector] VRPortalRenderer prefabSurface;
         VRPortalRenderer _renderer;
         GameObject _mirrorObject;
 
@@ -170,6 +171,17 @@ namespace BS
 
         void SetupMirror(List<PropertyName> changedProperties = null)
         {
+            if (_renderer == null && prefabSurface != null)
+            {
+                foreach (var surface in GetComponentsInChildren<VRPortalRenderer>())
+                {
+                    if (surface == prefabSurface) continue;
+                    _renderer = surface;
+                    prefabSurface.gameObject.SetActive(false);
+                    break;
+                }
+                if (_renderer == null) _renderer = prefabSurface;
+            }
             if (_renderer == null)
             {
                 _renderer = gameObject.GetComponentInChildren<VRPortalRenderer>();

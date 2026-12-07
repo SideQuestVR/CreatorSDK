@@ -23,7 +23,7 @@ internal static class CreatorConveniencesMenu
     private const string TeleporterGuid = "f0fb9ff341064868a90e08695bd41a58";
     private const string PortalPairGuid = "e07c6ec636b9a1f478e283c88fad6fac";
     private const string PhotoWallGuid = "6b4fd83cb35b0a04ab3a35bbb3d0493b";
-    private const string MirrorWithControlsGuid = "325195b943cd34540a176b8f886161a9";
+    private const string MirrorGuid = "325195b943cd34540a176b8f886161a9";
 
     // ------------------------------------------------------------------ Player
     [MenuItem("GameObject/BS/Objects/BSStarterUpper", false, 10)]
@@ -179,11 +179,7 @@ internal static class CreatorConveniencesMenu
     // ------------------------------------------------------------------ Objects
 
     [MenuItem(Root + "Objects/Mirror", false, 30)]
-    private static void CreateMirror(MenuCommand command) => CreateComponentObject<BSMirror>("Mirror", command);
-
-    // A mirror with a button panel: each player picks what it shows and whose avatars, for themself.
-    [MenuItem(Root + "Objects/Mirror with Controls", false, 30)]
-    private static void CreateMirrorWithControls(MenuCommand command) => CreatePrefab(MirrorWithControlsGuid, "Mirror with Controls", command);
+    private static void CreateMirror(MenuCommand command) => CreatePrefab(MirrorGuid, "Mirror", command);
 
     // A mirror image of the player as a real avatar copy that stands still on this spot and mirrors their movements. One
     // object, no meshes, on the floor where the menu puts it; the component gives it its own Mirror Id when added.
@@ -344,6 +340,15 @@ internal static class CreatorConveniencesMenu
             // The flattened seat's root retains the former cushion-height child offset.
             if (guid == SeatGuid || guid == PhotoWallGuid)
                 instance.transform.position = instance.transform.TransformPoint(prefab.transform.localPosition);
+            if (guid == SeatGuid && instance.TryGetComponent<BSSeat>(out var seat))
+            {
+                // Match the sole offset to the chair's default cushion height without editing the prefab.
+                Undo.RegisterCompleteObjectUndo(seat, $"Place {displayName}");
+                var pose = seat.Pose;
+                pose.leftFootPosition.y = pose.rightFootPosition.y = -prefab.transform.localPosition.y;
+                seat.Pose = pose;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(seat);
+            }
             instance.name = $"BS {displayName}";
             PrefabUtility.RecordPrefabInstancePropertyModifications(instance.transform);
             PrefabUtility.RecordPrefabInstancePropertyModifications(instance);

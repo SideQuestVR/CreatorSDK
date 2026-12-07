@@ -13,7 +13,7 @@ public class VRPortalRenderer : MonoBehaviour {
         position = default;
         mask = JiggleMask();
         Camera camera = _srcCamera;
-        if (!camera) return false;
+        if (!camera || ProximityEnabled && !ReflectionVisible(camera)) return false;
         // updateEyePos uses the main-camera pose in non-XR, even with a source override.
         var poseCamera = XRSettings.isDeviceActive ? camera : Camera.main;
         if (!poseCamera) return false;
@@ -85,6 +85,8 @@ public class VRPortalRenderer : MonoBehaviour {
     [SerializeField] private bool shadows = true;
     [Tooltip("0 high (as set), 1 low: half resolution, no anti-aliasing, no shadows.")]
     [SerializeField] private int quality;
+    [Tooltip("Only render the reflection within this distance while it is in view. Zero keeps it always available.")]
+    [SerializeField, Min(0)] private float liveDistance;
     [Tooltip("The surface's material while it shows only avatars: see-through where there is no avatar.")]
     [SerializeField] private Material avatarsOnlyMaterial;
     Material homeMaterial;
@@ -192,6 +194,10 @@ public class VRPortalRenderer : MonoBehaviour {
     #region Initialization & Cleanup
 
     const int MinTextureSize = 16, MaxTextureSize = 4096, AutoMaxSize = 2048;
+    static readonly int MirrorOpen = Shader.PropertyToID("_MirrorOpen");
+    bool viewerInRange, leftReady, rightReady;
+    float opening;
+    bool ProximityEnabled => mirrorMode && liveDistance > 0;
 
     bool LowQuality => quality == 1;
 
@@ -210,6 +216,7 @@ public class VRPortalRenderer : MonoBehaviour {
     // New textures only when the size or samples change (Auto: the headset or window changed).
     void UpdateTextures() {
         if (!isActiveAndEnabled) { DestroyRenderTextures(); return; } // OnEnable creates them.
+        if (ProximityEnabled && !viewerInRange) return;
         if (ownedL && ownedR && ownedL.width == TargetSize() && ownedL.antiAliasing == TargetSamples()) return;
         CreateRenderTextures();
     }
@@ -219,6 +226,10 @@ public class VRPortalRenderer : MonoBehaviour {
 
     void CreateRenderTextures() {
         DestroyRenderTextures(); // Re-creating (resize, re-enable) must not leak the previous pair.
+        if (ProximityEnabled) {
+            opening = 0f;
+            SetSurfaceClosed();
+        }
         int size = TargetSize();
         int samples = TargetSamples();
         renderTexL = ownedL = new RenderTexture(size, size, 16) { hideFlags = HideFlags.DontSave, antiAliasing = samples };
@@ -232,7 +243,10 @@ public class VRPortalRenderer : MonoBehaviour {
         _surface = GetComponent<Renderer>();
         ApplySurfaceMaterial();
         DropInheritedObjects();
-        CreateRenderTextures();
+        viewerInRange = false;
+        opening = 0;
+        if (ProximityEnabled) SetSurfaceClosed();
+        else CreateRenderTextures();
 
         renderCamObj = new GameObject("Render Camera");
         renderCamObj.hideFlags = HideFlags.DontSave;
@@ -244,8 +258,10 @@ public class VRPortalRenderer : MonoBehaviour {
         // It looks from behind the glass: baked occlusion would hide what stands behind whatever is between it and the
         // mirror.
         renderCam.useOcclusionCulling = false;
-        if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null)
+        if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null) {
             renderCamData = renderCamObj.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            renderCamData.allowXRRendering = false;
+        }
         if (hasCameraColor) renderCam.backgroundColor = cameraColor;
         else cameraColor = renderCam.backgroundColor;
         // Never an XR camera. stereoTargetEye only applies to the built-in renderer (a scriptable pipeline such as URP
@@ -269,6 +285,7 @@ public class VRPortalRenderer : MonoBehaviour {
         if (renderCam) renderCam.targetTexture = null;
         DestroyOwned(ref renderTexL, ref ownedL);
         DestroyOwned(ref renderTexR, ref ownedR);
+        leftReady = rightReady = false;
     }
 
     // Only a texture this instance made is destroyed; anything else in the field (another mirror's) is just dropped.
@@ -307,6 +324,10 @@ public class VRPortalRenderer : MonoBehaviour {
 
     void OnDisable() {
         Active.Remove(this);
+        if (ProximityEnabled) {
+            opening = 0;
+            SetSurfaceClosed();
+        }
         DestroyRenderTextures();
         if (renderCamObj != null) Destroy(renderCamObj);
         if (eyeDebugObjL != null) Destroy(eyeDebugObjL);
@@ -581,6 +602,18 @@ public class VRPortalRenderer : MonoBehaviour {
 
     static readonly Plane[] viewerPlanes = new Plane[6];
 
+    bool ReflectionVisible(Camera viewer) {
+        if (!viewer || !_surface) return false;
+        Vector3 position = viewer.transform.position;
+        if (Vector3.Dot(DrawnFaceNormal(transform.up), position - transform.position) <= MinEyeDistance)
+            return false;
+        float distance = liveDistance + (viewerInRange ? .35f : 0f);
+        if ((_surface.bounds.ClosestPoint(position) - position).sqrMagnitude > distance * distance)
+            return false;
+        GeometryUtility.CalculateFrustumPlanes(viewer.cullingMatrix, viewerPlanes);
+        return SurfaceInView(viewerPlanes, viewer.cullingMask);
+    }
+
     bool SeeThrough() {
         int layer = BS.MirrorAvatars.Layer;
         return display == 1 && avatarsOnlyMaterial && layer >= 0 && layer <= 31 && BS.MirrorAvatars.Collect != null;
@@ -674,6 +707,30 @@ public class VRPortalRenderer : MonoBehaviour {
 
     MaterialPropertyBlock surfaceProperties;
 
+    void SetSurfaceClosed() {
+        if (!_surface) return;
+        surfaceProperties ??= new MaterialPropertyBlock();
+        _surface.GetPropertyBlock(surfaceProperties);
+        surfaceProperties.SetFloat(MirrorOpen, 0);
+        surfaceProperties.SetTexture(eyeTexLParam, Texture2D.blackTexture);
+        surfaceProperties.SetTexture(eyeTexRParam, Texture2D.blackTexture);
+        _surface.SetPropertyBlock(surfaceProperties);
+    }
+
+    void FadeOutReflection(bool releaseTextures, float deltaTime) {
+        float next = Mathf.MoveTowards(opening, 0f, deltaTime / .24f);
+        if (next != opening && _surface) {
+            opening = next;
+            _surface.GetPropertyBlock(surfaceProperties);
+            surfaceProperties.SetFloat(MirrorOpen, opening);
+            _surface.SetPropertyBlock(surfaceProperties);
+        }
+        if (releaseTextures && next <= 0f && ownedL) {
+            SetSurfaceClosed();
+            DestroyRenderTextures();
+        }
+    }
+
     void setShaderParams() {
         // Per surface: the globals below hold only the last mirror's views, so two mirrors in a world drew the same one.
         if (_surface) {
@@ -685,6 +742,7 @@ public class VRPortalRenderer : MonoBehaviour {
             surfaceProperties.SetMatrix(eyeViewMatRParam, eyeViewR);
             surfaceProperties.SetTexture(eyeTexLParam, renderTexL);
             surfaceProperties.SetTexture(eyeTexRParam, renderTexR);
+            surfaceProperties.SetFloat(MirrorOpen, ProximityEnabled ? opening : 1f);
             _surface.SetPropertyBlock(surfaceProperties);
         }
         if (targetMaterial) {
@@ -705,12 +763,23 @@ public class VRPortalRenderer : MonoBehaviour {
 
     #endregion
 
-    void LateUpdate() {
-        // Between worlds there may be no main camera, and without textures (disabled, resizing) there is nothing to draw.
-        if (!renderCam || !renderTexL || !renderTexR || !_srcCamera || (!XRSettings.isDeviceActive && !Camera.main)) return;
+    void LateUpdate() => UpdateReflection(Time.unscaledDeltaTime);
+
+    void UpdateReflection(float deltaTime) {
+        if (!renderCam) return;
+        var viewer = _srcCamera;
+        if (ProximityEnabled) {
+            viewerInRange = ReflectionVisible(viewer);
+            if (!viewerInRange) {
+                FadeOutReflection(true, deltaTime);
+                return;
+            }
+        }
+        // Between worlds there may be no main camera.
+        if (!viewer || (!XRSettings.isDeviceActive && !Camera.main)) return;
+        if (!renderTexL || !renderTexR || renderTargetSize <= 0) UpdateTextures();
         updateEyePos();
         bool rendered = false;
-        if (renderTargetSize <= 0) UpdateTextures();
         if (renderCamData) renderCamData.renderShadows = shadows && !LowQuality;
         renderCam.allowMSAA = TargetSamples() > 1;
         bool seen = SurfaceSeen();
@@ -720,11 +789,13 @@ public class VRPortalRenderer : MonoBehaviour {
             if (renderToTexture(renderTexL, worldEyePoseL, out Matrix4x4 viewL, out Matrix4x4 projL)) {
                 eyeViewL = viewL;
                 eyeProjL = projL;
+                leftReady = true;
                 rendered = true;
             }
             if (renderToTexture(renderTexR, worldEyePoser, out Matrix4x4 viewR, out Matrix4x4 projR)) {
                 eyeViewR = viewR;
                 eyeProjR = projR;
+                rightReady = true;
                 rendered = true;
             }
         } finally {
@@ -733,6 +804,10 @@ public class VRPortalRenderer : MonoBehaviour {
         }
         // An eye that saw no reflection keeps its last image. A mirror that drew nothing leaves the shared shader
         // globals to one that did.
-        if (rendered) setShaderParams();
+        if (ProximityEnabled && (!leftReady || !rightReady)) return;
+        if (rendered) {
+            if (ProximityEnabled) opening = Mathf.MoveTowards(opening, 1f, deltaTime / .32f);
+            setShaderParams();
+        } else if (ProximityEnabled) FadeOutReflection(false, deltaTime);
     }
 }
