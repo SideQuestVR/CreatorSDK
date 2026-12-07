@@ -53,7 +53,7 @@ public class BuilderWindow : EditorWindow
     [SerializeField] BS.SDKEditor.Objects.ObjectsView objectsView = new BS.SDKEditor.Objects.ObjectsView();
     [SerializeField] SnippetBundlesView snippetBundlesView = new SnippetBundlesView();
     [SerializeField] AvatarBuilderView avatarBuilderView = new AvatarBuilderView();
-    /// <summary>The Avatars tab's upload: the Inventory tab's view, for custom avatars.</summary>
+    /// <summary>The Avatars tab's upload: the Inventory tab's view in its avatar-slot mode (the slot is not part of the inventory).</summary>
     [SerializeField] BS.SDKEditor.Objects.ObjectsView avatarsView = BS.SDKEditor.Objects.ObjectsView.ForAvatars();
 
     BuilderTab activeTab = BuilderTab.World;
@@ -923,7 +923,7 @@ public class BuilderWindow : EditorWindow
         objectsView.Enable();
         objectsView.Build(tabPages[BuilderTab.Inventory], this);
         snippetBundlesView.Build(tabPages[BuilderTab.SnippetBundles]);
-        // Avatars: build, upload and list custom avatars; below it, the local build of a file (for avatars that ship with the app).
+        // Avatars: build and upload the custom avatar in the account's one slot (not the inventory); below it, the local build of a file (for avatars that ship with the app).
         var avatarsPage = tabPages[BuilderTab.Avatars];
         avatarsPage.style.flexDirection = FlexDirection.Column;
         var upload = new VisualElement { name = "AvatarUpload" };
@@ -951,7 +951,8 @@ public class BuilderWindow : EditorWindow
         _ => "World",
     };
 
-    bool AvatarsTabAllowed => objectsView != null && objectsView.Level >= AvatarsTabLevel;
+    // The level is read by either view: the Inventory tab with its storage, the Avatars tab with the avatar slot.
+    bool AvatarsTabAllowed => Math.Max(objectsView?.Level ?? 0, avatarsView?.Level ?? 0) >= AvatarsTabLevel;
 
     void SelectTab(BuilderTab tab)
     {

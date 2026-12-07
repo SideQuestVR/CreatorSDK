@@ -148,14 +148,6 @@ namespace BS.SDKEditor
         /// <summary>Whether graphs in objects run for the user</summary>
         [JsonProperty("scripts_enabled")]
         public bool ScriptsEnabled { get; set; }
-
-        /// <summary>Whether custom avatars are switched on for the user (they still need <see cref="AvatarLevel"/>)</summary>
-        [JsonProperty("avatars_enabled")]
-        public bool AvatarsEnabled { get; set; }
-
-        /// <summary>The level custom avatars unlock at</summary>
-        [JsonProperty("avatar_level")]
-        public int AvatarLevel { get; set; } = 50;
     }
 
     /// <summary>
@@ -171,10 +163,6 @@ namespace BS.SDKEditor
 
         [JsonProperty("bundle_files_id")]
         public long BundleFileId { get; set; }
-
-        /// <summary>"avatar" for a custom avatar; left out for an object</summary>
-        [JsonProperty("kind", NullValueHandling = NullValueHandling.Ignore)]
-        public string Kind { get; set; }
 
         /// <summary>The main picture first</summary>
         [JsonProperty("image_files_ids")]

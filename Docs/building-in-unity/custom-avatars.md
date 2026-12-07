@@ -1,17 +1,23 @@
 # Custom Avatars
 
-At level 50 you can make your own avatar: a humanoid model you build in Unity, upload to your account, and wear in every
-world that allows custom avatars. Only you can wear it: nobody can save a copy of your avatar.
+At level 50 you can make your own avatar: a humanoid model you build in Unity, upload to your account's custom avatar
+slot, and wear in every world that allows custom avatars. Only you can wear it: nobody can save a copy of your avatar.
+
+Your account has one custom avatar slot. It is separate from your [inventory](inventory-objects.md) and doesn't use any of
+its storage. What objects and avatars may be made of follows the same rules, but nothing else is shared.
 
 ## Making One
 
 1. Import your model and set its **Rig** to **Humanoid** (Model import settings > Rig > Animation Type). Put it in a prefab
    with the **Animator** on the prefab's root.
 2. Open **Creator SDK > Builder** and sign in. The **Avatars** tab shows once your account is level 50.
-3. **Pick the prefab**, and give it a name and a description. The checklist says what has to change first.
+3. **Pick the prefab** and give it a name. The checklist says what has to change first.
 4. **Press Build and upload.** The avatar is built for Windows and Quest into one [encrypted bundle](encrypted-bundles.md) and
-   uploaded to your account. It uses the same storage as your [inventory objects](inventory-objects.md).
-5. In the app, open **Me > Avatar**, choose **Your own avatars…**, pick it and press **Wear**.
+   goes in your avatar slot. If the slot already holds one, the Builder asks first: the new avatar replaces it, and SideQuest
+   deletes the old file.
+5. In the app, open **Me > Avatar**, choose **Your custom avatar…**, pick it and press **Wear**.
+
+**Remove**, beside the avatar in the tab's **Your avatar slot**, empties the slot and deletes the file.
 
 The Avatars tab also has **Build a file only**: a local build with no checks and no upload, for avatars that ship with the app.
 

@@ -63,6 +63,7 @@ namespace BS.Security
             "Greenfield.App.PlatformIdentity.SteamManager", "GLTFast.DontDestroyOnLoad", "Unity.XR.CoreUtils.XROrigin",
             "BS.DontDestroyOnLoad", "UnityAsyncAwaitUtil.AsyncCoroutineRunner", "BS.BSAssetRegistry",
             "BS.VisualScripting.UI.Helpers.CoroutineRunner",
+            "Unity.VisualScripting.GraphScopeMarker", "BS.Security.ContentMaterials",
         };
 
         internal static readonly string[] BuiltinByNameDispatch =

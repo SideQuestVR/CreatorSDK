@@ -315,6 +315,43 @@ namespace BS.SDKEditor.Objects
             return $"{what} didn't upload: {why} Nothing was added to your inventory.";
         }
 
+        /// <summary>What an answer about the custom avatar slot means, in plain words. The slot is not part of the inventory.</summary>
+        internal static string SlotErrorText(Exception error)
+        {
+            if (error is OperationCanceledException) return "Cancelled. Your avatar slot is as it was.";
+            if (error is SqEditorApiNetworkException) return "Couldn't reach SideQuest. Check your connection and try again.";
+            var code = (error as SqEditorApiException)?.HttpCode;
+            if (code == null) return error.Message;
+            var problem = Problem(error);
+            var detail = Detail(problem);
+            switch (code)
+            {
+                case 400: return detail.Length > 0 ? "SideQuest didn't accept it: " + detail : "SideQuest didn't accept it.";
+                case 401: return "Your session has expired. Sign in again.";
+                case 403 when problem == null: return "Your sign-in is from before custom avatars. Sign out, then sign in again.";
+                case 403: return detail.Length > 0 ? detail : "Custom avatars aren't available for your account yet.";
+                case 404: return detail.Length > 0 ? detail : "SideQuest couldn't find your account or the uploaded file.";
+                case 413: return "It is too big to upload.";
+                case 420:
+                case 429: return detail.Length > 0 ? detail : "You are uploading too quickly. Try again later.";
+                default: return code >= 500 ? $"SideQuest had a problem ({code}). Try again in a little while." : $"SideQuest refused it ({code}). {detail}".TrimEnd();
+            }
+        }
+
+        /// <summary>For an avatar file that didn't reach storage.</summary>
+        internal static string SlotUploadErrorText(Exception error)
+        {
+            if (error is OperationCanceledException) return SlotErrorText(error);
+            var code = (error as SqEditorApiException)?.HttpCode;
+            var detail = Detail(Problem(error));
+            string why;
+            if (error is SqEditorApiNetworkException || code >= 500) why = "SideQuest couldn't be reached. Check your connection and try again.";
+            else if (code == 401) why = "your session has expired. Sign in again.";
+            else if (code != null) why = detail.Length > 0 ? detail : $"it was refused ({code}).";
+            else why = error.Message;
+            return $"The avatar didn't upload: {why} Your avatar slot is as it was.";
+        }
+
         static string FullText(JObject numbers)
         {
             if (!(Number(numbers, "used_bytes") is long used) || !(Number(numbers, "limit_bytes") is long limit) || !(Number(numbers, "needed_bytes") is long needed))
