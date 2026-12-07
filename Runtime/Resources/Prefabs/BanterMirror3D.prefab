@@ -42,7 +42,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4367445075663922001}
-  m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+  m_Mesh: {fileID: 4300000, guid: 7fc0347d30b7a19498366573b3124b47, type: 2}
 --- !u!23 &4367445075663922002
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -51,8 +51,8 @@ MeshRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4367445075663922001}
   m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
   m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
@@ -68,7 +68,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 460a1c819c5260c4895955a0ead59890, type: 2}
+  - {fileID: 2100000, guid: 8f12028e4220e9d4db2a366cd42aab42, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -113,7 +113,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 0
   m_CookingOptions: 30
-  m_Mesh: {fileID: 10209, guid: 0000000000000000e000000000000000, type: 0}
+  m_Mesh: {fileID: 4300000, guid: 7fc0347d30b7a19498366573b3124b47, type: 2}
 --- !u!114 &4367445075663922004
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -134,7 +134,7 @@ MonoBehaviour:
   cameraFov: 120
   cameraClear: 1
   display: 0
-  avatarsOnlyMaterial: {fileID: 2100000, guid: 6a86cab879b3fff4395c0fd6da8ed39e, type: 2}
+  avatarsOnlyMaterial: {fileID: 2100000, guid: adc46eed888b30f41a0cdb686f89831d, type: 2}
   mirrorMode: 1
   portalTransform: {fileID: 0}
   eyeTexLParam: EyeTexL
