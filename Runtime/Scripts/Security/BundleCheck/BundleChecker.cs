@@ -398,12 +398,12 @@ namespace BS.Security
                         BundleCheckBudget.CheckCurrent();
                         var classId = file.ClassOf(info);
                         if (classId == 1) gameObjects++;
-                        if (!BundleObjectRules.IsAllowedClass(classId))
-                            Refuse(BundleRule.ObjectClass, "", (BundleSerializedFile.ClassName(classId) ?? "class " + classId) + " can't be in an object");
+                        if (!options.Profile.IsAllowedClass(classId))
+                            Refuse(BundleRule.ObjectClass, "", (BundleSerializedFile.ClassName(classId) ?? "class " + classId) + " can't be in " + options.Profile.Noun);
                     }
                 }
-                if (gameObjects > BundleObjectRules.MaxGameObjects)
-                    Refuse(BundleRule.ObjectClass, "", gameObjects + " GameObjects (an object may have " + BundleObjectRules.MaxGameObjects + ")");
+                if (gameObjects > options.Profile.MaxGameObjects)
+                    Refuse(BundleRule.ObjectClass, "", gameObjects + " GameObjects (" + options.Profile.Noun + " may have " + options.Profile.MaxGameObjects + ")");
             }
 
             // ---------------------------------------------------------- inventory objects
@@ -415,10 +415,10 @@ namespace BS.Security
             readonly Dictionary<BundleTypeTree.Node, bool> bindingNodes = new Dictionary<BundleTypeTree.Node, bool>();
 
             /// <summary>Everyone in a room loads an object: what it comes to in memory is bounded, not only its file.</summary>
-            static void JudgeObjectData(long bytes)
+            void JudgeObjectData(long bytes)
             {
-                if (bytes > BundleObjectRules.MaxDataBytes)
-                    throw new BundleRefusedException(BundleRule.TooLarge, bytes / 1048576 + " MiB unpacked (an object may come to " + BundleObjectRules.MaxDataBytes / 1048576 + ")");
+                if (bytes > options.Profile.MaxDataBytes)
+                    throw new BundleRefusedException(BundleRule.TooLarge, bytes / 1048576 + " MiB unpacked (" + options.Profile.Noun + " may come to " + options.Profile.MaxDataBytes / 1048576 + ")");
             }
 
             void JudgeObjectContents()
@@ -445,8 +445,8 @@ namespace BS.Security
                         }
                     }
                 }
-                if (audioBytes > BundleObjectRules.MaxAudioBytes)
-                    Refuse(BundleRule.TooLarge, "", audioBytes / 1048576 + " MiB of sound (an object may have " + BundleObjectRules.MaxAudioBytes / 1048576 + ")");
+                if (audioBytes > options.Profile.MaxAudioBytes)
+                    Refuse(BundleRule.TooLarge, "", audioBytes / 1048576 + " MiB of sound (" + options.Profile.Noun + " may have " + options.Profile.MaxAudioBytes / 1048576 + ")");
             }
 
             static bool IsBindingClass(BundleTypeTree.Node node) => node.Name == "typeID" || node.Name == "classID";
@@ -463,9 +463,32 @@ namespace BS.Security
                 return bindingNodes[node] = has;
             }
 
-            /// <summary>The class each of a clip's curves changes, wherever the clip keeps it (generic bindings, or a legacy clip's curves).</summary>
+            /// <summary>Where a clip keeps the assets its curves swap in: a generic clip's mapping, and a legacy clip's object curves.</summary>
+            static bool IsAssetSwapList(BundleTypeTree.Node node) =>
+                node.Kind == BundleTypeTree.Kind.Array && (node.Name == "pptrCurveMapping" || node.Name == "m_PPtrCurves");
+
+            const string SwapsAssets = "an animation that swaps materials, sprites or other assets (a material swapped in later would draw with " +
+                                       "the bundle's own shader where the app swapped it out)";
+
+            /// <summary>
+            /// The class each of a clip's curves changes, wherever the clip keeps it (generic bindings, or a legacy clip's curves).
+            /// Player content's animations never swap assets in: none of its object-reference curves are allowed.
+            /// </summary>
             void ReadBindings(BundleTypeTree.Node node)
             {
+                if (IsAssetSwapList(node))
+                {
+                    var swaps = Count(node);
+                    if (swaps > 0) Refuse(BundleRule.ObjectAnimation, Where(owner), SwapsAssets);
+                    for (var i = 0; i < swaps; i++)
+                    {
+                        if ((i & 1023) == 1023) BundleCheckBudget.CheckCurrent();
+                        if (HasBinding(node.Element)) ReadBindings(node.Element);
+                        else Skip(node.Element);
+                    }
+                    if (node.Align) reader.Align();
+                    return;
+                }
                 if (!HasBinding(node))
                 {
                     Skip(node);
@@ -484,6 +507,12 @@ namespace BS.Security
                 {
                     foreach (var child in node.Children)
                     {
+                        if (child.Name == "isPPtrCurve" && child.Kind == BundleTypeTree.Kind.Primitive && child.Size == 1)
+                        {
+                            if (reader.ReadByte() != 0) Refuse(BundleRule.ObjectAnimation, Where(owner), SwapsAssets);
+                            if (child.Align) reader.Align();
+                            continue;
+                        }
                         if (!IsBindingClass(child))
                         {
                             ReadBindings(child);
@@ -493,7 +522,7 @@ namespace BS.Security
                         if (child.Kind != BundleTypeTree.Kind.Primitive || child.Size != 4 || child.Type == "float")
                             throw Shape("AnimationClip " + child.Name + " is not a class id");
                         var classId = ReadInt(child);
-                        if (!BundleObjectRules.IsAnimatedClass(classId))
+                        if (!options.Profile.IsAnimatedClass(classId))
                             Refuse(BundleRule.ObjectAnimation, Where(owner), "an animation that changes " + (BundleSerializedFile.ClassName(classId) ?? "class " + classId));
                     }
                 }
@@ -529,7 +558,7 @@ namespace BS.Security
                 }
                 var bytesPerPixel = format == 28 || format == 64 ? 0.5 : format == 29 || format == 65 ? 1.0 : 0.0; // DXT1/ETC crunched, DXT5/ETC2 crunched
                 var bytes = (double)Math.Max(0, width) * Math.Max(0, height) * Math.Max(1, images) * bytesPerPixel * 4 / 3;
-                unpackedBytes += (long)Math.Min(bytes, BundleObjectRules.MaxDataBytes + 1);
+                unpackedBytes += (long)Math.Min(bytes, options.Profile.MaxDataBytes + 1);
             }
 
             void ReadAudio(BundleSerializedFile file, AssetFileInfo info)
@@ -552,7 +581,7 @@ namespace BS.Security
                             continue;
                         }
                         var size = ReadNumber(field);
-                        audioBytes += size < 0 || size > BundleObjectRules.MaxAudioBytes ? BundleObjectRules.MaxAudioBytes + 1 : size;
+                        audioBytes += size < 0 || size > options.Profile.MaxAudioBytes ? options.Profile.MaxAudioBytes + 1 : size;
                     }
                     if (child.Align) reader.Align();
                 }
@@ -1452,9 +1481,9 @@ namespace BS.Security
             void JudgeObjectScript(Behaviour behaviour, Owner who)
             {
                 var script = behaviour.Script.IsNull || behaviour.File.IsBuiltin(behaviour.Script) ? null : ScriptAt(behaviour.File, behaviour.Script);
-                if (script != null && BundleObjectRules.IsAllowedScript(script.Candidates)) return;
+                if (script != null && options.Profile.IsAllowedScript(script.Candidates)) return;
                 Refuse(BundleRule.ObjectScript, Where(who), (script == null ? "a script" : script.Identity)
-                                                            + (script == null || script.Candidates.Length == 0 ? " that is missing or not its own" : " can't be in an object"));
+                                                            + (script == null || script.Candidates.Length == 0 ? " that is missing or not its own" : " can't be in " + options.Profile.Noun));
             }
 
             /// <summary>An inventory object's graph is made of listed nodes and members only, and names nothing that isn't there.</summary>
@@ -1463,18 +1492,18 @@ namespace BS.Security
                 foreach (var typeName in graph.Types)
                 {
                     BundleCheckBudget.CheckCurrent();
-                    if (!BundleObjectRules.IsAllowedNode(typeName)) Refuse(BundleRule.ObjectNode, where, "node or data " + BundleNames.Clean(typeName, 100) + " can't be in an object");
+                    if (!options.Profile.IsAllowedNode(typeName)) Refuse(BundleRule.ObjectNode, where, "node or data " + BundleNames.Clean(typeName, 100) + " can't be in " + options.Profile.Noun);
                 }
                 foreach (var pair in graph.TypedContents)
                 {
                     BundleCheckBudget.CheckCurrent();
-                    if (BundleGraphTypes.IsTypeOfType(pair.Key) && !BundleObjectRules.IsAllowedTypeValue(pair.Value))
+                    if (BundleGraphTypes.IsTypeOfType(pair.Key) && !options.Profile.IsAllowedTypeValue(pair.Value))
                         Refuse(BundleRule.ObjectNode, where, "the type " + BundleNames.Clean(pair.Value, 100) + " can't be named in an object");
                 }
                 foreach (var member in graph.Members)
                 {
                     BundleCheckBudget.CheckCurrent();
-                    if (!BundleObjectRules.IsAllowedMember(member.Key, member.Value))
+                    if (!options.Profile.IsAllowedMember(member.Key, member.Value))
                         Refuse(BundleRule.ObjectMember, where, BundleNames.Clean(member.Key + "." + member.Value, 120) + " can't be used in an object");
                 }
             }

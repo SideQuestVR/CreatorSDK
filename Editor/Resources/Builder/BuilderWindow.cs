@@ -53,6 +53,8 @@ public class BuilderWindow : EditorWindow
     [SerializeField] BS.SDKEditor.Objects.ObjectsView objectsView = new BS.SDKEditor.Objects.ObjectsView();
     [SerializeField] SnippetBundlesView snippetBundlesView = new SnippetBundlesView();
     [SerializeField] AvatarBuilderView avatarBuilderView = new AvatarBuilderView();
+    /// <summary>The Avatars tab's upload: the Inventory tab's view, for custom avatars.</summary>
+    [SerializeField] BS.SDKEditor.Objects.ObjectsView avatarsView = BS.SDKEditor.Objects.ObjectsView.ForAvatars();
 
     BuilderTab activeTab = BuilderTab.World;
     readonly Dictionary<BuilderTab, Button> tabButtons = new Dictionary<BuilderTab, Button>();
@@ -253,17 +255,23 @@ public class BuilderWindow : EditorWindow
     public void OnDisable()
     {
         objectsView?.Disable();
+        avatarsView?.Disable();
         loginManager?.Dispose();
         SceneView.duringSceneGui -= OnSceneGUI;
         EditorApplication.update -= RunChecklistOnOpen;
     }
 
-    void OnDestroy() => objectsView?.Destroy();
+    void OnDestroy()
+    {
+        objectsView?.Destroy();
+        avatarsView?.Destroy();
+    }
 
     private void OnFocus()
     {
-        // The Inventory tab picks up a sign-in or sign-out made here, or in another window.
+        // The Inventory and Avatars tabs pick up a sign-in or sign-out made here, or in another window.
         objectsView?.Focus();
+        avatarsView?.Focus();
         // While signed out, coming back to the window makes sure the code on screen is still
         // redeemable and that we're listening for its approval (see LoginManager.OnWindowFocused).
         loginManager?.OnWindowFocused();
@@ -350,6 +358,7 @@ public class BuilderWindow : EditorWindow
         loginManager.OnLoginCompleted += () =>
         {
             objectsView?.Focus();
+            avatarsView?.Focus();
             EditorCoroutineUtility.StartCoroutine(RefreshWorlds(), this);
             RefreshView(true);
             avatarGameObject = AvatarRef.Instance.avatarGameObject;
@@ -914,7 +923,19 @@ public class BuilderWindow : EditorWindow
         objectsView.Enable();
         objectsView.Build(tabPages[BuilderTab.Inventory], this);
         snippetBundlesView.Build(tabPages[BuilderTab.SnippetBundles]);
-        avatarBuilderView.Build(tabPages[BuilderTab.Avatars]);
+        // Avatars: build, upload and list custom avatars; below it, the local build of a file (for avatars that ship with the app).
+        var avatarsPage = tabPages[BuilderTab.Avatars];
+        avatarsPage.style.flexDirection = FlexDirection.Column;
+        var upload = new VisualElement { name = "AvatarUpload" };
+        upload.style.flexGrow = 1;
+        avatarsPage.Add(upload);
+        if (avatarsView == null || !avatarsView.IsAvatars) avatarsView = BS.SDKEditor.Objects.ObjectsView.ForAvatars();
+        avatarsView.Enable();
+        avatarsView.Build(upload, this);
+        var fileOnly = new Foldout { text = "Build a file only (no checks, no upload: for avatars that ship with the app)", value = false };
+        fileOnly.style.flexShrink = 0;
+        avatarsPage.Add(fileOnly);
+        avatarBuilderView.Build(fileOnly.contentContainer);
 
         var saved = EditorPrefs.GetString(ActiveTabPref, nameof(BuilderTab.World));
         SelectTab(Enum.TryParse(saved, out BuilderTab restored) ? restored : BuilderTab.World);
@@ -942,6 +963,7 @@ public class BuilderWindow : EditorWindow
         foreach (var pair in tabButtons) pair.Value.EnableInClassList("builder__tab--active", pair.Key == tab);
         if (worldIntro != null) worldIntro.style.display = tab == BuilderTab.World ? DisplayStyle.Flex : DisplayStyle.None;
         if (tab == BuilderTab.Inventory) objectsView.Focus();
+        if (tab == BuilderTab.Avatars) avatarsView?.Focus();
         UpdateAvatarsTab();
     }
 

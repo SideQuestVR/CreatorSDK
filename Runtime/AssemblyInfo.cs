@@ -23,6 +23,7 @@ using System.Runtime.CompilerServices;
 
 // The Greenfield client loads and places players' inventory objects, with the same checks worlds get.
 [assembly: InternalsVisibleTo("Greenfield.Inventory")]
+[assembly: InternalsVisibleTo("Greenfield.Avatar")]
 [assembly: InternalsVisibleTo("Greenfield.Tests.Inventory.Editor")]
 
 // The URL video engine's play-mode tests drive VideoPlayback directly.

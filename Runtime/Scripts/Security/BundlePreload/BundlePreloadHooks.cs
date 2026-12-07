@@ -21,8 +21,8 @@ namespace BS.Security
     /// the caches are written here, after the check. What a refusal does is <see cref="BundleCheckService.Mode"/> and
     /// <see cref="Stops"/>: under ReportOnly (the default for now) only a structural refusal fails the load and any other
     /// is logged; under Enforce every refusal fails it.
-    /// Avatars are not checked: they load through Basis as <see cref="BasisPreLoadCheck.Kind.Unchecked"/>, because a
-    /// peer's avatar resolves only to this client's own catalog, and a URL avatar only ever loads for the user who chose it.
+    /// Catalog avatars are not checked: they ship with the app and load as <see cref="BasisPreLoadCheck.Kind.Unchecked"/>. A
+    /// player's custom avatar loads as <see cref="BasisPreLoadCheck.Kind.Avatar"/>: judged by its own profile, always enforced.
     /// </summary>
     /// <remarks>
     /// A verdict is bound to the app's own cache entry (URL, HTTP validators or version tag, file length and write time,
@@ -84,14 +84,20 @@ namespace BS.Security
 
         internal static BundleCheckOptions OptionsFor(BasisPreLoadCheck.Kind kind) =>
             kind == BasisPreLoadCheck.Kind.Object ? BundleCheckOptions.Object()
+            : kind == BasisPreLoadCheck.Kind.Avatar ? BundleCheckOptions.Avatar()
             : kind == BasisPreLoadCheck.Kind.Kit ? BundleCheckOptions.Kit() : BundleCheckOptions.World();
 
-        /// <summary>Inventory objects are always enforced, whatever the mode is for worlds.</summary>
+        /// <summary>Player content (inventory objects, custom avatars) is always enforced, whatever the mode is for worlds.</summary>
         internal static BundleCheckService.EnforcementMode EffectiveMode(BasisPreLoadCheck.Kind kind) =>
-            kind == BasisPreLoadCheck.Kind.Object ? BundleCheckService.EnforcementMode.Enforce : BundleCheckService.Mode;
+            IsPlayerContent(kind) ? BundleCheckService.EnforcementMode.Enforce : BundleCheckService.Mode;
+
+        /// <summary>Content a player brings into other people's rooms: judged by its own list, always enforced, cached by URL.</summary>
+        internal static bool IsPlayerContent(BasisPreLoadCheck.Kind kind) =>
+            kind == BasisPreLoadCheck.Kind.Object || kind == BasisPreLoadCheck.Kind.Avatar;
 
         static string What(BasisPreLoadCheck.Kind kind) =>
-            kind == BasisPreLoadCheck.Kind.Object ? "This object" : kind == BasisPreLoadCheck.Kind.Kit ? KitText : WorldText;
+            kind == BasisPreLoadCheck.Kind.Object ? "This object" : kind == BasisPreLoadCheck.Kind.Avatar ? "This avatar"
+            : kind == BasisPreLoadCheck.Kind.Kit ? KitText : WorldText;
 
         const string WorldText = "This world", KitText = "A kit in this world";
 

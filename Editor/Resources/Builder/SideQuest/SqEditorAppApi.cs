@@ -220,7 +220,12 @@ namespace BS.SDKEditor
         /// <summary>
         /// Everything in the signed-in user's inventory, the last added first
         /// </summary>
-        public IEnumerator ListInventory(Action<List<SqEditorInventoryEntry>> OnCompleted, Action<Exception> OnError)
+        public IEnumerator ListInventory(Action<List<SqEditorInventoryEntry>> OnCompleted, Action<Exception> OnError) => ListInventory(null, OnCompleted, OnError);
+
+        /// <summary>
+        /// The signed-in user's objects ("object") or custom avatars ("avatar"), the last added first; null for both
+        /// </summary>
+        public IEnumerator ListInventory(string kind, Action<List<SqEditorInventoryEntry>> OnCompleted, Action<Exception> OnError)
         {
             if (Data.Token == null)
             {
@@ -233,7 +238,8 @@ namespace BS.SDKEditor
             {
                 SqEditorInventoryList page = null;
                 Exception error = null;
-                yield return JsonGet<SqEditorInventoryList>($"/v3/users/me/inventory?limit={InventoryPageSize}&skip={skip}", p => page = p, e => error = e, true);
+                var filter = kind == "object" || kind == "avatar" ? "&kind=" + kind : "";
+                yield return JsonGet<SqEditorInventoryList>($"/v3/users/me/inventory?limit={InventoryPageSize}&skip={skip}{filter}", p => page = p, e => error = e, true);
                 if (error != null)
                 {
                     OnError?.Invoke(error);

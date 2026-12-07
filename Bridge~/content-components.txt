@@ -1,0 +1,71 @@
+# What an inventory object and a custom avatar may carry: every component and script asset Unity could bind, by full type
+# name. Default deny: a type that isn't here is refused, by the Builder, by the check before a bundle loads, and on the copy.
+#
+# Columns: kind, type, then its role in an object and in an avatar.
+#   all    allowed on every copy.
+#   owner  allowed, but kept only on the owner's copy (who spawned the object, who wears the avatar); taken off every other
+#          copy before it wakes.
+#   -      refused.
+# kind "component" is something on a GameObject; kind "asset" is a script asset (a ScriptableObject) the parts use, which
+# has no copies of its own: all or -.
+#
+# Written by hand. `node tools/gen --write` writes Runtime/Scripts/Security/BundleCheck/ContentRules.g.cs and
+# Docs/building-in-unity/what-content-may-use.md from it, and `node tools/gen --check` proves they match. A role may only get
+# stricter between releases (all -> owner -> -), unless the change says why in its commit.
+#
+# kind      type                                                     object  avatar
+component   UnityEngine.Transform                                    all     all
+component   UnityEngine.RectTransform                                all     all
+component   UnityEngine.MeshFilter                                   all     all
+component   UnityEngine.MeshRenderer                                 all     all
+component   UnityEngine.SkinnedMeshRenderer                          all     all
+component   UnityEngine.SpriteRenderer                               all     all
+component   UnityEngine.LineRenderer                                 all     all
+component   UnityEngine.TrailRenderer                                all     all
+component   UnityEngine.ParticleSystem                               all     all
+component   UnityEngine.ParticleSystemRenderer                       all     all
+component   UnityEngine.LODGroup                                     all     all
+component   UnityEngine.TextMesh                                     all     all
+component   UnityEngine.Animator                                     all     all
+component   UnityEngine.Animation                                    all     all
+component   UnityEngine.AudioSource                                  all     all
+component   UnityEngine.Light                                        all     all
+component   UnityEngine.Rendering.Universal.UniversalAdditionalLightData all  all
+component   UnityEngine.Rigidbody                                    all     -
+component   UnityEngine.BoxCollider                                  all     -
+component   UnityEngine.SphereCollider                               all     -
+component   UnityEngine.CapsuleCollider                              all     -
+component   UnityEngine.MeshCollider                                 all     -
+component   UnityEngine.Animations.PositionConstraint                all     all
+component   UnityEngine.Animations.RotationConstraint                all     all
+component   UnityEngine.Animations.ScaleConstraint                   all     all
+component   UnityEngine.Animations.ParentConstraint                  all     all
+component   UnityEngine.Animations.AimConstraint                     all     all
+component   UnityEngine.Animations.LookAtConstraint                  all     all
+component   TMPro.TextMeshPro                                        all     all
+component   TMPro.TMP_SubMesh                                        all     all
+component   GatorDragonGames.JigglePhysics.JiggleRig                 all     all
+component   BS.BSObjectId                                            all     -
+component   BS.BSText                                                all     all
+component   BS.BSBillboard                                           all     all
+component   BS.BSLight                                               all     -
+component   BS.BSRigidbody                                           all     -
+component   BS.BSPhysicMaterial                                      all     -
+component   BS.BSPhysicsMaterial                                     all     -
+component   BS.BSBoxCollider                                         all     -
+component   BS.BSSphereCollider                                      all     -
+component   BS.BSCapsuleCollider                                     all     -
+component   BS.BSMeshCollider                                        all     -
+component   BS.BSGrababble                                           all     -
+component   BS.BSGrabHandle                                          all     -
+component   BS.BSHeldEvents                                          all     -
+component   BS.BSGeometry                                            all     all
+component   BS.BSAttachedObject                                      owner   -
+component   Unity.VisualScripting.ScriptMachine                      all     all
+component   Unity.VisualScripting.StateMachine                       all     all
+component   Unity.VisualScripting.Variables                          all     all
+asset       TMPro.TMP_FontAsset                                      all     all
+asset       TMPro.TMP_SpriteAsset                                    all     all
+asset       TMPro.TMP_ColorGradient                                  all     all
+asset       Unity.VisualScripting.ScriptGraphAsset                   all     all
+asset       Unity.VisualScripting.StateGraphAsset                    all     all

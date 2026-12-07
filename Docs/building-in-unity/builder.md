@@ -5,7 +5,7 @@ The Builder builds and publishes your world, and builds your inventory objects a
 - **World**: builds and publishes your world. The rest of this page is about it; for the whole route from a scene to a live world, see [Publishing Your World](publishing.md).
 - **Inventory**: builds and uploads objects for players' inventories. See [Inventory Objects](inventory-objects.md).
 - **Snippet bundles**: builds a prefab into an encrypted bundle for a snippet. See [Encrypted Bundles](encrypted-bundles.md).
-- **Avatars**: builds a Humanoid avatar into an encrypted bundle. It shows for players at level 50.
+- **Avatars**: builds and uploads your own [custom avatar](custom-avatars.md), which you wear from Me > Avatar. It shows for players at level 50.
 
 ![The Builder window](../images/builder-window.png)
 

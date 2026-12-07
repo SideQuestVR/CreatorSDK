@@ -137,14 +137,20 @@ namespace BS.SDKEditor.Tests
     {
         static string FrozenFile => Path.GetFullPath("Packages/com.sidequest.creator-sdk/Bridge~/vs-object-allowlist.frozen.txt");
 
-        static List<string> Frozen()
+        /// <summary>The file's ids, without the " owner" mark a line may end in; <paramref name="ownerOnly"/>: only the marked ones.</summary>
+        static List<string> Frozen(bool ownerOnly = false)
         {
             var lines = File.ReadAllLines(FrozenFile).Select(line => line.Trim()).Where(line => line.Length > 0 && line[0] != '#').ToList();
-            return lines.Where(line => line[0] != '!' && !lines.Contains("!" + line)).ToList();
+            return lines.Where(line => line[0] != '!' && (!ownerOnly || line.EndsWith(" owner", StringComparison.Ordinal)))
+                .Select(line => line.Split(' ')[0])
+                .Where(id => !lines.Contains("!" + id)).ToList();
         }
 
         [Test]
         public void ThePanelsListIsTheFile() => CollectionAssert.AreEquivalent(Frozen(), VsObjectAllowed.members);
+
+        [Test]
+        public void ThePanelsOwnerOnlyNodesAreTheFilesMarks() => CollectionAssert.AreEquivalent(Frozen(ownerOnly: true), VsObjectAllowed.owner);
 
 #if GREENFIELD_PROJECT
         [Test]

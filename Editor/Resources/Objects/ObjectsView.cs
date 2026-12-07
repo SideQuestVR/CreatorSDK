@@ -18,13 +18,25 @@ namespace BS.SDKEditor.Objects
 {
     /// <summary>
     /// The Builder's Inventory tab: checks, photographs, builds and uploads one prefab as an object players can keep in their
-    /// inventory, and lists the creator's inventory. What it decides is in <see cref="ObjectUploadLogic"/>.
+    /// inventory, and lists the creator's inventory. What it decides is in <see cref="ObjectUploadLogic"/>. The Avatars tab is
+    /// the same view for custom avatars (<see cref="ForAvatars"/>): judged by the avatar rules, uploaded as an avatar, listed
+    /// apart, and only for players whose account has custom avatars at their level.
     /// </summary>
-    /// <remarks>The Builder window's Inventory tab hosts it and keeps it serialized, so its state survives the script reload
-    /// a build ends with.</remarks>
+    /// <remarks>The Builder window's tabs host it and keep it serialized, so its state survives the script reload a build
+    /// ends with.</remarks>
     [Serializable]
     public sealed class ObjectsView
     {
+        [SerializeField] bool _avatars;
+
+        /// <summary>The view for custom avatars rather than objects.</summary>
+        internal static ObjectsView ForAvatars() => new ObjectsView { _avatars = true };
+
+        internal bool IsAvatars => _avatars;
+
+        /// <summary>One of two wordings: for objects, or for custom avatars.</summary>
+        string W(string objects, string avatars) => _avatars ? avatars : objects;
+
         const string BuilderStyleSheetPath = PackageManagerUtility.PACKAGE_DIRECTORY_PATH + "/Editor/Resources/Builder/BuilderWindow.uss";
         const string StyleSheetPath = PackageManagerUtility.PACKAGE_DIRECTORY_PATH + "/Editor/Resources/Objects/ObjectsWindow.uss";
         // The same site as the API below: a code from one environment doesn't work on the other.
@@ -163,7 +175,8 @@ namespace BS.SDKEditor.Objects
             var signOut = Text("Sign out", "alt-link", signedIn);
             signOut.AddToClassList("builder__sign-out");
             BuildHeader(window, signIn, code, signedIn);
-            Text("Turn a prefab into an object for your inventory: players bring it into worlds, and can save their own copy.", "builder__intro", window);
+            Text(W("Turn a prefab into an object for your inventory: players bring it into worlds, and can save their own copy.",
+                   "Turn a humanoid prefab into your own avatar: you wear it in every world, and nobody else can save a copy."), "builder__intro", window);
 
             var scroll = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
             scroll.AddToClassList("builder__scroll");
@@ -190,7 +203,7 @@ namespace BS.SDKEditor.Objects
             header.style.display = DisplayStyle.None;
             Element("builder__logo", header);
             var titles = Element("builder__titles", header);
-            Text("Inventory", "builder__title", titles);
+            Text(W("Inventory", "Avatars"), "builder__title", titles);
             var version = PackageManagerUtility.currentVersion;
             Text(string.IsNullOrEmpty(version) ? "" : "Version " + version, "builder__version", titles);
             var account = Element("builder__account", header);
@@ -211,7 +224,7 @@ namespace BS.SDKEditor.Objects
 
         void BuildPrefabSection(VisualElement content)
         {
-            Text("Object", "builder__section", content);
+            Text(W("Object", "Avatar"), "builder__section", content);
             _updating = Element("objects__notice", content);
             _updatingText = Text("", "objects__notice-text", _updating);
             SmallButton("Stop", StopUpdating, _updating);
@@ -253,7 +266,7 @@ namespace BS.SDKEditor.Objects
             _turnLeft = SmallButton("Turn left", () => TurnHero(-45f), pictureHeading);
             _turnRight = SmallButton("Turn right", () => TurnHero(45f), pictureHeading);
             _retake = SmallButton("Retake", WantPictures, pictureHeading);
-            _turnLeft.tooltip = _turnRight.tooltip = "Turns the object in the main picture.";
+            _turnLeft.tooltip = _turnRight.tooltip = W("Turns the object in the main picture.", "Turns the avatar in the main picture.");
             _pictureStrip = Element("objects__strip", _pictureSection);
             _pictureNote = Text("", "checklist__summary", _pictureSection);
         }
@@ -292,7 +305,7 @@ namespace BS.SDKEditor.Objects
         {
             _mine = Element("objects__mine", content);
             var heading = Element("checklist__heading", _mine);
-            Text("Your inventory", "checklist__title", heading);
+            Text(W("Your inventory", "Your avatars"), "checklist__title", heading);
             Element("checklist__spacer", heading);
             _refresh = SmallButton("Refresh", () => RefreshAccount(), heading);
             _mineSummary = Text("", "checklist__summary", _mine);
@@ -354,7 +367,8 @@ namespace BS.SDKEditor.Objects
             try
             {
                 storage = await Call<SqEditorInventoryStorage>((done, failed) => _api.GetInventoryStorage(done, failed));
-                if (storage != null && storage.Enabled) entries = await Call<List<SqEditorInventoryEntry>>((done, failed) => _api.ListInventory(done, failed));
+                if (storage != null && storage.Enabled)
+                    entries = await Call<List<SqEditorInventoryEntry>>((done, failed) => _api.ListInventory(_avatars ? "avatar" : "object", done, failed));
             }
             catch (Exception e)
             {
@@ -364,6 +378,8 @@ namespace BS.SDKEditor.Objects
             if (request != _accountRequest) return;
             _accountLoading = false;
             _account = ObjectUploadLogic.Account(storage, error);
+            // Custom avatars have their own switch, and a level.
+            if (_avatars && _account == ObjectAccount.Ready && (!storage.AvatarsEnabled || storage.Level < storage.AvatarLevel)) _account = ObjectAccount.NotAvailable;
             _accountError = error == null ? null : ObjectUploadLogic.ErrorText(error);
             if (error == null)
             {
@@ -500,8 +516,18 @@ namespace BS.SDKEditor.Objects
             if (_prefab != null)
             {
                 var warnings = new List<string>();
-                var problems = BundleObjectRules.Problems(_prefab, out _summary, warnings);
-                problems.AddRange(ObjectUploadLogic.ScriptProblems(ValidateVisualScripting.CollectDisallowedInObject(_prefab)));
+                List<string> problems;
+                if (_avatars)
+                {
+                    problems = BundleAvatarRules.Problems(_prefab, out var avatar, warnings);
+                    _summary = avatar.AsObjectSummary();
+                    problems.AddRange(ObjectUploadLogic.ScriptProblems(ValidateVisualScripting.CollectDisallowedInAvatar(_prefab)));
+                }
+                else
+                {
+                    problems = BundleObjectRules.Problems(_prefab, out _summary, warnings);
+                    problems.AddRange(ObjectUploadLogic.ScriptProblems(ValidateVisualScripting.CollectDisallowedInObject(_prefab)));
+                }
                 _checks = ObjectUploadLogic.Checks(problems, warnings, _summary, _prefab.GetComponentsInChildren<Renderer>(true).Length > 0, _prefabUnsaved);
             }
 
@@ -569,7 +595,7 @@ namespace BS.SDKEditor.Objects
                     _pictures[at].Dispose();
                     _pictures[at] = picture;
                 }
-                _pictureNote.text = _pictures.Any(picture => picture.Blank) ? "The object doesn't show in every picture. Those that are empty are left out, unless they all are." : "";
+                _pictureNote.text = _pictures.Any(picture => picture.Blank) ? W("The object", "The avatar") + " doesn't show in every picture. Those that are empty are left out, unless they all are." : "";
             }
             catch (Exception e)
             {
@@ -610,7 +636,7 @@ namespace BS.SDKEditor.Objects
             if (EditorApplication.isPlayingOrWillChangePlaymode) return "Stop Play mode to build.";
             if (EditorApplication.isCompiling) return "Waiting for scripts to finish compiling...";
             if (_api?.User == null) return "Sign in to build and upload.";
-            if (_account != ObjectAccount.Ready) return _accountLoading ? "Checking your inventory..." : "";
+            if (_account != ObjectAccount.Ready) return _accountLoading ? W("Checking your inventory...", "Checking your account...") : "";
             if (_prefab == null) return "Pick a prefab.";
             if (string.IsNullOrWhiteSpace(_name)) return "Give it a name.";
             if (ObjectUploadLogic.Blocks(_checks)) return "Fix the problems on the checklist first.";
@@ -672,6 +698,7 @@ namespace BS.SDKEditor.Objects
                 Description = _description,
                 Pictures = PicturesToSend(),
                 Stats = ObjectUploadLogic.StatsFor(_summary, Application.unityVersion, PackageManagerUtility.currentVersion),
+                Avatar = _avatars,
             };
             var updating = _updatingKey;
 
@@ -738,7 +765,7 @@ namespace BS.SDKEditor.Objects
                 return;
             }
             _updatingKey = "";
-            SetMessage($"Uploaded \"{created.Name}\" ({ObjectUploadLogic.FormatBytes(created.SizeBytes)}). It is in your inventory.", false);
+            SetMessage($"Uploaded \"{created.Name}\" ({ObjectUploadLogic.FormatBytes(created.SizeBytes)}). " + W("It is in your inventory.", "Wear it from Me > Avatar."), false);
             try
             {
                 ObjectMappings.Load().Set(guid, created.ObjectKey);
@@ -819,7 +846,7 @@ namespace BS.SDKEditor.Objects
             if (_busy) return;
             var name = entry.Object.Name;
             if (!EditorUtility.DisplayDialog((entry.IsMine ? "Delete \"" : "Remove \"") + name + "\"?",
-                    entry.IsMine ? "It leaves your inventory. Anyone who saved it keeps it." : "Your copy leaves your inventory. It stays with whoever made it.",
+                    _avatars ? "It leaves your avatars, and you stop wearing it." : entry.IsMine ? "It leaves your inventory. Anyone who saved it keeps it." : "Your copy leaves your inventory. It stays with whoever made it.",
                     entry.IsMine ? "Delete" : "Remove", "Cancel"))
                 return;
             _busy = true;
@@ -925,15 +952,19 @@ namespace BS.SDKEditor.Objects
             _noticeAction = null;
             if (_api?.User == null)
             {
-                text = "Sign in with your SideQuest account, at the top of this window, to upload objects and see your inventory.";
+                text = W("Sign in with your SideQuest account, at the top of this window, to upload objects and see your inventory.",
+                         "Sign in with your SideQuest account, at the top of this window, to upload your avatars.");
             }
             else if (_accountLoading)
             {
-                if (_storage == null) text = "Checking your inventory...";
+                if (_storage == null) text = W("Checking your inventory...", "Checking your account...");
             }
             else if (_account == ObjectAccount.NotAvailable)
             {
-                text = "Inventories aren't available for your account yet. You can still check and photograph a prefab here.";
+                text = !_avatars ? "Inventories aren't available for your account yet. You can still check and photograph a prefab here."
+                    : _storage != null && _storage.AvatarsEnabled && _storage.Level < _storage.AvatarLevel
+                        ? $"Custom avatars unlock at level {_storage.AvatarLevel}; you are level {_storage.Level}. You can still check and photograph an avatar here."
+                        : "Custom avatars aren't available for your account yet. You can still check and photograph an avatar here.";
                 button = "Check again";
                 _noticeAction = RefreshAccount;
             }
@@ -970,13 +1001,14 @@ namespace BS.SDKEditor.Objects
             _storageNew.style.width = Length.Percent((withNew - used) * 100f);
             _storageUsed.EnableInClassList("objects__bar-used--full", _storage.UsedBytes > _storage.LimitBytes);
             _storageText.text = ObjectUploadLogic.StorageText(_storage) +
-                                (_builtBytes > 0 ? $" This object came to {ObjectUploadLogic.FormatBytes(_builtBytes)}." : "");
+                                (_builtBytes > 0 ? $" This {W("object", "avatar")} came to {ObjectUploadLogic.FormatBytes(_builtBytes)}." : "");
         }
 
         void RefreshMine()
         {
             Show(_mine, _api?.User != null && _account == ObjectAccount.Ready);
             _mineSummary.text = _entries.Count == 0 ? "Nothing in it yet."
+                : _avatars ? $"{_entries.Count} {(_entries.Count == 1 ? "avatar" : "avatars")}. An update is a new avatar; switch to it from Me > Avatar."
                 : $"{_entries.Count} {(_entries.Count == 1 ? "object" : "objects")}. An update is a new object: everyone who saved the old one keeps it.";
             _mineList.Clear();
             _thumbnailQueue.Clear();

@@ -390,7 +390,7 @@ namespace BS.Security
         internal static string Versions(BundleCheckOptions options, string environment, BundleScriptLayouts.Table layouts) =>
             "c" + CheckerVersion + "." + CheckerBuild + "/l" + ListVersion(options.EnforceAllowList) + "/s" + options.MaxScenes
             + (options.RefuseHiddenAnimationEventNames ? "h" : "") + (options.NarrowPatterns == BundleSeverity.Refuse ? "n" : "")
-            + "/k" + options.KindName + (options.ObjectRules ? "." + BundleObjectRules.ListHash : "")
+            + "/k" + options.KindName + (options.Profile != null ? "." + options.Profile.ListHash : "")
             + "/t" + (layouts == null ? "-" : layouts.Fingerprint) + "/e" + (environment ?? "");
     }
 }
