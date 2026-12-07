@@ -21,7 +21,7 @@ with it the snippet.
 
 !> **One world per project.** Every scene in a project shares the one `Assets/WebRoot/index.html`,
 so snippets placed in one scene are also in the page published with every other scene, and run there.
-Keep one scene per project. The Setup panel's **One scene per project** item and the World Builder's
+Keep one scene per project. The Setup panel's **One scene per project** item and the Builder's
 checklist both warn when a project has more than one.
 
 ## Adding a Snippet
@@ -180,11 +180,10 @@ script that fails to load logs an error without disturbing anything else.
 
 **Asset snippets** create a GameObject named after the snippet, apply the `position`, `rotation` and
 `scale` attributes to it, load the bundle, and instantiate its prefab. Removing the element from the
-DOM destroys that object. An [encrypted bundle](encrypted-bundles.md) (`.bee`) holds the prefab for
-Windows and Quest in one file; it loads once the world has opened, without holding the loading
-screen, and its prefab appears under a child named `Content`. Any other file is loaded as a plain
-asset bundle, so older snippets keep working, but a plain bundle only loads on the platform it was
-built for. (Script snippets can't be unloaded — JavaScript, once run,
+DOM destroys that object. An [encrypted bundle](encrypted-bundles.md) (`.bee`, made in the Builder's
+**Snippet bundles** tab) holds the prefab for Windows and Quest in one file. Any other file is loaded
+as a plain asset bundle, so older snippets keep working, but a plain bundle only loads on the
+platform it was built for. (Script snippets can't be unloaded — JavaScript, once run,
 stays run — so removing one of those elements is up to the snippet to notice.)
 
 **Single-instance snippets** declare `single="true"`, for features where a second copy would do

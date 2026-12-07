@@ -17,12 +17,14 @@ using UnityEngine.UIElements;
 namespace BS.SDKEditor.Objects
 {
     /// <summary>
-    /// The Inventory Builder: checks, photographs, builds and uploads one prefab as an object players can keep in their
+    /// The Builder's Inventory tab: checks, photographs, builds and uploads one prefab as an object players can keep in their
     /// inventory, and lists the creator's inventory. What it decides is in <see cref="ObjectUploadLogic"/>.
     /// </summary>
-    public sealed class ObjectsWindow : EditorWindow
+    /// <remarks>The Builder window's Inventory tab hosts it and keeps it serialized, so its state survives the script reload
+    /// a build ends with.</remarks>
+    [Serializable]
+    public sealed class ObjectsView
     {
-        const string Title = "Inventory Builder";
         const string BuilderStyleSheetPath = PackageManagerUtility.PACKAGE_DIRECTORY_PATH + "/Editor/Resources/Builder/BuilderWindow.uss";
         const string StyleSheetPath = PackageManagerUtility.PACKAGE_DIRECTORY_PATH + "/Editor/Resources/Objects/ObjectsWindow.uss";
         // The same site as the API below: a code from one environment doesn't work on the other.
@@ -76,37 +78,27 @@ namespace BS.SDKEditor.Objects
 
         // ----------------------------------------------------------------- menus
 
-        [MenuItem("Creator SDK/Inventory Builder", false, 2)]
-        public static void Open()
-        {
-            var inspector = Type.GetType("UnityEditor.InspectorWindow,UnityEditor.dll");
-            var window = GetWindow<ObjectsWindow>(Title, true, typeof(BuilderWindow), inspector);
-            window.minSize = new Vector2(420, 300);
-        }
-
-        [MenuItem("Assets/BS/Build Inventory Object", false)]
-        static void OpenWithSelected()
-        {
-            var prefab = SelectedPrefab;
-            Open();
-            GetWindow<ObjectsWindow>().SetPrefab(prefab, true);
-        }
-
-        [MenuItem("Assets/BS/Build Inventory Object", true)]
-        static bool CanOpenWithSelected() => SelectedPrefab != null;
-
-        static GameObject SelectedPrefab =>
+        internal static GameObject SelectedPrefab =>
             Selection.activeObject is GameObject selected && EditorUtility.IsPersistent(selected) ? selected.transform.root.gameObject : null;
 
         // ---------------------------------------------------------------- window
 
-        void OnEnable()
+        // The window that hosts this view: gone (Unity's null) once it is closed.
+        [NonSerialized] EditorWindow _host;
+        [NonSerialized] VisualElement _root;
+
+        bool Alive => _host != null && _root != null;
+
+        /// <summary>The signed-in user's level, read with their inventory storage; 0 until then or when signed out.</summary>
+        internal int Level => _api?.User != null && _storage != null ? _storage.Level : 0;
+
+        internal void Enable()
         {
-            titleContent = new GUIContent(Title, Resources.Load<Texture2D>("UI/Images/altspace-window-icon"));
+            EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        void OnDisable()
+        internal void Disable()
         {
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             _accountRequest++;
@@ -115,18 +107,18 @@ namespace BS.SDKEditor.Objects
             ClearPictures();
             foreach (var texture in _thumbnails.Values)
             {
-                if (texture != null) DestroyImmediate(texture);
+                if (texture != null) UnityEngine.Object.DestroyImmediate(texture);
             }
             _thumbnails.Clear();
             _thumbnailQueue.Clear();
         }
 
         // A build that is running stops at its next step.
-        void OnDestroy() => _cancelled = true;
+        internal void Destroy() => _cancelled = true;
 
         void OnPlayModeChanged(PlayModeStateChange change) => RefreshControls();
 
-        void OnFocus()
+        internal void Focus()
         {
             ApplySkin();
             if (_login == null || _busy) return;
@@ -134,7 +126,7 @@ namespace BS.SDKEditor.Objects
             _api.ReloadSession();
             if (_api.User != null && _api.User.UserId != before)
             {
-                // Signed in through the World Builder meanwhile.
+                // Signed in through the Builder's header meanwhile.
                 _login.StopAll();
                 _login.SetLoginState();
             }
@@ -143,13 +135,16 @@ namespace BS.SDKEditor.Objects
 
         void ApplySkin()
         {
-            rootVisualElement.EnableInClassList("builder--dark", EditorGUIUtility.isProSkin);
-            rootVisualElement.EnableInClassList("builder--light", !EditorGUIUtility.isProSkin);
+            if (_root == null) return;
+            _root.EnableInClassList("builder--dark", EditorGUIUtility.isProSkin);
+            _root.EnableInClassList("builder--light", !EditorGUIUtility.isProSkin);
         }
 
-        void CreateGUI()
+        /// <summary>Builds the view into <paramref name="root"/> (the tab's page) for <paramref name="host"/>.</summary>
+        internal void Build(VisualElement root, EditorWindow host)
         {
-            var root = rootVisualElement;
+            _root = root;
+            _host = host;
             root.Clear();
             foreach (var path in new[] { BuilderStyleSheetPath, SdkSetupWindow.ChecklistStyleSheetPath, StyleSheetPath })
             {
@@ -189,10 +184,13 @@ namespace BS.SDKEditor.Objects
 
         void BuildHeader(VisualElement window, Button signIn, Label code, VisualElement signedIn)
         {
+            // The Builder window's own header signs in for every tab: this one only carries the controls this view's
+            // sign-in drives, and stays hidden. The view picks the shared session up in Focus.
             var header = Element("builder__header", window);
+            header.style.display = DisplayStyle.None;
             Element("builder__logo", header);
             var titles = Element("builder__titles", header);
-            Text(Title, "builder__title", titles);
+            Text("Inventory", "builder__title", titles);
             var version = PackageManagerUtility.currentVersion;
             Text(string.IsNullOrEmpty(version) ? "" : "Version " + version, "builder__version", titles);
             var account = Element("builder__account", header);
@@ -420,7 +418,7 @@ namespace BS.SDKEditor.Objects
 
         // ---------------------------------------------------------------- prefab
 
-        void SetPrefab(GameObject prefab, bool chosen)
+        internal void SetPrefab(GameObject prefab, bool chosen)
         {
             if (prefab != null) prefab = prefab.transform.root.gameObject;
             if (chosen && prefab != _prefab)
@@ -541,7 +539,7 @@ namespace BS.SDKEditor.Objects
             _picturesWanted = true;
             _pictureNote.text = "Taking pictures...";
             // Next time the window draws, so it opens, and says what it is doing, before it stops for a moment.
-            rootVisualElement.schedule.Execute(() =>
+            _root.schedule.Execute(() =>
             {
                 _picturesWanted = false;
                 if (_prefab != null && !_busy) TakePictures(ObjectView.Hero(_heroYaw), ObjectView.Front, ObjectView.Side, ObjectView.Back);
@@ -649,7 +647,7 @@ namespace BS.SDKEditor.Objects
                 Show(_progress, false);
                 RefreshAll();
             }
-            if (this != null) RefreshAccount();
+            if (Alive) RefreshAccount();
         }
 
         async Task BuildAndUpload()
@@ -807,7 +805,7 @@ namespace BS.SDKEditor.Objects
             SetMessage("", false);
             SetPrefab(prefab != null ? prefab : _prefab, false);
             RefreshAll();
-            rootVisualElement.Q<ScrollView>().scrollOffset = Vector2.zero;
+            _root.Q<ScrollView>().scrollOffset = Vector2.zero;
         }
 
         void StopUpdating()
@@ -840,7 +838,7 @@ namespace BS.SDKEditor.Objects
             {
                 _busy = false;
             }
-            if (this != null) RefreshAccount();
+            if (Alive) RefreshAccount();
         }
 
         VisualElement EntryRow(SqEditorInventoryEntry entry, bool last)
@@ -890,9 +888,9 @@ namespace BS.SDKEditor.Objects
                     _thumbnailsLoading--;
                     var texture = request.result == UnityWebRequest.Result.Success ? DownloadHandlerTexture.GetContent(request) : null;
                     request.Dispose();
-                    if (this == null || !_thumbnails.ContainsKey(url))
+                    if (!Alive || !_thumbnails.ContainsKey(url))
                     {
-                        if (texture != null) DestroyImmediate(texture);
+                        if (texture != null) UnityEngine.Object.DestroyImmediate(texture);
                         return;
                     }
                     if (texture != null) texture.hideFlags = HideFlags.HideAndDontSave;

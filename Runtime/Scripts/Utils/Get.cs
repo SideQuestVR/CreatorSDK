@@ -586,7 +586,7 @@ namespace BS
                     hash.Append(etag);
                 }
 
-                // A local file (a content pack's local build in SDK Play mode) has no validators: its write time and
+                // A local file (a snippet bundle's local build in SDK Play mode) has no validators: its write time and
                 // size stand in, so a rebuild is loaded instead of the cached first build.
                 if (string.IsNullOrWhiteSpace(lastModified) && string.IsNullOrWhiteSpace(etag) && LocalFileStamp(url) is string stamp)
                 {
@@ -826,7 +826,7 @@ namespace BS
             loadable.BasisRemoteBundleEncrypted.RemoteVersionTag = versionTag;
 
             var wrapper = new BasisTrackedBundleWrapper { AssetBundle = null, LoadableBundle = loadable };
-            // A kit's encrypted bundle (a content pack's or a snippet's) is any creator's file: its cache files are named from
+            // A kit's encrypted bundle (a snippet's) is any creator's file: its cache files are named from
             // its url, not from the name its builder wrote in it, so it can't be stored over another bundle's. Basis does the
             // same for objects; worlds keep their own names.
             if (requestedKind == BasisPreLoadCheck.Kind.Kit) wrapper.CacheIdentity = BasisIOManagement.UrlCacheIdentity(url);

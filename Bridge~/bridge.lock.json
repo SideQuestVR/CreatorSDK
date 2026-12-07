@@ -92,7 +92,7 @@
     {"id": 87, "name": "InstanceJoin"},
     {"id": 88, "name": "PlayerPhysics"},
     {"id": 89, "name": "MovementWatch"},
-    {"id": 90, "name": "ContentPack"}
+    {"id": 90, "name": "ContentPack", "retired": true}
   ],
   "propertyNames": [
     {"id": 0, "name": "hasUnity"},
@@ -451,12 +451,12 @@
     {"id": 353, "name": "walkThrough"},
     {"id": 354, "name": "avatars"},
     {"id": 355, "name": "antiAliasing"},
-    {"id": 356, "name": "distance"},
-    {"id": 357, "name": "loadWhen"},
+    {"id": 356, "name": "distance", "retired": true},
+    {"id": 357, "name": "loadWhen", "retired": true},
     {"id": 358, "name": "prefabPath", "retired": true},
-    {"id": 359, "name": "state"},
-    {"id": 360, "name": "unloadDelay"},
-    {"id": 361, "name": "unloadWhen"}
+    {"id": 359, "name": "state", "retired": true},
+    {"id": 360, "name": "unloadDelay", "retired": true},
+    {"id": 361, "name": "unloadWhen", "retired": true}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -3564,24 +3564,6 @@
       ],
       "methods": [],
       "tsConstructor": ["kinds: String | any = new String()", "margin: number = 1.5", "seconds: number = 0.5"]
-    },
-    {
-      "name": "ContentPack",
-      "cs": "BS.BSContentPack",
-      "base": "BS.BSComponentBase",
-      "fields": [
-        {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61},
-        {"name": "loadWhen", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 357, "initial": "0"},
-        {"name": "distance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 356, "initial": "20"},
-        {"name": "unloadWhen", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 361, "initial": "0"},
-        {"name": "unloadDelay", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 360, "initial": "5"},
-        {"name": "state", "attr": "See", "type": "System.String", "wire": "String", "propId": 359, "initial": "\"waiting\""}
-      ],
-      "methods": [
-        {"name": "_Load", "returns": "System.Void", "params": []},
-        {"name": "_Unload", "returns": "System.Void", "params": []}
-      ],
-      "tsConstructor": ["url: String | any = new String()", "loadWhen: number = 0", "distance: number = 20", "unloadWhen: number = 0", "unloadDelay: number = 5", "state: String = new String(\"waiting\")"]
     }
   ],
   "jsAliases": [

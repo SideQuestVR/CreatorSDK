@@ -4,7 +4,7 @@ Layers decide what the player can stand on, teleport to, grapple, grab and bump 
 player's camera draws. Unity stores an object's layer as a number, so your world has to use the
 same slots as the client: **Creator SDK > Setup** names slots 3 and 6–24 for you and removes any
 other layer names (the "SDK layers and tags" item). Slots 25 and above belong to the client; the
-World Builder's checklist flags objects on them, with a button to move them to Default.
+Builder's checklist flags objects on them, with a button to move them to Default.
 
 ## The Layer List
 

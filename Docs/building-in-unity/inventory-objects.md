@@ -1,14 +1,14 @@
 # Inventory Objects
 
-An inventory object is one Unity prefab that a player keeps in their account and brings into worlds: a lamp, a hat stand, a musical box, a vehicle to look at. You build it in the **Inventory Builder**, and it lands in your own inventory. In the app, **Me > Inventory** lists what you have; spawn one in a world and the other players there can see it, pick it up and save their own copy.
+An inventory object is one Unity prefab that a player keeps in their account and brings into worlds: a lamp, a hat stand, a musical box, a vehicle to look at. You build it in the Builder's **Inventory** tab, and it lands in your own inventory. In the app, **Me > Inventory** lists what you have; spawn one in a world and the other players there can see it, pick it up and save their own copy.
 
-?> Inventories are being switched on gradually. While yours isn't, the Inventory Builder says so; you can still check and photograph a prefab.
+?> Inventories are being switched on gradually. While yours isn't, the Inventory tab says so; you can still check and photograph a prefab.
 
 ## Making One
 
 1. **Make a prefab** of the object, and save it. Its own size and rotation are kept; where its root sits doesn't matter.
-2. **Open the Inventory Builder:** **Creator SDK > Inventory Builder**, or right-click the prefab in the Project window and choose **BS > Build Inventory Object**.
-3. **Sign in** if the window asks. It shares its sign-in with the [World Builder](builder.md). If it says your sign-in is from before inventories, sign out and in again.
+2. **Open the Builder's Inventory tab:** **Creator SDK > Builder**, then **Inventory**; or right-click the prefab in the Project window and choose **BS > Build Inventory Object**.
+3. **Sign in** at the top of the [Builder](builder.md) if you aren't: one sign-in serves every tab. If the tab says your sign-in is from before inventories, sign out and in again.
 4. **Pick the prefab**, and give the object a name (up to 80 characters) and a description (up to 500).
 5. **Read the checklist.** Red items stop the build, amber ones are worth a look, and the rest are just so you know.
 6. **Look at the pictures** (see [Pictures](#pictures)).

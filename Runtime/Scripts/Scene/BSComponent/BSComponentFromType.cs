@@ -183,8 +183,6 @@ namespace BS
                     return gameObject.AddComponent<BSPlayerPhysics>();
                 case ComponentType.MovementWatch:
                     return gameObject.AddComponent<BSMovementWatch>();
-                case ComponentType.ContentPack:
-                    return gameObject.AddComponent<BSContentPack>();
                 default:
                     return null;
             }

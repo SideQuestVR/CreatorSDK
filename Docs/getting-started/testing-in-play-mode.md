@@ -60,7 +60,7 @@ While you hold an object, these keys are the right controller's buttons, for the
 
 The desktop player brings its own camera (60° field of view) and Audio Listener. When Play starts, and whenever a scene loads, the SDK switches off every other enabled camera tagged **MainCamera** (the Console says `[Desktop] Disabled scene camera '…'`) and every other Audio Listener. Cameras with other tags keep running.
 
-In the app the player brings their camera and listener too, so remove your scene's: the World Builder's checklist warns about scene cameras that draw to the screen and about Audio Listeners, with a button to fix each.
+In the app the player brings their camera and listener too, so remove your scene's: the Builder's checklist warns about scene cameras that draw to the screen and about Audio Listeners, with a button to fix each.
 
 ## Page logs and developer tools
 

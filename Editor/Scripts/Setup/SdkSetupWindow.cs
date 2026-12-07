@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 namespace BS.SDKEditor.Setup
 {
     /// <summary>
-    /// The Creator SDK's Setup panel: buttons for the World Builder and the documentation, the project
+    /// The Creator SDK's Setup panel: buttons for the Builder and the documentation, the project
     /// setup checklist, where every item has its own fix button and Fix All runs the Required and Recommended
     /// ones, and the tools (every <see cref="SetupTool"/>), which the Creator SDK menu doesn't list. Hovering a
     /// checklist item explains why it's needed, what goes wrong without it and what its fix changes.
@@ -152,7 +152,7 @@ namespace BS.SDKEditor.Setup
                 titles.Add(Text("Version " + version, "sdk-setup__version"));
             top.Add(titles);
             header.Add(top);
-            header.Add(Text("Build multiplayer worlds in Unity, then publish your world from the World Builder. Start by finishing " +
+            header.Add(Text("Build multiplayer worlds in Unity, then publish your world from the Builder. Start by finishing " +
                             "the project setup below.", "sdk-setup__intro"));
             return header;
         }
@@ -160,7 +160,7 @@ namespace BS.SDKEditor.Setup
         VisualElement BuildActions()
         {
             var actions = Element("sdk-setup__actions");
-            var builder = ActionCard("sdk-setup__action-icon--builder", "Open World Builder",
+            var builder = ActionCard("sdk-setup__action-icon--builder", "Open Builder",
                 "Sign in, pick your world, then build and publish it.", BuilderWindow.ShowMainWindow);
             builder.AddToClassList("sdk-setup__action--primary");
             builder.AddToClassList("sdk-setup__action--first");
