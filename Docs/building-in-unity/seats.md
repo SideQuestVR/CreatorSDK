@@ -108,7 +108,7 @@ The exit is stored relative to the seat, including the seat's scale, so it moves
 |---|---|---|
 | **View Rotation** | Upright Follow Yaw | How the seat carries the player's view. See [View Rotation](#view-rotation). |
 | **View Smoothing** | 0 | Seconds the view takes to catch up with the seat's rotation. Not shown for Upright Independent. See [View Smoothing](#view-smoothing). |
-| **Personal Pose** | Default | Players who opt in can use their saved pose or sitting loop on static seats. **Allow Personal Pose** extends this to animated seats. **Use Seat Pose** keeps this seat's pose or animation for everyone. |
+| **Personal Pose** | Default | Players who opt in sit in their saved pose or sitting loop instead of this seat's pose or animation, on static and animated seats alike. Only the seat's sitting point places it; none of the seat's pose blends in. **Allow Personal Pose** does the same. **Use Seat Pose** keeps this seat's pose or animation for everyone. |
 | **Unseat On Move** | On | Pushing the move stick (WASD on desktop) stands the player up. |
 | **Unseat On Jump** | On | Jumping stands the player up. |
 | **Use Exit Position** | Off | Put the player at the [exit point](#exit-point) when they get off. |
