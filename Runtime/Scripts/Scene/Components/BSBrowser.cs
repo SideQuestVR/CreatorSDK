@@ -401,7 +401,10 @@ namespace BS
                     case BrowserActionType.click2d:
                         try
                         {
+                            // A click is a press and its release. With the press alone the page saw a button held down
+                            // for good (on Quest, a long press that selected text).
                             _oraView.MouseInput((int)action.numParam1, (int)action.numParam2, "MouseDown");
+                            _oraView.MouseInput((int)action.numParam1, (int)action.numParam2, "MouseUp");
                         }
                         catch (Exception ex)
                         {
