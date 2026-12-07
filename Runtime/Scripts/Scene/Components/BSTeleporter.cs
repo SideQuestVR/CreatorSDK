@@ -33,6 +33,7 @@ namespace BS
         [Tooltip("Where the player lands: this transform's position, facing its Y rotation.")]
         [SerializeField] internal Transform destination;
 
+        [SerializeField] BSTeleporter linkedPortal;
         [SerializeField] internal bool useDestinationPosition;
         [SerializeField] internal Vector3 destinationPosition = new Vector3(0f, 0f, 5f);
         [SerializeField] internal float destinationYaw;
@@ -40,6 +41,7 @@ namespace BS
         [SerializeField] internal bool showRuntimeVisual = true;
         [SerializeField] internal bool realtimeWhenNearby;
         [SerializeField] internal int portalResolution = 256;
+        [SerializeField] internal bool matchViewerResolution;
         [SerializeField] internal float realtimeDistance = 8f;
         [SerializeField] internal float realtimeRefreshRate;
 
@@ -49,10 +51,39 @@ namespace BS
         public float DestinationYaw { get => destinationYaw; set { destinationYaw = value; useDestinationPosition = true; RefreshPortalPreview(); } }
         public bool ShowRuntimeVisual { get => showRuntimeVisual; set { showRuntimeVisual = value; ApplyRuntimePortalVisibility(); RefreshPortalPreview(); } }
         public bool RealtimeWhenNearby { get => realtimeWhenNearby; set { realtimeWhenNearby = value; RefreshPortalPreview(); } }
-        public bool HasDestination => destination != null || useDestinationPosition;
-        public Pose DestinationPose => destination != null
-            ? new Pose(destination.position, Quaternion.Euler(0f, destination.eulerAngles.y, 0f))
-            : new Pose(transform.TransformPoint(destinationPosition), Quaternion.Euler(0f, transform.eulerAngles.y + destinationYaw, 0f));
+        public bool HasDestination => destination != null || LinkedPortal != null || useDestinationPosition;
+        public Pose DestinationPose
+        {
+            get
+            {
+                var other = LinkedPortal;
+                if (other != null)
+                    return new Pose(other.transform.position, other.transform.rotation * PortalExitTurn);
+                return destination != null
+                    ? new Pose(destination.position, Quaternion.Euler(0f, destination.eulerAngles.y, 0f))
+                    : new Pose(transform.TransformPoint(destinationPosition), Quaternion.Euler(0f, transform.eulerAngles.y + destinationYaw, 0f));
+            }
+        }
+
+        static readonly Quaternion PortalExitTurn = Quaternion.Euler(0f, 180f, 0f);
+
+        public BSTeleporter LinkedPortal
+        {
+            get
+            {
+                if (!walkThrough) return null;
+                if (destination == null)
+                    return linkedPortal != null && linkedPortal != this && linkedPortal.walkThrough ? linkedPortal : null;
+
+                // Preserve authored offsets, while recognizing the unmodified Exit on older pairs.
+                if (destination.name != "Exit" || destination.parent == null
+                    || destination.localPosition.sqrMagnitude > .000001f
+                    || Quaternion.Angle(destination.localRotation, PortalExitTurn) > .01f)
+                    return null;
+                var other = destination.parent.GetComponent<BSTeleporter>();
+                return other != null && other != this && other.walkThrough ? other : null;
+            }
+        }
 
         [Tooltip("Stop the player's movement when they arrive.")]
         [See(initial = "true")][SerializeField] internal bool stopVelocity = true;

@@ -25,6 +25,82 @@ namespace BS
         float walkArmedAt = float.NegativeInfinity;
         float walkInFrontAt = float.NegativeInfinity;
         Collider walkAperture;
+        [SerializeField] MeshCollider backstop;
+        Camera backstopArrivalViewer;
+        List<Collider> backstopArrivalColliders;
+        float backstopArrivalSettleUntil;
+
+        void UpdatePortalBackstop()
+        {
+            if (backstop == null) return;
+            if (walkAperture == null || !walkAperture.enabled || !walkAperture.isTrigger) walkAperture = FindAperture();
+            if (!walkThrough || !showRuntimeVisual || !HasDestination || walkAperture is not BoxCollider box
+                || box.attachedRigidbody is { isKinematic: false } || BackstopArrivalPending(box))
+            {
+                if (backstop.enabled) backstop.enabled = false;
+                return;
+            }
+
+            var backing = backstop.transform;
+            var center = new Vector3(box.center.x, box.center.y, backing.localPosition.z);
+            var size = new Vector3(box.size.x, box.size.y, 1f);
+            if (backing.localPosition != center) backing.localPosition = center;
+            if (backing.localScale != size) backing.localScale = size;
+            if (!backstop.enabled) backstop.enabled = true;
+        }
+
+        void KeepBackstopOpenForArrival(Camera viewer)
+        {
+            if (backstop == null) return;
+            backstopArrivalViewer = viewer;
+            backstopArrivalSettleUntil = Time.unscaledTime + WalkSettleSeconds;
+            backstopArrivalColliders ??= new List<Collider>();
+            viewer.transform.root.GetComponentsInChildren(false, backstopArrivalColliders);
+            backstop.enabled = false;
+        }
+
+        bool BackstopArrivalPending(BoxCollider aperture)
+        {
+            if (backstopArrivalViewer == null) return false;
+            // The destination may run its update before the camera follows the teleported body.
+            if (Time.unscaledTime < backstopArrivalSettleUntil) return true;
+            var nearby = aperture.bounds;
+            nearby.Expand(1.2f);
+            var head = backstopArrivalViewer.transform.position;
+            if (nearby.Contains(head))
+            {
+                var normal = transform.forward;
+                var worldToAperture = aperture.transform.worldToLocalMatrix;
+                var halfSize = aperture.size * .5f;
+                bool InFootprint(Vector3 position, float width, float height)
+                {
+                    var local = worldToAperture.MultiplyPoint3x4(position) - aperture.center;
+                    return Mathf.Abs(local.x) <= halfSize.x + width && Mathf.Abs(local.y) <= halfSize.y + height;
+                }
+
+                if (InFootprint(head, 0f, 0f) && Vector3.Dot(normal, head - transform.position) >= 0f) return true;
+                var absoluteNormal = Absolute(normal);
+                var absoluteLateral = Absolute(worldToAperture.GetRow(0));
+                var absoluteVertical = Absolute(worldToAperture.GetRow(1));
+                var plane = backstop.transform.position;
+                foreach (var collider in backstopArrivalColliders)
+                {
+                    if (collider == null || !collider.enabled || !collider.gameObject.activeInHierarchy || collider.isTrigger
+                        || Physics.GetIgnoreLayerCollision(collider.gameObject.layer, backstop.gameObject.layer)) continue;
+                    var bounds = collider.bounds;
+                    bounds.Expand(2f * (collider.contactOffset + backstop.contactOffset));
+                    if (!InFootprint(bounds.center, Vector3.Dot(absoluteLateral, bounds.extents),
+                            Vector3.Dot(absoluteVertical, bounds.extents))) continue;
+                    var trailingEdge = Vector3.Dot(normal, bounds.center - plane) + Vector3.Dot(absoluteNormal, bounds.extents);
+                    if (trailingEdge >= 0f) return true;
+                }
+            }
+            backstopArrivalViewer = null;
+            backstopArrivalColliders.Clear();
+            return false;
+        }
+
+        static Vector3 Absolute(Vector3 value) => new Vector3(Mathf.Abs(value.x), Mathf.Abs(value.y), Mathf.Abs(value.z));
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetWalked() => s_walkedAt = float.NegativeInfinity;
@@ -89,8 +165,11 @@ namespace BS
             walkHasPrevious = false;
             var push = normal * (WalkLanding - depth);
             var to = DestinationPose;
-            // Upright: only the yaw carries over, as the destination's does.
-            var from = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            var linked = LinkedPortal;
+            // Linked doorways use the same rigid mapping as the live view.
+            var from = linked != null ? transform.rotation : Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            // The head can reach the exit before the rest of the player clears the plane.
+            if (linked != null) linked.KeepBackstopOpenForArrival(viewer);
             ViewerJumped();
             scene.events.OnPortalTravel.Invoke(transform.position - push, from, to.position, to.rotation);
         }

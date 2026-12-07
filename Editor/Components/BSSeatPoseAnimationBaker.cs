@@ -10,7 +10,7 @@ namespace BS.SDKEditor
 {
     /// <summary>
     /// Bakes a humanoid clip into seat-pose frames (BSSeat.SetPoseAnimation). The clip plays on the SDK seat
-    /// robot, given a humanoid Avatar built from its Mixamo-named bones; each frame keeps the seat's pelvis position and
+    /// robot with a humanoid Avatar built from its bones. Each frame keeps the seat's pelvis position and
     /// takes the clip's pelvis rotation, chest (towards the neck), soles, foot rotations, knees, hands and elbows, relative to its hips.
     /// </summary>
     internal static class BSSeatPoseAnimationBaker
@@ -67,15 +67,11 @@ namespace BS.SDKEditor
             return null;
         }
 
-        static readonly string[,] HumanMap =
+        static readonly string[] HumanBones =
         {
-            { "Hips", "Hips" }, { "LeftUpLeg", "LeftUpperLeg" }, { "LeftLeg", "LeftLowerLeg" }, { "LeftFoot", "LeftFoot" },
-            { "LeftToeBase", "LeftToes" }, { "RightUpLeg", "RightUpperLeg" }, { "RightLeg", "RightLowerLeg" },
-            { "RightFoot", "RightFoot" }, { "RightToeBase", "RightToes" }, { "Spine", "Spine" }, { "Spine1", "Chest" },
-            { "Spine2", "UpperChest" }, { "Neck", "Neck" }, { "Head", "Head" }, { "LeftShoulder", "LeftShoulder" },
-            { "LeftArm", "LeftUpperArm" }, { "LeftForeArm", "LeftLowerArm" }, { "LeftHand", "LeftHand" },
-            { "RightShoulder", "RightShoulder" }, { "RightArm", "RightUpperArm" }, { "RightForeArm", "RightLowerArm" },
-            { "RightHand", "RightHand" },
+            "Hips", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes", "RightUpperLeg", "RightLowerLeg",
+            "RightFoot", "RightToes", "Spine", "Chest", "UpperChest", "Neck", "Head", "LeftShoulder",
+            "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand",
         };
 
         /// <summary>The frames, or null with <paramref name="error"/> set.</summary>
@@ -104,41 +100,28 @@ namespace BS.SDKEditor
                 if (robot == null || !robot.IsValid) { error = "The SDK seat robot has no leg bindings."; return null; }
 
                 var bones = instance.GetComponentsInChildren<Transform>(true);
-                Transform spine = null, neck = null, leftArm = null, leftForeArm = null, leftHand = null, rightArm = null, rightForeArm = null, rightHand = null;
+                Transform neck = null, leftArm = null, leftForeArm = null, leftHand = null, rightArm = null, rightForeArm = null, rightHand = null;
                 foreach (var bone in bones)
                     switch (bone.name)
                     {
-                        case "Spine": spine = bone; break;
                         case "Neck": neck = bone; break;
-                        case "LeftArm": leftArm = bone; break;
-                        case "LeftForeArm": leftForeArm = bone; break;
+                        case "LeftUpperArm": leftArm = bone; break;
+                        case "LeftLowerArm": leftForeArm = bone; break;
                         case "LeftHand": leftHand = bone; break;
-                        case "RightArm": rightArm = bone; break;
-                        case "RightForeArm": rightForeArm = bone; break;
+                        case "RightUpperArm": rightArm = bone; break;
+                        case "RightLowerArm": rightForeArm = bone; break;
                         case "RightHand": rightHand = bone; break;
                     }
                 var hasArms = leftArm && leftForeArm && leftHand && rightArm && rightForeArm && rightHand;
                 // Hand references from the untouched rest, as SeatPosePreview reads them.
                 var leftHandReference = hasArms ? SeatPosePreview.HandReference(leftForeArm, leftHand) : Quaternion.identity;
                 var rightHandReference = hasArms ? SeatPosePreview.HandReference(rightForeArm, rightHand) : Quaternion.identity;
-                // A humanoid avatar takes the skeleton it is built from as its T-pose. The robot rests with its arms
-                // hanging and its spine a little back, so a clip's arm muscles started from the wrong place (an "arms
-                // down" clip crossed them behind its back, like a robot hiding a birthday present). Arms out sideways
-                // and the spine upright first; the hips and legs already match.
-                if (hasArms)
-                {
-                    Straighten(leftArm, leftForeArm, Vector3.left);
-                    Straighten(leftForeArm, leftHand, Vector3.left);
-                    Straighten(rightArm, rightForeArm, Vector3.right);
-                    Straighten(rightForeArm, rightHand, Vector3.right);
-                }
-                if (spine && neck) Straighten(spine, neck, Vector3.up);
                 var named = new HashSet<string>();
                 foreach (var bone in bones) named.Add(bone.name);
                 var human = new List<HumanBone>();
-                for (var i = 0; i < HumanMap.GetLength(0); i++)
-                    if (named.Contains(HumanMap[i, 0]))
-                        human.Add(new HumanBone { boneName = HumanMap[i, 0], humanName = HumanMap[i, 1], limit = new HumanLimit { useDefaultValues = true } });
+                foreach (var name in HumanBones)
+                    if (named.Contains(name))
+                        human.Add(new HumanBone { boneName = name, humanName = name, limit = new HumanLimit { useDefaultValues = true } });
                 var skeleton = new List<SkeletonBone>();
                 foreach (var bone in bones)
                     skeleton.Add(new SkeletonBone { name = bone.name, position = bone.localPosition, rotation = bone.localRotation, scale = bone.localScale });
@@ -159,7 +142,6 @@ namespace BS.SDKEditor
                 avatar.hideFlags = HideFlags.HideAndDontSave;
 
                 // Rest rotations, as SeatPosePreview reads them: a pose rotation applies on top of these.
-                // The robot was not consulted about becoming a humanoid for a few milliseconds. It took it well.
                 var hipRest = robot.hips.rotation;
                 var leftFootRest = robot.leftFoot.rotation;
                 var rightFootRest = robot.rightFoot.rotation;
@@ -214,13 +196,6 @@ namespace BS.SDKEditor
                 if (avatar != null) Object.DestroyImmediate(avatar);
                 EditorSceneManager.ClosePreviewScene(scene);
             }
-        }
-
-        // Turns a bone so the line to its child points along direction (world).
-        static void Straighten(Transform bone, Transform child, Vector3 direction)
-        {
-            var current = child.position - bone.position;
-            if (current.sqrMagnitude > 1e-8f) bone.rotation = Quaternion.FromToRotation(current, direction) * bone.rotation;
         }
 
         // The knee pushed 10 cm further out along its bend, so the solver bends the same way for any leg proportions.

@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace BS.SDKEditor
 {
     [CustomEditor(typeof(BSSeat), true)]
-    public class BSSeatEditor : Editor
+    public partial class BSSeatEditor : Editor
     {
         enum Target { Pelvis, LeftFoot, RightFoot, LeftKnee, RightKnee, Chest, LeftHand, RightHand, LeftElbow, RightElbow }
         static readonly string[] TargetLabels = { "Pelvis", "Left sole", "Right sole", "Left knee", "Right knee", "Chest",
@@ -30,14 +30,19 @@ namespace BS.SDKEditor
             AssemblyReloadEvents.beforeAssemblyReload += Clear;
             Selection.selectionChanged += Clear;
             EditorApplication.playModeStateChanged += PlayChanged;
-            Undo.undoRedoPerformed += RepaintScene;
+            Undo.undoRedoPerformed += OnPoseUndoRedo;
             EditorApplication.update += AnimatePreview;
         }
 
         void AnimatePreview()
         {
-            if (showPreview && target is BSSeat seat && seat != null && seat.HasPoseAnimation && !Application.isPlaying)
-                SceneView.RepaintAll();
+            if (!showPreview || Application.isPlaying || target is not BSSeat seat || !seat || !seat.HasPoseAnimation) return;
+            if (seat.PoseAnimationKeyCount > 0)
+            {
+                if (!manualPlaying) return;
+                Repaint();
+            }
+            SceneView.RepaintAll();
         }
 
         void OnDisable()
@@ -47,15 +52,21 @@ namespace BS.SDKEditor
             AssemblyReloadEvents.beforeAssemblyReload -= Clear;
             Selection.selectionChanged -= Clear;
             EditorApplication.playModeStateChanged -= PlayChanged;
-            Undo.undoRedoPerformed -= RepaintScene;
+            Undo.undoRedoPerformed -= OnPoseUndoRedo;
             EditorApplication.update -= AnimatePreview;
         }
 
         void PlayChanged(PlayModeStateChange state) => Clear();
-        static void RepaintScene() => SceneView.RepaintAll();
+        void OnPoseUndoRedo()
+        {
+            ClearManualPreview();
+            Repaint();
+            SceneView.RepaintAll();
+        }
 
         void Clear()
         {
+            ClearManualPreview();
             StopEditing();
             preview?.Dispose();
             preview = null;
@@ -66,6 +77,17 @@ namespace BS.SDKEditor
             if (editing != this) return;
             Tools.hidden = previousToolsHidden;
             editing = null;
+            SceneView.RepaintAll();
+        }
+
+        void BeginEditingPose(BSSeat seat)
+        {
+            if (editing == this || !seat || !seat.gameObject.scene.IsValid() || EditorUtility.IsPersistent(seat) || Application.isPlaying) return;
+            editing?.StopEditing();
+            editing = this;
+            previousToolsHidden = Tools.hidden;
+            Tools.hidden = true;
+            showPreview = true;
             SceneView.RepaintAll();
         }
 
@@ -101,6 +123,8 @@ namespace BS.SDKEditor
         {
             if (target == null) return;
             var seat = (BSSeat)target;
+            bool manual = seat.PoseAnimationKeyCount > 0;
+            bool previewingSample = manual && (manualPlaying || manualScrubbing);
             serializedObject.Update();
             DrawViewMode();
             EditorGUILayout.HelpBox(seat.ViewMode == SeatViewMode.FollowSeat
@@ -108,6 +132,7 @@ namespace BS.SDKEditor
                 : "Seat tilt affects the pelvis and legs. The tracked head and hands remain free; unreachable feet keep natural leg lengths.", MessageType.Info);
             if (seat.ViewMode != SeatViewMode.UprightIndependent)
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("viewSmoothing"), new GUIContent("View Smoothing"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("personalPoseMode"), new GUIContent("Personal Pose"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("unseatOnMove"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("unseatOnJump"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("useExitPosition"));
@@ -134,19 +159,12 @@ namespace BS.SDKEditor
                     if (!showPreview) Clear();
                     SceneView.RepaintAll();
                 }
-                using (new EditorGUI.DisabledScope(EditorUtility.IsPersistent(seat) || !seat.gameObject.scene.IsValid()))
+                using (new EditorGUI.DisabledScope(EditorUtility.IsPersistent(seat) || !seat.gameObject.scene.IsValid() || previewingSample))
                 {
                     var wantsEdit = GUILayout.Toggle(editing == this, editing == this ? "Finish Editing Pose" : "Edit Pose in Scene", "Button");
                     if (wantsEdit != (editing == this))
                     {
-                        if (wantsEdit)
-                        {
-                            editing?.StopEditing();
-                            editing = this;
-                            previousToolsHidden = Tools.hidden;
-                            Tools.hidden = true;
-                            showPreview = true;
-                        }
+                        if (wantsEdit) BeginEditingPose(seat);
                         else StopEditing();
                         SceneView.RepaintAll();
                     }
@@ -155,31 +173,47 @@ namespace BS.SDKEditor
                     EditorGUILayout.HelpBox("Open the prefab in Prefab Mode to pose it in the Scene view.", MessageType.Info);
                 if (editing == this)
                 {
-                    EditorGUILayout.HelpBox(seat.HasPoseAnimation
+                    EditorGUILayout.HelpBox(manual
+                        ? "Move the pelvis to place the whole loop. Rotate it with E to turn this keyframe. The chest, limbs and limb rotations belong to the selected keyframe."
+                        : seat.HasPoseAnimation
                         ? "The seat plays its animation: drag Pelvis to move it, Chest to lean it, and the feet, knees, hands and elbows to nudge them; press E on a sole or hand to turn it. Remove Animation clears the nudges with it."
                         : "Click a pelvis, sole or knee point, then use the Move (W) gizmo. Press E to rotate the selected pelvis or sole. Drag a knee to place it: its foot stays while it can and follows past that. A knee above the hip never goes behind it. Drag Chest to lean the upper body. Hands (2D) and elbows place a desktop player's resting arms; press E on a hand to turn it.", MessageType.Info);
                 }
-                if (GUILayout.Button("Reset Seated Pose")) WritePose(serializedObject.FindProperty("pose"), SeatPose.Default);
-                var seated = seat.Pose;
-                if (!seat.HasPoseAnimation && (seated.HasLeftHand || seated.HasRightHand || seated.leftElbowHint != Vector3.zero || seated.rightElbowHint != Vector3.zero)
-                    && GUILayout.Button(new GUIContent("Clear Hands", "Desktop players' hands rest as usual again.")))
+                using (new EditorGUI.DisabledScope(previewingSample))
                 {
-                    seated.leftHandPosition = seated.rightHandPosition = seated.leftElbowHint = seated.rightElbowHint = Vector3.zero;
-                    seated.leftHandRotation = seated.rightHandRotation = default;
-                    WritePose(serializedObject.FindProperty("pose"), seated);
+                    if (GUILayout.Button(manual ? "Reset Key Pose" : "Reset Seated Pose"))
+                        SaveInspectorPose(seat, manual ? NeutralKeyPose(seat) : SeatPose.Default, "Reset seat pose");
+                    var seated = EditPose(seat);
+                    if ((!seat.HasPoseAnimation || manual) && (seated.HasLeftHand || seated.HasRightHand || seated.leftElbowHint != Vector3.zero || seated.rightElbowHint != Vector3.zero)
+                        && GUILayout.Button(new GUIContent("Clear Hands", "Desktop players' hands rest as usual again.")))
+                    {
+                        seated.leftHandPosition = seated.rightHandPosition = seated.leftElbowHint = seated.rightElbowHint = Vector3.zero;
+                        seated.leftHandRotation = seated.rightHandRotation = default;
+                        SaveInspectorPose(seat, seated, "Clear seat hands");
+                    }
                 }
-                using (new EditorGUI.DisabledScope(EditorUtility.IsPersistent(seat) || !seat.gameObject.scene.IsValid()))
+                using (new EditorGUI.DisabledScope(EditorUtility.IsPersistent(seat) || !seat.gameObject.scene.IsValid() || previewingSample))
                 {
                     if (GUILayout.Button(new GUIContent("Place Feet on Floor",
                         "Drops both soles onto the colliders below them, sized for the preview robot's legs.")))
                     {
-                        var seats = System.Array.ConvertAll(targets, t => (BSSeat)t);
-                        EditorApplication.delayCall += () => PlaceFeetOnFloor(seats);
+                        if (manual)
+                        {
+                            int key = ManualKeyIndex(seat);
+                            EditorApplication.delayCall += () => PlaceManualFeetOnFloor(seat, key);
+                        }
+                        else
+                        {
+                            var seats = System.Array.ConvertAll(targets, t => (BSSeat)t);
+                            EditorApplication.delayCall += () => PlaceFeetOnFloor(seats);
+                        }
                     }
                 }
                 var autoPlace = serializedObject.FindProperty("autoPlaceFeet");
                 EditorGUI.BeginChangeCheck();
-                EditorGUILayout.PropertyField(autoPlace, new GUIContent("Auto Place Feet", autoPlace.tooltip));
+                using (new EditorGUI.DisabledScope(manual))
+                    EditorGUILayout.PropertyField(autoPlace, new GUIContent("Auto Place Feet", manual
+                        ? "Use Place Feet on Floor to move the soles of the selected keyframe." : autoPlace.tooltip));
                 if (EditorGUI.EndChangeCheck() && autoPlace.boolValue && !autoPlace.hasMultipleDifferentValues)
                 {
                     var seats = System.Array.ConvertAll(targets, t => (BSSeat)t);
@@ -193,7 +227,8 @@ namespace BS.SDKEditor
                     if (GUILayout.Button("Load Preset…")) EditorApplication.delayCall += () => BSPosePresetFile.Load(seat);
                 }
                 BSPosePresetFile.DrawFolderPresets(BSPosePresetFile.SeatKind, path => BSPosePresetFile.Load(seat, path));
-                DrawPoseAnimation(seat);
+                if (serializedObject.ApplyModifiedProperties()) SceneView.RepaintAll();
+                DrawSeatAnimation(seat);
             }
             if (serializedObject.ApplyModifiedProperties()) SceneView.RepaintAll();
         }
@@ -221,13 +256,10 @@ namespace BS.SDKEditor
 
         // Seated animation: Load Preset with an animation file (filter: All files) bakes it into the seat; then these
         // settings show. The hologram plays the loop while the pose is not being edited. The clip is remembered by GUID only.
-        void DrawPoseAnimation(BSSeat seat)
+        void DrawImportedPoseAnimation(BSSeat seat)
         {
-            if (!seat.HasPoseAnimation) return;
             var path = string.IsNullOrEmpty(seat.PoseAnimationClipGuid) ? null : AssetDatabase.GUIDToAssetPath(seat.PoseAnimationClipGuid);
             var current = string.IsNullOrEmpty(path) ? null : AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Seated Animation", EditorStyles.boldLabel);
             EditorGUI.BeginChangeCheck();
             var picked = (AnimationClip)EditorGUILayout.ObjectField(new GUIContent("Animation",
                 "A humanoid clip played in a loop while seated: the pelvis stays put; its tilt, the chest, feet and knees follow the clip."),
@@ -243,11 +275,16 @@ namespace BS.SDKEditor
                 if (GUILayout.Button("Remove Animation"))
                     EditorApplication.delayCall += () => BSSeatPoseAnimationBaker.Apply(seat, null);
             }
+            EditorGUILayout.LabelField("Remove the imported animation before creating a manual loop.", EditorStyles.wordWrappedMiniLabel);
         }
 
         // An animated seat plays while it is edited too: there the pelvis and chest are the controls.
-        SeatPose PreviewPose(BSSeat seat) => seat.HasPoseAnimation
-            ? seat.SamplePoseAnimation((float)EditorApplication.timeSinceStartup) : seat.Pose;
+        SeatPose PreviewPose(BSSeat seat)
+        {
+            if (seat.PoseAnimationKeyCount > 0)
+                return seat.SamplePoseAnimation(ManualPreviewTime(seat));
+            return seat.HasPoseAnimation ? seat.SamplePoseAnimation((float)EditorApplication.timeSinceStartup) : seat.Pose;
+        }
 
         internal static void WritePose(SerializedProperty property, SeatPose pose)
         {
@@ -274,14 +311,17 @@ namespace BS.SDKEditor
             var seat = (BSSeat)target;
             if (seat.UseExitPosition) DrawExitControl(seat);
             if (editing != this) return;
+            bool manual = seat.PoseAnimationKeyCount > 0;
+            if (manual && (manualPlaying || manualScrubbing)) return;
             var anchor = seat.transform;
-            var pose = seat.Pose;
-            if (!DrawPoseControls(anchor, pose, out var local) || (Event.current.alt && GUIUtility.hotControl == 0)) return;
-            var animated = seat.HasPoseAnimation;
+            var pose = EditPose(seat);
+            var shownPose = manual ? PreviewPose(seat) : pose;
+            if (!DrawPoseControls(anchor, shownPose, out var local) || (Event.current.alt && GUIUtility.hotControl == 0)) return;
+            var animated = seat.HasPoseAnimation && !manual;
             var turnsLimb = poseTarget == Target.LeftFoot || poseTarget == Target.RightFoot || poseTarget == Target.LeftHand || poseTarget == Target.RightHand;
             // Animated seats turn their feet and hands as nudges on the clip; the pelvis turn comes from the clip.
             var rotates = turnsLimb || (!animated && poseTarget == Target.Pelvis);
-            var source = animated ? seat.PoseAnimationAverage : pose;
+            var source = animated ? seat.PoseAnimationAverage : shownPose;
             var rotation = poseTarget == Target.Pelvis ? pose.pelvisRotation : poseTarget == Target.LeftFoot ? source.leftFootRotation
                 : poseTarget == Target.RightFoot ? source.rightFootRotation : poseTarget == Target.LeftHand ? source.LeftHandRotation
                 : poseTarget == Target.RightHand ? source.RightHandRotation : Quaternion.identity;
@@ -325,15 +365,16 @@ namespace BS.SDKEditor
                 case Target.LeftFoot: pose.leftFootRotation = rotation; break;
                 case Target.RightFoot: pose.rightFootRotation = rotation; break;
                 case Target.LeftHand:
-                    if (!pose.HasLeftHand) pose.leftHandPosition = LocalPosition(pose, Target.LeftHand);
+                    if (!pose.HasLeftHand) pose.leftHandPosition = LocalPosition(shownPose, Target.LeftHand);
                     pose.leftHandRotation = rotation;
                     break;
                 case Target.RightHand:
-                    if (!pose.HasRightHand) pose.rightHandPosition = LocalPosition(pose, Target.RightHand);
+                    if (!pose.HasRightHand) pose.rightHandPosition = LocalPosition(shownPose, Target.RightHand);
                     pose.rightHandRotation = rotation;
                     break;
             }
-            SavePose(pose);
+            if (manual) SaveManualKey(seat, ManualKeyIndex(seat), pose, "Rotate seat keyframe");
+            else SavePose(pose);
         }
 
         void DrawExitControl(BSSeat seat)
@@ -370,9 +411,18 @@ namespace BS.SDKEditor
         void MoveControl(Target point, Vector3 worldPosition)
         {
             var seat = (BSSeat)target;
-            var pose = seat.Pose;
+            bool manual = seat.PoseAnimationKeyCount > 0;
+            if (manual && (manualPlaying || manualScrubbing)) return;
+            var pose = EditPose(seat);
             var position = Quaternion.Inverse(seat.transform.rotation) * (worldPosition - seat.transform.position);
-            if (seat.HasPoseAnimation && point != Target.Pelvis && point != Target.Chest)
+            if (manual && point == Target.Pelvis)
+            {
+                var contact = seat.Pose;
+                contact.pelvisPosition = position;
+                SavePose(contact);
+                return;
+            }
+            if (seat.HasPoseAnimation && !manual && point != Target.Pelvis && point != Target.Chest)
             {
                 NudgeAnimation(seat, point, position);
                 return;
@@ -390,7 +440,8 @@ namespace BS.SDKEditor
                 case Target.LeftElbow: pose.leftElbowHint = NonZero(position); break;
                 case Target.RightElbow: pose.rightElbowHint = NonZero(position); break;
             }
-            SavePose(pose);
+            if (manual) SaveManualKey(seat, ManualKeyIndex(seat), pose, "Move seat keyframe target");
+            else SavePose(pose);
         }
 
         // Zero means unset for the optional points, so a point dragged exactly onto the seat's origin keeps a hair's width.
@@ -514,7 +565,7 @@ namespace BS.SDKEditor
             selected = default;
             var found = false;
             if (preview == null) preview = new SeatPosePreview();
-            var animated = target is BSSeat animatedSeat && animatedSeat.HasPoseAnimation ? (BSSeat)target : null;
+            var animated = target is BSSeat animatedSeat && animatedSeat.HasPoseAnimation && animatedSeat.PoseAnimationKeyCount == 0 ? animatedSeat : null;
             var hasKnees = animated == null && preview.TryGetKneePositions(pose, out _, out _);
             var leftKnee = Vector3.zero;
             var rightKnee = Vector3.zero;
