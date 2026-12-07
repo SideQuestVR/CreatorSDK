@@ -868,6 +868,14 @@ namespace BS.Bridge
 
         // ------------------------------------------------------------------------------------- pushed families (M3)
 
+        /// <summary>Whether the document with this epoch is the view's current, live one: false once it has been navigated
+        /// away from, closed or replaced.</summary>
+        internal bool IsCurrentDocument(uint epoch)
+        {
+            var s = current;
+            return epoch != 0 && s != null && s.IsLive && s.Epoch == epoch;
+        }
+
         /// <summary>Whether the current document reads this pushed family (it said ACCEPT to it). Any thread.</summary>
         public bool Pushes(uint family)
         {

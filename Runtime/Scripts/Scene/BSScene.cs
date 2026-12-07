@@ -3655,6 +3655,24 @@ namespace BS
         /// </summary>
         public bool PageBuilding { get; private set; }
 
+        /// <summary>The bridge epoch of the document that set <see cref="PageBuilding"/>, or 0 when it came without one.</summary>
+        uint pageBuildingEpoch;
+
+        /// <summary>
+        /// <see cref="PageBuilding"/>, but only while the document that said so is still the live one: a page left
+        /// mid-build whose "1" landed after the next page's clear would otherwise hold that page's cage until the cap.
+        /// Without a bridge session to tell documents apart, the clears in <see cref="OnLoad"/> are all there is.
+        /// </summary>
+        bool PageHoldsCage
+        {
+            get
+            {
+                if (!PageBuilding) return false;
+                var bridge = link?.bridge;
+                return pageBuildingEpoch == 0 || bridge == null || bridge.IsCurrentDocument(pageBuildingEpoch);
+            }
+        }
+
         /// <summary>
         /// The most <see cref="PageBuilding"/> may hold the cage once the world has loaded: its own cap, shorter than
         /// <see cref="LoadingCageGateTimeoutSeconds"/> (which networking raises a long way), so a page that never
@@ -3667,7 +3685,7 @@ namespace BS
         private async Task WaitForCageGate(TaskCompletionSource<bool> owningLoad)
         {
             var gate = CanOpenLoadingCage;
-            if (gate == null && !PageBuilding) return;
+            if (gate == null && !PageHoldsCage) return;
             float now = Time.realtimeSinceStartup;
             float deadline = now + LoadingCageGateTimeoutSeconds;
             float buildDeadline = now + PageBuildingTimeoutSeconds;
@@ -3675,7 +3693,7 @@ namespace BS
                 !ReferenceEquals(loadUrlTaskCompletionSource, owningLoad)
                 || Time.realtimeSinceStartup >= deadline
                 || ((gate == null || SafeGate(gate))
-                    && (!PageBuilding || Time.realtimeSinceStartup >= buildDeadline)));
+                    && (!PageHoldsCage || Time.realtimeSinceStartup >= buildDeadline)));
         }
 
         private static bool SafeGate(System.Func<bool> gate)
@@ -3705,6 +3723,7 @@ namespace BS
             RestartEmptySceneGrace();
             // Synchronously, before the new page's first message (its own WorldBuilding) can arrive.
             PageBuilding = false;
+            pageBuildingEpoch = 0;
             // Here, not in OnLoad's queued listeners: the new page's first messages (it may say it listens straight
             // away) must not arrive before the old page's listening is forgotten.
             BSPreLeave.PageLoadStarted();
@@ -3722,6 +3741,7 @@ namespace BS
                  // Again here: an old page's "1" queued just before OnLoad runs after the clear above, and this
                  // step is ahead of everything the new page sends.
                  PageBuilding = false;
+                 pageBuildingEpoch = 0;
                  RestoreWorldBrowserSize();
                  events.OnLoad.Invoke();
              }, $"{nameof(BSScene)}.{nameof(OnLoad)}"));
@@ -4158,7 +4178,8 @@ namespace BS
 
         public void SetSettings(string msg, int reqId)
         {
-
+            // Taken here, while the sending document's dispatch is running: which page a WorldBuilding came from.
+            uint senderEpoch = global::BS.Bridge.BridgeContext.CurrentEpoch;
             var settingsParts = msg.Split(MessageDelimiters.PRIMARY);
             UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() =>
              {
@@ -4181,6 +4202,7 @@ namespace BS
                      if (setting[0] == SettingsMap.WorldBuilding)
                      {
                          PageBuilding = setting[1] == "1";
+                         pageBuildingEpoch = PageBuilding ? senderEpoch : 0;
                          continue;
                      }
                      // Not under SettingsLocked: how the world looks, set by its own page, not a rule for players.
