@@ -37,6 +37,10 @@ namespace BS.SDKEditor
         [JsonProperty("level")]
         public int Level { get; set; }
 
+        /// <summary>The largest file the slot takes</summary>
+        [JsonProperty("max_bytes")]
+        public long MaxBytes { get; set; }
+
         /// <summary>What is in it; null when it is empty</summary>
         [JsonProperty("custom_avatar")]
         public SqEditorCustomAvatar CustomAvatar { get; set; }

@@ -794,7 +794,7 @@ namespace BS.SDKEditor.Objects
 
         bool Cancelled()
         {
-            if (_cancelled) SetMessage(ObjectUploadLogic.ErrorText(new OperationCanceledException()), false);
+            if (_cancelled) SetMessage(_avatars ? ObjectUploadLogic.SlotErrorText(new OperationCanceledException()) : ObjectUploadLogic.ErrorText(new OperationCanceledException()), false);
             return _cancelled;
         }
 

@@ -309,6 +309,20 @@ namespace BS.SDKEditor
         }
 
         /// <summary>
+        /// Deletes one of the signed-in user's own files (an upload nothing uses)
+        /// </summary>
+        public IEnumerator DeleteFile(long filesId, Action OnCompleted, Action<Exception> OnError)
+        {
+            if (Data.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            var uri = new Uri(Config.RootApiUri, "/v3/files/" + filesId);
+            yield return SendJsonRequest<object>(() => new HttpRequestMessage(HttpMethod.Delete, uri), true, _ => OnCompleted?.Invoke(), OnError);
+        }
+
+        /// <summary>
         /// Empties the signed-in user's custom avatar slot; SideQuest deletes its file
         /// </summary>
         public IEnumerator ClearCustomAvatar(Action OnCompleted, Action<Exception> OnError)

@@ -45,10 +45,13 @@ namespace BS.SDKEditor.Objects
 
         void RefreshSlot()
         {
+            // Shown whenever it was read: one that may no longer be filled can still be seen and emptied.
+            Show(_mine, _api?.User != null && _slot != null);
             var avatar = _slot?.CustomAvatar;
             _mineSummary.text = avatar == null
                 ? "Empty. Build and upload an avatar to fill it."
-                : "One avatar at a time: uploading another replaces it. Wear it from Me > Avatar in the app.";
+                : _slot.Enabled ? "One avatar at a time: uploading another replaces it. Wear it from Me > Avatar in the app."
+                : "Custom avatars aren't available for your account now, so it isn't worn. You can still remove it.";
             _mineList.Clear();
             _thumbnailQueue.Clear();
             Show(_mineList, avatar != null);
@@ -61,7 +64,7 @@ namespace BS.SDKEditor.Objects
             row.AddToClassList("objects__entry");
             row.AddToClassList("checklist-row--last");
             var body = Element("checklist-row__body", row);
-            Text(string.IsNullOrEmpty(avatar.Name) ? "Your custom avatar" : Path.GetFileNameWithoutExtension(avatar.Name), "checklist-row__title", body);
+            Text(string.IsNullOrEmpty(avatar.Name) ? "Your custom avatar" : WithoutBee(avatar.Name), "checklist-row__title", body);
             var facts = avatar.LastModified is DateTimeOffset date ? "Uploaded " + ObjectUploadLogic.FormatDate(date) : "In your slot";
             if (!string.Equals(avatar.Type, "bee", StringComparison.OrdinalIgnoreCase))
                 facts += ". It wasn't built here, so the app can't wear it: upload one from this tab";
@@ -84,9 +87,21 @@ namespace BS.SDKEditor.Objects
             {
                 // What it came to is in _account and _accountError.
             }
-            if (_account != ObjectAccount.Ready || _slot == null || _accountError != null)
+            if (_accountError != null || _slot == null)
             {
                 SetMessage(_accountError ?? "Your avatar slot couldn't be read. Try again.", true);
+                return;
+            }
+            if (_account != ObjectAccount.Ready)
+            {
+                SetMessage(_slot.Level < _slot.MinLevel ? $"Custom avatars unlock at level {_slot.MinLevel}." : "Custom avatars aren't available for your account yet.", true);
+                return;
+            }
+            var bytes = new FileInfo(filePath).Length;
+            var most = _slot.MaxBytes > 0 ? Math.Min(_slot.MaxBytes, ObjectUploadLogic.DefaultMaxObjectBytes) : ObjectUploadLogic.DefaultMaxObjectBytes;
+            if (bytes > most)
+            {
+                SetMessage($"It came to {ObjectUploadLogic.FormatBytes(bytes)}; a custom avatar may be at most {ObjectUploadLogic.FormatBytes(most)}, for Windows and Quest together. Your avatar slot is as it was.", true);
                 return;
             }
             if (Cancelled()) return;
@@ -97,21 +112,21 @@ namespace BS.SDKEditor.Objects
                 return;
             }
 
-            var bytes = File.ReadAllBytes(filePath);
+            var data = File.ReadAllBytes(filePath);
             if (Cancelled()) return;
             ShowProgress("Uploading the avatar", 0f);
             SqEditorCreateUpload file = null;
             Exception error = null;
             // The file name's ending is the type the server stores it as.
-            await Call<bool>((done, failed) => Watched(_api.UploadFile(name + ".bee", bytes, "", result => file = result, e => error = e,
+            await Call<bool>((done, failed) => Watched(_api.UploadFile(name + ".bee", data, "", result => file = result, e => error = e,
                 part => ShowProgress("Uploading the avatar", part)), () => done(true)));
             if (file == null)
             {
                 SetMessage(ObjectUploadLogic.SlotUploadErrorText(error ?? new SqEditorApiException("SideQuest sent no answer.")), true);
                 return;
             }
-            if (Cancelled()) return;
 
+            // Uploaded: from here it goes in the slot, or the upload is deleted. Cancel no longer stops it halfway.
             ShowProgress("Putting it in your avatar slot", 1f);
             try
             {
@@ -120,10 +135,28 @@ namespace BS.SDKEditor.Objects
             catch (Exception e)
             {
                 SetMessage(ObjectUploadLogic.SlotErrorText(e), true);
+                await DeleteUpload(file.FileId);
                 return;
             }
-            SetMessage($"Uploaded \"{name}\" ({ObjectUploadLogic.FormatBytes(bytes.LongLength)}) to your avatar slot. Wear it from Me > Avatar in the app.", false);
+            SetMessage($"Uploaded \"{name}\" ({ObjectUploadLogic.FormatBytes(data.LongLength)}) to your avatar slot. Wear it from Me > Avatar in the app.", false);
         }
+
+        /// <summary>An upload that didn't go in the slot: nothing uses it, so it goes.</summary>
+        async Task DeleteUpload(long filesId)
+        {
+            try
+            {
+                await Call<bool>((done, failed) => _api.DeleteFile(filesId, () => done(true), failed));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Creator SDK] The uploaded avatar file {filesId} couldn't be deleted ({e.Message}). It is in your SideQuest files, where you can delete it.");
+            }
+        }
+
+        /// <summary>A slot file's name without its ".bee" (names are free text: no path rules apply).</summary>
+        static string WithoutBee(string name) =>
+            name.EndsWith(".bee", StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - 4) : name;
 
         /// <summary>Runs <paramref name="routine"/>, then <paramref name="finished"/>, whatever it reported.</summary>
         static System.Collections.IEnumerator Watched(System.Collections.IEnumerator routine, Action finished)
