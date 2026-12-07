@@ -60,6 +60,8 @@ namespace BS
         public const string RefreshRate = "RefreshRate";
         public const string ClippingPlane = "ClippingPlane";
         public const string SpawnPoint = "SpawnPoint";
+        /// <summary>The sky: the address of an equirectangular image, URI-encoded; empty for the client's own (BSSkybox).</summary>
+        public const string Skybox = "Skybox";
         public const string VisualScriptingAcceleration = "VisualScriptingAcceleration";
 
         public const string PhysicsMoveSpeed = "PhysicsMoveSpeed";
@@ -4151,6 +4153,15 @@ namespace BS
                      // Not under SettingsLocked: it is a request to the app, not a rule of the space, and a snippet
                      // must be able to make it in a world that locked its settings. A value that doesn't parse
                      // leaves the request as it was.
+                     // Not under SettingsLocked: how the world looks, set by its own page, not a rule for players.
+                     if (setting[0] == SettingsMap.Skybox)
+                     {
+                         string address;
+                         try { address = Uri.UnescapeDataString(setting[1]); }
+                         catch (UriFormatException) { continue; }
+                         BSSkybox.Set(address);
+                         continue;
+                     }
                      if (setting[0] == SettingsMap.VisualScriptingAcceleration)
                      {
                          if (BSSceneSettings.TryParseVisualScriptingAcceleration(setting[1], out var acceleration))
