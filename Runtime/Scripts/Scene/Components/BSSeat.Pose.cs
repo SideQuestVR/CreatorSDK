@@ -16,7 +16,7 @@ namespace BS
 
         [SerializeField] SeatPose pose = SeatPose.Default;
 
-        [Tooltip("Default allows an opted-in personal pose on static seats. Allow Personal Pose also permits it on animated seats. Use Seat Pose keeps this seat's pose or animation for everyone.")]
+        [Tooltip("Default and Allow Personal Pose let a player's opted-in personal pose or loop replace this seat's pose and animation entirely; the seat still places it. Use Seat Pose keeps this seat's pose or animation for everyone.")]
         [SerializeField] SeatPersonalPoseMode personalPoseMode;
 
         [Tooltip("Editor only: moving or turning the seat in the Scene view drops the feet onto the floor below. At runtime the last saved pose is used as-is.")]
