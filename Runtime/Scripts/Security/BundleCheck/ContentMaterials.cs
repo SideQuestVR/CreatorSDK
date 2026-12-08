@@ -26,14 +26,17 @@ namespace BS.Security
         static void Hook() => SceneManager.sceneUnloaded += _ => Sweep();
 #endif
 
-        /// <summary>Swaps the shaders of <paramref name="content"/> for this device, and keeps what it made to destroy later.</summary>
-        internal static void Apply(GameObject content, bool ownersCopy)
+        /// <summary>
+        /// Swaps the shaders of <paramref name="content"/> as <paramref name="level"/> asks (only another player's Safe copy is
+        /// changed), with the creator's choices from <paramref name="choices"/>, and keeps what it made to destroy later.
+        /// </summary>
+        internal static void Apply(GameObject content, bool ownersCopy, SafetyLevel level = SafetyLevel.Safe, BSContentVariants choices = null)
         {
             Sweep();
             var made = new List<Material>();
             try
             {
-                ContentShaders.Apply(content, ownersCopy, made);
+                ContentShaders.Apply(content, ownersCopy, level, choices, made);
             }
             finally
             {

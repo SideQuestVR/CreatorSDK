@@ -13,8 +13,9 @@ using UnityEngine.SceneManagement;
 namespace BS.SDKEditor.Objects
 {
     /// <summary>
-    /// Builds one prefab into one bundle file, for Windows and Quest together. The creator's prefab is never touched: a
-    /// temporary copy is built, and everything the build changes in the project is put back.
+    /// Builds one prefab, or the versions of an object or avatar, into one bundle file, for Windows and Quest together. The
+    /// creator's prefabs are never touched: a temporary copy is built, and everything the build changes in the project is put
+    /// back.
     /// </summary>
     internal static class ObjectBundleBuilder
     {
@@ -44,14 +45,37 @@ namespace BS.SDKEditor.Objects
             return missing.Count == 0 ? null : string.Join(" and ", missing) + " Build Support isn't installed. Add it to this Unity version in Unity Hub.";
         }
 
-        /// <summary>
-        /// Switches between the two platforms, which schedules a script reload: the caller holds the reload lock until it is
-        /// done with the result.
-        /// </summary>
         /// <summary>A build is running (an inventory object's or a snippet bundle's): nothing else may build with Basis.</summary>
         internal static bool Running { get; private set; }
 
-        internal static async Task<Result> Build(GameObject prefab, string name)
+        /// <summary>One prefab as it is, at the root of the bundle: a snippet bundle's.</summary>
+        internal static Task<Result> Build(GameObject prefab, string name) =>
+            Build((scene, folderName) => Copy(prefab, scene, folderName, name), content => new[] { (prefab, content.gameObject) });
+
+        /// <summary>
+        /// An inventory object's or custom avatar's three versions in one bundle: a root holding one copy of each different
+        /// prefab, and a <see cref="BSContentVariants"/> saying which is the Safe, Balanced and Full Trust one (any may be
+        /// missing) and the built-in shaders picked for the Safe one's. Meshes and textures the versions share are stored once.
+        /// </summary>
+        internal static Task<Result> Build(GameObject safe, GameObject balanced, GameObject fullTrust,
+            IReadOnlyList<BSContentVariants.ShaderChoice> safeShaders, string name)
+        {
+            if (safe == null && balanced == null && fullTrust == null)
+                return Task.FromResult(new Result { Error = "There is no prefab in any of the three slots." });
+            return Build((scene, folderName) => AddBasis(CopyVersions(safe, balanced, fullTrust, safeShaders, scene), folderName, name), content =>
+            {
+                var variants = content.GetComponent<BSContentVariants>();
+                return new[] { (safe, variants.safe), (balanced, variants.balanced), (fullTrust, variants.fullTrust) }
+                    .Where(pair => pair.Item1 != null).Distinct().ToArray();
+            });
+        }
+
+        /// <summary>
+        /// Builds what <paramref name="copy"/> makes in a preview scene. Switches between the two platforms, which schedules a
+        /// script reload: the caller holds the reload lock until it is done with the result. <paramref name="copies"/> pairs
+        /// each prefab with its copy in the content, for the baked lighting each may carry.
+        /// </summary>
+        static async Task<Result> Build(Func<Scene, string, BasisProp> copy, Func<BasisProp, (GameObject prefab, GameObject copy)[]> copies)
         {
             var settings = AssetDatabase.LoadAssetAtPath<BasisAssetBundleObject>(BasisAssetBundleObject.AssetBundleObject);
             if (settings == null) return new Result { Error = "The Basis build settings weren't found. Is the Basis SDK package installed?" };
@@ -86,22 +110,26 @@ namespace BS.SDKEditor.Objects
                 settings.OpenFolderOnDisc = false;
 
                 scene = EditorSceneManager.NewPreviewScene();
-                var content = Copy(prefab, scene, folderName, name);
-                var bakedLighting = BakedLightingCapture.Wanted(prefab);
-                if (bakedLighting)
+                var content = copy(scene, folderName);
+                var captured = new List<BSBakedLighting>();
+                var notes = new List<string>();
+                foreach (var (source, made) in copies(content))
                 {
-                    var problem = BakedLightingCapture.Capture(prefab, content.gameObject, out var found);
+                    if (!BakedLightingCapture.Wanted(source)) continue;
+                    var problem = BakedLightingCapture.Capture(source, made, out var found);
                     if (problem != null)
                     {
                         result.Error = problem;
                         return result;
                     }
-                    result.Note = $"Baked lighting from {found.Instance.scene.name}: {found.Lightmaps} lightmap(s).";
+                    captured.Add(made.GetComponent<BSBakedLighting>());
+                    notes.Add($"Baked lighting from {found.Instance.scene.name}: {found.Lightmaps} lightmap(s).");
                 }
+                if (notes.Count > 0) result.Note = string.Join(" ", notes);
                 BasisAssetBundlePipeline.OnBeforeBuildPrefab += StripBasis;
                 bool built;
                 string message;
-                using (bakedLighting ? new BakedLightingCapture.KeepLightmapVariants(content.GetComponent<BSBakedLighting>()) : null)
+                using (captured.Count > 0 ? new BakedLightingCapture.KeepLightmapVariants(captured) : null)
                 {
                     (built, message) = await BasisBundleBuild.GameObjectBundleBuild(
                         Image: "",
@@ -170,7 +198,49 @@ namespace BS.SDKEditor.Objects
             copy.name = prefab.name;
             copy.transform.SetParent(null, false);
             UnityEngine.Object.DestroyImmediate(holder);
+            return AddBasis(copy, folderName, name);
+        }
 
+        /// <summary>
+        /// The versions' root in <paramref name="scene"/>, named after the first slot's prefab: one unpacked copy of each
+        /// different prefab under it, and the <see cref="BSContentVariants"/> that says which is which.
+        /// </summary>
+        internal static GameObject CopyVersions(GameObject safe, GameObject balanced, GameObject fullTrust,
+            IReadOnlyList<BSContentVariants.ShaderChoice> safeShaders, Scene scene)
+        {
+            var first = safe != null ? safe : balanced != null ? balanced : fullTrust;
+            // Made under an inactive parent so nothing on them wakes, and straight in the preview scene so no open scene changes.
+            var holder = new GameObject("Holder");
+            SceneManager.MoveGameObjectToScene(holder, scene);
+            holder.SetActive(false);
+            var root = new GameObject(first.name);
+            root.transform.SetParent(holder.transform, false);
+            var copies = new Dictionary<GameObject, GameObject>();
+
+            var variants = root.AddComponent<BSContentVariants>();
+            variants.safe = CopyOf(safe);
+            variants.balanced = CopyOf(balanced);
+            variants.fullTrust = CopyOf(fullTrust);
+            variants.safeShaders = safe != null && safeShaders != null ? safeShaders.ToArray() : Array.Empty<BSContentVariants.ShaderChoice>();
+
+            root.transform.SetParent(null, false);
+            UnityEngine.Object.DestroyImmediate(holder);
+            return root;
+
+            // The same prefab in several slots is one child.
+            GameObject CopyOf(GameObject prefab)
+            {
+                if (prefab == null) return null;
+                if (copies.TryGetValue(prefab, out var made)) return made;
+                made = UnityEngine.Object.Instantiate(prefab, root.transform);
+                made.name = prefab.name;
+                copies[prefab] = made;
+                return made;
+            }
+        }
+
+        static BasisProp AddBasis(GameObject copy, string folderName, string name)
+        {
             var content = copy.AddComponent<BasisProp>();
             content.BasisBundleDescription = new BasisBundleDescription
             {

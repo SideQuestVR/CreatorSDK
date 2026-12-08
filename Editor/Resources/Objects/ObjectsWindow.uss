@@ -50,6 +50,29 @@
     margin: 0;
 }
 
+/* -- Versions (the Safe, Balanced and Full Trust slots) and the Safe version's shaders ----- */
+
+.objects__slot {
+    margin-bottom: 12px;
+}
+
+.objects__slot-facts {
+    margin: 0 0 6px 0;
+}
+
+.objects__shader {
+    align-items: center;
+}
+
+.objects__shader .checklist-row__title {
+    white-space: normal;
+}
+
+.objects__shader-choice {
+    min-width: 210px;
+    margin: 0;
+}
+
 /* -- Pictures ------------------------------------------------------------------------ */
 
 .objects__pictures {

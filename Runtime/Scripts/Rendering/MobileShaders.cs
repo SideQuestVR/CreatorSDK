@@ -415,7 +415,8 @@ namespace BS
 
             // Main texture.
             string mainTex = FirstDeclared(shader, ShaderPropertyType.Texture, "_BaseMap", "_MainTex", "_BaseColorMap", "_Albedo")
-                ?? FlaggedProperty(shader, ShaderPropertyFlags.MainTexture, ShaderPropertyType.Texture);
+                ?? FlaggedProperty(shader, ShaderPropertyFlags.MainTexture, ShaderPropertyType.Texture)
+                ?? FirstColourTexture(m, shader);
             if (mainTex != null)
             {
                 s.HasMainTex = true;
@@ -876,6 +877,52 @@ namespace BS
                 return false;
             ShaderPropertyType type = shader.GetPropertyType(index);
             return texture ? type == ShaderPropertyType.Texture : type != ShaderPropertyType.Texture && type != ShaderPropertyType.Int;
+        }
+
+        // Words in a texture's name that say it isn't the colour (Shader Graph and hand-written shaders name theirs freely).
+        static readonly string[] NotColourWords = { "normal", "bump", "mask", "emiss", "occlu", "metal", "rough", "smooth", "spec", "height", "parallax", "detail", "noise", "matcap", "ramp", "flow", "dissolve", "cube" };
+
+        /// <summary>
+        /// The first 2D texture the material has set, on a shader that names none as its main one: Shader Graph and hand-written
+        /// shaders call theirs anything. Ones named as normal, mask, emission and the like are passed over.
+        /// </summary>
+        static string FirstColourTexture(Material m, Shader shader)
+        {
+            if (m == null || shader == null)
+                return null;
+            int count = Mathf.Min(shader.GetPropertyCount(), MaxPropertiesScanned);
+            for (int i = 0; i < count; i++)
+            {
+                if (shader.GetPropertyType(i) != ShaderPropertyType.Texture || shader.GetPropertyTextureDimension(i) != TextureDimension.Tex2D)
+                    continue;
+                string name = shader.GetPropertyName(i);
+                string lower = Lower(name);
+                bool notColour = false;
+                for (int w = 0; w < NotColourWords.Length && !notColour; w++)
+                    notColour = lower.Contains(NotColourWords[w]);
+                if (notColour)
+                    continue;
+                if (m.GetTexture(name) != null)
+                    return name;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Whether the porting map (<see cref="MobileNameFor"/>) knows nothing of this shader and would only fall back: Shader
+        /// Graph and hand-written shaders, which may draw with vertex colours.
+        /// </summary>
+        public static bool IsUnknownShader(string shaderName)
+        {
+            if (string.IsNullOrEmpty(shaderName) || IsMobile(shaderName))
+                return false;
+            string lower = Lower(shaderName);
+            string[] known = { "universal render pipeline/", "vrchat/mobile/", "textmeshpro/", "sprites/", "ui/", "unlit/", "mobile/", "legacy shaders/" };
+            for (int i = 0; i < known.Length; i++)
+                if (lower.StartsWith(known[i], StringComparison.Ordinal))
+                    return false;
+            return !(lower.Contains("poiyomi") || lower.Contains("toon") || lower.Contains("particle")
+                || lower == "standard" || lower == "standard (specular setup)" || lower == "autodesk interactive");
         }
 
         static string FirstDeclared(Shader shader, ShaderPropertyType type, params string[] names)

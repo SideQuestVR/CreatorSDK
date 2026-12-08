@@ -279,11 +279,11 @@ namespace BS.SDKEditor.Objects
             /// Plain is always kept: the world decides the directional mode, and a directional variant missing in a
             /// non-directional world would fall back to no lightmap at all.
             /// </summary>
-            internal KeepLightmapVariants(BSBakedLighting captured)
+            internal KeepLightmapVariants(IReadOnlyList<BSBakedLighting> captured)
             {
-                var directional = captured.lightmapsMode == LightmapsMode.CombinedDirectional;
-                var shadowMask = captured.shadowMask.Any(texture => texture != null);
-                var subtractive = captured.lights.Any(light => light.bakeType == LightmapBakeType.Mixed && light.mixedMode == MixedLightingMode.Subtractive);
+                var directional = captured.Any(c => c.lightmapsMode == LightmapsMode.CombinedDirectional);
+                var shadowMask = captured.Any(c => c.shadowMask.Any(texture => texture != null));
+                var subtractive = captured.Any(c => c.lights.Any(light => light.bakeType == LightmapBakeType.Mixed && light.mixedMode == MixedLightingMode.Subtractive));
                 var wanted = new[] { true, directional, false, false, shadowMask, subtractive };
 
                 var settings = new SerializedObject(GraphicsSettings.GetGraphicsSettings());

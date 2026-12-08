@@ -5,30 +5,32 @@ using UnityEngine;
 namespace BS.SDKEditor.Tests
 {
     /// <summary>
-    /// On Quest: a shader named like ours draws with the app's own on someone else's copy (the owner's copy keeps theirs);
-    /// any other shader is the app's Unlit on every copy. On PC nothing changes.
+    /// The same on PC and Quest: another player's copy at Safe draws with the 14 built-in shaders (the creator's choices, else
+    /// the porting map); at Balanced and Full Trust, and on the owner's own copy, every shader stays as built.
     /// </summary>
     public class ContentShadersTests
     {
         GameObject content;
         Material foreign;
+        Texture2D texture;
 
         [SetUp]
         public void SetUp()
         {
             content = new GameObject("copy");
             content.SetActive(false);
+            texture = new Texture2D(2, 2) { name = "albedo" };
             foreign = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "foreign" };
+            foreign.SetTexture("_BaseMap", texture);
             content.AddComponent<MeshRenderer>().sharedMaterial = foreign;
-            ContentShaders.ForceForTests = true;
         }
 
         [TearDown]
         public void TearDown()
         {
-            ContentShaders.ForceForTests = false;
             if (content != null) Object.DestroyImmediate(content);
             Object.DestroyImmediate(foreign);
+            Object.DestroyImmediate(texture);
         }
 
         [Test]
@@ -48,14 +50,15 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
-        public void AnotherPlayersCopyDrawsWithTheAppsOwnShader()
+        public void ASafeCopyDrawsUrpLitWithTheAppsPbrAndKeepsItsTexture()
         {
-            var made = ContentShaders.Apply(content, ownersCopy: false);
+            var made = ContentShaders.Apply(content, ownersCopy: false, SafetyLevel.Safe);
             try
             {
                 var drawn = content.GetComponent<MeshRenderer>().sharedMaterial;
                 Assert.AreNotSame(foreign, drawn, "a copy, never the bundle's material changed");
-                Assert.AreSame(MobileShaders.AppShader(MobileShaders.Unlit), drawn.shader, "a shader not named like ours draws unlit, by the app's own reference");
+                Assert.AreSame(MobileShaders.AppShader(MobileShaders.PBR), drawn.shader, "the porting map's match, by the app's own reference");
+                Assert.AreSame(texture, drawn.GetTexture("_BaseMap"), "its texture carried over");
                 Assert.AreEqual("Universal Render Pipeline/Lit", foreign.shader.name, "the original is left alone");
             }
             finally
@@ -65,12 +68,14 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
-        public void TheOwnersCopyDrawsUnknownShadersUnlitToo()
+        public void TheCreatorsChoiceWinsOverThePortingMap()
         {
-            var made = ContentShaders.Apply(content, ownersCopy: true);
+            var choices = content.AddComponent<BSContentVariants>();
+            choices.safeShaders = new[] { new BSContentVariants.ShaderChoice { shader = "Universal Render Pipeline/Lit", mobileShader = MobileShaders.Toon } };
+            var made = ContentShaders.Apply(content, ownersCopy: false, SafetyLevel.Safe, choices);
             try
             {
-                Assert.AreSame(MobileShaders.AppShader(MobileShaders.Unlit), content.GetComponent<MeshRenderer>().sharedMaterial.shader);
+                Assert.AreSame(MobileShaders.AppShader(MobileShaders.Toon), content.GetComponent<MeshRenderer>().sharedMaterial.shader);
             }
             finally
             {
@@ -79,7 +84,22 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
-        public void AShaderNamedLikeOursIsTheOwnersOwnOnTheirCopy_AndOursOnAnyOther()
+        public void BalancedAndFullTrustCopiesKeepTheirShaders()
+        {
+            Assert.IsEmpty(ContentShaders.Apply(content, ownersCopy: false, SafetyLevel.Balanced));
+            Assert.IsEmpty(ContentShaders.Apply(content, ownersCopy: false, SafetyLevel.FullTrust));
+            Assert.AreSame(foreign, content.GetComponent<MeshRenderer>().sharedMaterial);
+        }
+
+        [Test]
+        public void TheOwnersCopyKeepsEveryShader()
+        {
+            Assert.IsEmpty(ContentShaders.Apply(content, ownersCopy: true, SafetyLevel.Safe));
+            Assert.AreSame(foreign, content.GetComponent<MeshRenderer>().sharedMaterial);
+        }
+
+        [Test]
+        public void AShaderNamedLikeOursIsTheOwnersOwnOnTheirCopy_AndOursOnASafeOne()
         {
             // A material on one of our shaders stands in for a bundle's own shader of that name.
             var named = new Material(MobileShaders.AppShader(MobileShaders.Toon)) { name = "toon" };
@@ -88,7 +108,7 @@ namespace BS.SDKEditor.Tests
             {
                 Assert.IsEmpty(ContentShaders.Apply(content, ownersCopy: true), "the owner keeps it");
                 Assert.AreSame(named, content.GetComponent<MeshRenderer>().sharedMaterial);
-                var made = ContentShaders.Apply(content, ownersCopy: false);
+                var made = ContentShaders.Apply(content, ownersCopy: false, SafetyLevel.Safe);
                 try
                 {
                     var drawn = content.GetComponent<MeshRenderer>().sharedMaterial;
@@ -107,16 +127,33 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
-        public void OnPcNothingChanges()
+        public void AnUnknownShaderGoesToStandardLitWithItsFirstColourTexture()
         {
-            ContentShaders.ForceForTests = false;
-            Assert.IsEmpty(ContentShaders.Apply(content, ownersCopy: false));
-            Assert.AreSame(foreign, content.GetComponent<MeshRenderer>().sharedMaterial);
+            Assert.IsTrue(MobileShaders.IsUnknownShader("My Graphs/Glow"));
+            Assert.IsFalse(MobileShaders.IsUnknownShader("Universal Render Pipeline/Lit"));
+            // Unity's 6-sided skybox stands in for a hand-written shader: the porting map doesn't know it, and its textures
+            // aren't named _BaseMap or _MainTex.
+            var odd = new Material(Shader.Find("Skybox/6 Sided")) { name = "odd" };
+            odd.SetTexture("_FrontTex", texture);
+            content.GetComponent<MeshRenderer>().sharedMaterial = odd;
+            var made = ContentShaders.Apply(content, ownersCopy: false, SafetyLevel.Safe);
+            try
+            {
+                var drawn = content.GetComponent<MeshRenderer>().sharedMaterial;
+                Assert.AreSame(MobileShaders.AppShader(MobileShaders.StandardLit), drawn.shader);
+                Assert.AreSame(texture, drawn.GetTexture("_BaseMap"), "the first colour texture, not white");
+            }
+            finally
+            {
+                foreach (var material in made) Object.DestroyImmediate(material);
+                Object.DestroyImmediate(odd);
+            }
         }
 
         [Test]
         public void EveryMobileShaderIsTheAppsOwn()
         {
+            Assert.AreEqual(14, MobileShaders.Names.Count, "the 14 built-in shaders");
             foreach (var name in MobileShaders.Names) Assert.IsNotNull(MobileShaders.AppShader(name), name);
             Assert.IsNull(MobileShaders.AppShader("Universal Render Pipeline/Lit"), "the set holds only ours");
         }
