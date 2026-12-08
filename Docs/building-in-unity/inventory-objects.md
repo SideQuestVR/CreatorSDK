@@ -22,7 +22,7 @@ Both **Android** and **Windows** Build Support have to be installed (see [Instal
 
 | Allowed | |
 |---|---|
-| Meshes, skinned meshes, sprites, lines, trails | With any material. Any shader works on PC; on Quest, use the [mobile shaders](../shaders/overview.md) (see below) |
+| Meshes, skinned meshes, sprites, lines, trails | With any material. Other players at Safe see the [built-in shaders](../safety-levels/shaders.md) you pick (see below) |
 | Particle systems, lights | |
 | 3D audio | |
 | Animator and Animation | They may move, show and hide parts, and change material values (colours, numbers) and blend shapes. They can't swap materials or sprites, change lights, sounds, physics or scripts, or have events |
@@ -34,7 +34,7 @@ Both **Android** and **Windows** Build Support have to be installed (see [Instal
 | BS components | Text, Billboard, Light, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Held Events, Geometry, Object Id, and Attached Object (see [Your copy](#your-copy-and-everyone-elses)) |
 | Visual Scripting graphs | Made of the nodes on the object list. Scripts in objects are not switched on for everyone yet: until they are, they stay off |
 
-Anything else is refused: cameras, canvases, joints, video, browsers, portals, mirrors, seats, page scripts, events set in the Inspector, and any script that isn't in the list. The checklist names the component and where it is. [What Objects and Avatars May Use](what-content-may-use.md) lists every component and node.
+Joints, seats, cameras that draw to a texture, video, browsers and mirrors are allowed too, but other players only run them at some [safety levels](../safety-levels/overview.md): seats from Balanced, and cameras, video, browsers and mirrors only at Full Trust. Anything else is refused: canvases, portals, teleporters, settings, page scripts, events set in the Inspector, and any script that isn't in the list. The checklist names the component and where it is. [What Each Level May Use](what-content-may-use.md) lists every component and node, by level.
 
 Nothing in an object can load an address, so an object can never tell anyone's device to fetch something from your server.
 
@@ -51,14 +51,18 @@ A few things change when an object is spawned, so that it behaves in anyone's wo
 - **Placement.** It is spawned standing on the floor in front of the player, its blue axis towards them.
 - **Grabbing.** If you add no Grababble or Grab Handle, it can be held anywhere it has a collider. Grababble and Held Events never block the player's buttons.
 - **Geometry** has at most 64 segments a side (and a knot 8 turns), sizes up to 30 m, and point lists up to 4,096 characters, however it was set.
-- **Shaders on Quest.** On a Quest, a material on one of the [mobile shaders](../shaders/overview.md) (`BS/Mobile/...`) is drawn with the app's own shader of that name on everyone else's copy; your own copy, on your own Quest, keeps the shader you built it with, so you may make your own version of one under its name. A material on any other shader is drawn **unlit** on every Quest, keeping its main texture, colour and transparency. On PC every shader works as you built it.
+- **Shaders at Safe.** On other players' copies at the Safe [safety level](../safety-levels/overview.md) (the default on Quest), only the [14 built-in shaders](../safety-levels/shaders.md) run: each of yours is drawn with the one you picked for it in the Builder. Balanced and Full Trust copies, and your own copy, keep every shader you built it with.
+
+## Safety Levels
+
+Each player picks how much of other players' objects runs on their device: **Off**, **Safe** (the default on Quest), **Balanced** (the default on PC) or **Full Trust**. You can build a Safe, a Balanced and a Full Trust version of the same object in the Builder's three slots; each player sees the one for their level, or the next safer one, or a placeholder box. Scripts run on other players' copies only at Balanced and Full Trust. See [Safety Levels](../safety-levels/overview.md) and [Walkthrough: an Inventory Object](../safety-levels/object-walkthrough.md).
 
 ## Your Copy and Everyone Else's
 
 Everyone in the room has their own copy of your object. **Your copy** is the one on your device, as the player who spawned it; it stays yours when someone else picks it up. A few things only work there:
 
 - **Attached Object** attaches the object to you (never to anyone else): on the bone you choose, without physics. Everyone sees it on you. On other copies the component is taken off.
-- **Attach To Player, Detach From Player, Send Haptic Impulse** and **Set Synced Value** run only on your copy. On anyone else's they do nothing and end that script's flow: there, "the player" would be them.
+- **Attach To Player, Detach From Player, Send Haptic Impulse** and **Set Synced Value** run on your copy, and on other players' Full Trust copies. On Balanced copies they do nothing and end that script's flow: there, "the player" would be them.
 
 To show everyone what your copy's scripts decide, use **synced values**: **Set Synced Value** (on your copy) sets a named value, and **Get Synced Value** and **On Synced Value Changed** read it on every copy, yours included. They take true/false, numbers, text up to 256 characters, Vectors, Quaternions and Colors; an object may have 32 of them, set up to 10 times a second. **Is Owner** says whether a script runs on your copy.
 

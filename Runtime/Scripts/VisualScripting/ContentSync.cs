@@ -107,7 +107,8 @@ namespace BS
         public static void Set(Flow flow, string key, object value)
         {
             if (!IsValidKey(key)) throw Problem("A synced value's name is 1 to " + MaxKeyLength + " letters, digits, '_' or '-'.");
-            if (!IsOwner(flow)) throw Problem("Only the owner's copy sets synced values.");
+            // Another player's Full Trust copy runs this node too: only the owner's copy writes, the rest do nothing.
+            if (!IsOwner(flow)) return;
             var encoded = Encode(value);
             if (encoded == null) throw Problem("A synced value is true/false, a number, text up to " + MaxText + " characters, a Vector or a Color.");
             var id = CopyOf(flow);

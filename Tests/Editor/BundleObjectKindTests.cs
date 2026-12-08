@@ -26,16 +26,11 @@ namespace BS.SDKEditor.Tests
         [Test]
         public void APlainObjectPasses() => AssertPassed(CheckObject(ObjectBundle(Native(4, 33), Native(5, 23), Native(6, 43), Native(7, 21), Native(8, 65), Native(9, 54))));
 
-        [TestCase(20, TestName = "Camera")]
         [TestCase(81, TestName = "AudioListener")]
         [TestCase(223, TestName = "Canvas")]
         [TestCase(218, TestName = "Terrain")]
-        [TestCase(215, TestName = "ReflectionProbe")]
         [TestCase(220, TestName = "LightProbeGroup")]
-        [TestCase(59, TestName = "HingeJoint")]
-        [TestCase(153, TestName = "ConfigurableJoint")]
         [TestCase(182, TestName = "WindZone")]
-        [TestCase(328, TestName = "VideoPlayer")]
         [TestCase(143, TestName = "CharacterController")]
         [TestCase(195, TestName = "NavMeshAgent")]
         [TestCase(72, TestName = "ComputeShader")]
@@ -47,6 +42,15 @@ namespace BS.SDKEditor.Tests
             AssertPassed(Check(bundle, BundleCheckOptions.Kit()));
         }
 
+        // Allowed in the file since the safety levels: the owner's copy has them, and other players' copies keep them only at the
+        // level the content table gives them (a camera, video and reflections at Full Trust; joints from Safe on objects).
+        [TestCase(20, TestName = "CameraMayBeInAnObject")]
+        [TestCase(215, TestName = "ReflectionProbeMayBeInAnObject")]
+        [TestCase(59, TestName = "HingeJointMayBeInAnObject")]
+        [TestCase(153, TestName = "ConfigurableJointMayBeInAnObject")]
+        [TestCase(328, TestName = "VideoPlayerMayBeInAnObject")]
+        public void AClassALevelRunsPasses(int classId) => AssertPassed(CheckObject(ObjectBundle(Native(4, classId))));
+
         [TestCase("BS.SDK.dll", "BS", "BSBillboard")]
         [TestCase("BS.SDK.dll", "BS", "BSObjectId")]
         [TestCase("BS.SDK.dll", "BS", "BSGrababble")]
@@ -54,24 +58,27 @@ namespace BS.SDKEditor.Tests
 
         [TestCase("BSTeleporter")]
         [TestCase("BSSettings")]
-        [TestCase("BSBrowser")]
         [TestCase("BSPortal")]
-        [TestCase("BSGLTF")]
         [TestCase("BSKitItem")]
         [TestCase("BSAssetBundle")]
         [TestCase("BSSyncedObject")]
         [TestCase("BSGrantXP")]
         [TestCase("BSSpawnerObject")]
-        [TestCase("BSVideoPlayer")]
         [TestCase("BSLargeWorld")]
-        [TestCase("BSSeat")]
-        [TestCase("BSMirror")]
         public void AnSdkScriptThatActsOnTheWorldIsRefusedInAnObject(string cls)
         {
             var bundle = ScriptedObject("BS.SDK.dll", "BS", cls);
             AssertRefused(CheckObject(bundle), BundleRule.ObjectScript);
             AssertPassed(Check(bundle, BundleCheckOptions.Kit()));
         }
+
+        // A browser, video, a model by address and a mirror run only on Full Trust copies; a seat from Balanced.
+        [TestCase("BSBrowser")]
+        [TestCase("BSGLTF")]
+        [TestCase("BSVideoPlayer")]
+        [TestCase("BSSeat")]
+        [TestCase("BSMirror")]
+        public void AnSdkScriptALevelRunsPassesInAnObject(string cls) => AssertPassed(CheckObject(ScriptedObject("BS.SDK.dll", "BS", cls)));
 
         [Test]
         public void AMissingScriptOrNoScriptIsRefused()

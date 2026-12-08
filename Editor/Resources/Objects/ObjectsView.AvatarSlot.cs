@@ -101,7 +101,8 @@ namespace BS.SDKEditor.Objects
             var most = _slot.MaxBytes > 0 ? Math.Min(_slot.MaxBytes, ObjectUploadLogic.DefaultMaxObjectBytes) : ObjectUploadLogic.DefaultMaxObjectBytes;
             if (bytes > most)
             {
-                SetMessage($"It came to {ObjectUploadLogic.FormatBytes(bytes)}; a custom avatar may be at most {ObjectUploadLogic.FormatBytes(most)}, for Windows and Quest together. Your avatar slot is as it was.", true);
+                // The file holds every version: what they share is stored once.
+                SetMessage($"It came to {ObjectUploadLogic.FormatBytes(bytes)}, all its versions for Windows and Quest together; a custom avatar may be at most {ObjectUploadLogic.FormatBytes(most)}. Share meshes and textures between its versions to make it smaller. Your avatar slot is as it was.", true);
                 return;
             }
             if (Cancelled()) return;

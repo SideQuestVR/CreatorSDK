@@ -7,6 +7,8 @@ The Builder builds and publishes your world, and builds your inventory objects a
 - **Snippet bundles**: builds a prefab into an encrypted bundle for a snippet. See [Encrypted Bundles](encrypted-bundles.md).
 - **Avatars**: builds and uploads your [custom avatar](custom-avatars.md) into your account's one avatar slot (not your inventory), which you wear from Me > Avatar. It shows for players at level 50.
 
+The Inventory and Avatars tabs take up to three prefabs, a Safe, a Balanced and a Full Trust version, so players at each [safety level](../safety-levels/overview.md) see the most your content can be for them. See [Three Versions](../safety-levels/three-versions.md).
+
 ![The Builder window](../images/builder-window.png)
 
 ## Opening & Signing In

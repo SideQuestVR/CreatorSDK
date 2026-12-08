@@ -10,13 +10,14 @@ namespace BS.Security
     /// What an inventory object may be made of: one prefab that players bring into other people's worlds. Default deny, by
     /// exact name, stricter than worlds. The same lists are used by the Builder's Inventory tab (what a creator is told), the
     /// check before a bundle loads, and the instance before it wakes. Its components and script assets, and on whose copy
-    /// each may be, come from Bridge~/content-components.txt (ContentRules.g.cs); its graphs' list from
-    /// Bridge~/vs-object-allowlist.frozen.txt.
+    /// each may be (the safety level at which another player's copy keeps it), come from Bridge~/content-components.txt
+    /// (ContentRules.g.cs); its graphs' list from Bridge~/vs-object-allowlist.frozen.txt.
     /// </summary>
     internal static class BundleObjectRules
     {
         /// <summary>Stamped into an object when it is built. Raise it when a list or limit here changes.</summary>
-        internal const int Version = 2;
+        /// <remarks>3: the safety levels (roles by level, joints, seats, Full Trust components, jiggle bones not rigs).</remarks>
+        internal const int Version = 3;
 
         internal const int MaxGameObjects = 1000;
         internal const int MaxTriangles = 500000;
@@ -45,7 +46,7 @@ namespace BS.Security
             "Unity.VisualScripting.ScriptMachine", "Unity.VisualScripting.StateMachine", "Unity.VisualScripting.Variables",
         };
 
-        /// <summary>Every component an object may carry, by full type name (some only on its owner's copy: <see cref="RoleOf"/>).</summary>
+        /// <summary>Every component an object may carry, by full type name (others' copies keep some only at a level: <see cref="RoleOf"/>).</summary>
         internal static IEnumerable<string> Components => ContentRules.ObjectComponents.Keys;
 
         /// <summary>Script assets (ScriptableObjects) an object may carry, by full type name.</summary>
@@ -54,8 +55,11 @@ namespace BS.Security
         /// <summary>Where a component of this full type name may be in an object.</summary>
         internal static ContentRole RoleOf(string typeName) => Profile.RoleOf(typeName);
 
-        /// <summary>Jiggle bones (JiggleRig components) in one object.</summary>
-        internal const int MaxJiggleRigs = 8;
+        /// <summary>Bones its jiggle rigs move, all together (<see cref="ContentSafety.JiggleBonesOf"/>): Full Trust's count.</summary>
+        internal const int MaxJiggleBones = 24;
+
+        /// <summary>Named here: the Builder adds it to the root of what it builds, and nowhere else.</summary>
+        internal const string VariantsType = "BS.BSContentVariants";
 
         /// <summary>Named, not referenced: the SDK doesn't depend on the jiggle physics package.</summary>
         internal const string JiggleRigType = "GatorDragonGames.JigglePhysics.JiggleRig";
@@ -118,6 +122,9 @@ namespace BS.Security
             114, 115, 142, 150, // MonoBehaviour, MonoScript, AssetBundle, PreloadData
             ConstraintClasses.Position, ConstraintClasses.Rotation, ConstraintClasses.Scale,
             ConstraintClasses.Parent, ConstraintClasses.Aim, ConstraintClasses.LookAt,
+            LevelClasses.SpriteMask, LevelClasses.BillboardRenderer, LevelClasses.BillboardAsset, LevelClasses.Cloth, LevelClasses.PlayableDirector,
+            LevelClasses.HingeJoint, LevelClasses.FixedJoint, LevelClasses.SpringJoint, LevelClasses.ConfigurableJoint, LevelClasses.CharacterJoint,
+            LevelClasses.Camera, LevelClasses.RenderTexture, LevelClasses.ReflectionProbe, LevelClasses.VideoPlayer, LevelClasses.VideoClip,
         };
 
         /// <summary>Unity's class ids of the animation constraints (ConstraintClassIdTests checks them against Unity's own).</summary>
@@ -125,6 +132,36 @@ namespace BS.Security
         {
             internal const int Aim = 895512359, LookAt = 1183024399, Parent = 1773428102, Position = 1818360608, Rotation = 1818360609, Scale = 1818360610;
         }
+
+        /// <summary>
+        /// Unity's class ids of what the safety levels added (ContentRulesTests checks them against Unity's own). Which copies keep
+        /// each component is the table's business; joints are objects' only. The camera, video and reflection probe are Full
+        /// Trust's: a camera draws only into a texture of its own (<see cref="CameraProblem"/>).
+        /// </summary>
+        internal static class LevelClasses
+        {
+            internal const int Camera = 20, HingeJoint = 59, RenderTexture = 84, FixedJoint = 138, CharacterJoint = 144, SpringJoint = 145,
+                ConfigurableJoint = 153, Cloth = 183, ReflectionProbe = 215, BillboardAsset = 226, BillboardRenderer = 227, PlayableDirector = 320,
+                VideoPlayer = 328, VideoClip = 329, SpriteMask = 331;
+        }
+
+        /// <summary>
+        /// A camera in player content draws into a texture of its own and nowhere else: one drawing to the screen would take over
+        /// the view of every player whose copy keeps it. Null when it may be.
+        /// </summary>
+        internal static string CameraProblem(Camera camera, string where) =>
+            camera != null && camera.targetTexture == null
+                ? "The camera on \"" + where + "\" draws to the screen. In an object or avatar a camera draws only into a Render Texture: set its Output Texture."
+                : null;
+
+        /// <summary>
+        /// <see cref="VariantsType"/> anywhere but the root: the Builder puts it on the root of what it builds, and a creator's
+        /// prefab doesn't carry one. Null when it may be.
+        /// </summary>
+        internal static string VariantsProblem(Component component, GameObject root) =>
+            component != null && component.transform != root.transform && component.GetType().FullName == VariantsType
+                ? "BS Content Variants is on \"" + component.name + "\". The Builder adds it to the root of what it builds; remove it."
+                : null;
 
         internal static bool IsAllowedClass(int classId) => Classes.Contains(classId);
 
@@ -164,7 +201,7 @@ namespace BS.Security
         /// <summary>What an object holds, for its limits and for showing.</summary>
         internal sealed class Summary
         {
-            internal int GameObjects, Materials, Lights, AudioSources, ParticleSystems, Rigidbodies, Colliders, JiggleRigs;
+            internal int GameObjects, Materials, Lights, AudioSources, ParticleSystems, Rigidbodies, Colliders, JiggleBones;
             internal long Triangles, Particles;
             internal bool HasGraphs;
             internal Bounds Bounds;
@@ -185,6 +222,7 @@ namespace BS.Security
             }
             var refused = new SortedDictionary<string, string>(StringComparer.Ordinal);
             var materials = new HashSet<Material>();
+            var placed = new SortedSet<string>(StringComparer.Ordinal);
             var missing = false;
             foreach (var transform in root.GetComponentsInChildren<Transform>(true))
             {
@@ -202,6 +240,8 @@ namespace BS.Security
                         refused[name] = transform.name;
                         continue;
                     }
+                    var misplaced = VariantsProblem(component, root) ?? CameraProblem(component as Camera, transform.name);
+                    if (misplaced != null) placed.Add(misplaced);
                     Count(component, summary, materials);
                 }
             }
@@ -210,6 +250,7 @@ namespace BS.Security
 
             if (missing) problems.Add("A script on it is missing. Remove the missing script.");
             foreach (var pair in refused) problems.Add(ShortName(pair.Key) + " can't be in an object (on \"" + pair.Value + "\").");
+            problems.AddRange(placed);
             Limit(problems, summary.GameObjects, MaxGameObjects, "GameObjects");
             Limit(problems, summary.Triangles, MaxTriangles, "triangles");
             Limit(problems, summary.Materials, MaxMaterials, "materials");
@@ -219,7 +260,7 @@ namespace BS.Security
             Limit(problems, summary.Particles, MaxParticles, "particles at once");
             Limit(problems, summary.Rigidbodies, MaxRigidbodies, "rigidbodies");
             Limit(problems, summary.Colliders, MaxColliders, "colliders");
-            Limit(problems, summary.JiggleRigs, MaxJiggleRigs, "jiggle rigs");
+            Limit(problems, summary.JiggleBones, MaxJiggleBones, "jiggle bones");
             var size = summary.Bounds.size;
             var longest = Mathf.Max(size.x, size.y, size.z);
             if (longest > MaxSize || float.IsNaN(longest)) problems.Add($"It is {longest:0.#} m long; objects may be up to {MaxSize:0} m.");
@@ -282,7 +323,7 @@ namespace BS.Security
                     summary.Colliders++;
                     break;
             }
-            if (component.GetType().FullName == JiggleRigType) summary.JiggleRigs++;
+            if (component.GetType().FullName == JiggleRigType) summary.JiggleBones += ContentSafety.JiggleBonesOf(component);
             if (Array.IndexOf(GraphComponents, component.GetType().FullName) >= 0 && component.GetType().Name != "Variables") summary.HasGraphs = true;
         }
 

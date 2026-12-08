@@ -6,6 +6,7 @@ using System.Linq;
 using BS.Security;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 
 namespace BS.SDKEditor.Objects
 {
@@ -120,7 +121,7 @@ namespace BS.SDKEditor.Objects
             if (!hasRenderers)
                 checks.Add(new ObjectCheck(ObjectCheckSeverity.Warning, "Nothing on it draws, so there is nothing to see in its pictures."));
             if (summary != null && summary.HasGraphs)
-                checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, "Scripts in objects are not switched on yet: they will stay off."));
+                checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, "Its scripts run on your own copy, and on other players' copies at Balanced and Full Trust."));
             if (summary != null && summary.Colliders == 0)
                 checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, "It has no collider, so it gets a box to pick it up by. Nothing collides with the box, and the object stays where it is put: add your own collider to make it solid."));
             return checks;
@@ -163,6 +164,205 @@ namespace BS.SDKEditor.Objects
 
         static double Millimetres(float metres) => float.IsNaN(metres) || float.IsInfinity(metres) ? 0 : Math.Round(metres, 3);
 
+        // -------------------------------------------------------------- versions
+
+        /// <summary>The three slots, safest first: the order they are shown in, and "the first slot" is the first filled one.</summary>
+        internal static readonly SafetyLevel[] Levels = { SafetyLevel.Safe, SafetyLevel.Balanced, SafetyLevel.FullTrust };
+
+        /// <summary>The slots a prefab with no setup goes in: every one whose limits it fits, or Full Trust when it fits none.</summary>
+        internal static List<SafetyLevel> SlotsFor(GameObject prefab, PlayerContentKind kind)
+        {
+            var slots = new List<SafetyLevel>();
+            if (prefab == null) return slots;
+            foreach (var level in Levels)
+            {
+                if (ContentSafety.FitProblem(prefab, kind, level) == null) slots.Add(level);
+            }
+            if (slots.Count == 0) slots.Add(SafetyLevel.FullTrust);
+            return slots;
+        }
+
+        /// <summary>What a slot's field says when the pointer rests on it.</summary>
+        internal static string SlotTooltip(PlayerContentKind kind, SafetyLevel level)
+        {
+            var limits = ContentSafety.LimitsFor(kind, level);
+            var gets = level == SafetyLevel.Safe ? "no scripts, a limited set of components, and the built-in shaders you pick for it"
+                : level == SafetyLevel.Balanced ? "scripts, a larger set of components and your own shaders"
+                : "everything your own copy has. Only players who trust you choose it";
+            return $"The version other players at {ContentSafety.Name(level)} get. Their copies have {gets}. Up to {limits.Triangles:N0} triangles, " +
+                   $"{limits.Materials} materials and {limits.DataBytes / 1048576} MB of meshes and textures.";
+        }
+
+        /// <summary>
+        /// A version too big for its slot's level, as a problem; null when it fits. What is over the kind's own limits as well
+        /// is left out: the kind's rules have a row for it already.
+        /// </summary>
+        internal static string FitText(GameObject version, PlayerContentKind kind, SafetyLevel level)
+        {
+            if (version == null) return null;
+            var measure = ContentSafety.MeasureOf(version);
+            var avatar = kind == PlayerContentKind.Avatar;
+            if (measure.Triangles > (avatar ? BundleAvatarRules.MaxTriangles : BundleObjectRules.MaxTriangles)) measure.Triangles = 0;
+            if (measure.Materials > (avatar ? BundleAvatarRules.MaxMaterials : BundleObjectRules.MaxMaterials)) measure.Materials = 0;
+            if (measure.DataBytes > (avatar ? BundleAvatarRules.MaxDataBytes : BundleObjectRules.MaxDataBytes)) measure.DataBytes = 0;
+            return FitText(level, ContentSafety.FitProblem(measure, ContentSafety.LimitsFor(kind, level), ContentSafety.Name(level)));
+        }
+
+        /// <summary>A version too big for its slot's level, as a problem; null when it fits.</summary>
+        internal static string FitText(SafetyLevel level, string fitProblem)
+        {
+            if (fitProblem == null) return null;
+            var name = ContentSafety.Name(level);
+            return $"It {fitProblem}, so other players at {name} get a safer version instead (or none). " +
+                   (level == SafetyLevel.FullTrust ? "Make it lighter." : "Make it lighter, or move it to a slot that allows more.");
+        }
+
+        /// <summary>
+        /// What other players' copies at <paramref name="level"/> lose from a version: the components the level doesn't keep,
+        /// then lights, sounds, particles and jiggle bones past its counts. The owner's copy keeps them all.
+        /// </summary>
+        internal static List<string> TakenOff(GameObject version, PlayerContentKind kind, SafetyLevel level)
+        {
+            var lines = new List<string>();
+            if (version == null) return lines;
+            var profile = kind == PlayerContentKind.Avatar ? BundleAvatarRules.Profile : BundleObjectRules.Profile;
+            var name = ContentSafety.Name(level);
+            var parts = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (var component in version.GetComponentsInChildren<Component>(true))
+            {
+                if (component == null || component is Transform) continue;
+                var type = component.GetType().FullName ?? "";
+                var role = profile.RoleOf(type);
+                // One that is refused everywhere is a problem of its own.
+                if (role != ContentRole.Refused && !ContentSafety.RemoteKeeps(role, level)) parts.Add(BundleObjectRules.ShortName(type));
+            }
+            if (parts.Count > 0) lines.Add($"Other players' copies at {name} have these taken off: {string.Join(", ", parts)}. Your own copy keeps them.");
+
+            var measure = ContentSafety.MeasureOf(version);
+            var limits = ContentSafety.LimitsFor(kind, level);
+            Past(measure.Lights, limits.Lights, "UnityEngine.Light", "light", "lights");
+            Past(measure.AudioSources, limits.AudioSources, "UnityEngine.AudioSource", "audio source", "audio sources");
+            Past(measure.ParticleSystems, limits.ParticleSystems, "UnityEngine.ParticleSystem", "particle system", "particle systems");
+            if (limits.ParticleSystems > 0 && measure.Particles > limits.Particles && Keeps("UnityEngine.ParticleSystem"))
+                lines.Add($"Its particle systems hold up to {measure.Particles:N0} particles; other players' copies at {name} hold up to {limits.Particles:N0}.");
+            if (measure.JiggleBones > limits.JiggleBones && Keeps(BundleObjectRules.JiggleRigType))
+                lines.Add($"Its jiggle rigs move {measure.JiggleBones:N0} bones; other players' copies at {name} keep the rigs that fit in {limits.JiggleBones}.");
+            return lines;
+
+            bool Keeps(string type) => ContentSafety.RemoteKeeps(profile.RoleOf(type), level);
+
+            void Past(int count, int most, string type, string one, string many)
+            {
+                // Taken off by kind already when the level doesn't keep any.
+                if (count <= most || !Keeps(type)) return;
+                lines.Add($"It has {count} {(count == 1 ? one : many)}; other players' copies at {name} keep {(most == 0 ? "none" : "the first " + most)}.");
+            }
+        }
+
+        /// <summary>
+        /// Who an empty slot leaves out, and what they see: the next safer version there is, else the wearer's usual look (an
+        /// avatar) or a placeholder (an object). Null while every slot is empty.
+        /// </summary>
+        internal static string FallbackText(SafetyLevel empty, ICollection<SafetyLevel> filled, bool avatars)
+        {
+            if (filled == null || filled.Count == 0) return null;
+            var who = "Players at " + ContentSafety.Name(empty) +
+                      (empty == SafetyLevel.Safe ? " (the default on Quest)" : empty == SafetyLevel.Balanced ? " (the default on PC)" : "");
+            for (var at = (int)empty - 1; at >= 1; at--)
+            {
+                if (filled.Contains((SafetyLevel)at)) return $"{who} get your {ContentSafety.Name((SafetyLevel)at)} version.";
+            }
+            return avatars ? who + " see your usual look." : who + " see a placeholder: a see-through box the size of your object.";
+        }
+
+        /// <summary>For a slot holding the same prefab as a safer one, whose rows say the rest.</summary>
+        internal static string SameAsText(SafetyLevel first) => $"The same prefab as your {ContentSafety.Name(first)} version, which lists its other checks.";
+
+        // ---------------------------------------------------------- Safe shaders
+
+        /// <summary>A shader the Safe version uses that isn't one of the built-in BS/Mobile ones.</summary>
+        internal sealed class SafeShader
+        {
+            internal string Name;
+            /// <summary>How many of the version's materials use it.</summary>
+            internal int Materials;
+            /// <summary>The porting map's choice (<see cref="MobileShaders.MobileNameFor"/>), shown until the creator picks.</summary>
+            internal string Suggested;
+        }
+
+        /// <summary>
+        /// Every shader the Safe version's renderers draw with that isn't a BS/Mobile one, by name. Other players' Safe copies
+        /// draw each with the built-in shader the creator picks for it.
+        /// </summary>
+        internal static List<SafeShader> ShadersToPick(GameObject safe)
+        {
+            var found = new SortedDictionary<string, SafeShader>(StringComparer.Ordinal);
+            if (safe == null) return new List<SafeShader>();
+            var counted = new HashSet<Material>();
+            foreach (var renderer in safe.GetComponentsInChildren<Renderer>(true))
+            {
+                foreach (var material in renderer.sharedMaterials)
+                {
+                    if (material == null || !counted.Add(material)) continue;
+                    var shader = material.shader;
+                    var name = shader != null ? shader.name : "";
+                    if (name.Length == 0 || MobileShaders.IsMobile(name)) continue;
+                    if (!found.TryGetValue(name, out var use))
+                        found[name] = use = new SafeShader { Name = name, Suggested = MobileShaders.MobileNameFor(name, material) };
+                    use.Materials++;
+                }
+            }
+            return found.Values.ToList();
+        }
+
+        /// <summary>The built-in shader the creator picked for <paramref name="shader"/>; null while they haven't.</summary>
+        internal static string PickFor(IEnumerable<BSContentVariants.ShaderChoice> picks, string shader)
+        {
+            if (picks == null || string.IsNullOrEmpty(shader)) return null;
+            foreach (var pick in picks)
+            {
+                if (string.Equals(pick.shader, shader, StringComparison.Ordinal) && MobileShaders.IsMobile(pick.mobileShader)) return pick.mobileShader;
+            }
+            return null;
+        }
+
+        /// <summary>How many of the Safe version's shaders have no pick yet. The build waits for none.</summary>
+        internal static int Unpicked(IEnumerable<SafeShader> shaders, IEnumerable<BSContentVariants.ShaderChoice> picks) =>
+            shaders?.Count(shader => PickFor(picks, shader.Name) == null) ?? 0;
+
+        /// <summary>The picks with <paramref name="shader"/>'s set to <paramref name="mobileShader"/>; the others as they were.</summary>
+        internal static List<BSContentVariants.ShaderChoice> WithPick(IEnumerable<BSContentVariants.ShaderChoice> picks, string shader, string mobileShader)
+        {
+            var result = (picks ?? Enumerable.Empty<BSContentVariants.ShaderChoice>())
+                .Where(pick => !string.Equals(pick.shader, shader, StringComparison.Ordinal)).ToList();
+            result.Add(new BSContentVariants.ShaderChoice { shader = shader, mobileShader = mobileShader });
+            return result;
+        }
+
+        /// <summary>
+        /// What a build carries: the pick for each shader the Safe version uses now, in its order. Picks for shaders it no
+        /// longer uses stay in the setup, in case they come back, but not in the build.
+        /// </summary>
+        internal static BSContentVariants.ShaderChoice[] PicksToBuild(IEnumerable<SafeShader> shaders, IEnumerable<BSContentVariants.ShaderChoice> picks)
+        {
+            var result = new List<BSContentVariants.ShaderChoice>();
+            foreach (var shader in shaders ?? Enumerable.Empty<SafeShader>())
+            {
+                var pick = PickFor(picks, shader.Name);
+                if (pick != null) result.Add(new BSContentVariants.ShaderChoice { shader = shader.Name, mobileShader = pick });
+            }
+            return result.ToArray();
+        }
+
+        internal static string ShadersSummary(int shaders, int unpicked)
+        {
+            if (shaders == 0) return "Every material in it uses a built-in shader, so other players' Safe copies look as you made it.";
+            if (unpicked > 0)
+                return "Other players' copies at Safe draw only with the built-in shaders. Pick one for each shader it uses: " +
+                       (unpicked == 1 ? "1 is left." : unpicked + " are left.") + " Your own copy, and the other versions, keep their own.";
+            return "Other players' copies at Safe draw each of these with the built-in shader you picked. Your own copy, and the other versions, keep their own.";
+        }
+
         // --------------------------------------------------------------- storage
 
         internal static string StorageText(SqEditorInventoryStorage storage)
@@ -200,7 +400,7 @@ namespace BS.SDKEditor.Objects
             {
                 return new ObjectUploadPlan
                 {
-                    Refusal = $"{Quoted(name)} came to {FormatBytes(size)}, for Windows and Quest together. One object may be at most {FormatRoom(max)}.",
+                    Refusal = $"{Quoted(name)} came to {FormatBytes(size)}, all its versions for Windows and Quest together. One object may be at most {FormatRoom(max)}.",
                 };
             }
 

@@ -38,7 +38,7 @@ namespace BS.SDKEditor
 
         static readonly HashSet<string> dataClasses = new HashSet<string>(StringComparer.Ordinal)
         {
-            "UnityEngine.Collision", "UnityEngine.AnimationCurve", "UnityEngine.Gradient",
+            "UnityEngine.Collision", "UnityEngine.AnimationCurve", "UnityEngine.Gradient", "BS.BSUser",
         };
 
         static readonly HashSet<Type> collections = new HashSet<Type>
