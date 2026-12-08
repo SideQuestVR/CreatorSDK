@@ -1,7 +1,10 @@
+using System;
 using System.Collections.Generic;
 using BS.Security;
 using NUnit.Framework;
+using Unity.VisualScripting;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace BS.SDKEditor.Tests
 {
@@ -129,6 +132,54 @@ namespace BS.SDKEditor.Tests
             root.AddComponent<MeshRenderer>();
             Assert.AreSame(root, ContentSafety.Choose(root, PlayerContentKind.Object, SafetyLevel.Safe).Version);
             Assert.AreSame(root, ContentSafety.OwnersVersion(root, out _));
+        }
+
+        [Test]
+        public void BsLightGoesFromEveryCopy_AndAnExtraLightIsDestroyedNotSwitchedOff()
+        {
+            var root = Make("copy");
+            Make("lamp a", root.transform).AddComponent<BSLight>();
+            Make("lamp b", root.transform).AddComponent<BSLight>();
+            Assert.AreEqual(2, root.GetComponentsInChildren<Light>(true).Length, "BS Light brings a Light");
+
+            var notes = new List<string>();
+            ContentSafety.RemoveEverywhere(root, notes);
+            Assert.IsEmpty(root.GetComponentsInChildren<BSLight>(true));
+            Assert.AreEqual(2, root.GetComponentsInChildren<Light>(true).Length, "their lights stay");
+
+            ContentSafety.Strip(root, PlayerContentKind.Object, SafetyLevel.Balanced, notes);
+            var lights = root.GetComponentsInChildren<Light>(true);
+            Assert.AreEqual(1, lights.Length, "the extra one is gone, not off: nothing can switch it back on");
+            Assert.IsTrue(lights[0].enabled);
+        }
+
+        [Test]
+        public void WhatRequiresARemovedComponentGoesWithIt()
+        {
+            var root = Make("copy");
+            var lamp = Make("lamp", root.transform);
+            lamp.AddComponent<BSLight>();
+            // Safe keeps no lights: the Light goes, and so does the BS Light that requires it.
+            ContentSafety.Strip(root, PlayerContentKind.Object, SafetyLevel.Safe, new List<string>());
+            Assert.IsEmpty(root.GetComponentsInChildren<Light>(true));
+            Assert.IsEmpty(root.GetComponentsInChildren<BSLight>(true));
+        }
+
+        [Test]
+        public void AWorldsGraphAddsNothingToPlayerContent()
+        {
+            var root = Make("copy");
+            var part = Make("part", root.transform);
+            var elsewhere = Make("world prop");
+            var addComponent = new Member(typeof(GameObject), nameof(GameObject.AddComponent));
+
+            Assert.IsFalse(ContentRootMarker.IsInside(part));
+            ContentSafety.MarkAsPlayerContent(root);
+            Assert.IsTrue(ContentRootMarker.IsInside(part));
+            Assert.Throws<InvalidOperationException>(() => ContentRootMarker.RefuseAdding(part, addComponent));
+            Assert.Throws<InvalidOperationException>(() => ContentRootMarker.RefuseAdding(part.transform, addComponent));
+            Assert.DoesNotThrow(() => ContentRootMarker.RefuseAdding(elsewhere, addComponent), "the world's own objects");
+            Assert.DoesNotThrow(() => ContentRootMarker.RefuseAdding(part, new Member(typeof(GameObject), nameof(GameObject.SetActive))));
         }
 
         [Test]

@@ -265,6 +265,29 @@ namespace BS.Security
                 if (camera != null && camera.targetTexture == null) camera.enabled = false;
         }
 
+        /// <summary>
+        /// Marks a copy of player content (its root): a world's graphs and the page bridge then can't add components or objects
+        /// under it (<see cref="Unity.VisualScripting.ContentRootMarker"/>). Every copy, the owner's too.
+        /// </summary>
+        internal static void MarkAsPlayerContent(GameObject root)
+        {
+            if (root != null && root.GetComponent<Unity.VisualScripting.ContentRootMarker>() == null)
+                root.AddComponent<Unity.VisualScripting.ContentRootMarker>();
+        }
+
+        /// <summary>
+        /// What no copy of player content keeps, the owner's included: BS Light (Shane, 2026-12-08), which a page could drive and
+        /// which kept extra lights from being taken off. Its lights stay as plain Lights, held to each level's count.
+        /// </summary>
+        internal static void RemoveEverywhere(GameObject content, List<string> notes = null)
+        {
+            if (content == null) return;
+            var lights = content.GetComponentsInChildren<BSLight>(true);
+            foreach (var light in lights)
+                if (light != null) UnityEngine.Object.DestroyImmediate(light);
+            if (lights.Length > 0) notes?.Add($"{lights.Length} BS Light(s) taken off (their lights stay)");
+        }
+
         // ------------------------------------------------------------------------------------------------------------ strip
 
         /// <summary>
@@ -361,11 +384,20 @@ namespace BS.Security
 
         /// <summary>
         /// Destroys these components, each after the ones on its GameObject that require it (a renderer before its particle
-        /// system, Variables after its machine). One that something kept still requires is switched off instead, where it can be.
+        /// system, Variables after its machine). Whatever requires one of them goes too: nothing is left switched off for a script
+        /// to switch back on. Only what Unity itself won't let go of (none of player content's) is switched off.
         /// </summary>
         static void Remove(List<Component> components)
         {
             var left = new List<Component>(components);
+            // What requires a component being removed can't work without it: it goes with it.
+            for (var i = 0; i < left.Count && left.Count < 4096; i++)
+            {
+                var component = left[i];
+                if (component == null) continue;
+                foreach (var requirer in RequirersOf(component))
+                    if (!left.Contains(requirer)) left.Add(requirer);
+            }
             for (var pass = 0; pass < 8 && left.Count > 0; pass++)
             {
                 for (var i = left.Count - 1; i >= 0; i--)
@@ -386,6 +418,23 @@ namespace BS.Security
                 if (component is Behaviour behaviour) behaviour.enabled = false;
                 else if (component is Renderer renderer) renderer.enabled = false;
                 else if (component is Collider collider) collider.enabled = false;
+            }
+        }
+
+        static IEnumerable<Component> RequirersOf(Component component)
+        {
+            var type = component.GetType();
+            foreach (var other in component.GetComponents<Component>())
+            {
+                if (other == null || other == component || other is Transform) continue;
+                foreach (RequireComponent require in other.GetType().GetCustomAttributes(typeof(RequireComponent), true))
+                {
+                    if (Requires(require.m_Type0, type) || Requires(require.m_Type1, type) || Requires(require.m_Type2, type))
+                    {
+                        yield return other;
+                        break;
+                    }
+                }
             }
         }
 

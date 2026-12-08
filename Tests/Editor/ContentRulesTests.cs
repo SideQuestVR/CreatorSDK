@@ -25,10 +25,14 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
-        public void AnObjectAttachesOnlyAtFullTrust_AndAnAvatarNever()
+        public void SeatsAndWhatTheyRequireAreBalancedOnObjects_AndNeverOnAvatars()
         {
-            Assert.AreEqual(ContentRole.FullTrust, BundleObjectRules.RoleOf("BS.BSAttachedObject"));
-            Assert.AreEqual(ContentRole.Refused, BundleAvatarRules.RoleOf("BS.BSAttachedObject"));
+            // A seat's attachment takes only whoever presses to sit; the app takes a plain attachment off others' copies.
+            foreach (var type in new[] { "BS.BSSeat", "BS.BSPointerRange", "BS.BSAttachedObject" })
+            {
+                Assert.AreEqual(ContentRole.Balanced, BundleObjectRules.RoleOf(type), type);
+                Assert.AreEqual(ContentRole.Refused, BundleAvatarRules.RoleOf(type), type);
+            }
         }
 
         // Pinned (the plan of 2026-12-08): the world owner's powers, and content that loads other content.

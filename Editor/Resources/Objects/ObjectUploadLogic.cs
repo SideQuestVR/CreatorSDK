@@ -230,13 +230,15 @@ namespace BS.SDKEditor.Objects
             var parts = new SortedSet<string>(StringComparer.Ordinal);
             foreach (var component in version.GetComponentsInChildren<Component>(true))
             {
-                if (component == null || component is Transform) continue;
+                if (component == null || component is Transform || component is BSLight) continue;
                 var type = component.GetType().FullName ?? "";
                 var role = profile.RoleOf(type);
                 // One that is refused everywhere is a problem of its own.
                 if (role != ContentRole.Refused && !ContentSafety.RemoteKeeps(role, level)) parts.Add(BundleObjectRules.ShortName(type));
             }
             if (parts.Count > 0) lines.Add($"Other players' copies at {name} have these taken off: {string.Join(", ", parts)}. Your own copy keeps them.");
+            if (version.GetComponentsInChildren<BSLight>(true).Length > 0)
+                lines.Add("BS Light is taken off every copy, yours too: its light stays a plain Light, held to each level's count of lights.");
 
             var measure = ContentSafety.MeasureOf(version);
             var limits = ContentSafety.LimitsFor(kind, level);

@@ -15,6 +15,10 @@ Those players are at Safe, where only the [built-in shaders](shaders.md) run.
 - **Put the colour in the main texture**, so the replacement finds it.
 - **Use the built-in shaders in the Safe version yourself**, to see exactly what Safe players see.
 
+## A light I set up with BS Light behaves differently
+
+BS Light is taken off every copy, yours too. The light it was on stays and works as a plain Light; set it up on the Light itself.
+
 ## Sounds, lights or particles are missing for some players
 
 Safe copies have no sound or lights, and Safe objects have no particles. Balanced keeps 2 sounds and 1 light. Anything past a level's count is taken off other players' copies. See [the levels](overview.md#the-levels).

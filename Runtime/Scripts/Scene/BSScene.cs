@@ -2738,6 +2738,12 @@ namespace BS
                 SendError(reqId, "ADD_COMPONENT: Object not found: " + oid);
                 return;
             }
+            else if (Unity.VisualScripting.ContentRootMarker.IsInside(gameObject))
+            {
+                // A player's object or avatar is only what its owner built: a page adds no light (or anything) to it.
+                SendError(reqId, "ADD_COMPONENT: a player's object or avatar can't be added to");
+                return;
+            }
             else
             {
                 // Debug.Log("[Banter] Adding component for" + oid + ", count:  " + objects.Count + ", " + InstanceID + ", " + msg);
@@ -2890,6 +2896,12 @@ namespace BS
             }
             var parentObject = GetGameObject(int.Parse(msgParts[0]));
             var banterObject = GetGameObject(int.Parse(msgParts[1]));
+            if (Unity.VisualScripting.ContentRootMarker.IsInside(parentObject) || Unity.VisualScripting.ContentRootMarker.IsInside(banterObject))
+            {
+                // A player's object or avatar takes nothing in and gives nothing up: a page moves no object into or out of it.
+                SendError(reqId, "SET_PARENT: a player's object or avatar can't be changed");
+                return;
+            }
             if (banterObject != null && parentObject != null)
             {
                 UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() =>
@@ -3252,7 +3264,8 @@ namespace BS
                     if (!parts[5].Equals("undefined"))
                     {
                         var parentObject = GetGameObject(int.Parse(parts[5]));
-                        if (parentObject != null)
+                        // Never under a player's object or avatar: it would become part of it.
+                        if (parentObject != null && !Unity.VisualScripting.ContentRootMarker.IsInside(parentObject))
                         {
                             go.transform.SetParent(parentObject.transform, true);
                         }

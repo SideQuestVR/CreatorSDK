@@ -100,6 +100,8 @@ Other players' copies keep these at Balanced and Full Trust. At Safe they are ta
 | BSLight | BS.BSLight | Yes | No |
 | BSHeldEvents | BS.BSHeldEvents | Yes | No |
 | BSSeat | BS.BSSeat | Yes | No |
+| BSPointerRange | BS.BSPointerRange | Yes | No |
+| BSAttachedObject | BS.BSAttachedObject | Yes | No |
 | ScriptMachine | Unity.VisualScripting.ScriptMachine | Yes | Yes |
 | StateMachine | Unity.VisualScripting.StateMachine | Yes | Yes |
 | Variables | Unity.VisualScripting.Variables | Yes | Yes |
@@ -139,7 +141,6 @@ Other players' copies keep these only at Full Trust: they load from the web, sho
 | BSAvatarMirror | BS.BSAvatarMirror | Yes | Yes |
 | BSCameraFeed | BS.BSCameraFeed | Yes | Yes |
 | BSFeedMonitor | BS.BSFeedMonitor | Yes | Yes |
-| BSAttachedObject | BS.BSAttachedObject | Yes | No |
 
 ### Never
 

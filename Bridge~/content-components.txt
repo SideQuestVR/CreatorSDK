@@ -86,9 +86,15 @@ component   UnityEngine.LineRenderer                                     balance
 component   UnityEngine.TrailRenderer                                    balanced  balanced
 component   UnityEngine.Cloth                                            balanced  balanced
 component   UnityEngine.Playables.PlayableDirector                       balanced  balanced
+# BS.BSLight loads (objects made before 12-08 carry it) but every copy loses it before it wakes (ContentSafety.RemoveEverywhere):
+# its light stays a plain Light, held to each level's count.
 component   BS.BSLight                                                   balanced  -
 component   BS.BSHeldEvents                                              balanced  -
+# A seat (Shane, 12-08: seats at Balanced) and what it requires. Its BSAttachedObject is forced into seat mode (no auto-attach):
+# it takes only whoever presses to sit, on their own device. Other players' copies lose a BSAttachedObject that isn't a seat's.
 component   BS.BSSeat                                                    balanced  -
+component   BS.BSPointerRange                                            balanced  -
+component   BS.BSAttachedObject                                          balanced  -
 component   Unity.VisualScripting.ScriptMachine                          balanced  balanced
 component   Unity.VisualScripting.StateMachine                           balanced  balanced
 component   Unity.VisualScripting.Variables                              balanced  balanced
@@ -118,7 +124,6 @@ component   BS.BSMirror                                                  full   
 component   BS.BSAvatarMirror                                            full      full
 component   BS.BSCameraFeed                                              full      full
 component   BS.BSFeedMonitor                                             full      full
-component   BS.BSAttachedObject                                          full      -
 
 # Never: the world owner's powers, and what loads other content.
 component   BS.BSSettings                                                -         -

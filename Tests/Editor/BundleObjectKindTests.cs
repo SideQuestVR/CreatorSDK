@@ -77,6 +77,7 @@ namespace BS.SDKEditor.Tests
         [TestCase("BSGLTF")]
         [TestCase("BSVideoPlayer")]
         [TestCase("BSSeat")]
+        [TestCase("BSPointerRange")]
         [TestCase("BSMirror")]
         public void AnSdkScriptALevelRunsPassesInAnObject(string cls) => AssertPassed(CheckObject(ScriptedObject("BS.SDK.dll", "BS", cls)));
 

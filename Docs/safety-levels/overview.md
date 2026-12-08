@@ -25,6 +25,13 @@ Full Trust is the riskiest level: other players' content can then load web pages
 
 At every level, the [upload limits](../building-in-unity/what-content-may-use.md) and the content check still apply, and some things are never allowed in avatars or objects at all: anything that changes the world or other players' movement, teleports, portals, settings, and content that loads other content.
 
+On every copy, yours included:
+
+- **BS Light is taken off.** Its light stays as a plain Light. On other players' copies, lights past their level's count are removed, not just switched off.
+- **Nothing else can add to your avatar or object.** A world's scripts and its page can't add components or objects to it, or move objects into or out of it. Its own scripts have no way to add components either.
+
+**Seats** work from Balanced: other players sit on a seat in your object only by pressing to sit, on their own device.
+
 ## Three Versions of One Avatar or Object
 
 So that everyone sees as much as their level allows, you can build up to **three versions** of the same avatar or object, one for each level, in the Builder's three slots. A player gets the version for their level. If you didn't make that one, or it's over their level's limits, they get the next safer version you made. If there's none, they see your usual avatar look, or a placeholder box where your object is.
