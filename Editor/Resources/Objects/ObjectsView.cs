@@ -227,7 +227,8 @@ namespace BS.SDKEditor.Objects
 
         void BuildPrefabSection(VisualElement content)
         {
-            Text(W("Object", "Avatar"), "builder__section", content);
+            // Avatars have no name or description to give: their one heading is the versions' ("Avatar versions").
+            if (!_avatars) Text("Object", "builder__section", content);
             _updating = Element("objects__notice", content);
             _updatingText = Text("", "objects__notice-text", _updating);
             SmallButton("Stop", StopUpdating, _updating);

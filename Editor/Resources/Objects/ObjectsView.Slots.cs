@@ -64,7 +64,7 @@ namespace BS.SDKEditor.Objects
         {
             _checkSection = Element("builder__checklist", content);
             var heading = Element("checklist__heading", _checkSection);
-            Text("Versions", "checklist__title", heading);
+            Text(W("Versions", "Avatar versions"), "checklist__title", heading);
             Element("checklist__spacer", heading);
             _checkSummary = Text("", "checklist__summary", _checkSection);
             _slotViews = new SlotView[ObjectUploadLogic.Levels.Length];
