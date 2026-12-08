@@ -1,3 +1,4 @@
+#if GREENFIELD_PROJECT // TakeLoadedObjectReferences is in the Visual Scripting fork, which only the app has
 using NUnit.Framework;
 using Unity.VisualScripting;
 using UnityEngine;
@@ -61,3 +62,4 @@ namespace BS.SDKEditor.Tests
         }
     }
 }
+#endif

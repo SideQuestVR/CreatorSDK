@@ -165,6 +165,8 @@ namespace BS.SDKEditor.Tests
             Assert.IsEmpty(root.GetComponentsInChildren<BSLight>(true));
         }
 
+#if GREENFIELD_PROJECT
+        // ContentRootMarker is in the Visual Scripting fork, which only the app has.
         [Test]
         public void AWorldsGraphAddsNothingToPlayerContent()
         {
@@ -173,14 +175,15 @@ namespace BS.SDKEditor.Tests
             var elsewhere = Make("world prop");
             var addComponent = new Member(typeof(GameObject), nameof(GameObject.AddComponent));
 
-            Assert.IsFalse(ContentRootMarker.IsInside(part));
+            Assert.IsFalse(ContentSafety.IsPlayerContent(part));
             ContentSafety.MarkAsPlayerContent(root);
-            Assert.IsTrue(ContentRootMarker.IsInside(part));
+            Assert.IsTrue(ContentSafety.IsPlayerContent(part));
             Assert.Throws<InvalidOperationException>(() => ContentRootMarker.RefuseAdding(part, addComponent));
             Assert.Throws<InvalidOperationException>(() => ContentRootMarker.RefuseAdding(part.transform, addComponent));
             Assert.DoesNotThrow(() => ContentRootMarker.RefuseAdding(elsewhere, addComponent), "the world's own objects");
             Assert.DoesNotThrow(() => ContentRootMarker.RefuseAdding(part, new Member(typeof(GameObject), nameof(GameObject.SetActive))));
         }
+#endif
 
         [Test]
         public void ExtrasPastTheCountsAreTakenOff()
