@@ -147,8 +147,8 @@ public class BSSceneEvents
     /// <summary>
     /// A world says the local player earned an XP action, by event key (<see cref="BSGrantXP"/>, a
     /// Visual Scripting unit or a page). Fire-and-forget: the SDK knows nothing about XP amounts or
-    /// hooks. The host app sends the key on the hook an admin bound to this world, and the server
-    /// rule for that key decides whether it pays, how much and how often. No handler means no XP.
+    /// hooks. The host app sends the key on every hook an admin bound to this world, and the server
+    /// rules for that key decide whether it pays, how much and how often. No handler means no XP.
     /// </summary>
     public UnityEvent<string> OnGrantXp = new UnityEvent<string>();
 
