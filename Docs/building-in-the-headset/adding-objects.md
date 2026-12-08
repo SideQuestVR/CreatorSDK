@@ -22,7 +22,7 @@ If you pick something else while you are still carrying an object, the first one
 While you carry an object:
 
 - Point at a surface, such as the floor, a table or a wall, and the object rests against it rather than sinking into it.
-- Point at nothing and it floats about 2.5 m along your pointer.
+- Point at nothing and it goes about 2.5 m along your pointer, set down on the floor or whatever is below that point. With nothing below, it floats there.
 - A kit piece clicks onto a matching face of another kit piece when **Kit pieces click together** is on in **Snapping**.
 - In open space it lines up with the snapping grid.
 
