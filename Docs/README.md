@@ -8,6 +8,8 @@ Build multiplayer VR worlds in Unity, make them interactive with JavaScript or V
 2. **Make it interactive.** Script it in JavaScript in the world's page, `Assets/WebRoot/index.html`, or with Visual Scripting graphs if you would rather not code.
 3. **Build and publish.** The Builder window builds the scene and uploads it as a world.
 
+**No Unity?** You can build a world from inside the app, in a headset or on desktop: see [Building in the headset](building-in-the-headset/README.md).
+
 ## Start here
 
 - [Installation](getting-started/installation.md): add the SDK to a Unity project and run the Setup panel.

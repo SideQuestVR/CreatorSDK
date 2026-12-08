@@ -4,6 +4,18 @@
   - [Quick Start](/getting-started/quick-start.md)
   - [Testing in Play Mode](/getting-started/testing-in-play-mode.md)
   - [Core Concepts](/getting-started/core-concepts.md)
+- Building in the Headset
+  - [Overview](/building-in-the-headset/README.md)
+  - [Adding Objects](/building-in-the-headset/adding-objects.md)
+  - [Moving and Snapping](/building-in-the-headset/moving-and-snapping.md)
+  - [Abilities and Components](/building-in-the-headset/abilities-and-components.md)
+  - [Colours, Textures and Text](/building-in-the-headset/colours-textures-and-text.md)
+  - [Selecting, Grouping and Undo](/building-in-the-headset/organising.md)
+  - [Lighting](/building-in-the-headset/lighting.md)
+  - [Scenes and Saving](/building-in-the-headset/scenes-and-saving.md)
+  - [World Settings](/building-in-the-headset/world-settings.md)
+  - [Snippets and Script Graphs](/building-in-the-headset/snippets-and-scripts.md)
+  - [Controls](/building-in-the-headset/controls.md)
 - Building in Unity
   - [The Builder Window](/building-in-unity/builder.md)
   - [Publishing Your World](/building-in-unity/publishing.md)
