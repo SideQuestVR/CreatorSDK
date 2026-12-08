@@ -134,7 +134,7 @@ browser.ToggleInteraction(false);   // stop clicks and scrolling reaching the pa
 browser.RunActions(JSON.stringify({ actions: [{ actionType: "postmessage", strParam1: "hello" }] }));
 ```
 
-`pageWidth` and `pageHeight` can change at any time; a browser created from a script starts at 1024 × 576. `mipMaps` and `pixelsPerUnit` aren't used. By default the page's sound doesn't fade with distance; `rolloffMode`, `minDistance` and `maxDistance` change that (see [Sound](../browser/bs-browser.md#sound)). See [The BS Browser](../browser/bs-browser.md) for the action types, events and sizes.
+`pageWidth` and `pageHeight` can change at any time; a browser created from a script starts at 1024 × 576. `mipMaps` and `pixelsPerUnit` aren't used. By default the page's sound doesn't fade with distance; `rolloffMode`, `minDistance` and `maxDistance` change that (see [Sound](../browser/bs-browser.md#sound)). `useCustomUserAgent` and `userAgent` choose how the page's browser names itself to websites (see [User agent](../browser/bs-browser.md#user-agent)). See [The BS Browser](../browser/bs-browser.md) for the action types, events and sizes.
 
 ## StreetView
 
