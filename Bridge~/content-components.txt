@@ -49,6 +49,7 @@ component   BS.BSObjectId                                            all     -
 component   BS.BSText                                                all     all
 component   BS.BSBillboard                                           all     all
 component   BS.BSLight                                               all     -
+component   BS.BSBakedLighting                                       all     -
 component   BS.BSRigidbody                                           all     -
 component   BS.BSPhysicMaterial                                      all     -
 component   BS.BSPhysicsMaterial                                     all     -

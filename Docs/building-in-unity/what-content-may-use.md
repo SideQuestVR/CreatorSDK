@@ -49,6 +49,7 @@ someone else: on their copy, "the player" would be them.
 | BS.BSText | Yes | Yes |
 | BS.BSBillboard | Yes | Yes |
 | BS.BSLight | Yes | No |
+| BS.BSBakedLighting | Yes | No |
 | BS.BSRigidbody | Yes | No |
 | BS.BSPhysicMaterial | Yes | No |
 | BS.BSPhysicsMaterial | Yes | No |

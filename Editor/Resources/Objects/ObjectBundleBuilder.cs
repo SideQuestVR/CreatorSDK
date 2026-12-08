@@ -22,6 +22,7 @@ namespace BS.SDKEditor.Objects
         internal sealed class Result : IDisposable
         {
             internal string Error;
+            internal string Note;
             internal string FilePath;
             internal long Bytes;
             internal string Folder;
@@ -84,13 +85,29 @@ namespace BS.SDKEditor.Objects
 
                 scene = EditorSceneManager.NewPreviewScene();
                 var content = Copy(prefab, scene, folderName, name);
+                var bakedLighting = BakedLightingCapture.Wanted(prefab);
+                if (bakedLighting)
+                {
+                    var problem = BakedLightingCapture.Capture(prefab, content.gameObject, out var found);
+                    if (problem != null)
+                    {
+                        result.Error = problem;
+                        return result;
+                    }
+                    result.Note = $"Baked lighting from {found.Instance.scene.name}: {found.Lightmaps} lightmap(s).";
+                }
                 BasisAssetBundlePipeline.OnBeforeBuildPrefab += StripBasis;
-                var (built, message) = await BasisBundleBuild.GameObjectBundleBuild(
-                    Image: "",
-                    BasisContentBase: content,
-                    Targets: Targets.ToList(),
-                    useProvidedPassword: true,
-                    OverriddenPassword: GreenfieldBundleCrypto.Password);
+                bool built;
+                string message;
+                using (bakedLighting ? new BakedLightingCapture.KeepLightmapVariants() : null)
+                {
+                    (built, message) = await BasisBundleBuild.GameObjectBundleBuild(
+                        Image: "",
+                        BasisContentBase: content,
+                        Targets: Targets.ToList(),
+                        useProvidedPassword: true,
+                        OverriddenPassword: GreenfieldBundleCrypto.Password);
+                }
                 if (!built)
                 {
                     result.Error = "The build failed: " + message;

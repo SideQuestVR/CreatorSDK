@@ -16,7 +16,7 @@ namespace BS.Security
     internal static class BundleObjectRules
     {
         /// <summary>Stamped into an object when it is built. Raise it when a list or limit here changes.</summary>
-        internal const int Version = 2;
+        internal const int Version = 3;
 
         internal const int MaxGameObjects = 1000;
         internal const int MaxTriangles = 500000;
