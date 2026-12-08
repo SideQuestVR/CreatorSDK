@@ -362,11 +362,11 @@ Debug: Log               // static call
 
 BS components have member nodes too, for their properties and methods: a BS GLTF's `Url`, a BS Browser's `_RunActions`, a BS Synced Object's **Take Ownership**.
 
-Only approved members run in the app. The fuzzy finder isn't limited to them: the node library takes in whole assemblies (Unity's and .NET's), so it offers many members the app won't run. Stick to the BS nodes and common `UnityEngine` members (Transform, GameObject, Rigidbody, Debug, ...), and let the World Builder's check below tell you about the rest.
+Only approved members run in the app. The fuzzy finder isn't limited to them: the node library takes in whole assemblies (Unity's and .NET's), so it offers many members the app won't run. Stick to the BS nodes and common `UnityEngine` members (Transform, GameObject, Rigidbody, Debug, ...), and let the Builder's check below tell you about the rest.
 
 ## Build Validation
 
-The app only runs graphs whose nodes are on its allow list: the BS nodes, Unity's own Visual Scripting nodes, and the approved members. The World Builder's checklist checks for this with its **Visual Scripting node support** check (see [The Build Checklist](../building-in-unity/builder.md#the-build-checklist)). It looks at:
+The app only runs graphs whose nodes are on its allow list: the BS nodes, Unity's own Visual Scripting nodes, and the approved members. The Builder's checklist checks for this with its **Visual Scripting node support** check (see [The Build Checklist](../building-in-unity/builder.md#the-build-checklist)). It looks at:
 
 - every script graph and state graph asset in the project, whether a scene uses it or not;
 - every Script Machine and State Machine in every prefab, on any object in it;
@@ -399,7 +399,7 @@ Under it, each node is listed with the graph asset, prefab or scene object that 
 
 Replace them before you upload. Once the update is out, the app won't run graphs that use them in any world, including worlds uploaded before.
 
-!> Play mode doesn't enforce the allow list, so a graph can work there and not in the app. In the app, a Script Machine that uses a node that isn't allowed doesn't run at all. Fix everything the World Builder lists, the warnings included.
+!> Play mode doesn't enforce the allow list, so a graph can work there and not in the app. In the app, a Script Machine that uses a node that isn't allowed doesn't run at all. Fix everything the Builder lists, the warnings included.
 
 ## Sample Graphs
 

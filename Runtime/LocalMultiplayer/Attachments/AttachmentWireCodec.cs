@@ -1,7 +1,7 @@
-// <mirror source="Assets/Systems/Attachments/AttachmentNetworkBridge.cs" sha256="4ee507df371f0adfdc5604a5862ef2544a96742bacc37e5221bb379b50c5f8e9" mode="verbatim" />
-// The codecs are AttachmentNetworkBridge.cs:299-369 verbatim (private -> internal so the bridge port and the tests
+// <mirror source="Assets/Systems/Attachments/AttachmentNetworkBridge.cs" sha256="619e45f5c04415d9fae195725f4dd63584b2e457c083bec1ff17d10fbf75f807" mode="verbatim" />
+// The codecs are AttachmentNetworkBridge.cs:306-376 verbatim (private -> internal so the bridge port and the tests
 // share them). PendingPilot is :65-70, and PilotBroadcastGate is the debounce of BroadcastLocalPilot (:46-57,
-// :151-161) lifted out unchanged so it can be tested. EngineUserStateKey is new: it only feeds diagnostics.
+// :158-168) lifted out unchanged so it can be tested. EngineUserStateKey is new: it only feeds diagnostics.
 using System.Globalization;
 using BS;
 using UnityEngine;

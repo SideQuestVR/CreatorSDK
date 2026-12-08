@@ -1,7 +1,10 @@
 # Every node an inventory object's script graph may use, one exact id per line, sorted. A node that isn't here doesn't run in
 # an object. A node type is its full name. A member node is the member and how it is used: X.Y(Get), X.Y(Set), or X.Y(...)
 # with the full names of the call's parameter types. Every member is also in vs-allowlist.frozen.txt.
-# Written by hand. The list only grows; an id leaves through a line reading !<id>.
+# A line may end in " owner": the node works only on the owner's copy (the one on the device of the player who spawned the
+# object). On every other player's copy it does nothing and ends its flow. A node that acts on, or reads, "the player"
+# (attach, haptics) must be marked: on someone else's copy, the player running it is them.
+# Written by hand. The list only grows, and a mark is never taken off; an id leaves through a line reading !<id>.
 # `node tools/gen --write` writes the two generated lists from this file and `node tools/gen --check` proves they match.
 
 BS.BSText.Color(Get)
@@ -17,10 +20,14 @@ BS.BSText.name(Get)
 BS.BSText.transform(Get)
 BS.SyncedClock.NowSeconds(Get)
 BS.SyncedClock.Phase01(System.Double)
+BS.VisualScripting.AttachToPlayer owner
 BS.VisualScripting.ColorUtilityTryParseHtmlString
+BS.VisualScripting.DetachFromPlayer owner
 BS.VisualScripting.GetPlatform
+BS.VisualScripting.GetSyncedValue
 BS.VisualScripting.IsAndroid
 BS.VisualScripting.IsLowEndMobile
+BS.VisualScripting.IsOwner
 BS.VisualScripting.IsVR
 BS.VisualScripting.IsWindows
 BS.VisualScripting.OnBSPointerEnter
@@ -34,11 +41,14 @@ BS.VisualScripting.OnPrimaryUp
 BS.VisualScripting.OnRelease
 BS.VisualScripting.OnSecondaryDown
 BS.VisualScripting.OnSecondaryUp
+BS.VisualScripting.OnSyncedValueChanged
 BS.VisualScripting.OnThumbClickDown
 BS.VisualScripting.OnThumbClickUp
 BS.VisualScripting.OnThumbstick
 BS.VisualScripting.OnTrigger
 BS.VisualScripting.ParseStringInvariant
+BS.VisualScripting.SendHapticImpulse owner
+BS.VisualScripting.SetSyncedValue owner
 BS.VisualScripting.ToStringInvariant
 System.Boolean.Parse(System.String)
 System.Boolean.ToString()

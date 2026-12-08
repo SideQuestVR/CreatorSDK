@@ -554,8 +554,14 @@ namespace BS
         /// last three (and any teleport a world sends with Is Spawn), so a world can tell a respawn from the rest.
         /// Rotation is Euler degrees; only y is used today.
         /// </summary>
+        /// <summary>How many times the app has teleported the local player (PlayerTeleported). Movement checks take a
+        /// change of it as a move that was meant.</summary>
+        public static int PlayerTeleportCount { get; private set; }
+
         public void PlayerTeleported(Vector3 position, Vector3 rotation, bool isSpawn)
         {
+            PlayerTeleportCount++;
+            BSTeleporter.ViewerJumped();
             try
             {
                 EventBus.Trigger("OnPlayerTeleported", new CustomEventArgs("", new object[] { position, rotation, isSpawn }));
@@ -568,6 +574,32 @@ namespace BS
             }
         }
         #endregion
+
+        /// <summary>
+        /// A BS Movement Watch report about a player (the app's MovementWatch): the page's "player-anomaly" event and
+        /// Visual Scripting's On Player Anomaly. <paramref name="source"/> is "self" (the player's own app noticed) or
+        /// "seen" (other players' apps did); <paramref name="seenBy"/> how many apps did.
+        /// </summary>
+        public void PlayerAnomaly(UserData user, string kind, float value, float limit, float seconds, string source, int seenBy)
+        {
+            if (user == null) return;
+            try
+            {
+                var json = "{\"uid\":" + Newtonsoft.Json.JsonConvert.ToString(user.uid ?? "") + ",\"kind\":" + Newtonsoft.Json.JsonConvert.ToString(kind ?? "") +
+                           ",\"value\":" + JsonNumber(value) + ",\"limit\":" + JsonNumber(limit) + ",\"seconds\":" + JsonNumber(seconds) +
+                           ",\"source\":" + Newtonsoft.Json.JsonConvert.ToString(source ?? "") + ",\"seenBy\":" + seenBy + "}";
+                if (link != null) link.OnPlayerAnomaly(json);
+                EventBus.Trigger("OnPlayerAnomaly", new CustomEventArgs("", new object[] { user, kind, value, limit, seconds, source, seenBy }));
+            }
+            catch (Exception e)
+            {
+                // A world's graph must not stop the watch.
+                Debug.LogException(e);
+            }
+        }
+
+        static string JsonNumber(float value) =>
+            float.IsNaN(value) || float.IsInfinity(value) ? "null" : value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
 
         #region Spawn point
         public void SetSpawnPoint(Vector3 position, float rotation)
@@ -775,6 +807,11 @@ namespace BS
                     return;
                 }
                 var force = new Vector3(NumberFormat.Parse(parts[0]), NumberFormat.Parse(parts[1]), NumberFormat.Parse(parts[2]));
+                if (!ScriptsMayChangePhysics)
+                {
+                    SendError(reqId, "ADD_PLAYER_FORCE: " + NeedsAnyScript);
+                    return;
+                }
                 UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() => events.OnAddPlayerForce.Invoke(force, (ForceMode)int.Parse(parts[3])), $"{nameof(BSScene)}.{nameof(AddPlayerForce)}"));
             }
             catch (Exception e)
@@ -1067,6 +1104,11 @@ namespace BS
                 return;
             }
             var gravity = new Vector3(NumberFormat.Parse(parts[0]), NumberFormat.Parse(parts[1]), NumberFormat.Parse(parts[2]));
+            if (!ScriptsMayChangePhysics)
+            {
+                SendError(reqId, "GRAVITY: " + NeedsAnyScript);
+                return;
+            }
             // Finite and within what physics copes with; the client puts its own back when the world unloads.
             if (!(Mathf.Abs(gravity.x) <= MaxGravity && Mathf.Abs(gravity.y) <= MaxGravity && Mathf.Abs(gravity.z) <= MaxGravity))
             {
@@ -1077,12 +1119,29 @@ namespace BS
             link.Send(APICommands.REQUEST_ID + MessageDelimiters.REQUEST_ID + reqId + MessageDelimiters.PRIMARY + APICommands.GRAVITY);
         }
 
+        /// <summary>
+        /// Whether the world's scripts may change gravity, time and player physics, and push players: always for a world
+        /// whose settings never came from altvr.app, otherwise with "Scripts may change physics: Any script".
+        /// </summary>
+        public bool ScriptsMayChangePhysics => settings?.ScriptsMayChangePhysics ?? true;
+
+        /// <summary>Whether the world's scripts may teleport the player (altvr.app's "Scripts may move players").</summary>
+        public bool ScriptsMayMovePlayers => settings?.AllowScriptTeleport ?? true;
+
+        public const string NeedsAnyScript = "this world's settings are set on altvr.app, and they don't let scripts change " +
+            "physics (Edit world > Settings > Scripts may change physics)";
+
         const float MaxGravity = 1000f;
         const float MaxTimeScale = 100f;
 
         public void TimeScale(string msg, int reqId)
         {
             var timeScale = NumberFormat.Parse(msg);
+            if (!ScriptsMayChangePhysics)
+            {
+                SendError(reqId, "TIME_SCALE: " + NeedsAnyScript);
+                return;
+            }
             // Unity's own range: past it, Unity logs an error and keeps the old value.
             if (!(timeScale >= 0f && timeScale <= MaxTimeScale))
             {
@@ -1120,12 +1179,36 @@ namespace BS
                 SendError(reqId, "TELEPORT: Message is malformed: " + msg);
                 return;
             }
+            if (!ScriptMayTeleport(isSpawn, "TeleportTo"))
+            {
+                SendError(reqId, "TELEPORT: this world's settings on altvr.app don't let scripts move players");
+                return;
+            }
             UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() =>
              {
                  events.OnTeleport.Invoke(point, rotation, stopVelocity, isSpawn);
              }, $"{nameof(BSScene)}.{nameof(Teleport)}"));
             link.Send(APICommands.REQUEST_ID + MessageDelimiters.REQUEST_ID + reqId + MessageDelimiters.PRIMARY + APICommands.TELEPORT);
         }
+        /// <summary>
+        /// Whether a script's teleport (a page's TeleportTo, Visual Scripting's Teleport To) may move the player. With
+        /// "Scripts may move players" off only a spawn while the world is still loading is, which is how a page places
+        /// the player as it starts. Warns once a load otherwise.
+        /// </summary>
+        public bool ScriptMayTeleport(bool isSpawn, string by)
+        {
+            if (ScriptsMayMovePlayers || (isSpawn && loading)) return true;
+            if (_teleportWarnedFor != settings)
+            {
+                _teleportWarnedFor = settings;
+                Debug.LogWarning($"[WorldSettings] {by} didn't move the player: this world's settings on altvr.app turn " +
+                                 "Scripts may move players off.");
+            }
+            return false;
+        }
+
+        BSSceneSettings _teleportWarnedFor;
+
         public void YtInfo(string youtubeId, int reqId)
         {
             var headers = new Dictionary<string, string>
@@ -4181,6 +4264,9 @@ namespace BS
             // Taken here, while the sending document's dispatch is running: which page a WorldBuilding came from.
             uint senderEpoch = global::BS.Bridge.BridgeContext.CurrentEpoch;
             var settingsParts = msg.Split(MessageDelimiters.PRIMARY);
+            // SetSettings sends every setting, the settings lock among them; SetSomeSettings (and SetSpawnPoint) only the
+            // ones the page named, and each of those is meant.
+            bool named = !Array.Exists(settingsParts, part => part.StartsWith(SettingsMap.SettingsLocked + MessageDelimiters.SECONDARY, StringComparison.Ordinal));
             UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() =>
              {
                  if (settings == null)
@@ -4222,10 +4308,22 @@ namespace BS
                          }
                          continue;
                      }
-                     // The world's settings come from altvr.app: what is set there is not the page's to change.
-                     if (settings.IsSiteControlled && BSSiteSettings.Owns(setting[0]))
+                     if (BSSiteSettings.Owns(setting[0]))
                      {
-                         continue;
+                         // What the page changed, against what it sent last time (it sends every setting each time).
+                         bool changed = settings.PageChanged(setting[0], setting[1], named);
+                         if (settings.IsSiteControlled)
+                         {
+                             // The world's settings come from altvr.app. Its page may still change them with "Scripts may
+                             // change physics: Any script", and only the ones it changed: a call meant for one setting
+                             // must not put the site's others back to the page's defaults.
+                             if (!settings.ScriptsMayChangePhysics)
+                             {
+                                 if (changed) settings.WarnSiteOwned(setting[0], "SetSettings");
+                                 continue;
+                             }
+                             if (!changed) continue;
+                         }
                      }
                      // Not under SettingsLocked either: latches that only ever lock ("0" does nothing, see
                      // BSSceneSettings.IsMegaphoneLocked), and a page that sends SettingsLocked in the same call

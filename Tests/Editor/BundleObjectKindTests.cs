@@ -110,7 +110,8 @@ namespace BS.SDKEditor.Tests
 
         static Obj Clip(long pathId, params int[] classes) => new Obj
         {
-            PathId = pathId, ClassId = 74,
+            PathId = pathId,
+            ClassId = 74,
             Tree = new N("AnimationClip", "Base", -1, false, Str("m_Name"), Vector("m_Padding", Float("data")),
                 new N("AnimationClipBindingConstant", "m_ClipBindingConstant", -1, false, Bindings("typeID")), Bool("m_Last")),
             Data = w =>
@@ -125,7 +126,8 @@ namespace BS.SDKEditor.Tests
 
         static Obj LegacyClip(long pathId, int classId) => new Obj
         {
-            PathId = pathId, ClassId = 74,
+            PathId = pathId,
+            ClassId = 74,
             Tree = new N("AnimationClip", "Base", -1, false, Str("m_Name"),
                 Vector("m_FloatCurves", new N("FloatCurve", "data", -1, false, Vector("m_Curve", Float("data")), Str("attribute"), Str("path"), new N("Type*", "classID", 4), PPtr("script")))),
             Data = w =>
@@ -176,7 +178,8 @@ namespace BS.SDKEditor.Tests
 
         static Obj Texture(long pathId, int format, int width, int height) => new Obj
         {
-            PathId = pathId, ClassId = 28,
+            PathId = pathId,
+            ClassId = 28,
             Tree = new N("Texture2D", "Base", -1, false, Str("m_Name"), Int("m_Width"), Int("m_Height"), Int("m_CompleteImageSize"), Int("m_TextureFormat"), Int("m_ImageCount")),
             Data = w => { w.Str("T"); w.I32(width); w.I32(height); w.I32(0); w.I32(format); w.I32(1); },
         };
@@ -195,7 +198,8 @@ namespace BS.SDKEditor.Tests
 
         static Obj Sound(long pathId, long bytes) => new Obj
         {
-            PathId = pathId, ClassId = 83,
+            PathId = pathId,
+            ClassId = 83,
             Tree = new N("AudioClip", "Base", -1, false, Str("m_Name"), Int("m_LoadType"),
                 new N("StreamedResource", "m_Resource", -1, false, Str("m_Source"), new N("UInt64", "m_Offset", 8), new N("UInt64", "m_Size", 8)), Int("m_CompressionFormat")),
             Data = w => { w.Str("S"); w.I32(0); w.Str("archive:/CAB/CAB.resource"); w.I64(16); w.I64(bytes); w.I32(1); },

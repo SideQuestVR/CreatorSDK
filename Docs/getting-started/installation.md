@@ -50,14 +50,14 @@ The **Setup** panel opens by itself the first time the SDK loads in a project, a
 
 Whenever a Required item is unfinished when Unity starts, the Console also says so, starting `[Creator SDK] Project setup isn't finished.`
 
-The panel has buttons for the World Builder and this documentation (which opens in a browser panel inside Unity, docked next to the Game view, where available), and a project setup checklist:
+The panel has buttons for the Builder and this documentation (which opens in a browser panel inside Unity, docked next to the Game view, where available), and a project setup checklist:
 
 | Item | | What it sets up |
 |------|-|-----------------|
 | Android and Windows build support | Required | Spaces are built for both. Add missing modules in Unity Hub. |
 | SDK layers and tags | Required | Scenes store layer numbers, so each SDK layer has to be in the client's slot (Grabbable is 20). |
 | API compatibility level | Required | .NET Standard 2.1, which the SDK needs. |
-| Space page (WebRoot) | Required | `Assets/WebRoot/index.html`, which Play mode serves and the World Builder uploads. |
+| Space page (WebRoot) | Required | `Assets/WebRoot/index.html`, which Play mode serves and the Builder uploads. |
 | One scene per project | Recommended | Every scene in a project shares the one page, `Assets/WebRoot/index.html`, so a world built from one scene is published with the scripts and snippets placed for the others, and they run in it. Keep one world per project. **Show scenes** selects the project's scenes, so you can move the others to projects of their own or delete them. |
 | TextMesh Pro essentials | Required | The fonts BS Text draws with, so Unity's TMP importer doesn't interrupt Play mode. |
 | Universal Render Pipeline | Required | Forward on Quest; Forward (suggested) or Forward+ on Windows. The app renders a world with the one it was built with. |
@@ -68,7 +68,7 @@ The panel has buttons for the World Builder and this documentation (which opens 
 
 **Fix All** runs every Required and Recommended fix. Each item also has its own button, and hovering over an item explains why it's needed, what goes wrong without it and what its fix changes. Items that need a step by hand (build support, one scene per project) have a button that takes you there instead, and Fix All leaves them to you. Nothing in the project changes until you press a button. When local multiplayer is available, the list also offers Multiplayer Play Mode (Optional) and Run In Background (Recommended); see [Testing Multiplayer Locally](../multiplayer/local-testing.md).
 
-Below the checklist, **Tools** has the SDK's other windows and actions (the `Creator SDK` menu only lists Setup, World Builder and Inventory Builder):
+Below the checklist, **Tools** has the SDK's other windows and actions (the `Creator SDK` menu only lists Setup and Builder):
 
 | Tool | What it does |
 |------|--------------|
@@ -78,7 +78,7 @@ Below the checklist, **Tools** has the SDK's other windows and actions (the `Cre
 | Recover orphaned snippets | Finds snippets in `index.html` that no scene or prefab uses; see [Snippets](../building-in-unity/snippets.md). |
 | Clear asset bundles | Removes the AssetBundle name from every asset and empties Unity's cache of downloaded asset bundles. |
 
-The World Builder covers the rest: its checklist runs the build checks (and fixes convex colliders), and its **Analyze bundle** button opens the Bundle Analyzer.
+The Builder covers the rest: its checklist runs the build checks (and fixes convex colliders), and its **Analyze bundle** button opens the Bundle Analyzer.
 
 ## Samples
 

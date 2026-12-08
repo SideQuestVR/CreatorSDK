@@ -22,7 +22,7 @@ namespace BS
             SettingsMap.EnableTeleport, SettingsMap.TeleportMaxRange, SettingsMap.EnableRun, SettingsMap.EnableForceGrab,
             SettingsMap.EnableSpiderMan, SettingsMap.EnableBirdFlight, SettingsMap.EnableNametags, SettingsMap.EnableRadar,
             SettingsMap.EnableHandHold, SettingsMap.EnableAvatars, SettingsMap.EnableUserUICollider,
-            SettingsMap.EnableBrowserStreaming, SettingsMap.VoiceDistanceMultiplier, SettingsMap.EnableMegaphone,
+            SettingsMap.EnableBrowserStreaming, SettingsMap.EnablePortals, SettingsMap.VoiceDistanceMultiplier, SettingsMap.EnableMegaphone,
             SettingsMap.MegaphoneLocked, SettingsMap.MegaphoneDistanceMultiplier, SettingsMap.EnableSafetyNet,
             SettingsMap.SafetyNetHeight, SettingsMap.EnableDistanceLimit, SettingsMap.RefreshRate,
             SettingsMap.ClippingPlane, SettingsMap.AvatarSyncMode, SettingsMap.PhysicsMoveSpeed,
@@ -34,10 +34,111 @@ namespace BS
         };
 
         /// <summary>
-        /// Whether the website sets this one, so nothing in the world may once its settings come from there. The rest
-        /// (the spawn point, guests, object spawning...) stay the world's own.
+        /// Whether the website sets this one, so nothing in the world may once its settings come from there (unless the
+        /// owner chose <see cref="ScriptPhysicsAny"/>). The rest (the spawn point, guests, object spawning...) stay the
+        /// world's own.
         /// </summary>
         internal static bool Owns(string setting) => Owned.Contains(setting);
+
+        /// <summary>"Scripts may change physics" (script_physics): only zones built into the world.</summary>
+        public const string ScriptPhysicsOff = "off";
+        /// <summary>Zones, and changes the owner's server signed.</summary>
+        public const string ScriptPhysicsSigned = "signed";
+        /// <summary>Zones, signed changes and any script: BS Player Physics, and SetSettings and BS Settings as before.</summary>
+        public const string ScriptPhysicsAny = "any";
+
+        // A SetSettings name (or a BS Settings property, by case) and the site key it is kept under. MegaphoneLocked and
+        // EnableMegaphone are both the site's one choice; ClippingPlane is both clipping keys, filed under the near one.
+        static readonly Dictionary<string, string> SiteKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { SettingsMap.EnableTeleport, "enable_teleport" }, { SettingsMap.TeleportMaxRange, "teleport_max_range" },
+            { SettingsMap.EnableRun, "enable_run" }, { SettingsMap.EnableForceGrab, "enable_force_grab" },
+            { SettingsMap.EnableSpiderMan, "enable_spider_man" }, { SettingsMap.EnableBirdFlight, "enable_bird_flight" },
+            { SettingsMap.EnableNametags, "enable_nametags" }, { SettingsMap.EnableRadar, "enable_radar" },
+            { SettingsMap.EnableHandHold, "enable_hand_hold" }, { SettingsMap.EnableAvatars, "enable_avatars" },
+            { SettingsMap.EnableUserUICollider, "enable_user_ui_collider" }, { SettingsMap.EnableBrowserStreaming, "enable_browser_streaming" },
+            { SettingsMap.EnablePortals, "enable_portals" },
+            { SettingsMap.VoiceDistanceMultiplier, "voice_distance_multiplier" }, { SettingsMap.EnableMegaphone, "megaphone" },
+            { SettingsMap.MegaphoneLocked, "megaphone" }, { "isMegaphoneLocked", "megaphone" },
+            { SettingsMap.MegaphoneDistanceMultiplier, "megaphone_distance_multiplier" },
+            { SettingsMap.EnableSafetyNet, "enable_safety_net" }, { SettingsMap.SafetyNetHeight, "safety_net_height" },
+            { SettingsMap.EnableDistanceLimit, "enable_distance_limit" }, { SettingsMap.RefreshRate, "refresh_rate" },
+            { SettingsMap.ClippingPlane, "clipping_near" }, { SettingsMap.AvatarSyncMode, "avatar_sync_mode" },
+            { SettingsMap.PhysicsMoveSpeed, "physics_move_speed" }, { SettingsMap.PhysicsMoveAcceleration, "physics_move_acceleration" },
+            { SettingsMap.PhysicsAirControlSpeed, "physics_air_control_speed" },
+            { SettingsMap.PhysicsAirControlAcceleration, "physics_air_control_acceleration" }, { SettingsMap.PhysicsDrag, "physics_drag" },
+            { SettingsMap.PhysicsJumpStrength, "physics_jump_strength" },
+            { SettingsMap.PhysicsHandPositionStrength, "physics_hand_position_strength" },
+            { SettingsMap.PhysicsHandRotationStrength, "physics_hand_rotation_strength" },
+            { SettingsMap.PhysicsHandSpringiness, "physics_hand_springiness" }, { SettingsMap.PhysicsGrappleRange, "physics_grapple_range" },
+            { SettingsMap.PhysicsGrappleReelSpeed, "physics_grapple_reel_speed" },
+            { SettingsMap.PhysicsGrappleSpringiness, "physics_grapple_springiness" }, { SettingsMap.PhysicsGorillaMode, "physics_gorilla_mode" },
+        };
+
+        /// <summary>The site key a SetSettings name or BS Settings property is kept under, or null.</summary>
+        internal static string SiteKey(string setting) => setting != null && SiteKeys.TryGetValue(setting, out var key) ? key : null;
+
+        // What a page's SceneSettings and a BS Settings component start with (scene.ts and BSSettings repeat them), by
+        // SetSettings name: a value that equals it is one the world never chose.
+        static readonly Dictionary<string, object> Defaults = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
+        {
+            { SettingsMap.EnableTeleport, true }, { SettingsMap.TeleportMaxRange, 0f }, { SettingsMap.EnableRun, true },
+            { SettingsMap.EnableForceGrab, true }, { SettingsMap.EnableSpiderMan, false }, { SettingsMap.EnableBirdFlight, true },
+            { SettingsMap.EnableNametags, true }, { SettingsMap.EnableRadar, true }, { SettingsMap.EnableHandHold, true },
+            { SettingsMap.EnableAvatars, true }, { SettingsMap.EnableUserUICollider, true }, { SettingsMap.EnableBrowserStreaming, true },
+            { SettingsMap.EnablePortals, true },
+            { SettingsMap.VoiceDistanceMultiplier, 1f }, { SettingsMap.EnableMegaphone, false }, { SettingsMap.MegaphoneLocked, false },
+            { "isMegaphoneLocked", false }, { SettingsMap.MegaphoneDistanceMultiplier, 0f }, { SettingsMap.EnableSafetyNet, true },
+            { SettingsMap.SafetyNetHeight, -250f }, { SettingsMap.EnableDistanceLimit, true }, { SettingsMap.RefreshRate, 72f },
+            { SettingsMap.ClippingPlane, new Vector2(0.02f, 1500f) }, { SettingsMap.AvatarSyncMode, "social" },
+            { SettingsMap.PhysicsMoveSpeed, BSSceneSettings.Defaults.PhysicsMoveSpeed },
+            { SettingsMap.PhysicsMoveAcceleration, BSSceneSettings.Defaults.PhysicsMoveAcceleration },
+            { SettingsMap.PhysicsAirControlSpeed, BSSceneSettings.Defaults.PhysicsAirControlSpeed },
+            { SettingsMap.PhysicsAirControlAcceleration, BSSceneSettings.Defaults.PhysicsAirControlAcceleration },
+            { SettingsMap.PhysicsDrag, BSSceneSettings.Defaults.PhysicsDrag },
+            { SettingsMap.PhysicsJumpStrength, BSSceneSettings.Defaults.PhysicsJumpStrength },
+            { SettingsMap.PhysicsHandPositionStrength, BSSceneSettings.Defaults.PhysicsHandPositionStrength },
+            { SettingsMap.PhysicsHandRotationStrength, BSSceneSettings.Defaults.PhysicsHandRotationStrength },
+            { SettingsMap.PhysicsHandSpringiness, BSSceneSettings.Defaults.PhysicsHandSpringiness },
+            { SettingsMap.PhysicsGrappleRange, BSSceneSettings.Defaults.PhysicsGrappleRange },
+            { SettingsMap.PhysicsGrappleReelSpeed, BSSceneSettings.Defaults.PhysicsGrappleReelSpeed },
+            { SettingsMap.PhysicsGrappleSpringiness, BSSceneSettings.Defaults.PhysicsGrappleSpringiness },
+            { SettingsMap.PhysicsGorillaMode, false },
+        };
+
+        /// <summary>Whether a value of a BS Settings property (or a parsed SetSettings value) is what everything starts with.</summary>
+        internal static bool IsDefault(string setting, object value)
+        {
+            if (setting == null || !Defaults.TryGetValue(setting, out var start)) return false;
+            switch (start)
+            {
+                case bool on: return value is bool b && b == on;
+                case float number: return value is float f && f.Equals(number);
+                case Vector2 pair: return value is Vector2 v && v.Equals(pair);
+                case string text: return value is string s && s == text;
+            }
+            return false;
+        }
+
+        /// <summary>A SetSettings value as the page sent it, read as <see cref="IsDefault"/> wants it; null when it can't be read.</summary>
+        internal static object ReadPageValue(string setting, string raw)
+        {
+            if (setting == null || raw == null || !Defaults.TryGetValue(setting, out var start)) return null;
+            try
+            {
+                switch (start)
+                {
+                    case bool _: return raw == "1";
+                    case float _: return NumberFormat.Parse(raw);
+                    case string _: return raw;
+                    case Vector2 _:
+                        var parts = raw.Split(MessageDelimiters.TERTIARY);
+                        return parts.Length < 3 ? null : (object)new Vector2(NumberFormat.Parse(parts[1]), NumberFormat.Parse(parts[2]));
+                }
+            }
+            catch (Exception) { }
+            return null;
+        }
 
         /// <summary>Reads the list; a value of the wrong type or out of range counts as not there.</summary>
         internal readonly struct Reader

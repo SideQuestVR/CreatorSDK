@@ -195,9 +195,14 @@ Creates a reflective mirror surface: 2.5 × 2.5 m, seen from the object's back (
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `renderTextureSize` | number | 1024 | Resolution of the reflection; higher is sharper and costs more |
+| `renderTextureSize` | number | 1024 | Pixels per eye of the reflection; higher is sharper and costs more. 0 = Auto: the headset's (or screen's) resolution, at most 2048 |
 | `cameraClear` | number | 1 | What fills the reflection behind objects: 1 = Skybox, 2 = Solid Color, 3 = Depth Only, 4 = Nothing |
 | `backgroundColor` | string | "#000000" | Colour used with Solid Color, as a hex string |
+| `display` | number | 0 | What it shows: 0 = everything on its culling layers, 1 = only the players' avatars, 2 = its layers without the avatars |
+| `avatars` | number | 0 | Whose avatars: 0 = everyone's, 1 = only the local player's own |
+| `antiAliasing` | number | 1 | Smooths jagged edges (MSAA): 1 = off, 2, 4 or 8 samples |
+| `shadows` | boolean | true | Draws shadows in the reflection |
+| `quality` | number | 0 | 0 = High (the settings above), 1 = Low: half the resolution, no anti-aliasing, no shadows |
 
 <div class="docs-tabs">
 
@@ -205,8 +210,12 @@ Creates a reflective mirror surface: 2.5 × 2.5 m, seen from the object's back (
 const mirror = await obj.AddComponent(new BS.Mirror({
     renderTextureSize: 1024,
     cameraClear: 2,
-    backgroundColor: "#202030"
+    backgroundColor: "#202030",
+    display: 1,         // only the players' avatars, see-through around them
+    avatars: 1          // ...and only your own
 }));
+
+mirror.display = 0;     // change either one any time
 ```
 
 ![BS Mirror in the Unity Inspector](../images/components/mirror.png)
@@ -219,6 +228,20 @@ const mirror = await obj.AddComponent(new BS.Mirror({
 mirror.SetCullingLayer(5);   // Show only this layer in the mirror
 mirror.AddCullingLayer(6);   // Also show this layer
 ```
+
+**Ready-made:** **GameObject > BS > Objects > Mirror with Controls** is a mirror with a panel where players pick Everything, People or Just me, and High or Low quality, for themselves; see [Easy Prefabs](../building-in-unity/easy-prefabs.md#mirror-with-controls).
+
+**In the Inspector** every setting is a drop-down (Camera Clear, Display, Avatars) or a colour picker (Background Color).
+
+**At runtime, without code:** BS Mirror has one-call methods you can pick from a UnityEvent (a button's On Click) or a Visual Scripting node: `ShowEverything`, `ShowAvatarsOnly`, `ShowWorldOnly`, `ShowAllAvatars`, `ShowLocalAvatarOnly`, `UseHighQuality`, `UseLowQuality`. Visual Scripting can also set `Display`, `Avatars`, `Quality`, `AntiAliasing` and `Shadows` directly.
+
+**A-Frame:** `<a-entity sq-mirror="display: avatars; avatars: local; quality: low">`. `display` takes `everything`, `avatars` or `world`; `avatars` takes `all` or `local`; `quality` takes `high` or `low` (numbers work too). Changing the attribute later changes the mirror.
+
+**Quality:** a mirror renders the room a second time for each eye, so it is one of the most expensive things in a world. Set `renderTextureSize` to 0 (Auto) to match the headset, add `antiAliasing` for clean edges up close, and turn `shadows` off where the reflection doesn't need them. `quality` 1 (Low) is the cheap version of the same mirror (half resolution, no anti-aliasing, no shadows) that players can pick on Mirror with Controls. Keep the culling layers to what the reflection needs, and give big mirrors a way to switch off.
+
+**Only your own avatar:** with `avatars` 1 each player sees only themself (and the copies on Avatar Mirrors, which show them too). With `display` 0 the world stays and other players drop out of the reflection; with `display` 1 it shows just you, see-through around you. Each client decides for itself, so everyone in the room sees their own reflection in the same mirror.
+
+**Avatars only:** with `display` 1 the mirror shows every player's avatar (yours, everyone else's and the copies standing on [Avatar Mirrors](../building-in-unity/easy-prefabs.md#avatar-mirror-bsavatarmirror)) and nothing else, whatever its culling layers say. Around them the mirror is see-through, so they stand over whatever is behind it; `cameraClear` and `backgroundColor` don't apply. `display` 2 does the opposite: the world without anyone in it. Avatars only exist in the client, so in SDK Play Mode an avatars-only mirror shows everything on its culling layers instead.
 
 ## InvertedMesh
 

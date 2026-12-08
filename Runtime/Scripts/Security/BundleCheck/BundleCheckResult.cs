@@ -284,12 +284,14 @@ namespace BS.Security
         /// <summary>Scenes a bundle may hold: 1 for a world, 0 for a kit.</summary>
         internal int MaxScenes = 1;
         /// <summary>
-        /// An inventory object: only what <see cref="BundleObjectRules"/> lists, always enforced (a player brings it into
-        /// someone else's world, and everyone there loads it).
+        /// Player content (an inventory object, a custom avatar): only what its profile lists, always enforced (a player brings
+        /// it into someone else's world, and everyone there loads it). Null for worlds and kits.
         /// </summary>
-        internal bool ObjectRules;
-        /// <summary>"World", "Kit" or "Object": part of a verdict's key, so one kind's never stands for another's.</summary>
-        internal string KindName => ObjectRules ? "Object" : MaxScenes == 0 ? "Kit" : "World";
+        internal ContentProfile Profile;
+        /// <summary>Judged by a player content profile.</summary>
+        internal bool ObjectRules => Profile != null;
+        /// <summary>"World", "Kit", "Object" or "Avatar": part of a verdict's key, so one kind's never stands for another's.</summary>
+        internal string KindName => Profile != null ? Profile.KindName : MaxScenes == 0 ? "Kit" : "World";
         /// <summary>Budgets for one check; null: the service's.</summary>
         internal TimeSpan? WallClockBudget;
         internal long? ByteBudget;
@@ -333,10 +335,17 @@ namespace BS.Security
         /// neutralises them in a world, and no kit in the corpus needs them.
         /// </summary>
         internal static BundleCheckOptions Kit() => new BundleCheckOptions { MaxScenes = 0, NarrowPatterns = BundleSeverity.Refuse };
-        internal static BundleCheckOptions Object() => new BundleCheckOptions
+        internal static BundleCheckOptions Object() => Content(BundleObjectRules.Profile);
+        internal static BundleCheckOptions Avatar() => Content(BundleAvatarRules.Profile);
+
+        static BundleCheckOptions Content(ContentProfile profile) => new BundleCheckOptions
         {
-            MaxScenes = 0, NarrowPatterns = BundleSeverity.Refuse, EnforceAllowList = true, ObjectRules = true,
-            WallClockBudget = TimeSpan.FromSeconds(20), ByteBudget = 1024L * 1024 * 1024,
+            MaxScenes = 0,
+            NarrowPatterns = BundleSeverity.Refuse,
+            EnforceAllowList = true,
+            Profile = profile,
+            WallClockBudget = TimeSpan.FromSeconds(20),
+            ByteBudget = 1024L * 1024 * 1024,
         };
     }
 

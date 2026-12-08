@@ -50,16 +50,16 @@ namespace BS
     - `isPhysicsSettingsLocked` - Lock the physics settings so nothing can change them afterwards.
     - `enableMegaphone` - Anyone in the space can turn their own megaphone on from the radial menu (heard across the room). Off by default: only moderators can megaphone people. Megaphone Volumes work either way.
     - `isMegaphoneLocked` - Lock the megaphone: only moderators can megaphone people, and Megaphone Volumes and `enableMegaphone` stop working. Players can still turn their own megaphone off. Once on it stays on until the space is left or rejoined: nothing can unlock it before then.
-    - `megaphoneDistanceMultiplier` - How far megaphones and friends' walkie-talkies carry here, apart from normal voices: full volume to 40 m and silent at 100 m, times this (10 = silent at 1 km). 0 (the default) follows `voiceDistanceMultiplier`, as before.
+    - `megaphoneDistanceMultiplier` - How far megaphones carry here, apart from normal voices: full volume to 40 m and silent at 100 m, times this (10 = silent at 1 km). 0 (the default) follows `voiceDistanceMultiplier`, as before.
     - `enableSafetyNet` - Players who fall below `safetyNetHeight` are put back at their spawn point (or wherever the world last moved them). On by default; turn it off to let players fall as far as the world goes (a player flung right out of the world, 100 km or more, is still brought back unless `enableDistanceLimit` is off).
     - `safetyNetHeight` - The height, in metres, below which the safety net catches a falling player (default -250). Keep it below everywhere players can stand or spawn.
     - `enableDistanceLimit` - Players 100 km or more from the world's origin are taken to be lost and put back at their spawn point (or wherever the world last moved them). On by default; turn it off for a world players travel far across (fast vehicles, space flight). Physics gets coarser the further out a player goes (positions 1.6 cm apart at 200 km, 6 cm at 1,000 km). A player whose physics breaks, or who is 10,000 km or more out, is still brought back. In a large world with a floating origin it is measured from the current origin.
     - `enableObjectSpawning` - Players can spawn objects from their inventory in this space. On by default; the space's moderators always can.
     - `isObjectSpawningLocked` - Lock object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `enableObjectSpawning` says. Once on it stays on until the space is left or rejoined: nothing can unlock it before then.
-    - `customAvatarsAllowed` - Not working yet. Players will be able to wear custom avatars here. On by default.
-    - `isCustomAvatarsLocked` - Not working yet. The lock for custom avatars. Once on it stays on until the space is left or rejoined.
-    - `customAvatarScriptingAllowed` - Not working yet. Custom avatars will be able to run their scripts here. Off by default.
-    - `isCustomAvatarScriptingLocked` - Not working yet. The lock for custom avatars' scripts. Once on it stays on until the space is left or rejoined.
+    - `customAvatarsAllowed` - Players' custom avatars show here, for players who leave their Custom Avatars setting World Controlled (the default); off, they wear their usual look. On by default.
+    - `isCustomAvatarsLocked` - Turns custom avatars off, moderators' included, for players who leave it World Controlled. Once on it stays on until the space is left or rejoined.
+    - `customAvatarScriptingAllowed` - Custom avatars run their scripts here. Off by default.
+    - `isCustomAvatarScriptingLocked` - Turns custom avatars' scripts off. Once on it stays on until the space is left or rejoined.
 
     **Code Example**
     ```js
@@ -191,7 +191,7 @@ namespace BS
                  "stop working. Players can still turn their own megaphone off. Once on it stays on until the space is " +
                  "left or rejoined: nothing can unlock it before then.")]
         [See(initial = "false")][SerializeField] internal bool isMegaphoneLocked = false;
-        [Tooltip("How far megaphones and friends' walkie-talkies carry in this space, apart from normal voices: full " +
+        [Tooltip("How far megaphones carry in this space, apart from normal voices: full " +
                  "volume to 40 m and silent at 100 m, times this. 10 = silent at 1 km, 25 = full volume to 1 km. " +
                  "Normal voices keep following Voice Distance Multiplier. 0 (the default) uses Voice Distance " +
                  "Multiplier for these too, as before. The app clamps it to 0.1-100, and never lets a megaphone go " +
@@ -222,16 +222,16 @@ namespace BS
                  "unlock it before then.")]
         [See(initial = "false")][SerializeField] internal bool isObjectSpawningLocked = false;
 
-        // TODO(not wired up in the app yet): stored and sent like the others, but nothing in the client reads these four.
-        [Header("Custom avatars (not working yet)")]
-        [Tooltip("Not working yet. Players will be able to wear custom avatars in this space. On by default.")]
+        // Read by the app's avatar services (AvatarService.SpaceAllowsCustomAvatars / SpaceAllowsCustomAvatarScripts).
+        [Header("Custom avatars")]
+        [Tooltip("Players' own avatars show in this space, for players whose Custom Avatars setting is World Controlled (the default). Off: they wear their usual look. On by default.")]
         [See(initial = "true")][SerializeField] internal bool customAvatarsAllowed = true;
-        [Tooltip("Not working yet. The lock for custom avatars. Once on it stays on until the space is left or rejoined: " +
-                 "nothing can unlock it before then.")]
+        [Tooltip("Turns custom avatars off, moderators' included, for players who leave it World Controlled. Once on it stays on until the space is left or " +
+                 "rejoined: nothing can unlock it before then.")]
         [See(initial = "false")][SerializeField] internal bool isCustomAvatarsLocked = false;
-        [Tooltip("Not working yet. Custom avatars will be able to run their scripts in this space. Off by default.")]
+        [Tooltip("Custom avatars run their scripts in this space. Off by default.")]
         [See(initial = "false")][SerializeField] internal bool customAvatarScriptingAllowed = false;
-        [Tooltip("Not working yet. The lock for custom avatars' scripts. Once on it stays on until the space is left or " +
+        [Tooltip("Turns custom avatars' scripts off. Once on it stays on until the space is left or " +
                  "rejoined: nothing can unlock it before then.")]
         [See(initial = "false")][SerializeField] internal bool isCustomAvatarScriptingLocked = false;
 
@@ -284,54 +284,70 @@ namespace BS
                 // Not loaded yet; OnLoad applies them.
                 return;
             }
-            // What the world's page on altvr.app sets is not this component's to change.
+            // The settings on the world's page on altvr.app are not this component's to change, unless the owner chose
+            // "Scripts may change physics: Any script". Then, as before the site had them, it changes the ones it sets
+            // (all of them that differ from where everything starts, or the ones a script just changed).
             bool site = settings.IsSiteControlled;
-            bool Has(PropertyName name) => (changed == null || changed.Contains(name)) && !(site && BSSiteSettings.Owns(name.ToString()));
+            bool Has(PropertyName name, object value)
+            {
+                if (changed != null && !changed.Contains(name)) return false;
+                string key = name.ToString();
+                if (!BSSiteSettings.Owns(key)) return true;
+                bool chose = changed != null || !BSSiteSettings.IsDefault(key, value);
+                if (chose) settings.MarkScriptSet(key);
+                if (!site) return true;
+                if (!settings.ScriptsMayChangePhysics)
+                {
+                    if (chose) settings.WarnSiteOwned(key, $"BS Settings (\"{name}\" on {gameObject.name})");
+                    return false;
+                }
+                return chose;
+            }
 
             if (!settings.IsSettingsLocked || lockedSettings == settings)
             {
-                if (Has(PropertyName.enableTeleport)) settings.EnableTeleport = enableTeleport;
-                if (Has(PropertyName.enableForceGrab)) settings.EnableForceGrab = enableForceGrab;
-                if (Has(PropertyName.enableSpiderMan)) settings.EnableSpiderMan = enableSpiderMan;
-                if (Has(PropertyName.enableBirdFlight)) settings.EnableBirdFlight = enableBirdFlight;
-                if (Has(PropertyName.avatarSyncMode)) settings.AvatarSyncMode = avatarSyncMode;
-                if (Has(PropertyName.voiceDistanceMultiplier)) settings.VoiceDistanceMultiplier = voiceDistanceMultiplier;
-                if (Has(PropertyName.enableRun)) settings.EnableRun = enableRun;
-                if (Has(PropertyName.teleportMaxRange)) settings.TeleportMaxRange = teleportMaxRange;
-                if (Has(PropertyName.enableBrowserStreaming)) settings.EnableBrowserStreaming = enableBrowserStreaming;
-                if (Has(PropertyName.enableUserUICollider)) settings.EnableUserUICollider = enableUserUICollider;
-                if (Has(PropertyName.enableMegaphone)) settings.EnableMegaphone = enableMegaphone;
-                if (Has(PropertyName.megaphoneDistanceMultiplier)) settings.MegaphoneDistanceMultiplier = megaphoneDistanceMultiplier;
-                if (Has(PropertyName.enableSafetyNet)) settings.EnableSafetyNet = enableSafetyNet;
-                if (Has(PropertyName.safetyNetHeight)) settings.SafetyNetHeight = safetyNetHeight;
-                if (Has(PropertyName.enableDistanceLimit)) settings.EnableDistanceLimit = enableDistanceLimit;
-                if (Has(PropertyName.enableObjectSpawning)) settings.EnableObjectSpawning = enableObjectSpawning;
-                if (Has(PropertyName.customAvatarsAllowed)) settings.CustomAvatarsAllowed = customAvatarsAllowed;
-                if (Has(PropertyName.customAvatarScriptingAllowed)) settings.CustomAvatarScriptingAllowed = customAvatarScriptingAllowed;
-                if (Has(PropertyName.enableHandHold)) settings.EnableHandHold = enableHandHold;
-                if (Has(PropertyName.enableRadar)) settings.EnableRadar = enableRadar;
-                if (Has(PropertyName.enableNametags)) settings.EnableNametags = enableNametags;
-                if (Has(PropertyName.enablePortals)) settings.EnablePortals = enablePortals;
-                if (Has(PropertyName.enableGuests)) settings.EnableGuests = enableGuests;
-                if (Has(PropertyName.refreshRate)) settings.RefreshRate = refreshRate;
-                if (Has(PropertyName.clippingPlane)) settings.ClippingPlane = clippingPlane;
+                if (Has(PropertyName.enableTeleport, enableTeleport)) settings.EnableTeleport = enableTeleport;
+                if (Has(PropertyName.enableForceGrab, enableForceGrab)) settings.EnableForceGrab = enableForceGrab;
+                if (Has(PropertyName.enableSpiderMan, enableSpiderMan)) settings.EnableSpiderMan = enableSpiderMan;
+                if (Has(PropertyName.enableBirdFlight, enableBirdFlight)) settings.EnableBirdFlight = enableBirdFlight;
+                if (Has(PropertyName.avatarSyncMode, avatarSyncMode)) settings.AvatarSyncMode = avatarSyncMode;
+                if (Has(PropertyName.voiceDistanceMultiplier, voiceDistanceMultiplier)) settings.VoiceDistanceMultiplier = voiceDistanceMultiplier;
+                if (Has(PropertyName.enableRun, enableRun)) settings.EnableRun = enableRun;
+                if (Has(PropertyName.teleportMaxRange, teleportMaxRange)) settings.TeleportMaxRange = teleportMaxRange;
+                if (Has(PropertyName.enableBrowserStreaming, enableBrowserStreaming)) settings.EnableBrowserStreaming = enableBrowserStreaming;
+                if (Has(PropertyName.enableUserUICollider, enableUserUICollider)) settings.EnableUserUICollider = enableUserUICollider;
+                if (Has(PropertyName.enableMegaphone, enableMegaphone)) settings.EnableMegaphone = enableMegaphone;
+                if (Has(PropertyName.megaphoneDistanceMultiplier, megaphoneDistanceMultiplier)) settings.MegaphoneDistanceMultiplier = megaphoneDistanceMultiplier;
+                if (Has(PropertyName.enableSafetyNet, enableSafetyNet)) settings.EnableSafetyNet = enableSafetyNet;
+                if (Has(PropertyName.safetyNetHeight, safetyNetHeight)) settings.SafetyNetHeight = safetyNetHeight;
+                if (Has(PropertyName.enableDistanceLimit, enableDistanceLimit)) settings.EnableDistanceLimit = enableDistanceLimit;
+                if (Has(PropertyName.enableObjectSpawning, enableObjectSpawning)) settings.EnableObjectSpawning = enableObjectSpawning;
+                if (Has(PropertyName.customAvatarsAllowed, customAvatarsAllowed)) settings.CustomAvatarsAllowed = customAvatarsAllowed;
+                if (Has(PropertyName.customAvatarScriptingAllowed, customAvatarScriptingAllowed)) settings.CustomAvatarScriptingAllowed = customAvatarScriptingAllowed;
+                if (Has(PropertyName.enableHandHold, enableHandHold)) settings.EnableHandHold = enableHandHold;
+                if (Has(PropertyName.enableRadar, enableRadar)) settings.EnableRadar = enableRadar;
+                if (Has(PropertyName.enableNametags, enableNametags)) settings.EnableNametags = enableNametags;
+                if (Has(PropertyName.enablePortals, enablePortals)) settings.EnablePortals = enablePortals;
+                if (Has(PropertyName.enableGuests, enableGuests)) settings.EnableGuests = enableGuests;
+                if (Has(PropertyName.refreshRate, refreshRate)) settings.RefreshRate = refreshRate;
+                if (Has(PropertyName.clippingPlane, clippingPlane)) settings.ClippingPlane = clippingPlane;
             }
             if (!settings.IsPhysicsSettingsLocked || lockedPhysicsSettings == settings)
             {
-                if (Has(PropertyName.physicsMoveSpeed)) settings.PhysicsMoveSpeed = physicsMoveSpeed;
-                if (Has(PropertyName.physicsMoveAcceleration)) settings.PhysicsMoveAcceleration = physicsMoveAcceleration;
-                if (Has(PropertyName.physicsAirControlSpeed)) settings.PhysicsAirControlSpeed = physicsAirControlSpeed;
-                if (Has(PropertyName.physicsAirControlAcceleration)) settings.PhysicsAirControlAcceleration = physicsAirControlAcceleration;
-                if (Has(PropertyName.physicsDrag)) settings.PhysicsDrag = physicsDrag;
-                if (Has(PropertyName.physicsFreeFallAngularDrag)) settings.PhysicsFreeFallAngularDrag = physicsFreeFallAngularDrag;
-                if (Has(PropertyName.physicsJumpStrength)) settings.PhysicsJumpStrength = physicsJumpStrength;
-                if (Has(PropertyName.physicsHandPositionStrength)) settings.PhysicsHandPositionStrength = physicsHandPositionStrength;
-                if (Has(PropertyName.physicsHandRotationStrength)) settings.PhysicsHandRotationStrength = physicsHandRotationStrength;
-                if (Has(PropertyName.physicsHandSpringiness)) settings.PhysicsHandSpringiness = physicsHandSpringiness;
-                if (Has(PropertyName.physicsGrappleRange)) settings.PhysicsGrappleRange = physicsGrappleRange;
-                if (Has(PropertyName.physicsGrappleReelSpeed)) settings.PhysicsGrappleReelSpeed = physicsGrappleReelSpeed;
-                if (Has(PropertyName.physicsGrappleSpringiness)) settings.PhysicsGrappleSpringiness = physicsGrappleSpringiness;
-                if (Has(PropertyName.physicsGorillaMode)) settings.PhysicsGorillaMode = physicsGorillaMode;
+                if (Has(PropertyName.physicsMoveSpeed, physicsMoveSpeed)) settings.PhysicsMoveSpeed = physicsMoveSpeed;
+                if (Has(PropertyName.physicsMoveAcceleration, physicsMoveAcceleration)) settings.PhysicsMoveAcceleration = physicsMoveAcceleration;
+                if (Has(PropertyName.physicsAirControlSpeed, physicsAirControlSpeed)) settings.PhysicsAirControlSpeed = physicsAirControlSpeed;
+                if (Has(PropertyName.physicsAirControlAcceleration, physicsAirControlAcceleration)) settings.PhysicsAirControlAcceleration = physicsAirControlAcceleration;
+                if (Has(PropertyName.physicsDrag, physicsDrag)) settings.PhysicsDrag = physicsDrag;
+                if (Has(PropertyName.physicsFreeFallAngularDrag, physicsFreeFallAngularDrag)) settings.PhysicsFreeFallAngularDrag = physicsFreeFallAngularDrag;
+                if (Has(PropertyName.physicsJumpStrength, physicsJumpStrength)) settings.PhysicsJumpStrength = physicsJumpStrength;
+                if (Has(PropertyName.physicsHandPositionStrength, physicsHandPositionStrength)) settings.PhysicsHandPositionStrength = physicsHandPositionStrength;
+                if (Has(PropertyName.physicsHandRotationStrength, physicsHandRotationStrength)) settings.PhysicsHandRotationStrength = physicsHandRotationStrength;
+                if (Has(PropertyName.physicsHandSpringiness, physicsHandSpringiness)) settings.PhysicsHandSpringiness = physicsHandSpringiness;
+                if (Has(PropertyName.physicsGrappleRange, physicsGrappleRange)) settings.PhysicsGrappleRange = physicsGrappleRange;
+                if (Has(PropertyName.physicsGrappleReelSpeed, physicsGrappleReelSpeed)) settings.PhysicsGrappleReelSpeed = physicsGrappleReelSpeed;
+                if (Has(PropertyName.physicsGrappleSpringiness, physicsGrappleSpringiness)) settings.PhysicsGrappleSpringiness = physicsGrappleSpringiness;
+                if (Has(PropertyName.physicsGorillaMode, physicsGorillaMode)) settings.PhysicsGorillaMode = physicsGorillaMode;
             }
 
             // Locks go last, so this component's own values get in first. They only ever lock.

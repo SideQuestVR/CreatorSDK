@@ -21,9 +21,8 @@ namespace BS
         readonly Vector3[] restPositions;
         readonly Quaternion[] restRotations;
         readonly Quaternion hipRotation, leftFootRotation, rightFootRotation;
-        // The spine bones, hips outwards, and the neck they lead to (Mixamo names on the SDK robot).
-        readonly Transform[] spine;
-        readonly Transform neck;
+        readonly Transform spine, neck, head;
+        readonly Quaternion headRotation;
         // Arms: shoulder joint, elbow, wrist per side, and each hand's rest turned to point along the seat's forward.
         readonly Transform leftUpperArm, leftForeArm, leftHand, rightUpperArm, rightForeArm, rightHand;
         readonly Quaternion leftHandReference, rightHandReference;
@@ -127,26 +126,22 @@ namespace BS
             }
             if (!IsValid) return;
             hipRotation = robot.hips.rotation;
-            var spineBones = new List<Transform>();
-            var bone = robot.hips.Find("Spine");
-            while (bone != null)
-            {
-                spineBones.Add(bone);
-                var next = bone.Find("Spine" + spineBones.Count);
-                if (next == null) { neck = bone.Find("Neck"); break; }
-                bone = next;
-            }
-            spine = spineBones.ToArray();
-            foreach (var transform in robot.hips.GetComponentsInChildren<Transform>(true))
+            foreach (var transform in bones)
                 switch (transform.name)
                 {
-                    case "LeftArm": leftUpperArm = transform; break;
-                    case "LeftForeArm": leftForeArm = transform; break;
+                    case "Neck": neck = transform; break;
+                    case "Head": head = transform; break;
+                    case "LeftUpperArm": leftUpperArm = transform; break;
+                    case "LeftLowerArm": leftForeArm = transform; break;
                     case "LeftHand": leftHand = transform; break;
-                    case "RightArm": rightUpperArm = transform; break;
-                    case "RightForeArm": rightForeArm = transform; break;
+                    case "RightUpperArm": rightUpperArm = transform; break;
+                    case "RightLowerArm": rightForeArm = transform; break;
                     case "RightHand": rightHand = transform; break;
                 }
+            if (neck && neck.IsChildOf(robot.hips))
+                for (var bone = neck.parent; bone != robot.hips; bone = bone.parent)
+                    spine = bone;
+            if (head) headRotation = head.rotation;
             if (leftForeArm && leftHand) leftHandReference = HandReference(leftForeArm, leftHand);
             if (rightForeArm && rightHand) rightHandReference = HandReference(rightForeArm, rightHand);
             leftFootRotation = robot.leftFoot.rotation;
@@ -167,12 +162,9 @@ namespace BS
             }
             robot.hips.SetPositionAndRotation(pose.pelvisPosition, pose.pelvisRotation * hipRotation);
             BendSpine(pose.SpineDirection);
-            if (pose.HasLeftHand && leftUpperArm && leftForeArm && leftHand)
-                SolveLeg(leftUpperArm, leftForeArm, leftHand, pose.leftHandPosition, pose.LeftHandRotation * leftHandReference, Vector3.zero,
-                    pose.leftElbowHint != Vector3.zero ? pose.leftElbowHint : DefaultElbow(leftUpperArm, -1f));
-            if (pose.HasRightHand && rightUpperArm && rightForeArm && rightHand)
-                SolveLeg(rightUpperArm, rightForeArm, rightHand, pose.rightHandPosition, pose.RightHandRotation * rightHandReference, Vector3.zero,
-                    pose.rightElbowHint != Vector3.zero ? pose.rightElbowHint : DefaultElbow(rightUpperArm, 1f));
+            if (head) head.rotation = headRotation;
+            PoseArm(pose, leftUpperArm, leftForeArm, leftHand, leftHandReference, true);
+            PoseArm(pose, rightUpperArm, rightForeArm, rightHand, rightHandReference, false);
             var forward = pose.pelvisRotation * Vector3.forward;
             var up = pose.pelvisRotation * Vector3.up;
             SolveLeg(robot.leftUpperLeg, robot.leftLowerLeg, robot.leftFoot,
@@ -197,21 +189,36 @@ namespace BS
             return pointing.sqrMagnitude > 1e-8f ? Quaternion.FromToRotation(pointing, Vector3.forward) * hand.rotation : hand.rotation;
         }
 
-        // Without an elbow point the elbow hangs out, down and a little back from the shoulder.
-        static Vector3 DefaultElbow(Transform upperArm, float side) => upperArm.position + new Vector3(.25f * side, -.3f, -.15f);
+        static void PoseArm(SeatPose pose, Transform upper, Transform forearm, Transform hand, Quaternion handReference, bool left)
+        {
+            if (!upper || !forearm || !hand) return;
+            var side = left ? -1f : 1f;
+            bool authored = left ? pose.HasLeftHand : pose.HasRightHand;
+            var wrist = left ? pose.leftHandPosition : pose.rightHandPosition;
+            var rotation = left ? pose.LeftHandRotation : pose.RightHandRotation;
+            if (!authored)
+            {
+                // FlexaBody's neutral seated wrist position for relaxed desktop hands.
+                wrist = pose.pelvisPosition + pose.pelvisRotation * new Vector3(.20f * side, 0f, .25f);
+                rotation = pose.pelvisRotation * Quaternion.Euler(80f, 0f, 0f);
+            }
+            var elbow = left ? pose.leftElbowHint : pose.rightElbowHint;
+            if (!authored || elbow == Vector3.zero)
+                elbow = upper.position + pose.pelvisRotation * new Vector3(.25f * side, -.3f, -.15f);
+            SolveLeg(upper, forearm, hand, wrist, rotation * handReference, Vector3.zero, elbow);
+        }
 
-        // Turns the spine bones, a share each, until the neck rises from the hips along the seat pose's spine direction.
+        // Keep the hip-to-spine offset and match the authored pelvis-to-neck direction used in play.
         void BendSpine(Vector3 direction)
         {
-            if (spine == null || spine.Length == 0 || neck == null) return;
-            for (var pass = 0; pass < 5; pass++)
-                for (var i = 0; i < spine.Length; i++)
-                {
-                    var current = neck.position - robot.hips.position;
-                    if (current.sqrMagnitude < 1e-8f) return;
-                    var turn = Quaternion.FromToRotation(current, direction);
-                    spine[i].rotation = Quaternion.Slerp(Quaternion.identity, turn, 1f / (spine.Length - i)) * spine[i].rotation;
-                }
+            if (!spine || !neck) return;
+            var rootOffset = spine.position - robot.hips.position;
+            var toNeck = neck.position - spine.position;
+            var along = Vector3.Dot(rootOffset, direction);
+            var remaining = toNeck.sqrMagnitude - rootOffset.sqrMagnitude + along * along;
+            if (remaining <= 1e-8f) return;
+            var target = direction * (along + Mathf.Sqrt(remaining)) - rootOffset;
+            spine.rotation = Quaternion.FromToRotation(toNeck, target) * spine.rotation;
         }
 
         internal static void SolveLeg(Transform upper, Transform knee, Transform foot, Vector3 sole,

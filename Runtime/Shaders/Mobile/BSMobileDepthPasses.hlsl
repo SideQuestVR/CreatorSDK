@@ -1,0 +1,95 @@
+// ShadowCaster, DepthOnly and DepthNormals passes shared by the BS/Mobile surface shaders.
+//
+// Needs _BaseMap, _BaseColor and _Cutoff from the shader's HLSLINCLUDE. Cutout reads the base map's alpha; normal maps
+// are not read here (DepthNormals writes the vertex normal, which is all PC's SSAO needs).
+//
+// Define BS_SHADOW_CASTER_PASS, BS_DEPTH_ONLY_PASS or BS_DEPTH_NORMALS_PASS before including.
+#ifndef BS_MOBILE_DEPTH_PASSES_INCLUDED
+#define BS_MOBILE_DEPTH_PASSES_INCLUDED
+
+#if defined(BS_SHADOW_CASTER_PASS)
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+    // Set by URP's shadow pass: the directional light's direction, or the punctual light's position.
+    float3 _LightDirection;
+    float3 _LightPosition;
+#endif
+
+struct BSDepthAttributes
+{
+    float4 positionOS : POSITION;
+    float3 normalOS   : NORMAL;
+    float2 texcoord   : TEXCOORD0;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+};
+
+struct BSDepthVaryings
+{
+    float4 positionCS : SV_POSITION;
+#if defined(_ALPHATEST_ON)
+    float2 uv         : TEXCOORD0;
+#endif
+#if defined(BS_DEPTH_NORMALS_PASS)
+    half3 normalWS    : TEXCOORD1;
+#endif
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+    UNITY_VERTEX_OUTPUT_STEREO
+};
+
+BSDepthVaryings BSDepthVertex(BSDepthAttributes input)
+{
+    BSDepthVaryings output = (BSDepthVaryings)0;
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+
+#if defined(_ALPHATEST_ON)
+    output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
+#endif
+
+#if defined(BS_SHADOW_CASTER_PASS)
+    float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+    float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+    #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+        float3 lightDirectionWS = normalize(_LightPosition - positionWS);
+    #else
+        float3 lightDirectionWS = _LightDirection;
+    #endif
+    output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS)));
+#else
+    output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+#endif
+
+#if defined(BS_DEPTH_NORMALS_PASS)
+    output.normalWS = half3(TransformObjectToWorldNormal(input.normalOS));
+#endif
+    return output;
+}
+
+void BSDepthClip(BSDepthVaryings input)
+{
+#if defined(_ALPHATEST_ON)
+    half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a;
+    clip(alpha - _Cutoff);
+#endif
+}
+
+#if defined(BS_DEPTH_NORMALS_PASS)
+half4 BSDepthFragment(BSDepthVaryings input) : SV_Target
+{
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    BSDepthClip(input);
+    return half4(NormalizeNormalPerPixel(input.normalWS), 0.0);
+}
+#else
+half BSDepthFragment(BSDepthVaryings input) : SV_Target
+{
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    BSDepthClip(input);
+    return input.positionCS.z;
+}
+#endif
+
+#endif // BS_MOBILE_DEPTH_PASSES_INCLUDED

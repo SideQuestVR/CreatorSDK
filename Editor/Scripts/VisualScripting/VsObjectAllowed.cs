@@ -4,7 +4,7 @@ namespace BS.SDKEditor
     /// <summary>The node types and members a script graph in an inventory object may use.</summary>
     internal static class VsObjectAllowed
     {
-        internal const string Hash = "422fe8ce";
+        internal const string Hash = "e6c4974a";
 
         internal static readonly string[] members =
         {
@@ -21,10 +21,14 @@ namespace BS.SDKEditor
             "BS.BSText.transform(Get)",
             "BS.SyncedClock.NowSeconds(Get)",
             "BS.SyncedClock.Phase01(System.Double)",
+            "BS.VisualScripting.AttachToPlayer",
             "BS.VisualScripting.ColorUtilityTryParseHtmlString",
+            "BS.VisualScripting.DetachFromPlayer",
             "BS.VisualScripting.GetPlatform",
+            "BS.VisualScripting.GetSyncedValue",
             "BS.VisualScripting.IsAndroid",
             "BS.VisualScripting.IsLowEndMobile",
+            "BS.VisualScripting.IsOwner",
             "BS.VisualScripting.IsVR",
             "BS.VisualScripting.IsWindows",
             "BS.VisualScripting.OnBSPointerEnter",
@@ -38,11 +42,14 @@ namespace BS.SDKEditor
             "BS.VisualScripting.OnRelease",
             "BS.VisualScripting.OnSecondaryDown",
             "BS.VisualScripting.OnSecondaryUp",
+            "BS.VisualScripting.OnSyncedValueChanged",
             "BS.VisualScripting.OnThumbClickDown",
             "BS.VisualScripting.OnThumbClickUp",
             "BS.VisualScripting.OnThumbstick",
             "BS.VisualScripting.OnTrigger",
             "BS.VisualScripting.ParseStringInvariant",
+            "BS.VisualScripting.SendHapticImpulse",
+            "BS.VisualScripting.SetSyncedValue",
             "BS.VisualScripting.ToStringInvariant",
             "System.Boolean.Parse(System.String)",
             "System.Boolean.ToString()",
@@ -913,6 +920,15 @@ namespace BS.SDKEditor
             "UnityEngine.Vector4.z(Get)",
             "UnityEngine.Vector4.z(Set)",
             "UnityEngine.Vector4.zero(Get)",
+        };
+
+        /// <summary>Of those, the ones that work only on the owner's copy (who spawned it).</summary>
+        internal static readonly string[] owner =
+        {
+            "BS.VisualScripting.AttachToPlayer",
+            "BS.VisualScripting.DetachFromPlayer",
+            "BS.VisualScripting.SendHapticImpulse",
+            "BS.VisualScripting.SetSyncedValue",
         };
     }
 }

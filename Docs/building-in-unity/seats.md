@@ -54,7 +54,7 @@ Select a seat and a see-through robot sits on it in the seat's saved pose, weari
 
 The gizmo in this picture is Unity's own Move tool: it moves the seat, and the robot comes with it. The yellow box is the seat's click collider.
 
-The robot is a reference body, not the player's avatar. In the app each avatar keeps its own limb lengths, so a much taller or shorter avatar sits a little differently (see [What the pose stores](#what-the-pose-stores)).
+The preview uses the current Robot armature and Basic shoes as its reference. In the app each avatar keeps its own limb lengths, so a much taller or shorter avatar may sit differently (see [What the pose stores](#what-the-pose-stores)).
 
 If the robot does not show, check that the seat is selected, active and not hidden, that Gizmos are on and **BS Seat** is ticked in the Gizmos menu, that the seat's layer is visible, and that **Editor Robot Preview** is on. It never shows in Play mode.
 
@@ -108,6 +108,7 @@ The exit is stored relative to the seat, including the seat's scale, so it moves
 |---|---|---|
 | **View Rotation** | Upright Follow Yaw | How the seat carries the player's view. See [View Rotation](#view-rotation). |
 | **View Smoothing** | 0 | Seconds the view takes to catch up with the seat's rotation. Not shown for Upright Independent. See [View Smoothing](#view-smoothing). |
+| **Personal Pose** | Default | Players who opt in sit in their saved pose or sitting loop instead of this seat's pose or animation, on static and animated seats alike. Only the seat's sitting point places it; none of the seat's pose blends in. **Allow Personal Pose** does the same. **Use Seat Pose** keeps this seat's pose or animation for everyone. |
 | **Unseat On Move** | On | Pushing the move stick (WASD on desktop) stands the player up. |
 | **Unseat On Jump** | On | Jumping stands the player up. |
 | **Use Exit Position** | Off | Put the player at the [exit point](#exit-point) when they get off. |
@@ -118,6 +119,8 @@ The exit is stored relative to the seat, including the seat's scale, so it moves
 | **Reset Seated Pose** | | Replaces the whole pose with the default. |
 | **Place Feet on Floor** | | Drops both soles onto the colliders below them. See [Feet on the floor](#feet-on-the-floor). |
 | **Auto Place Feet** | Off | Re-drops the feet whenever you move the seat in the editor. |
+
+Personal sitting loops can animate the avatar's hips, chest, wrists, knees and feet. The seated view and physics stay anchored to the loop's starting contact. In VR, tracked head and hand movement continues while the loop plays.
 | **Save Preset…**, **Load Preset…**, **Folder Preset** | | Pose files. See [Presets](#presets). |
 
 The two holograms are independent: either, both or neither. They show only while the local player targets an empty seat within range, and hide when it is occupied. They are visual aids. Hiding them does not disable the collider, sitting, or the editor preview. The hint reads **Trigger to sit** in VR and **Click to sit** on desktop.
@@ -155,6 +158,17 @@ A preset is relative to the seat, so check foot height after loading one onto di
 ### Seated animation
 
 A seat can play a looping animation on its sitter instead of holding one still pose: legs swinging on a wall, feet pedalling a bike.
+
+#### Pose keyframes directly on a seat
+
+1. Select the seat and click **Create Manual Loop** under **Seated Animation**. The first two keyframes start from the seat's current pose.
+2. Select a numbered keyframe and pose the Robot with the Scene view handles. Use **E** to rotate the pelvis, feet or wrists. The pelvis position stays shared by the whole loop.
+3. Use **Duplicate Key** to build up to six keyframes and set **Loop Duration (s)**. Identical neighboring keyframes hold a pose.
+4. Click **Play** to preview the smooth loop on the seat, or scrub **Preview Time**. Select a keyframe to resume editing.
+
+The keyframes and baked playback are saved on the seat component with the scene or prefab. Pose preset files store the base pose. On a manual loop, **Place Feet on Floor** only changes the selected key, and **Auto Place Feet** is disabled. Use **Remove Animation** before starting a manual loop on a seat that already plays an imported clip.
+
+#### Import a humanoid clip
 
 1. Click **Load Preset…** and set the file filter to **Animation** (or **All files**).
 2. Pick a humanoid `.anim` file, or a model file with a humanoid take, from inside the project (Assets or Packages). A clip that is not humanoid is refused: set its model's Rig to **Humanoid**.

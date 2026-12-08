@@ -156,7 +156,7 @@ In the published world an ID never changes: whatever was saved is what every pla
 
 ### Keeping them stable
 
-- Save the scene after adding or duplicating networked objects, so their IDs are kept. The World Builder's checklist warns when two objects in the scene share an ID (an older scene, or copies made before this was fixed), and its **Give each a new ID** button fixes them. The [Local Multiplayer](local-testing.md#the-local-multiplayer-window) window also lists IDs that are empty, duplicated or old instance numbers, and **Assign Stable Ids** fixes them all at once.
+- Save the scene after adding or duplicating networked objects, so their IDs are kept. The Builder's checklist warns when two objects in the scene share an ID (an older scene, or copies made before this was fixed), and its **Give each a new ID** button fixes them. The [Local Multiplayer](local-testing.md#the-local-multiplayer-window) window also lists IDs that are empty, duplicated or old instance numbers, and **Assign Stable Ids** fixes them all at once.
 - For objects your script creates, set a `networkId` before adding the `SyncedObject`, as in the example above. It must be unique in the scene and the same on every player, so build it from something every player's page agrees on, not from a random number.
 - Copies made with `scene.Instantiate` get a new per-player ID too. Instantiate an object that has no `SyncedObject`, set the copy's `networkId`, then add the `SyncedObject` to the copy.
 - `networkId` only reads back what your script set; it doesn't return the ID an object got in the editor.

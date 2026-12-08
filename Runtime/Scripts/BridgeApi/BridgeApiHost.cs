@@ -49,8 +49,13 @@ namespace BS.BridgeApi
             catch (System.Exception) { return 0; }
         }
 
+        // Physics.gravity and Time.timeScale, set: only scripts allowed to change physics may (altvr.app's "Scripts may
+        // change physics"). The app also puts both back each frame in such a world, for every other route.
+        const int SetGravityMember = 637, SetTimeScaleMember = 650;
+
         static bool ClientMemberOff(int member)
         {
+            if ((member == SetGravityMember || member == SetTimeScaleMember) && !(BSScene.Current?.ScriptsMayChangePhysics ?? true)) return true;
             var off = BSTypedApi.MemberOff;
             if (off == null) return false;
             try { return off(member); }

@@ -33,8 +33,34 @@ public enum PoseSelectionType
     RightFoot
 }
 
+/// <summary>The Builder window's tabs. Saved by name, so the order can change.</summary>
+public enum BuilderTab
+{
+    World,
+    Inventory,
+    SnippetBundles,
+    Avatars,
+}
+
 public class BuilderWindow : EditorWindow
 {
+    const string WindowTitle = "Builder";
+    const string ActiveTabPref = "BanterBuilder_ActiveTab";
+    /// <summary>The Avatars tab shows only for players at this level or above (Shane, 2026-12-07).</summary>
+    internal const int AvatarsTabLevel = 50;
+
+    // The tabs other than World. Serialized with the window, so what they hold survives the script reload a build ends with.
+    [SerializeField] BS.SDKEditor.Objects.ObjectsView objectsView = new BS.SDKEditor.Objects.ObjectsView();
+    [SerializeField] SnippetBundlesView snippetBundlesView = new SnippetBundlesView();
+    [SerializeField] AvatarBuilderView avatarBuilderView = new AvatarBuilderView();
+    /// <summary>The Avatars tab's upload: the Inventory tab's view in its avatar-slot mode (the slot is not part of the inventory).</summary>
+    [SerializeField] BS.SDKEditor.Objects.ObjectsView avatarsView = BS.SDKEditor.Objects.ObjectsView.ForAvatars();
+
+    BuilderTab activeTab = BuilderTab.World;
+    readonly Dictionary<BuilderTab, Button> tabButtons = new Dictionary<BuilderTab, Button>();
+    readonly Dictionary<BuilderTab, VisualElement> tabPages = new Dictionary<BuilderTab, VisualElement>();
+    VisualElement worldIntro;
+
     [SerializeField] private VisualTreeAsset _mainWindowVisualTree = default;
     [SerializeField] private StyleSheet _mainWindowStyleSheet = default;
 
@@ -144,17 +170,47 @@ public class BuilderWindow : EditorWindow
     FlexaPose currentFlexaPose;
 
 
-    [MenuItem("Creator SDK/World Builder", false, 1)]
-    public static void ShowMainWindow()
+    [MenuItem("Creator SDK/Builder", false, 1)]
+    public static void ShowMainWindow() => OpenWindow();
+
+    static BuilderWindow OpenWindow()
     {
         Type inspectorType = Type.GetType("UnityEditor.InspectorWindow,UnityEditor.dll");
         BuilderWindow window = EditorWindow.GetWindow<BuilderWindow>(new Type[] { inspectorType });
         window.minSize = new Vector2(450, 200);
-        window.titleContent = new GUIContent("World Builder", Resources.Load<Texture2D>("UI/Images/altspace-window-icon"));
+        window.titleContent = new GUIContent(WindowTitle, Resources.Load<Texture2D>("UI/Images/altspace-window-icon"));
+        return window;
     }
 
+    /// <summary>Opens the Builder on one of its tabs.</summary>
+    public static void ShowTab(BuilderTab tab) => OpenWindow().SelectTab(tab);
 
-    // The Creator SDK menu has only Setup, World Builder and Inventory Builder; creators find everything else in the
+    [MenuItem("Assets/BS/Build Inventory Object", false)]
+    static void OpenInventoryWithSelected()
+    {
+        var prefab = BS.SDKEditor.Objects.ObjectsView.SelectedPrefab;
+        var window = OpenWindow();
+        window.SelectTab(BuilderTab.Inventory);
+        window.objectsView.SetPrefab(prefab, true);
+    }
+
+    [MenuItem("Assets/BS/Build Inventory Object", true)]
+    static bool CanOpenInventoryWithSelected() => BS.SDKEditor.Objects.ObjectsView.SelectedPrefab != null;
+
+    [MenuItem("Assets/BS/Build Snippet Bundle", false)]
+    static void OpenSnippetBundlesWithSelected()
+    {
+        var prefab = BS.SDKEditor.Objects.ObjectsView.SelectedPrefab;
+        var window = OpenWindow();
+        window.SelectTab(BuilderTab.SnippetBundles);
+        window.snippetBundlesView.SetPrefab(prefab);
+    }
+
+    [MenuItem("Assets/BS/Build Snippet Bundle", true)]
+    static bool CanOpenSnippetBundlesWithSelected() => BS.SDKEditor.Objects.ObjectsView.SelectedPrefab != null;
+
+
+    // The Creator SDK menu has only Setup and Builder; creators find everything else in the
     // Setup panel. Greenfield has no Setup panel, so its SDK tools live in its own menu.
 #if GREENFIELD_PROJECT
     const string GreenfieldMenu = "Greenfield/Creator SDK/";
@@ -198,13 +254,24 @@ public class BuilderWindow : EditorWindow
 
     public void OnDisable()
     {
+        objectsView?.Disable();
+        avatarsView?.Disable();
         loginManager?.Dispose();
         SceneView.duringSceneGui -= OnSceneGUI;
         EditorApplication.update -= RunChecklistOnOpen;
     }
 
+    void OnDestroy()
+    {
+        objectsView?.Destroy();
+        avatarsView?.Destroy();
+    }
+
     private void OnFocus()
     {
+        // The Inventory and Avatars tabs pick up a sign-in or sign-out made here, or in another window.
+        objectsView?.Focus();
+        avatarsView?.Focus();
         // While signed out, coming back to the window makes sure the code on screen is still
         // redeemable and that we're listening for its approval (see LoginManager.OnWindowFocused).
         loginManager?.OnWindowFocused();
@@ -235,7 +302,7 @@ public class BuilderWindow : EditorWindow
 
         SceneView.duringSceneGui += OnSceneGUI;
         // Here as well as in ShowMainWindow: a window restored with the layout keeps whatever title it was saved with.
-        titleContent = new GUIContent("World Builder", Resources.Load<Texture2D>("UI/Images/altspace-window-icon"));
+        titleContent = new GUIContent(WindowTitle, Resources.Load<Texture2D>("UI/Images/altspace-window-icon"));
         // A window that survives a domain reload still holds its old tree, and this builds a new one.
         // Only this window's own sheets come off: the root also holds Unity's editor theme, which gives every label its
         // font and colour (clearing all of them left the window with no text).
@@ -261,6 +328,7 @@ public class BuilderWindow : EditorWindow
         SqEditorAppApiConfig config = new SqEditorAppApiConfig(isTestEnvironment ? SQ_API_CLIENT_ID_TEST : SQ_API_CLIENT_ID, Application.persistentDataPath, isTestEnvironment);
         sq = new SqEditorAppApi(config);
         SetupUI();
+        SetupTabs();
         avatarGameObject = AvatarRef.Instance.avatarGameObject;
         SetupAvatarUI();
         status = new Status(statusBar, buildProgress, buildProgressBar);
@@ -289,6 +357,8 @@ public class BuilderWindow : EditorWindow
         }
         loginManager.OnLoginCompleted += () =>
         {
+            objectsView?.Focus();
+            avatarsView?.Focus();
             EditorCoroutineUtility.StartCoroutine(RefreshWorlds(), this);
             RefreshView(true);
             avatarGameObject = AvatarRef.Instance.avatarGameObject;
@@ -817,6 +887,95 @@ public class BuilderWindow : EditorWindow
             }
         }
     }
+    /// <summary>
+    /// The tab bar under the header, and a page per tab: World is the window's own UI (TabSections), the others are views
+    /// built into pages of their own beside it. Avatars shows only for players at <see cref="AvatarsTabLevel"/> or above.
+    /// </summary>
+    void SetupTabs()
+    {
+        tabButtons.Clear();
+        tabPages.Clear();
+        var world = rootVisualElement.Q<VisualElement>("TabSections");
+        var parent = world.parent;
+        worldIntro = parent.Q<Label>(className: "builder__intro");
+
+        var bar = new VisualElement { name = "BuilderTabs" };
+        bar.AddToClassList("builder__tabs");
+        parent.Insert(parent.IndexOf(world), bar);
+
+        tabPages[BuilderTab.World] = world;
+        var at = parent.IndexOf(world) + 1;
+        foreach (var tab in new[] { BuilderTab.Inventory, BuilderTab.SnippetBundles, BuilderTab.Avatars })
+        {
+            var page = new VisualElement { name = tab + "Page" };
+            page.AddToClassList("builder__tab-page");
+            parent.Insert(at++, page);
+            tabPages[tab] = page;
+        }
+        foreach (var tab in new[] { BuilderTab.World, BuilderTab.Inventory, BuilderTab.SnippetBundles, BuilderTab.Avatars })
+        {
+            var button = new Button(() => SelectTab(tab)) { text = TabTitle(tab) };
+            button.AddToClassList("builder__tab");
+            bar.Add(button);
+            tabButtons[tab] = button;
+        }
+
+        objectsView.Enable();
+        objectsView.Build(tabPages[BuilderTab.Inventory], this);
+        snippetBundlesView.Build(tabPages[BuilderTab.SnippetBundles]);
+        // Avatars: build and upload the custom avatar in the account's one slot (not the inventory); below it, the local build of a file (for avatars that ship with the app).
+        var avatarsPage = tabPages[BuilderTab.Avatars];
+        avatarsPage.style.flexDirection = FlexDirection.Column;
+        var upload = new VisualElement { name = "AvatarUpload" };
+        upload.style.flexGrow = 1;
+        avatarsPage.Add(upload);
+        if (avatarsView == null || !avatarsView.IsAvatars) avatarsView = BS.SDKEditor.Objects.ObjectsView.ForAvatars();
+        avatarsView.Enable();
+        avatarsView.Build(upload, this);
+        var fileOnly = new Foldout { text = "Build a file only (no checks, no upload: for avatars that ship with the app)", value = false };
+        fileOnly.style.flexShrink = 0;
+        avatarsPage.Add(fileOnly);
+        avatarBuilderView.Build(fileOnly.contentContainer);
+
+        var saved = EditorPrefs.GetString(ActiveTabPref, nameof(BuilderTab.World));
+        SelectTab(Enum.TryParse(saved, out BuilderTab restored) ? restored : BuilderTab.World);
+        // The level arrives with the Inventory tab's account; it can also change while the window is open.
+        rootVisualElement.schedule.Execute(UpdateAvatarsTab).Every(1000);
+    }
+
+    static string TabTitle(BuilderTab tab) => tab switch
+    {
+        BuilderTab.Inventory => "Inventory",
+        BuilderTab.SnippetBundles => "Snippet bundles",
+        BuilderTab.Avatars => "Avatars",
+        _ => "World",
+    };
+
+    // The level is read by either view: the Inventory tab with its storage, the Avatars tab with the avatar slot.
+    bool AvatarsTabAllowed => Math.Max(objectsView?.Level ?? 0, avatarsView?.Level ?? 0) >= AvatarsTabLevel;
+
+    void SelectTab(BuilderTab tab)
+    {
+        if (tabPages.Count == 0) return;
+        if (tab == BuilderTab.Avatars && !AvatarsTabAllowed) tab = BuilderTab.World;
+        activeTab = tab;
+        EditorPrefs.SetString(ActiveTabPref, tab.ToString());
+        foreach (var pair in tabPages) pair.Value.style.display = pair.Key == tab ? DisplayStyle.Flex : DisplayStyle.None;
+        foreach (var pair in tabButtons) pair.Value.EnableInClassList("builder__tab--active", pair.Key == tab);
+        if (worldIntro != null) worldIntro.style.display = tab == BuilderTab.World ? DisplayStyle.Flex : DisplayStyle.None;
+        if (tab == BuilderTab.Inventory) objectsView.Focus();
+        if (tab == BuilderTab.Avatars) avatarsView?.Focus();
+        UpdateAvatarsTab();
+    }
+
+    void UpdateAvatarsTab()
+    {
+        if (!tabButtons.TryGetValue(BuilderTab.Avatars, out var button)) return;
+        var allowed = AvatarsTabAllowed;
+        button.style.display = allowed ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!allowed && activeTab == BuilderTab.Avatars) SelectTab(BuilderTab.World);
+    }
+
     private void SetupUI()
     {
         statusBar = rootVisualElement.Q<Label>("StatusBar");
@@ -1220,12 +1379,29 @@ public class BuilderWindow : EditorWindow
     /// </summary>
     private SqEditorWorld uploadWorld;
 
-    private void SetUploading(bool uploading)
+    /// <summary>A build is running. Uploads wait for it, because it can end in one of its own.</summary>
+    [NonSerialized] private bool building;
+
+    private void SetUploading(bool uploading) => SetUploading(uploading ? selectedWorld : null);
+
+    private void SetUploading(SqEditorWorld world)
     {
-        uploadWorld = uploading ? selectedWorld : null;
-        uploadWebOnly.SetEnabled(!uploading);
-        uploadEverything.SetEnabled(!uploading);
-        worldDropdown.SetEnabled(!uploading);
+        uploadWorld = world;
+        RefreshUploadControls();
+    }
+
+    private void SetBuilding(bool running)
+    {
+        building = running;
+        RefreshUploadControls();
+    }
+
+    private void RefreshUploadControls()
+    {
+        var free = uploadWorld == null && !building;
+        uploadWebOnly.SetEnabled(free);
+        uploadEverything.SetEnabled(free);
+        worldDropdown.SetEnabled(free);
     }
 
     /// <summary>
@@ -2109,6 +2285,17 @@ public class BuilderWindow : EditorWindow
             status.AddStatus("Wait for the upload to finish before building.");
             return;
         }
+        // Basis builds switch platforms and change shared settings while they run.
+        if (BS.SDKEditor.Objects.ObjectBundleBuilder.Running)
+        {
+            status.AddStatus("Wait for the inventory object or snippet bundle build to finish before building.");
+            return;
+        }
+        if (building)
+        {
+            status.AddStatus("Wait for the build to finish before building again.");
+            return;
+        }
         if (mode == BSBuilderBundleMode.None)
         {
             status.AddStatus("Nothing to build...");
@@ -2141,8 +2328,11 @@ public class BuilderWindow : EditorWindow
             // reload lands after we're done.
             bool reloadLockHeld = false;
             bool lockHandedToUpload = false;
+            // The one the confirmation named: signing in or creating a world can change the selection while it builds.
+            var world = HasSelectedWorld ? selectedWorld : null;
             try
             {
+                SetBuilding(true);
                 if (checklist.HasProblems)
                 {
                     status.AddStatus("Building anyway: " + checklist.Summary + ".");
@@ -2204,12 +2394,12 @@ public class BuilderWindow : EditorWindow
 
                 if (autoUpload.value && sq.User != null)
                 {
-                    if (!HasSelectedWorld)
+                    if (world == null)
                     {
                         status.AddStatus("No world selected, please select or create a world to upload.");
                         return;
                     }
-                    SetUploading(true);
+                    SetUploading(world);
                     // Hand the reload lock to the upload: it releases in UploadEverything's callback
                     // (which always fires, even on failure), so the deferred reload lands only after
                     // the upload is done rather than mid-flight.
@@ -2230,6 +2420,7 @@ public class BuilderWindow : EditorWindow
                 // locked (which would otherwise wedge script recompilation until an editor restart).
                 if (reloadLockHeld && !lockHandedToUpload)
                     EditorApplication.UnlockReloadAssemblies();
+                SetBuilding(false);
             }
         };
     }

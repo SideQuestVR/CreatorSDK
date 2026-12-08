@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,7 +10,7 @@ using UnityEngine.UIElements;
 namespace BS.SDKEditor
 {
     /// <summary>
-    /// Greenfield avatar builder — a standalone editor window that builds a single encrypted Basis
+    /// The Builder's Avatars tab (shown to level 50 players) — builds a single encrypted Basis
     /// <c>.BEE</c> avatar bundle from a Humanoid rig, using the one shared Greenfield key. Deliberately
     /// minimal vs the legacy <see cref="BuilderWindow"/>: no login, no CDN upload, no FlexaBody rig
     /// prep — a Humanoid rig binds straight through <c>HumanoidAvatarLoader</c> at load time, so the
@@ -18,7 +19,8 @@ namespace BS.SDKEditor
     /// Styling mirrors the scene builder (dark chrome, banner, drag-and-drop target) by reusing the
     /// SDK's shared <c>EditorComponents.uss</c> and resource images.
     /// </summary>
-    public class GreenfieldAvatarBuilder : EditorWindow
+    [Serializable]
+    public class AvatarBuilderView
     {
         // The one shared Greenfield bundle key, centralised in the SDK so build and runtime can't
         // drift. Seeds the editable key field below; a mismatch would fail decryption silently.
@@ -49,20 +51,12 @@ namespace BS.SDKEditor
         private string _outputFolder;
         private bool _isBuilding;
 
-        // [M/enuItem("Greenfield/Avatar Builder")]
-        public static void ShowWindow()
+        /// <summary>Builds the tab's page into <paramref name="root"/>. The Builder window's header and status bar stand in for
+        /// the banner and status bar this had as a window of its own.</summary>
+        internal void Build(VisualElement root)
         {
-            var window = GetWindow<GreenfieldAvatarBuilder>();
-            window.titleContent = new GUIContent("Avatar Builder");
-            window.minSize = new Vector2(360, 520);
-        }
-
-        private void CreateGUI()
-        {
+            root.Clear();
             _outputFolder = EditorPrefs.GetString(OutputFolderPrefKey, DefaultOutputFolder());
-
-            VisualElement root = rootVisualElement;
-            root.style.backgroundColor = new Color(26f / 255f, 26f / 255f, 26f / 255f);
             root.style.flexGrow = 1;
 
             foreach (string path in new[] { BaseStyleSheetPath, BuilderStyleSheetPath })
@@ -72,11 +66,9 @@ namespace BS.SDKEditor
                     root.styleSheets.Add(sheet);
             }
 
-            root.Add(BuildBanner());
-
             var scroll = new ScrollView(ScrollViewMode.Vertical);
             scroll.style.flexGrow = 1;
-            scroll.style.marginBottom = 30; // leave room for the status bar
+            scroll.style.marginBottom = 30; // leave room for the Builder's status bar
             root.Add(scroll);
 
             _dropContainer = BuildDropArea();
@@ -84,16 +76,13 @@ namespace BS.SDKEditor
             scroll.Add(_dropContainer);
             scroll.Add(_infoCard);
 
-            _statusBar = new Label("STATUS: Idle");
-            _statusBar.style.position = Position.Absolute;
-            _statusBar.style.bottom = 0;
-            _statusBar.style.width = Length.Percent(100);
-            _statusBar.style.backgroundColor = new Color(51f / 255f, 51f / 255f, 51f / 255f);
+            // What the last action did, above the drop area.
+            _statusBar = new Label("Status: Idle");
+            _statusBar.AddToClassList("builder__value");
             _statusBar.style.paddingLeft = 12;
             _statusBar.style.paddingTop = 5;
             _statusBar.style.paddingBottom = 5;
-            _statusBar.style.fontSize = 12;
-            root.Add(_statusBar);
+            scroll.Insert(0, _statusBar);
 
             // Pick up a Humanoid avatar already selected in the hierarchy for convenience.
             if (Selection.activeGameObject != null)
@@ -103,37 +92,6 @@ namespace BS.SDKEditor
         }
 
         // ---- UI construction -------------------------------------------------
-
-        private VisualElement BuildBanner()
-        {
-            var banner = new VisualElement();
-            banner.style.height = 60;
-            banner.style.minHeight = 60;
-            banner.style.maxHeight = 60;
-            banner.style.flexDirection = FlexDirection.Row;
-            banner.style.alignItems = Align.Center;
-
-            var logo = MakeImage("UI/Images/Banter_Logo_No_BG_V2copy 1", ScaleMode.ScaleToFit);
-            logo.style.marginLeft = 14;
-            logo.style.width = 180;
-            logo.style.height = 40;
-            logo.style.flexGrow = 0;
-            logo.style.flexShrink = 0;
-            banner.Add(logo);
-
-            var spacer = new VisualElement();
-            spacer.style.flexGrow = 1;
-            banner.Add(spacer);
-
-            var title = new Label("AVATAR BUILDER");
-            title.style.marginRight = 20;
-            title.style.fontSize = 12;
-            title.style.letterSpacing = 1;
-            title.style.color = new Color(1f, 1f, 1f, 0.5f);
-            banner.Add(title);
-
-            return banner;
-        }
 
         private VisualElement BuildDropArea()
         {

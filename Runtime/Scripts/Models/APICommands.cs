@@ -255,4 +255,8 @@ public class APICommands
     public const string POINTER_MOVE = "pmv!";
     public const string POINTER_EXIT = "pex!";
     public const string WATCH_POINTER = "!wptr!";
+
+    // Unity -> page: a BS Movement Watch report (scene "player-anomaly"), as one JSON object: uid, kind, value, limit,
+    // seconds, source ("self" or "seen"), seenBy.
+    public const string PLAYER_ANOMALY = "pan!";
 }

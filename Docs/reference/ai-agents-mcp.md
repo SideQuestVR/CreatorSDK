@@ -294,7 +294,7 @@ Test in SDK Play mode first (see [Testing in Play Mode](../getting-started/testi
 ### Before you start
 
 - **Publish the world** (see [Publishing Your World](../building-in-unity/publishing.md)). The app opens published worlds, at `https://<address>.worldspace.host`.
-- **Keep strangers out.** Leave **Who can join** on **Private**, as the World Builder makes new worlds, and sign the app in as the world's owner: then nobody else can come in, and a world that turns bots away still lets its owner in. In a world that's already public, test in a private instance (**Settings > General > Create Private Instance**) or on a private copy. A query string doesn't make a separate room.
+- **Keep strangers out.** Leave **Who can join** on **Private**, as the Builder makes new worlds, and sign the app in as the world's owner: then nobody else can come in, and a world that turns bots away still lets its owner in. In a world that's already public, test in a private instance (**Settings > General > Create Private Instance**) or on a private copy. A query string doesn't make a separate room.
 - **Use a world, not your home space.** The app starts in its home space, which is public and full of people: go straight to the world as below. Never gesture at, click on or talk to people you don't know as part of a test.
 
 ### Open the world

@@ -23,7 +23,7 @@ namespace BS.Security
     internal static class BundleCheckPolicy
     {
         /// <summary>Bump when a rule changes what gets refused: every cached verdict is judged again.</summary>
-        internal const int CheckerVersion = 2;
+        internal const int CheckerVersion = 3;
 
         // ------------------------------------------------------------------ built-in copies of the guard's lists (fallback)
 
@@ -63,6 +63,7 @@ namespace BS.Security
             "Greenfield.App.PlatformIdentity.SteamManager", "GLTFast.DontDestroyOnLoad", "Unity.XR.CoreUtils.XROrigin",
             "BS.DontDestroyOnLoad", "UnityAsyncAwaitUtil.AsyncCoroutineRunner", "BS.BSAssetRegistry",
             "BS.VisualScripting.UI.Helpers.CoroutineRunner",
+            "Unity.VisualScripting.GraphScopeMarker", "BS.Security.ContentMaterials",
         };
 
         internal static readonly string[] BuiltinByNameDispatch =
@@ -390,7 +391,7 @@ namespace BS.Security
         internal static string Versions(BundleCheckOptions options, string environment, BundleScriptLayouts.Table layouts) =>
             "c" + CheckerVersion + "." + CheckerBuild + "/l" + ListVersion(options.EnforceAllowList) + "/s" + options.MaxScenes
             + (options.RefuseHiddenAnimationEventNames ? "h" : "") + (options.NarrowPatterns == BundleSeverity.Refuse ? "n" : "")
-            + "/k" + options.KindName + (options.ObjectRules ? "." + BundleObjectRules.ListHash : "")
+            + "/k" + options.KindName + (options.Profile != null ? "." + options.Profile.ListHash : "")
             + "/t" + (layouts == null ? "-" : layouts.Fingerprint) + "/e" + (environment ?? "");
     }
 }

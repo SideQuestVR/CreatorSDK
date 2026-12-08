@@ -21,7 +21,9 @@ internal static class CreatorConveniencesMenu
     private const string SpawnRangeGuid = "12b6892e0a2744c28aa7f7ad3a98e401";
     private const string SeatGuid = "fb1c6d01b9804fa9a77c30532a802802";
     private const string TeleporterGuid = "f0fb9ff341064868a90e08695bd41a58";
+    private const string PortalPairGuid = "e07c6ec636b9a1f478e283c88fad6fac";
     private const string PhotoWallGuid = "6b4fd83cb35b0a04ab3a35bbb3d0493b";
+    private const string MirrorGuid = "325195b943cd34540a176b8f886161a9";
 
     // ------------------------------------------------------------------ Player
     [MenuItem("GameObject/BS/Objects/BSStarterUpper", false, 10)]
@@ -54,6 +56,10 @@ internal static class CreatorConveniencesMenu
     [MenuItem(Root + "Player/Teleporter", false, 13)]
     private static void CreateTeleporter(MenuCommand command) => CreatePrefab(TeleporterGuid, "Teleporter", command);
 
+    // Two walk-through teleporters that land on each other: a two-way portal. Move either one anywhere.
+    [MenuItem(Root + "Player/Portal Pair", false, 13)]
+    private static void CreatePortalPair(MenuCommand command) => CreatePrefab(PortalPairGuid, "Portal Pair", command);
+
     [MenuItem(Root + "Player/Scene Settings", false, 14)]
     private static void CreateSceneSettings(MenuCommand command)
     {
@@ -74,6 +80,21 @@ internal static class CreatorConveniencesMenu
         Add<BSSettings>(go);
         Finish(go, "Scene Settings");
     }
+
+    // Part of the world with its own player physics (no gravity, a speed pad, a grapple area). Settings > Zones in the docs.
+    [MenuItem(Root + "Player/Settings Zone", false, 15)]
+    private static void CreateSettingsZone(MenuCommand command)
+    {
+        var go = Begin("Settings Zone", command);
+        Add<BSSettingsZone>(go);
+        Finish(go, "Settings Zone");
+    }
+
+    [MenuItem(Root + "Player/Player Physics", false, 16)]
+    private static void CreatePlayerPhysics(MenuCommand command) => CreateComponentObject<BSPlayerPhysics>("Player Physics", command);
+
+    [MenuItem(Root + "Player/Movement Watch", false, 17)]
+    private static void CreateMovementWatch(MenuCommand command) => CreateComponentObject<BSMovementWatch>("Movement Watch", command);
 
     // ------------------------------------------------------------------ Grab
     // Each preset is one grab type, set up the way the SDK samples are: a rigidbody root with
@@ -158,7 +179,7 @@ internal static class CreatorConveniencesMenu
     // ------------------------------------------------------------------ Objects
 
     [MenuItem(Root + "Objects/Mirror", false, 30)]
-    private static void CreateMirror(MenuCommand command) => CreateComponentObject<BSMirror>("Mirror", command);
+    private static void CreateMirror(MenuCommand command) => CreatePrefab(MirrorGuid, "Mirror", command);
 
     // A mirror image of the player as a real avatar copy that stands still on this spot and mirrors their movements. One
     // object, no meshes, on the floor where the menu puts it; the component gives it its own Mirror Id when added.
@@ -319,6 +340,15 @@ internal static class CreatorConveniencesMenu
             // The flattened seat's root retains the former cushion-height child offset.
             if (guid == SeatGuid || guid == PhotoWallGuid)
                 instance.transform.position = instance.transform.TransformPoint(prefab.transform.localPosition);
+            if (guid == SeatGuid && instance.TryGetComponent<BSSeat>(out var seat))
+            {
+                // Match the sole offset to the chair's default cushion height without editing the prefab.
+                Undo.RegisterCompleteObjectUndo(seat, $"Place {displayName}");
+                var pose = seat.Pose;
+                pose.leftFootPosition.y = pose.rightFootPosition.y = -prefab.transform.localPosition.y;
+                seat.Pose = pose;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(seat);
+            }
             instance.name = $"BS {displayName}";
             PrefabUtility.RecordPrefabInstancePropertyModifications(instance.transform);
             PrefabUtility.RecordPrefabInstancePropertyModifications(instance);

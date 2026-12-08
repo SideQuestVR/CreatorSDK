@@ -73,6 +73,8 @@ namespace BS.Security
             internal string ContentText;   // this object's "$content" when it is a string
             internal string Target, TargetName, MemberName; // a member's "targetType", "targetTypeName" and "name" strings
             internal bool OddTarget;       // its target is there, and is neither a string nor null
+            internal int Once;             // its keys that count once, whatever their casing (OnceBit)
+            internal bool TwoMembers;      // a key naming its member is there in two casings
         }
 
         static bool Is(string key, string a) => string.Equals(key, a, StringComparison.OrdinalIgnoreCase);
@@ -208,6 +210,13 @@ namespace BS.Security
                         var key = ReadString();
                         if (frame.Keys == null) frame.Keys = new HashSet<string>(StringComparer.Ordinal);
                         if (!frame.Keys.Add(key)) throw Fail("duplicate key");
+                        var once = OnceBit(key);
+                        if ((frame.Once & once) != 0)
+                        {
+                            if (key[0] == '$') throw Fail("duplicate key");
+                            frame.TwoMembers = true; // plain data may have both; a member may not (Close)
+                        }
+                        frame.Once |= once;
                         SkipSpace();
                         if (!Has() || s[p] != ':') throw Fail("expected ':'");
                         p++;
@@ -235,6 +244,18 @@ namespace BS.Security
                         ParseOne(frame.Role == Expect.Calls ? Expect.Call : Expect.None);
                     }
                 }
+            }
+
+            /// <summary>
+            /// A bit for each key an object has one value of, 0 for any other. Keys are matched in any casing here, so two
+            /// casings of one are one key twice.
+            /// </summary>
+            int OnceBit(string key)
+            {
+                if (Is(key, "$type")) return 1;
+                if (Is(key, "$content")) return 2;
+                if (!members) return 0;
+                return Is(key, "targetType") ? 4 : Is(key, "targetTypeName") ? 8 : Is(key, "name") ? 16 : 0;
             }
 
             bool IsJudgedString(Frame frame, string key) =>
@@ -267,6 +288,7 @@ namespace BS.Security
             /// <summary>On an object's close: a "$type" with a string "$content" may be a boxed System.Type value.</summary>
             void Close(Frame frame)
             {
+                if (frame.TwoMembers && (frame.OddTarget || frame.Target != null || frame.TargetName != null)) throw Fail("duplicate key");
                 if (frame.OddTarget) AddMember("", frame.MemberName);
                 if (frame.Target != null) AddMember(frame.Target, frame.MemberName);
                 if (frame.TargetName != null) AddMember(frame.TargetName, frame.MemberName);

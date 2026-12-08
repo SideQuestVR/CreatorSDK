@@ -47,10 +47,16 @@ namespace BS.SDKEditor.Objects
         /// Switches between the two platforms, which schedules a script reload: the caller holds the reload lock until it is
         /// done with the result.
         /// </summary>
+        /// <summary>A build is running (an inventory object's or a snippet bundle's): nothing else may build with Basis.</summary>
+        internal static bool Running { get; private set; }
+
         internal static async Task<Result> Build(GameObject prefab, string name)
         {
             var settings = AssetDatabase.LoadAssetAtPath<BasisAssetBundleObject>(BasisAssetBundleObject.AssetBundleObject);
             if (settings == null) return new Result { Error = "The Basis build settings weren't found. Is the Basis SDK package installed?" };
+            // Two builds would each put back the other's settings and platform.
+            if (Running) return new Result { Error = "Another inventory object or snippet bundle is building. Wait for it to finish." };
+            Running = true;
 
             // Basis deletes a folder of this name before it builds, so it is never one that could hold anything.
             var folderName = "BSObject" + Guid.NewGuid().ToString("N");
@@ -112,6 +118,7 @@ namespace BS.SDKEditor.Objects
             }
             finally
             {
+                Running = false;
                 BasisAssetBundlePipeline.OnBeforeBuildPrefab -= StripBasis;
                 settings.AssetBundleDirectory = previousDirectory;
                 settings.OpenFolderOnDisc = previousOpen;
