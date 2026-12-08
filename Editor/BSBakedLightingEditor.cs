@@ -27,6 +27,11 @@ namespace BS.SDKEditor
                 EditorGUILayout.HelpBox(found.Error, MessageType.Warning);
             else
                 EditorGUILayout.HelpBox($"Builds with the lighting baked in {found.Instance.scene.name}: {found.Lightmaps} lightmap(s), {EditorUtility.FormatBytes(found.Bytes)} before compression.", MessageType.Info);
+            if (OwnLightmap.Has(prefab))
+                EditorGUILayout.LabelField("Own lightmap", "Bakes into one lightmap of its own.");
+            else if (GUILayout.Button(new GUIContent("Give this prefab its own lightmap",
+                         "Its meshes bake into one lightmap that nothing else in the scene shares, so the snippet carries only its own lighting. Bake again afterwards.")))
+                OwnLightmap.Give(prefab);
             foreach (var light in prefab.GetComponentsInChildren<Light>(true))
             {
                 if (light.lightmapBakeType != LightmapBakeType.Baked) continue;
