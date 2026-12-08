@@ -123,8 +123,17 @@ namespace BS.SDKEditor.Objects
             lighting.shadowMask = found.Indices.Select(i => lightmaps[i].shadowMask).ToArray();
             lighting.renderers = renderers.ToArray();
             lighting.lights = lights.ToArray();
+
+            // Bakery's scripts only bake; the client doesn't have them, and the captured data replaces them.
+            foreach (var script in copy.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (script != null && IsBakery(script.GetType())) UnityEngine.Object.DestroyImmediate(script);
+            }
             return null;
         }
+
+        static bool IsBakery(Type type) =>
+            type.Assembly.GetName().Name.StartsWith("Bakery", StringComparison.Ordinal) || type.Name.StartsWith("Bakery", StringComparison.Ordinal);
 
         static List<int> UsedLightmaps(GameObject instance, int count)
         {
