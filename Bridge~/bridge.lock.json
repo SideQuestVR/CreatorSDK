@@ -456,7 +456,9 @@
     {"id": 358, "name": "prefabPath", "retired": true},
     {"id": 359, "name": "state", "retired": true},
     {"id": 360, "name": "unloadDelay", "retired": true},
-    {"id": 361, "name": "unloadWhen", "retired": true}
+    {"id": 361, "name": "unloadWhen", "retired": true},
+    {"id": 362, "name": "useCustomUserAgent"},
+    {"id": 363, "name": "userAgent"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -2141,7 +2143,9 @@
         {"name": "actions", "attr": "See", "type": "System.String", "wire": "String", "propId": 66},
         {"name": "rolloffMode", "attr": "See", "type": "BS.AudioRolloff", "wire": "Int", "propId": 292, "initial": "0"},
         {"name": "minDistance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 209, "initial": "1"},
-        {"name": "maxDistance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 210, "initial": "500"}
+        {"name": "maxDistance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 210, "initial": "500"},
+        {"name": "useCustomUserAgent", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 362, "initial": "false"},
+        {"name": "userAgent", "attr": "See", "type": "System.String", "wire": "String", "propId": 363, "initial": "'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36'"}
       ],
       "methods": [
         {
@@ -2166,7 +2170,7 @@
           ]
         }
       ],
-      "tsConstructor": ["url: String | any = new String()", "mipMaps: number = 4", "pixelsPerUnit: number = 1200", "pageWidth: number = 1024", "pageHeight: number = 576", "actions: String = new String()", "rolloffMode: AudioRolloff = 0", "minDistance: number = 1", "maxDistance: number = 500"]
+      "tsConstructor": ["url: String | any = new String()", "mipMaps: number = 4", "pixelsPerUnit: number = 1200", "pageWidth: number = 1024", "pageHeight: number = 576", "actions: String = new String()", "rolloffMode: AudioRolloff = 0", "minDistance: number = 1", "maxDistance: number = 500", "useCustomUserAgent: boolean = false", "userAgent: String = new String('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36')"]
     },
     {
       "name": "CapsuleCollider",

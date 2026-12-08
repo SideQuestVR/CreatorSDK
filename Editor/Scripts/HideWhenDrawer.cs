@@ -14,7 +14,9 @@ namespace BS.SDKEditor
             var dot = path.LastIndexOf('.');
             var siblingPath = dot < 0 ? hideWhen.field : path.Substring(0, dot + 1) + hideWhen.field;
             var sibling = property.serializedObject.FindProperty(siblingPath);
-            return sibling != null && !sibling.hasMultipleDifferentValues && sibling.intValue == hideWhen.value;
+            if (sibling == null || sibling.hasMultipleDifferentValues) return false;
+            var value = sibling.propertyType == SerializedPropertyType.Boolean ? (sibling.boolValue ? 1 : 0) : sibling.intValue;
+            return value == hideWhen.value;
         }
 
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label)

@@ -22,6 +22,8 @@ namespace BS
         public BS.AudioRolloff RolloffMode { get { return rolloffMode; } set { rolloffMode = value; UpdateCallback(new List<PropertyName> { PropertyName.rolloffMode }); } }
         public System.Single MinDistance { get { return minDistance; } set { minDistance = value; UpdateCallback(new List<PropertyName> { PropertyName.minDistance }); } }
         public System.Single MaxDistance { get { return maxDistance; } set { maxDistance = value; UpdateCallback(new List<PropertyName> { PropertyName.maxDistance }); } }
+        public System.Boolean UseCustomUserAgent { get { return useCustomUserAgent; } set { useCustomUserAgent = value; UpdateCallback(new List<PropertyName> { PropertyName.useCustomUserAgent }); } }
+        public System.String UserAgent { get { return userAgent; } set { userAgent = value; UpdateCallback(new List<PropertyName> { PropertyName.userAgent }); } }
 
         BSScene _scene;
         public BSScene scene
@@ -44,12 +46,12 @@ namespace BS
 
         internal override void ReSetup()
         {
-            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.url, PropertyName.mipMaps, PropertyName.pixelsPerUnit, PropertyName.pageWidth, PropertyName.pageHeight, PropertyName.actions, PropertyName.rolloffMode, PropertyName.minDistance, PropertyName.maxDistance, };
+            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.url, PropertyName.mipMaps, PropertyName.pixelsPerUnit, PropertyName.pageWidth, PropertyName.pageHeight, PropertyName.actions, PropertyName.rolloffMode, PropertyName.minDistance, PropertyName.maxDistance, PropertyName.useCustomUserAgent, PropertyName.userAgent, };
             UpdateCallback(changedProperties);
         }
         internal override string GetSignature()
         {
-            return "Browser" +  PropertyName.url + url + PropertyName.mipMaps + mipMaps + PropertyName.pixelsPerUnit + pixelsPerUnit + PropertyName.pageWidth + pageWidth + PropertyName.pageHeight + pageHeight + PropertyName.actions + actions + PropertyName.rolloffMode + rolloffMode + PropertyName.minDistance + minDistance + PropertyName.maxDistance + maxDistance;
+            return "Browser" +  PropertyName.url + url + PropertyName.mipMaps + mipMaps + PropertyName.pixelsPerUnit + pixelsPerUnit + PropertyName.pageWidth + pageWidth + PropertyName.pageHeight + pageHeight + PropertyName.actions + actions + PropertyName.rolloffMode + rolloffMode + PropertyName.minDistance + minDistance + PropertyName.maxDistance + maxDistance + PropertyName.useCustomUserAgent + useCustomUserAgent + PropertyName.userAgent + userAgent;
         }
 
         internal override void Init(List<object> constructorProperties = null)
@@ -208,6 +210,24 @@ namespace BS
                         changedProperties.Add(PropertyName.maxDistance);
                     }
                 }
+                if (values[i] is BSBool)
+                {
+                    var valuseCustomUserAgent = (BSBool)values[i];
+                    if (valuseCustomUserAgent.n == PropertyName.useCustomUserAgent)
+                    {
+                        useCustomUserAgent = valuseCustomUserAgent.x;
+                        changedProperties.Add(PropertyName.useCustomUserAgent);
+                    }
+                }
+                if (values[i] is BSString)
+                {
+                    var valuserAgent = (BSString)values[i];
+                    if (valuserAgent.n == PropertyName.userAgent)
+                    {
+                        userAgent = valuserAgent.x;
+                        changedProperties.Add(PropertyName.userAgent);
+                    }
+                }
             }
             if (values.Count > 0) { UpdateCallback(changedProperties); }
         }
@@ -318,6 +338,30 @@ namespace BS
                     name = PropertyName.maxDistance,
                     type = PropertyType.Float,
                     value = maxDistance,
+                    componentType = ComponentType.Browser,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.useCustomUserAgent,
+                    type = PropertyType.Bool,
+                    value = useCustomUserAgent,
+                    componentType = ComponentType.Browser,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.userAgent,
+                    type = PropertyType.String,
+                    value = userAgent,
                     componentType = ComponentType.Browser,
                     oid = oid,
                     cid = cid
