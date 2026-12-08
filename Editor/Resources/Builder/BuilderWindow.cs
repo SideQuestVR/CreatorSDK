@@ -905,6 +905,8 @@ public class BuilderWindow : EditorWindow
         var bar = new VisualElement { name = "BuilderTabs" };
         bar.AddToClassList("builder__tabs");
         parent.Insert(parent.IndexOf(world), bar);
+        // The line saying what the open tab is for goes under the tabs.
+        tabIntro?.PlaceInFront(bar);
 
         tabPages[BuilderTab.World] = world;
         var at = parent.IndexOf(world) + 1;
