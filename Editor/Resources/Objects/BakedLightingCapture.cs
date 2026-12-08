@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -89,6 +90,9 @@ namespace BS.SDKEditor.Objects
                 if (color == null || !AssetDatabase.Contains(color))
                     return "A lightmap of " + prefab.name + " isn't saved as an asset yet. Let the bake finish and save the scene.";
             }
+            var bakeryMode = UnsupportedBakeryMode(found.Instance, found.Indices.Select(i => lightmaps[i].lightmapColor).ToList());
+            if (bakeryMode != null)
+                return $"{prefab.name} is baked with Bakery's {bakeryMode} mode, which snippets can't show. Bake it with Bakery's Dominant Direction or None mode and build again.";
 
             var renderers = new List<BSBakedLighting.RendererLightmap>();
             foreach (var source in found.Instance.GetComponentsInChildren<Renderer>(true))
@@ -130,6 +134,56 @@ namespace BS.SDKEditor.Objects
                 if (script != null && IsBakery(script.GetType())) UnityEngine.Object.DestroyImmediate(script);
             }
             return null;
+        }
+
+        // Bakery's RNM, SH and MonoSH maps need Bakery's runtime script and shaders, which the client doesn't have.
+        // Bakery is read by name: it is only in some creators' projects.
+        const int BakeryRnm = 3, BakerySh = 4, BakeryMonoSh = 6, BakeryAuto = 1000;
+
+        static string UnsupportedBakeryMode(GameObject instance, List<Texture2D> colors)
+        {
+            var storage = instance.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<MonoBehaviour>(true))
+                .FirstOrDefault(script => script != null && script.GetType().Name == "ftLightmapsStorage");
+            if (storage == null) return null;
+            var maps = Member(storage, "maps") as IList;
+            var rnm = Member(storage, "rnmMaps0") as IList;
+            var modes = Member(storage, "mapsMode") as IList;
+            if (maps == null) return null;
+            var bakery = new HashSet<Texture2D>();
+            foreach (var color in colors)
+            {
+                var i = maps.IndexOf(color);
+                if (i < 0) continue;
+                bakery.Add(color);
+                if ((rnm != null && i < rnm.Count && rnm[i] != null) || (modes != null && i < modes.Count && Convert.ToInt32(modes[i]) is 2 or 3))
+                    return "RNM or SH";
+            }
+            if (bakery.Count == 0) return null;
+
+            var sceneMode = Convert.ToInt32(Member(storage, "renderSettingsRenderDirMode") ?? 0);
+            foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer.lightmapIndex < 0 || renderer.lightmapIndex >= LightmapSettings.lightmaps.Length) continue;
+                if (!bakery.Contains(LightmapSettings.lightmaps[renderer.lightmapIndex].lightmapColor)) continue;
+                var mode = sceneMode;
+                var selector = renderer.GetComponentsInParent<MonoBehaviour>(true).FirstOrDefault(s => s != null && s.GetType().Name == "BakeryLightmapGroupSelector");
+                var group = selector != null ? Member(selector, "lmgroupAsset") : null;
+                var groupMode = group != null ? Member(group, "renderDirMode") : null;
+                if (groupMode != null && Convert.ToInt32(groupMode) != BakeryAuto) mode = Convert.ToInt32(groupMode);
+                if (mode == BakeryRnm) return "RNM";
+                if (mode == BakerySh) return "SH";
+                if (mode == BakeryMonoSh) return "MonoSH";
+            }
+            return null;
+        }
+
+        static object Member(object target, string name)
+        {
+            var type = target.GetType();
+            var field = type.GetField(name);
+            if (field != null) return field.GetValue(target);
+            return type.GetProperty(name)?.GetValue(target);
         }
 
         static bool IsBakery(Type type) =>
