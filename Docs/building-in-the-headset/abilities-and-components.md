@@ -29,13 +29,13 @@ The switches look after each other:
 - **Can be picked up** on its own holds the object still: when a player lets go, it stays where they let go. Turn on **Falls** as well to have it drop.
 - Turning a switch off takes away only what that switch added. A setting you changed yourself in Advanced mode stays.
 
-The quick menu's **Gravity** button does the same as **Falls**. It asks before it adds or removes anything: **Add physics?** when the object has no physics yet, and **Remove physics too?** when you turn gravity off, where **Keep physics** holds the object still and **Remove physics** puts it back as it was.
+The quick menu's **Gravity** button does the same as **Falls**, and is shown for the same objects. It asks before it adds or removes anything: **Add physics?** when the object has no physics yet, and **Remove physics too?** when you turn gravity off, where **Keep physics** holds the object still and **Remove physics** puts it back as it was.
 
 ### Lights and portals
 
 A light gets its own rows on the card: **Colour**, **Brightness**, **Reach** (point lights and spotlights) and **Spread** (spotlights). See [Lighting](lighting.md).
 
-A portal gets **Goes to**: the address of the space it leads to, the link you would share to it. While you are editing, walking into a portal goes nowhere. Close the editor to try it.
+A portal gets **Goes to**: the address of the space it leads to, the link you would share to it. You can type the address, or type part of a world's or game's name in **Find a world or game** and press one of the public worlds and games it lists. While you are editing, walking into a portal goes nowhere. Close the editor to try it.
 
 ## Add an ability (Simple mode)
 

@@ -6,7 +6,7 @@ Everything here works while the editor is open or minimised. When you close the 
 
 ## Select an object
 
-Point at an object in the world and click it: pull the trigger in a headset, or click on desktop. You can also press its row in the object list.
+Point at an object in the world and click it: pull the trigger in a headset, or click on desktop. You can also press its row in the object list. When you pick an object in the world with the panel open, the list scrolls to show its row.
 
 On desktop you aim with the crosshair in the middle of the screen, not the mouse cursor.
 
@@ -63,9 +63,9 @@ When you select an object, a strip of round buttons appears beside it, to your r
 | **Lock** | Stops the object being moved, changed or deleted. |
 | **Select more** | Point at other objects to add them to the selection, or take them out. |
 | **Groups** | Group tools for the selection. |
-| **Colour and texture** | Opens a colour picker and the textures beside the menu. Only for objects that have a colour. |
+| **Colour and texture** | Opens a colour picker and the textures beside the menu. Only for shapes that have a colour, so not for a portal or a spawn point. |
 | **Text** | Type what the object says. Only for objects that already show text, such as a **Text** object. |
-| **Gravity** | Makes the object fall. It asks before adding or removing physics. |
+| **Gravity** | Makes the object fall. It asks before adding or removing physics. Only for shapes and kit pieces, not for things such as portals, spawn points, sounds, mirrors, photo walls, lights and text, unless they already fall. |
 | **Duplicate** | Makes a copy in the same place. |
 | **Delete** | Deletes the object. Press it twice: the first press turns it red. |
 
@@ -118,6 +118,8 @@ What a snap does depends on the drag:
 | Scale | The size goes up and down in tenths of the size it had when you started the drag. |
 
 When you snap an object you are holding in your hand, its turn also goes to the nearest **Turn step**, and a two-handed resize goes in tenths too.
+
+In a headset your controllers give a light tick when the snap catches and each time it moves to a new place, so you can feel it line up without watching.
 
 A snap only reaches things nearby, about half a metre away. Let go of the snap button mid-drag and the object goes back to following your hand or the handle.
 

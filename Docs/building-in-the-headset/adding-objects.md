@@ -76,7 +76,7 @@ For what each shape is and its settings, see [Geometry primitives](../components
 | **Spotlight** | A cone of light shining straight down. Turn it to aim it. |
 | **Sound** | A sound that plays on a loop from where it stands, quieter with distance. It is silent until you give it the address of an mp3, ogg or wav file. Only offered in app versions that support it. |
 | **Spawn point** | Where players arrive, facing the way you faced when you added it. The editor shows it as a green post and arrow; visitors see nothing. |
-| **Portal** | A doorway to another space. It goes nowhere until you give it an address in **Goes to**. |
+| **Portal** | A doorway to another space. It goes nowhere until you give it an address in **Goes to**, or pick a world or game by name. |
 | **Ball** | A ball anyone can pick up and throw. Everyone sees where it goes. |
 | **Stick** | A stick picked up anywhere along its length, like a bat or a sword. |
 | **Climbing hold** | A bar to climb by. It does not move, so grabbing it holds on to the world. |
