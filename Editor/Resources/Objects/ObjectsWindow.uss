@@ -1,7 +1,7 @@
 /* Inventory Builder window. Its look is the World Builder's (BuilderWindow.uss) and the checklists' (Checklist.uss),
    which ObjectsWindow.cs also adds; only what those don't have is here. */
 
-/* The header and intro stay; the rest scrolls in what is left. */
+/* The (hidden) header stays; the rest scrolls in what is left. */
 .builder > .builder__scroll {
     flex-basis: 0;
     flex-shrink: 1;

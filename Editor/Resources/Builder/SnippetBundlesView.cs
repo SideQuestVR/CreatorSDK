@@ -54,8 +54,7 @@ namespace BS.SDKEditor
             content.AddToClassList("builder__content");
             scroll.Add(content);
 
-            Text("Build a prefab into an encrypted bundle for a snippet: one .bee file for Windows and Quest. Host it, and put its address in the snippet's asset.", "builder__intro", content);
-
+            // What the tab is for is the Builder's line above the tabs (BuilderWindow.TabIntro).
             Text("Prefab", "builder__section", content);
             _prefabField = new ObjectField { objectType = typeof(GameObject), allowSceneObjects = false, value = _prefab };
             _prefabField.RegisterValueChangedCallback(e => SetPrefab(e.newValue as GameObject));

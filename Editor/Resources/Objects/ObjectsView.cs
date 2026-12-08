@@ -177,8 +177,7 @@ namespace BS.SDKEditor.Objects
             var signOut = Text("Sign out", "alt-link", signedIn);
             signOut.AddToClassList("builder__sign-out");
             BuildHeader(window, signIn, code, signedIn);
-            Text(W("Turn a prefab into an object for your inventory: players bring it into worlds, and can save their own copy.",
-                   "Turn a humanoid prefab into your custom avatar. It goes in your account's one avatar slot, apart from your inventory: you wear it in every world that allows custom avatars, and nobody else can wear it."), "builder__intro", window);
+            // What the tab is for is the Builder's line above the tabs (BuilderWindow.TabIntro).
 
             var scroll = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
             scroll.AddToClassList("builder__scroll");
