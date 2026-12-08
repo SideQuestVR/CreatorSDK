@@ -197,28 +197,39 @@ namespace BS.SDKEditor.Objects
         }
 
         /// <summary>
-        /// Keeps the lightmap shader variants and lightmap UVs in the bundle: "Automatic" lightmap stripping judges by the
-        /// scenes being built, and a prefab bundle has none. Disposing puts the settings back; if the editor dies first, the
+        /// Keeps the lightmap shader variants the captured prefab uses, and lightmap UVs, in the bundle: "Automatic" lightmap
+        /// stripping judges by the scenes being built, and a prefab bundle has none. Every other lightmap mode is stripped:
+        /// each one multiplies the Lit shader's variants. Disposing puts the settings back; if the editor dies first, the
         /// next editor start does (the originals wait in EditorPrefs).
         /// </summary>
         internal sealed class KeepLightmapVariants : IDisposable
         {
             static readonly string[] Keep =
             {
-                "m_LightmapKeepPlain", "m_LightmapKeepDirCombined", "m_LightmapKeepShadowMask", "m_LightmapKeepSubtractive",
+                "m_LightmapKeepPlain", "m_LightmapKeepDirCombined", "m_LightmapKeepDynamicPlain", "m_LightmapKeepDynamicDirCombined",
+                "m_LightmapKeepShadowMask", "m_LightmapKeepSubtractive",
             };
 
             static string PendingKey => "BS.BakedLighting.PendingRestore." + Application.dataPath;
 
-            internal KeepLightmapVariants()
+            /// <summary>
+            /// Plain is always kept: the world decides the directional mode, and a directional variant missing in a
+            /// non-directional world would fall back to no lightmap at all.
+            /// </summary>
+            internal KeepLightmapVariants(BSBakedLighting captured)
             {
+                var directional = captured.lightmapsMode == LightmapsMode.CombinedDirectional;
+                var shadowMask = captured.shadowMask.Any(texture => texture != null);
+                var subtractive = captured.lights.Any(light => light.bakeType == LightmapBakeType.Mixed && light.mixedMode == MixedLightingMode.Subtractive);
+                var wanted = new[] { true, directional, false, false, shadowMask, subtractive };
+
                 var settings = new SerializedObject(GraphicsSettings.GetGraphicsSettings());
                 var saved = settings.FindProperty("m_LightmapStripping").intValue + ";" +
                             string.Join(";", Keep.Select(name => settings.FindProperty(name).boolValue ? "1" : "0")) + ";" +
                             (PlayerSettings.stripUnusedMeshComponents ? "1" : "0");
                 if (!EditorPrefs.HasKey(PendingKey)) EditorPrefs.SetString(PendingKey, saved);
                 settings.FindProperty("m_LightmapStripping").intValue = 1;
-                foreach (var name in Keep) settings.FindProperty(name).boolValue = true;
+                for (var i = 0; i < Keep.Length; i++) settings.FindProperty(Keep[i]).boolValue = wanted[i];
                 settings.ApplyModifiedPropertiesWithoutUndo();
                 PlayerSettings.stripUnusedMeshComponents = false;
             }

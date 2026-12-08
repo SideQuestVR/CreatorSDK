@@ -101,7 +101,7 @@ namespace BS.SDKEditor.Objects
                 BasisAssetBundlePipeline.OnBeforeBuildPrefab += StripBasis;
                 bool built;
                 string message;
-                using (bakedLighting ? new BakedLightingCapture.KeepLightmapVariants() : null)
+                using (bakedLighting ? new BakedLightingCapture.KeepLightmapVariants(content.GetComponent<BSBakedLighting>()) : null)
                 {
                     (built, message) = await BasisBundleBuild.GameObjectBundleBuild(
                         Image: "",
