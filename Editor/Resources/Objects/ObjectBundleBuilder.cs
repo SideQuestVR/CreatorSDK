@@ -75,6 +75,8 @@ namespace BS.SDKEditor.Objects
             var activeTarget = EditorUserBuildSettings.activeBuildTarget;
             var backends = new[] { NamedBuildTarget.Android, NamedBuildTarget.Standalone }
                 .Select(target => (target, backend: PlayerSettings.GetScriptingBackend(target))).ToList();
+            // Mono can't build ARM64, so Basis' switch to Mono drops it, and putting IL2CPP back doesn't return it.
+            var androidArchitectures = PlayerSettings.Android.targetArchitectures;
             var scene = default(Scene);
             try
             {
@@ -152,6 +154,7 @@ namespace BS.SDKEditor.Objects
                 {
                     if (PlayerSettings.GetScriptingBackend(target) != backend) PlayerSettings.SetScriptingBackend(target, backend);
                 }
+                if (PlayerSettings.Android.targetArchitectures != androidArchitectures) PlayerSettings.Android.targetArchitectures = androidArchitectures;
                 EditorUtility.ClearProgressBar();
             }
         }
