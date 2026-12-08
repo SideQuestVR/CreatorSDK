@@ -399,6 +399,8 @@ BS.BSBrowser.TextureAssetId
 BS.BSBrowser.ToString
 BS.BSBrowser.TryGetComponent
 BS.BSBrowser.Url
+BS.BSBrowser.UseCustomUserAgent
+BS.BSBrowser.UserAgent
 BS.BSBrowser._RunActions
 BS.BSBrowser._ToggleInteraction
 BS.BSBrowser._ToggleKeyboard
@@ -3561,6 +3563,8 @@ BS.BanterBrowser.TextureAssetId
 BS.BanterBrowser.ToString
 BS.BanterBrowser.TryGetComponent
 BS.BanterBrowser.Url
+BS.BanterBrowser.UseCustomUserAgent
+BS.BanterBrowser.UserAgent
 BS.BanterBrowser._RunActions
 BS.BanterBrowser._ToggleInteraction
 BS.BanterBrowser._ToggleKeyboard
@@ -6849,6 +6853,8 @@ Banter.SDK.BSBrowser.TextureAssetId
 Banter.SDK.BSBrowser.ToString
 Banter.SDK.BSBrowser.TryGetComponent
 Banter.SDK.BSBrowser.Url
+Banter.SDK.BSBrowser.UseCustomUserAgent
+Banter.SDK.BSBrowser.UserAgent
 Banter.SDK.BSBrowser._RunActions
 Banter.SDK.BSBrowser._ToggleInteraction
 Banter.SDK.BSBrowser._ToggleKeyboard
@@ -10007,6 +10013,8 @@ Banter.SDK.BanterBrowser.TextureAssetId
 Banter.SDK.BanterBrowser.ToString
 Banter.SDK.BanterBrowser.TryGetComponent
 Banter.SDK.BanterBrowser.Url
+Banter.SDK.BanterBrowser.UseCustomUserAgent
+Banter.SDK.BanterBrowser.UserAgent
 Banter.SDK.BanterBrowser._RunActions
 Banter.SDK.BanterBrowser._ToggleInteraction
 Banter.SDK.BanterBrowser._ToggleKeyboard

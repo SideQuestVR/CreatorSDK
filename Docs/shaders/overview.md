@@ -2,25 +2,18 @@
 
 The **BS/Mobile** shaders are a set of light shaders made for Quest: lit and unlit, PBR, toon, matcap and particles. Each one does as little work on the graphics chip as it can, and they come with the SDK.
 
-## On Quest
+## Other Players' Safe Copies
 
-A shader is a small program that runs on the graphics chip. One that is too heavy for a Quest can stall the chip, and on a Quest that stalls the whole app. So the app treats other players' shaders differently on Quest:
+A shader is a small program that runs on the graphics chip. One that is too heavy can stall the chip, and on a Quest that stalls the whole app. So on other players' copies at the **Safe** [safety level](../safety-levels/overview.md) (the default on Quest), only these 14 shaders run. That applies on PC and Quest alike:
 
-- **On PC**, everyone sees your materials with your shaders.
-- **On Quest**, other players see your inventory objects and avatars drawn with these shaders. A material on any other shader is drawn **unlit**: its main texture, colour and transparency, with no light or shading. So use these shaders.
-
-On Quest, each material is drawn like this:
-
-| The material's shader | Other players see it with | You see your own with |
+| The material's shader | Other players at Safe see it with | At Balanced and Full Trust, and on your own copy |
 |---|---|---|
-| A BS/Mobile shader | The app's own copy of that shader | The shader as built into your object |
-| Any other shader | [Unlit](unlit.md) | [Unlit](unlit.md) |
+| A BS/Mobile shader | The app's own copy of that shader | The shader as built |
+| Any other shader | The built-in shader you picked for it in the Builder (see [Shaders for Safe](../safety-levels/shaders.md)), else the closest match | The shader as built |
 
-So a shader you write under a BS/Mobile name runs only on your own Quest; everyone else sees the app's shader of that name.
+The replacement keeps as much of the material's look as it can (see [What Carries Over](#what-carries-over)).
 
-Unlit keeps the material's main texture with its tiling, its main colour, and whether it's opaque, cutout, transparent, additive or multiply (see [What Carries Over](#what-carries-over)). Lighting, normal maps, shine and every other effect are lost.
-
-**To decide how your object looks on Quest, use these shaders yourself.** What you see in the editor is then what Quest players see.
+**To decide exactly how your avatar or object looks at Safe, use these shaders in its Safe version.** What you see in the editor is then what Safe players see.
 
 ## The Shaders
 
@@ -148,7 +141,7 @@ Toon uses Poiyomi's property names, so a Poiyomi material keeps its shading type
 
 ### What Carries Over
 
-When you switch a material to a BS/Mobile shader in the Inspector, and when a Quest draws a material on another shader with [Unlit](unlit.md), these carry over as far as the new shader has them (Unlit has the main texture and colour, alpha cutoff, render mode, render face, sorting and vertex colour):
+When you switch a material to a BS/Mobile shader in the Inspector, and when a Safe copy draws a material on another shader with a built-in one, these carry over as far as the new shader has them (Unlit has the main texture and colour, alpha cutoff, render mode, render face, sorting and vertex colour):
 
 | From the old material | To |
 |---|---|

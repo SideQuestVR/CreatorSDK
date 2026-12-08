@@ -5,14 +5,20 @@ using System.Text;
 
 namespace BS.Security
 {
-    /// <summary>Where a component of player content may be: on every copy, only on its owner's, or nowhere.</summary>
+    /// <summary>
+    /// Where a component of player content may be. The owner's own copy (who spawned the object, who wears the avatar) keeps
+    /// every component that isn't refused; another player's copy keeps one only at the safety level named here or a more trusting
+    /// one (<see cref="ContentSafety"/>), and loses it before it wakes otherwise. The numbers follow <see cref="SafetyLevel"/>.
+    /// </summary>
     internal enum ContentRole : byte
     {
         Refused = 0,
-        /// <summary>On every player's copy.</summary>
-        All = 1,
-        /// <summary>Only on the owner's copy (who spawned the object, who wears the avatar); taken off every other before it wakes.</summary>
-        Owner = 2,
+        /// <summary>On every copy, Safe and up.</summary>
+        Safe = 1,
+        /// <summary>On the owner's copy, and on others' at Balanced and Full Trust.</summary>
+        Balanced = 2,
+        /// <summary>On the owner's copy, and on others' only at Full Trust.</summary>
+        FullTrust = 3,
     }
 
     /// <summary>The kinds of player content. The same numbers as the Visual Scripting fork's ContentKind.</summary>

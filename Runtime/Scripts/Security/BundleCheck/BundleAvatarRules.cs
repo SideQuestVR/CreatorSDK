@@ -6,15 +6,17 @@ namespace BS.Security
 {
     /// <summary>
     /// What a custom avatar may be made of: one humanoid prefab its wearer brings into every room, which everyone there loads.
-    /// Default deny, by exact name. Its components and script assets come from Bridge~/content-components.txt
-    /// (ContentRules.g.cs); its graphs' list from Bridge~/vs-avatar-allowlist.frozen.txt. The Builder's Avatars tab, the check
+    /// Default deny, by exact name. Its components and script assets, and the safety level at which another player's copy keeps
+    /// each, come from Bridge~/content-components.txt (ContentRules.g.cs); its graphs' list from
+    /// Bridge~/vs-avatar-allowlist.frozen.txt. The Builder's Avatars tab, the check
     /// before a bundle loads (<see cref="BasisPreLoadCheck"/> Kind.Avatar) and the copy before it wakes all judge by it.
     /// An avatar moves with its wearer's body: no physics, colliders, joints or things to hold.
     /// </summary>
     internal static class BundleAvatarRules
     {
         /// <summary>Stamped into an avatar when it is built. Raise it when a list or limit here changes.</summary>
-        internal const int Version = 1;
+        /// <remarks>2: the safety levels (roles by level, cloth, timelines, Full Trust components, jiggle bones not rigs).</remarks>
+        internal const int Version = 2;
 
         internal const int MaxGameObjects = 1500;
         /// <summary>Everyone in the room draws it, Quest included: one limit for both platforms (one prefab builds both).</summary>
@@ -27,7 +29,8 @@ namespace BS.Security
         internal const int MaxAudioSources = 2;
         internal const int MaxParticleSystems = 6;
         internal const int MaxParticles = 1000;
-        internal const int MaxJiggleRigs = 8;
+        /// <summary>Bones its jiggle rigs move, all together (<see cref="ContentSafety.JiggleBonesOf"/>): Full Trust's count.</summary>
+        internal const int MaxJiggleBones = 24;
         /// <summary>Metres, before the app scales it to its wearer.</summary>
         internal const float MaxHeight = 3f;
         internal const float MaxWidth = 4f;
@@ -52,6 +55,11 @@ namespace BS.Security
             114, 115, 142, 150, // MonoBehaviour, MonoScript, AssetBundle, PreloadData
             BundleObjectRules.ConstraintClasses.Position, BundleObjectRules.ConstraintClasses.Rotation, BundleObjectRules.ConstraintClasses.Scale,
             BundleObjectRules.ConstraintClasses.Parent, BundleObjectRules.ConstraintClasses.Aim, BundleObjectRules.ConstraintClasses.LookAt,
+            // What the safety levels added, less the joints: an avatar has no physics of its own.
+            BundleObjectRules.LevelClasses.SpriteMask, BundleObjectRules.LevelClasses.BillboardRenderer, BundleObjectRules.LevelClasses.BillboardAsset,
+            BundleObjectRules.LevelClasses.Cloth, BundleObjectRules.LevelClasses.PlayableDirector,
+            BundleObjectRules.LevelClasses.Camera, BundleObjectRules.LevelClasses.RenderTexture, BundleObjectRules.LevelClasses.ReflectionProbe,
+            BundleObjectRules.LevelClasses.VideoPlayer, BundleObjectRules.LevelClasses.VideoClip,
         };
 
         /// <summary>What an avatar's animations may change: its parts' places and looks, and its own Animator (expressions).</summary>
@@ -73,7 +81,7 @@ namespace BS.Security
         /// <summary>What an avatar holds, for its limits and for showing.</summary>
         internal sealed class Summary
         {
-            internal int GameObjects, Materials, Bones, Lights, AudioSources, ParticleSystems, JiggleRigs;
+            internal int GameObjects, Materials, Bones, Lights, AudioSources, ParticleSystems, JiggleBones;
             internal long Triangles, Particles;
             internal bool HasGraphs, Humanoid;
             internal Bounds Bounds;
@@ -82,7 +90,7 @@ namespace BS.Security
             internal BundleObjectRules.Summary AsObjectSummary() => new BundleObjectRules.Summary
             {
                 GameObjects = GameObjects, Materials = Materials, Lights = Lights, AudioSources = AudioSources,
-                ParticleSystems = ParticleSystems, JiggleRigs = JiggleRigs, Triangles = Triangles, Particles = Particles,
+                ParticleSystems = ParticleSystems, JiggleBones = JiggleBones, Triangles = Triangles, Particles = Particles,
                 HasGraphs = HasGraphs, Bounds = Bounds,
             };
         }
@@ -103,6 +111,7 @@ namespace BS.Security
             var refused = new SortedDictionary<string, string>(StringComparer.Ordinal);
             var materials = new HashSet<Material>();
             var bones = new HashSet<Transform>();
+            var placed = new SortedSet<string>(StringComparer.Ordinal);
             var missing = false;
             foreach (var transform in root.GetComponentsInChildren<Transform>(true))
             {
@@ -120,6 +129,8 @@ namespace BS.Security
                         refused[name] = transform.name;
                         continue;
                     }
+                    var misplaced = BundleObjectRules.VariantsProblem(component, root) ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
+                    if (misplaced != null) placed.Add(misplaced);
                     Count(component, summary, materials, bones);
                 }
             }
@@ -132,6 +143,7 @@ namespace BS.Security
             if (!summary.Humanoid) problems.Add("It needs a humanoid rig: an Animator on the prefab's root, with a model whose Rig is set to Humanoid.");
             if (missing) problems.Add("A script on it is missing. Remove the missing script.");
             foreach (var pair in refused) problems.Add(BundleObjectRules.ShortName(pair.Key) + " can't be in an avatar (on \"" + pair.Value + "\").");
+            problems.AddRange(placed);
             const string who = "avatars";
             BundleObjectRules.Limit(problems, summary.GameObjects, MaxGameObjects, "GameObjects", who);
             BundleObjectRules.Limit(problems, summary.Triangles, MaxTriangles, "triangles", who);
@@ -141,7 +153,7 @@ namespace BS.Security
             BundleObjectRules.Limit(problems, summary.AudioSources, MaxAudioSources, "audio sources", who);
             BundleObjectRules.Limit(problems, summary.ParticleSystems, MaxParticleSystems, "particle systems", who);
             BundleObjectRules.Limit(problems, summary.Particles, MaxParticles, "particles at once", who);
-            BundleObjectRules.Limit(problems, summary.JiggleRigs, MaxJiggleRigs, "jiggle rigs", who);
+            BundleObjectRules.Limit(problems, summary.JiggleBones, MaxJiggleBones, "jiggle bones", who);
             var size = summary.Bounds.size;
             if (!(size.y <= MaxHeight)) problems.Add($"It is {size.y:0.#} m tall; avatars may be up to {MaxHeight:0} m before they are scaled to their wearer.");
             if (!(Mathf.Max(size.x, size.z) <= MaxWidth)) problems.Add($"It is {Mathf.Max(size.x, size.z):0.#} m across; avatars may be up to {MaxWidth:0} m.");
@@ -198,7 +210,7 @@ namespace BS.Security
                     break;
             }
             var type = component.GetType();
-            if (type.FullName == BundleObjectRules.JiggleRigType) summary.JiggleRigs++;
+            if (type.FullName == BundleObjectRules.JiggleRigType) summary.JiggleBones += ContentSafety.JiggleBonesOf(component);
             if (Array.IndexOf(BundleObjectRules.GraphComponents, type.FullName) >= 0 && type.Name != "Variables") summary.HasGraphs = true;
         }
     }

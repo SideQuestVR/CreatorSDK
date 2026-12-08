@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BS
 {
     /// <summary>
-    /// Hides a field in the Inspector while a sibling enum (or int) field holds the given value, for settings that
+    /// Hides a field in the Inspector while a sibling enum, int or bool field holds the given value, for settings that
     /// don't apply in that mode. Inspector only: the field is still serialized and still seen by JS.
     /// </summary>
     [AttributeUsage(AttributeTargets.Field)]

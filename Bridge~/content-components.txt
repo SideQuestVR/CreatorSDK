@@ -1,71 +1,159 @@
 # What an inventory object and a custom avatar may carry: every component and script asset Unity could bind, by full type
 # name. Default deny: a type that isn't here is refused, by the Builder, by the check before a bundle loads, and on the copy.
 #
-# Columns: kind, type, then its role in an object and in an avatar.
-#   all    allowed on every copy.
-#   owner  allowed, but kept only on the owner's copy (who spawned the object, who wears the avatar); taken off every other
-#          copy before it wakes.
-#   -      refused.
-# kind "component" is something on a GameObject; kind "asset" is a script asset (a ScriptableObject) the parts use, which
-# has no copies of its own: all or -.
+# Columns: kind, type, then its role in an object and in an avatar. Every player has a copy; one is the owner's (who spawned
+# the object, who wears the avatar), and it keeps every component that isn't refused. A role says the least trusting safety
+# level at which ANOTHER player's copy keeps it; below that it is taken off that copy before it wakes:
+#   safe      on every copy (Safe, Balanced and Full Trust).
+#   balanced  on others' copies at Balanced and Full Trust.
+#   full      on others' copies only at Full Trust.
+#   -         never, on any copy.
+# Safe and Balanced never get anything that takes a URL or fetches, tracks a player (who they are, where their head or hands
+# are), or is a browser, video player or camera. Never at any level: the world owner's powers, and what loads other content.
+# kind "component" is something on a GameObject; kind "asset" is a script asset (a ScriptableObject) the parts use. An asset
+# has no copies of its own: its role is the level of the components that use it, and only "-" refuses it.
 #
 # Written by hand. `node tools/gen --write` writes Runtime/Scripts/Security/BundleCheck/ContentRules.g.cs and
 # Docs/building-in-unity/what-content-may-use.md from it, and `node tools/gen --check` proves they match. A role may only get
-# stricter between releases (all -> owner -> -), unless the change says why in its commit.
+# stricter between releases (safe -> balanced -> full -> -), unless the change says why in its commit.
 #
-# kind      type                                                     object  avatar
-component   UnityEngine.Transform                                    all     all
-component   UnityEngine.RectTransform                                all     all
-component   UnityEngine.MeshFilter                                   all     all
-component   UnityEngine.MeshRenderer                                 all     all
-component   UnityEngine.SkinnedMeshRenderer                          all     all
-component   UnityEngine.SpriteRenderer                               all     all
-component   UnityEngine.LineRenderer                                 all     all
-component   UnityEngine.TrailRenderer                                all     all
-component   UnityEngine.ParticleSystem                               all     all
-component   UnityEngine.ParticleSystemRenderer                       all     all
-component   UnityEngine.LODGroup                                     all     all
-component   UnityEngine.TextMesh                                     all     all
-component   UnityEngine.Animator                                     all     all
-component   UnityEngine.Animation                                    all     all
-component   UnityEngine.AudioSource                                  all     all
-component   UnityEngine.Light                                        all     all
-component   UnityEngine.Rendering.Universal.UniversalAdditionalLightData all  all
-component   UnityEngine.Rigidbody                                    all     -
-component   UnityEngine.BoxCollider                                  all     -
-component   UnityEngine.SphereCollider                               all     -
-component   UnityEngine.CapsuleCollider                              all     -
-component   UnityEngine.MeshCollider                                 all     -
-component   UnityEngine.Animations.PositionConstraint                all     all
-component   UnityEngine.Animations.RotationConstraint                all     all
-component   UnityEngine.Animations.ScaleConstraint                   all     all
-component   UnityEngine.Animations.ParentConstraint                  all     all
-component   UnityEngine.Animations.AimConstraint                     all     all
-component   UnityEngine.Animations.LookAtConstraint                  all     all
-component   TMPro.TextMeshPro                                        all     all
-component   TMPro.TMP_SubMesh                                        all     all
-component   GatorDragonGames.JigglePhysics.JiggleRig                 all     all
-component   BS.BSObjectId                                            all     -
-component   BS.BSText                                                all     all
-component   BS.BSBillboard                                           all     all
-component   BS.BSLight                                               all     -
-component   BS.BSRigidbody                                           all     -
-component   BS.BSPhysicMaterial                                      all     -
-component   BS.BSPhysicsMaterial                                     all     -
-component   BS.BSBoxCollider                                         all     -
-component   BS.BSSphereCollider                                      all     -
-component   BS.BSCapsuleCollider                                     all     -
-component   BS.BSMeshCollider                                        all     -
-component   BS.BSGrababble                                           all     -
-component   BS.BSGrabHandle                                          all     -
-component   BS.BSHeldEvents                                          all     -
-component   BS.BSGeometry                                            all     all
-component   BS.BSAttachedObject                                      owner   -
-component   Unity.VisualScripting.ScriptMachine                      all     all
-component   Unity.VisualScripting.StateMachine                       all     all
-component   Unity.VisualScripting.Variables                          all     all
-asset       TMPro.TMP_FontAsset                                      all     all
-asset       TMPro.TMP_SpriteAsset                                    all     all
-asset       TMPro.TMP_ColorGradient                                  all     all
-asset       Unity.VisualScripting.ScriptGraphAsset                   all     all
-asset       Unity.VisualScripting.StateGraphAsset                    all     all
+# kind      type                                                         object    avatar
+
+# Safe: the parts, how they look and move.
+component   UnityEngine.Transform                                        safe      safe
+component   UnityEngine.RectTransform                                    safe      safe
+component   UnityEngine.MeshFilter                                       safe      safe
+component   UnityEngine.MeshRenderer                                     safe      safe
+component   UnityEngine.SkinnedMeshRenderer                              safe      safe
+component   UnityEngine.SpriteRenderer                                   safe      safe
+component   UnityEngine.SpriteMask                                       safe      safe
+component   UnityEngine.BillboardRenderer                                safe      safe
+component   UnityEngine.LODGroup                                         safe      safe
+component   UnityEngine.TextMesh                                         safe      safe
+component   UnityEngine.Animator                                         safe      safe
+component   UnityEngine.Animation                                        safe      safe
+component   UnityEngine.Animations.PositionConstraint                    safe      safe
+component   UnityEngine.Animations.RotationConstraint                    safe      safe
+component   UnityEngine.Animations.ScaleConstraint                       safe      safe
+component   UnityEngine.Animations.ParentConstraint                      safe      safe
+component   UnityEngine.Animations.AimConstraint                         safe      safe
+component   UnityEngine.Animations.LookAtConstraint                      safe      safe
+component   UnityEngine.ParticleSystem                                   safe      safe
+component   UnityEngine.ParticleSystemRenderer                           safe      safe
+component   TMPro.TextMeshPro                                            safe      safe
+component   TMPro.TMP_SubMesh                                            safe      safe
+component   GatorDragonGames.JigglePhysics.JiggleRig                     safe      safe
+component   BS.BSText                                                    safe      safe
+component   BS.BSBillboard                                               safe      safe
+component   BS.BSGeometry                                                safe      safe
+component   BS.BSContentVariants                                         safe      safe
+asset       TMPro.TMP_FontAsset                                          safe      safe
+asset       TMPro.TMP_SpriteAsset                                        safe      safe
+asset       TMPro.TMP_ColorGradient                                      safe      safe
+
+# Safe, objects only: a body to throw and hold.
+component   UnityEngine.Rigidbody                                        safe      -
+component   UnityEngine.BoxCollider                                      safe      -
+component   UnityEngine.SphereCollider                                   safe      -
+component   UnityEngine.CapsuleCollider                                  safe      -
+component   UnityEngine.MeshCollider                                     safe      -
+component   UnityEngine.HingeJoint                                       safe      -
+component   UnityEngine.FixedJoint                                       safe      -
+component   UnityEngine.SpringJoint                                      safe      -
+component   UnityEngine.ConfigurableJoint                                safe      -
+component   UnityEngine.CharacterJoint                                   safe      -
+component   BS.BSObjectId                                                safe      -
+component   BS.BSRigidbody                                               safe      -
+component   BS.BSPhysicMaterial                                          safe      -
+component   BS.BSPhysicsMaterial                                         safe      -
+component   BS.BSBoxCollider                                             safe      -
+component   BS.BSSphereCollider                                          safe      -
+component   BS.BSCapsuleCollider                                         safe      -
+component   BS.BSMeshCollider                                            safe      -
+component   BS.BSHingeJoint                                              safe      -
+component   BS.BSFixedJoint                                              safe      -
+component   BS.BSSpringJoint                                             safe      -
+component   BS.BSConfigurableJoint                                       safe      -
+component   BS.BSCharacterJoint                                          safe      -
+component   BS.BSGrababble                                               safe      -
+component   BS.BSGrabHandle                                              safe      -
+
+# Balanced: scripts, sound, light, and more that moves.
+component   UnityEngine.AudioSource                                      balanced  balanced
+component   UnityEngine.Light                                            balanced  balanced
+component   UnityEngine.Rendering.Universal.UniversalAdditionalLightData balanced  balanced
+# Baked lightmaps for the object's own meshes, added after the world's; its lights only marked as baked.
+component   BS.BSBakedLighting                                           balanced  -
+component   UnityEngine.LineRenderer                                     balanced  balanced
+component   UnityEngine.TrailRenderer                                    balanced  balanced
+component   UnityEngine.Cloth                                            balanced  balanced
+component   UnityEngine.Playables.PlayableDirector                       balanced  balanced
+# BS.BSLight loads (objects made before 12-08 carry it) but every copy loses it before it wakes (ContentSafety.RemoveEverywhere):
+# its light stays a plain Light, held to each level's count.
+component   BS.BSLight                                                   balanced  -
+component   BS.BSHeldEvents                                              balanced  -
+# A seat (Shane, 12-08: seats at Balanced) and what it requires. Its BSAttachedObject is forced into seat mode (no auto-attach):
+# it takes only whoever presses to sit, on their own device. Other players' copies lose a BSAttachedObject that isn't a seat's.
+component   BS.BSSeat                                                    balanced  -
+component   BS.BSPointerRange                                            balanced  -
+component   BS.BSAttachedObject                                          balanced  -
+component   Unity.VisualScripting.ScriptMachine                          balanced  balanced
+component   Unity.VisualScripting.StateMachine                           balanced  balanced
+component   Unity.VisualScripting.Variables                              balanced  balanced
+asset       Unity.VisualScripting.ScriptGraphAsset                       balanced  balanced
+asset       Unity.VisualScripting.StateGraphAsset                        balanced  balanced
+asset       UnityEngine.Timeline.TimelineAsset                           balanced  balanced
+asset       UnityEngine.Timeline.GroupTrack                              balanced  balanced
+asset       UnityEngine.Timeline.AnimationTrack                          balanced  balanced
+asset       UnityEngine.Timeline.AnimationPlayableAsset                  balanced  balanced
+asset       UnityEngine.Timeline.ActivationTrack                         balanced  balanced
+asset       UnityEngine.Timeline.ActivationPlayableAsset                 balanced  balanced
+
+# Full Trust: the web and media, cameras and views, and the player.
+component   BS.BSBrowser                                                 full      full
+component   BS.BSVideoPlayer                                             full      full
+component   UnityEngine.Video.VideoPlayer                                full      full
+component   BS.BSAudioSource                                             full      full
+component   BS.BSGLTF                                                    full      full
+component   BS.BSGaussianSplat                                           full      full
+component   BS.BSPhotoWall                                               full      full
+component   BS.BSMaterial                                                full      full
+component   BS.BSUIPanel                                                 full      full
+component   UnityEngine.Camera                                           full      full
+component   UnityEngine.Rendering.Universal.UniversalAdditionalCameraData full      full
+component   UnityEngine.ReflectionProbe                                  full      full
+component   BS.BSMirror                                                  full      full
+component   BS.BSAvatarMirror                                            full      full
+component   BS.BSCameraFeed                                              full      full
+component   BS.BSFeedMonitor                                             full      full
+
+# Never: the world owner's powers, and what loads other content.
+component   BS.BSSettings                                                -         -
+component   BS.BSSettingsZone                                            -         -
+component   BS.BSPlayerPhysics                                           -         -
+component   BS.BSMovementWatch                                           -         -
+component   BS.BSTeleporter                                              -         -
+component   BS.BSPortal                                                  -         -
+component   BS.BSInstanceJoin                                            -         -
+component   BS.BSGrantXP                                                 -         -
+component   BS.BSVerifyHost                                              -         -
+component   BS.BSVerifyGroup                                             -         -
+component   BS.BSQuestHome                                               -         -
+component   BS.BSPassthrough                                             -         -
+component   BS.BSLargeWorld                                              -         -
+component   BS.BSSpawn                                                   -         -
+component   BS.BSSpawnerObject                                           -         -
+component   BS.BSSnippet                                                 -         -
+component   BS.BSWorldObject                                             -         -
+component   BS.BSWorldOption                                             -         -
+component   BS.BSAssetBundle                                             -         -
+component   BS.BSKitItem                                                 -         -
+component   BS.BSKitAsset                                                -         -
+component   BS.BSMegaphoneVolume                                         -         -
+component   BS.BSPlatformFilter                                          -         -
+component   BS.BSSyncedObject                                            -         -
+component   Unity.Cinemachine.CinemachineBrain                           -         -
+component   Unity.Cinemachine.CinemachineCamera                          -         -
+component   UnityEngine.CharacterController                              -         -
+component   UnityEngine.AI.NavMeshAgent                                  -         -
+component   UnityEngine.Terrain                                          -         -

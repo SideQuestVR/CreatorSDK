@@ -137,7 +137,7 @@ namespace BS.SDKEditor
                     Directory.CreateDirectory(Folder);
                     var to = LocalFile(path);
                     File.Copy(result.FilePath, to, true);
-                    Show($"Built {FolderName}/{Path.GetFileName(to)} ({ObjectUploadLogic.FormatBytes(new FileInfo(to).Length)}). Host it, and put its https address in the snippet's asset.", false);
+                    Show($"Built {FolderName}/{Path.GetFileName(to)} ({ObjectUploadLogic.FormatBytes(new FileInfo(to).Length)}). {(result.Note != null ? result.Note + " " : "")}Host it, and put its https address in the snippet's asset.", false);
                 }
             }
             catch (Exception e)

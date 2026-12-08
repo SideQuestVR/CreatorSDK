@@ -51,31 +51,22 @@ wearer's usual look instead.
 
 ## What Other Players See
 
-Each player chooses whose custom avatars they see, in **Settings > Custom Avatars**:
+Each player picks a [safety level](../safety-levels/overview.md) for other players' custom avatars in **Settings**: one for everyone and one for friends. The levels are **Off**, **Safe** (the default on Quest), **Balanced** (the default on PC) and **Full Trust**. They see the version of your avatar you made for their level, or the next safer one (see [Three Versions](../safety-levels/three-versions.md)). With none that fits, or with custom avatars Off, they see your usual look. So do players in a world that doesn't allow custom avatars (`customAvatarsAllowed` in [Scene Settings](../javascript-api/scene-settings.md)), unless they chose a level themselves. A player who hid yours from your card never sees it. On a Quest, the custom avatars around them also have to fit its memory.
 
-- **World Controlled** (the default): as the world says (`customAvatarsAllowed` in [Scene Settings](../javascript-api/scene-settings.md), and its lock).
-- **Always Show** and **Always Hide**: whatever the world says.
-- **Always Show Friends' Avatars** (off by default): their friends' custom avatars show in every world, whatever the choice above.
+You always see yourself in your most trusting version, with everything in it running.
 
-A player who hid yours from your card never sees it, friend or not. On a Quest, the custom avatars around them also have to
-fit its memory. Anyone who doesn't see your custom avatar sees your usual look. You see yourself in it where the world
-allows custom avatars, or everywhere if you chose Always Show.
+At Safe, other players see your avatar drawn with the [14 built-in shaders](../safety-levels/shaders.md), as you picked them in the Builder. At Balanced and Full Trust they see your own shaders.
 
-On a Quest, other players see a material on one of the [mobile shaders](../shaders/overview.md) (`BS/Mobile/...`) drawn
-with the app's own shader of that name; on your own Quest you see the version you built, so you may make your own shader under
-one of those names. A material on any other shader is drawn unlit on every Quest. On PC every shader works as you built it.
-Use the mobile shaders and you look the same to everyone.
-
-Your avatar is only ever loaded from SideQuest, after SideQuest has checked that it is yours. Nothing in it can load an
-address, so it can never make anyone's device fetch something from your server.
+Your avatar is only ever loaded from SideQuest, after SideQuest has checked that it is yours. At Safe and Balanced nothing in it can load an address, so it can never make anyone's device fetch something from your server. Only players who give you Full Trust run its web and media parts.
 
 ## Scripts
 
-Scripts in your avatar run where the world allows them (`customAvatarScriptingAllowed`, off by default). They use the
-avatar list of nodes, which is the object list without physics and holding.
+Scripts in your avatar always run on your own copy. On other players' copies they run only at Balanced and Full Trust, and
+only where the world allows avatar scripts (`customAvatarScriptingAllowed`). See [Scripts at Each Level](../safety-levels/scripts.md). They use
+the avatar list of nodes, which is the object list without physics and holding.
 
 Every player has their own copy of your avatar. **Your copy** is the one on your device. **Send Haptic Impulse** and **Set
-Synced Value** run only there; on anyone else's copy they do nothing and end that script's flow. To show everyone what your
+Synced Value** run there, and on Full Trust copies; on Balanced copies they do nothing and end that script's flow. To show everyone what your
 scripts decide, set **synced values** on your copy and read them with **Get Synced Value** or **On Synced Value Changed** on
 every copy, as for [inventory objects](inventory-objects.md#your-copy-and-everyone-elses). **Is Owner** says whether a script
 runs on your copy.

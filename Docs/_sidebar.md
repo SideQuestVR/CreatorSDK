@@ -9,7 +9,6 @@
   - [Publishing Your World](/building-in-unity/publishing.md)
   - [Inventory Objects](/building-in-unity/inventory-objects.md)
   - [Custom Avatars](/building-in-unity/custom-avatars.md)
-  - [What Objects and Avatars May Use](/building-in-unity/what-content-may-use.md)
   - [Encrypted Bundles](/building-in-unity/encrypted-bundles.md)
   - [Layers](/building-in-unity/layers.md)
   - [Tags](/building-in-unity/tags.md)
@@ -18,6 +17,15 @@
   - [Snippets](/building-in-unity/snippets.md)
   - [Platform Filter](/building-in-unity/platform-filter.md)
   - [Large Worlds](/building-in-unity/large-worlds.md)
+- Safety Levels: Avatars and Objects
+  - [Safety Levels](/safety-levels/overview.md)
+  - [Three Versions](/safety-levels/three-versions.md)
+  - [What Each Level May Use](/building-in-unity/what-content-may-use.md)
+  - [Shaders for Safe](/safety-levels/shaders.md)
+  - [Scripts at Each Level](/safety-levels/scripts.md)
+  - [Walkthrough: a Custom Avatar](/safety-levels/avatar-walkthrough.md)
+  - [Walkthrough: an Inventory Object](/safety-levels/object-walkthrough.md)
+  - [Troubleshooting](/safety-levels/troubleshooting.md)
 - Shaders
   - [Mobile Shaders](/shaders/overview.md)
   - [Standard Lit](/shaders/standard-lit.md)

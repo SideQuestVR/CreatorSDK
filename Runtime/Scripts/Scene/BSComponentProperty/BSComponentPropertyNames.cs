@@ -364,5 +364,7 @@ namespace BS
         state,
         unloadDelay,
         unloadWhen,
+        useCustomUserAgent,
+        userAgent,
     }
 }

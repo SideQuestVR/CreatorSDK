@@ -8,10 +8,10 @@ namespace BS
     /// Gives the local player XP for something they did in this world. Set an <b>Event Key</b>, then call
     /// <see cref="Grant"/> from a UnityEvent, a Visual Scripting unit, a page script or your own code.
     ///
-    /// <para><b>The world never decides the XP.</b> It sends only the key. An admin binds one XP hook to the
-    /// world and writes a rule per key, and that rule decides whether the key pays, how much, and how often.
-    /// A world that fires a key with no rule earns nothing, and a world with no bound hook sends nothing at
-    /// all. Outside the Altspace app (a creator project, play mode in the editor) nothing listens, so the
+    /// <para><b>The world never decides the XP.</b> It sends only the key. An admin binds one or more XP hooks
+    /// to the world and writes rules per key; the key goes to every bound hook, and the rules written for it
+    /// decide whether it pays, how much, and how often. A world that fires a key with no rule earns nothing,
+    /// and a world with no bound hook sends nothing at all. Outside the Altspace app (a creator project, play mode in the editor) nothing listens, so the
     /// call is a no-op and only logs.</para>
     ///
     /// <para><b>Who earns:</b> the player on the client where <see cref="Grant"/> runs. Call it only on the

@@ -17,8 +17,9 @@ using UnityEngine.UIElements;
 namespace BS.SDKEditor.Objects
 {
     /// <summary>
-    /// The Builder's Inventory tab: checks, photographs, builds and uploads one prefab as an object players can keep in their
-    /// inventory, and lists the creator's inventory. What it decides is in <see cref="ObjectUploadLogic"/>. The Avatars tab is
+    /// The Builder's Inventory tab: checks, photographs, builds and uploads an object players can keep in their inventory, from
+    /// up to three prefabs, its Safe, Balanced and Full Trust versions (ObjectsView.Slots.cs), and lists the creator's
+    /// inventory. What it decides is in <see cref="ObjectUploadLogic"/>. The Avatars tab is
     /// the same view for custom avatars (<see cref="ForAvatars"/>): judged by the avatar rules and built the same way, but
     /// uploaded into the account's one custom avatar slot, which is not part of the inventory (ObjectsView.AvatarSlot.cs).
     /// </summary>
@@ -46,8 +47,7 @@ namespace BS.SDKEditor.Objects
 
         public bool isTestEnvironment = false;
 
-        // Kept through script reloads, which a build ends with.
-        [SerializeField] GameObject _prefab;
+        // Kept through script reloads, which a build ends with. The slots are in ObjectsView.Slots.cs.
         [SerializeField] string _name = "";
         [SerializeField] string _description = "";
         [SerializeField] float _heroYaw = ObjectView.HeroYaw;
@@ -64,10 +64,10 @@ namespace BS.SDKEditor.Objects
         SqEditorInventoryStorage _storage;
         List<SqEditorInventoryEntry> _entries = new List<SqEditorInventoryEntry>();
 
+        /// <summary>Every slot's checks together: any error stops the build.</summary>
         List<ObjectCheck> _checks = new List<ObjectCheck>();
+        /// <summary>The owner's version's numbers, and whether any version has scripts: what the upload says about it.</summary>
         BundleObjectRules.Summary _summary;
-        Hash128 _prefabHash;
-        bool _prefabUnsaved;
         readonly List<ObjectPicture> _pictures = new List<ObjectPicture>();
         bool _picturesWanted;
         long _builtBytes;
@@ -80,10 +80,9 @@ namespace BS.SDKEditor.Objects
         readonly Queue<string> _thumbnailQueue = new Queue<string>();
         int _thumbnailsLoading;
 
-        VisualElement _notice, _updating, _checkSection, _checkList, _pictureSection, _pictureStrip, _storageUsed, _storageNew, _storageSection, _mine, _mineList;
-        Label _noticeText, _updatingText, _facts, _checkSummary, _pictureNote, _storageText, _why, _result, _mineSummary;
+        VisualElement _notice, _updating, _checkSection, _pictureSection, _pictureStrip, _storageUsed, _storageNew, _storageSection, _mine, _mineList;
+        Label _noticeText, _updatingText, _checkSummary, _pictureNote, _storageText, _why, _result, _mineSummary;
         Button _noticeButton, _build, _cancel, _turnLeft, _turnRight, _retake, _refresh;
-        ObjectField _prefabField;
         TextField _nameField, _descriptionField;
         ProgressBar _progress;
         Action _noticeAction;
@@ -108,11 +107,14 @@ namespace BS.SDKEditor.Objects
         {
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            Undo.undoRedoPerformed -= OnUndoRedo;
+            Undo.undoRedoPerformed += OnUndoRedo;
         }
 
         internal void Disable()
         {
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+            Undo.undoRedoPerformed -= OnUndoRedo;
             _accountRequest++;
             _login?.Dispose();
             if (_api != null) _api.LoggedOut -= OnLoggedOut;
@@ -189,7 +191,9 @@ namespace BS.SDKEditor.Objects
 
             StartSession(signIn, code, signedIn, greeting, signOut);
             _picturesWanted = false;
-            SetPrefab(_prefab, false);
+            _picturedKey = null;
+            ReadSetup();
+            ShowSlots();
             RefreshAll();
             // Only runs while the window shows. Saving the prefab, or anything it uses, shows up as a new hash.
             root.schedule.Execute(Tick).Every(1000);
@@ -229,11 +233,6 @@ namespace BS.SDKEditor.Objects
             _updatingText = Text("", "objects__notice-text", _updating);
             SmallButton("Stop", StopUpdating, _updating);
 
-            _prefabField = new ObjectField("Prefab") { objectType = typeof(GameObject), allowSceneObjects = false };
-            _prefabField.AddToClassList("objects__field");
-            _prefabField.RegisterValueChangedCallback(_ => SetPrefab(_prefabField.value as GameObject, true));
-            content.Add(_prefabField);
-
             // The fields' own labels send the same event up, so the value is read rather than taken from it.
             _nameField = new TextField("Name") { maxLength = ObjectUploadLogic.MaxNameLength };
             _nameField.AddToClassList("objects__field");
@@ -251,15 +250,8 @@ namespace BS.SDKEditor.Objects
             content.Add(_descriptionField);
             // The slot keeps a file, with no description.
             Show(_descriptionField, !_avatars);
-            _facts = Text("", "builder__value", content);
-            _facts.AddToClassList("alt-muted");
 
-            _checkSection = Element("builder__checklist", content);
-            var heading = Element("checklist__heading", _checkSection);
-            Text("Checklist", "checklist__title", heading);
-            Element("checklist__spacer", heading);
-            _checkSummary = Text("", "checklist__summary", _checkSection);
-            _checkList = Element("checklist__list", _checkSection);
+            BuildSlots(content);
 
             _pictureSection = Element("objects__pictures", content);
             var pictureHeading = Element("checklist__heading", _pictureSection);
@@ -271,6 +263,7 @@ namespace BS.SDKEditor.Objects
             _turnLeft.tooltip = _turnRight.tooltip = W("Turns the object in the main picture.", "Turns the avatar in the main picture.");
             _pictureStrip = Element("objects__strip", _pictureSection);
             _pictureNote = Text("", "checklist__summary", _pictureSection);
+            Show(_pictureSection, false);
         }
 
         void BuildUploadSection(VisualElement content)
@@ -439,37 +432,21 @@ namespace BS.SDKEditor.Objects
 
         // ---------------------------------------------------------------- prefab
 
-        internal void SetPrefab(GameObject prefab, bool chosen)
+        /// <summary>
+        /// The name and description of what <paramref name="prefab"/>, now the first slot's, was uploaded as; else its own name,
+        /// unless the creator typed one before any prefab was picked. <paramref name="before"/> is the first slot's prefab before.
+        /// </summary>
+        void UseDetailsFor(GameObject prefab, GameObject before)
         {
-            if (prefab != null) prefab = prefab.transform.root.gameObject;
-            if (chosen && prefab != _prefab)
-            {
-                if (prefab != null && string.IsNullOrEmpty(_updatingKey)) UseDetailsFor(prefab);
-                _heroYaw = ObjectView.HeroYaw;
-                SetMessage("", false);
-            }
-            _prefab = prefab;
-            _builtBytes = 0;
-            // A window that has only just been opened: CreateGUI shows it.
-            if (_prefabField == null) return;
-            _prefabField.SetValueWithoutNotify(prefab);
-            RefreshFields();
-            CheckPrefab();
-            ClearPictures();
-            WantPictures();
-        }
-
-        void UseDetailsFor(GameObject prefab)
-        {
-            var uploaded = ObjectUploadLogic.FindMine(_entries, ObjectMappings.Load().KeyFor(GuidOf(prefab)));
+            var uploaded = ObjectUploadLogic.FindMine(_entries, MappedKey());
             if (uploaded != null)
             {
                 UseDetailsOf(uploaded.Object);
                 return;
             }
             // What is there was typed before any prefab was picked, or belongs to the one before this.
-            if (_prefab != null || string.IsNullOrWhiteSpace(_name)) _name = ObjectUploadLogic.CleanName(prefab.name);
-            if (_prefab != null) _description = "";
+            if (before != null || string.IsNullOrWhiteSpace(_name)) _name = ObjectUploadLogic.CleanName(prefab.name);
+            if (before != null) _description = "";
         }
 
         void UseDetailsOf(SqEditorInventoryObject item)
@@ -494,59 +471,6 @@ namespace BS.SDKEditor.Objects
             return prefab != null && stage != null && stage.scene.isDirty && stage.assetPath == AssetDatabase.GetAssetPath(prefab);
         }
 
-        void Tick()
-        {
-            if (!_busy && !EditorApplication.isCompiling && !EditorApplication.isUpdating)
-            {
-                if (HashOf(_prefab) != _prefabHash)
-                {
-                    _builtBytes = 0;
-                    CheckPrefab();
-                    WantPictures();
-                }
-                else if (IsOpenAndUnsaved(_prefab) != _prefabUnsaved)
-                {
-                    CheckPrefab();
-                }
-            }
-            RefreshControls();
-        }
-
-        void CheckPrefab()
-        {
-            _prefabHash = HashOf(_prefab);
-            _prefabUnsaved = IsOpenAndUnsaved(_prefab);
-            _summary = null;
-            _checks = new List<ObjectCheck>();
-            if (_prefab != null)
-            {
-                var warnings = new List<string>();
-                List<string> problems;
-                if (_avatars)
-                {
-                    problems = BundleAvatarRules.Problems(_prefab, out var avatar, warnings);
-                    _summary = avatar.AsObjectSummary();
-                    problems.AddRange(ObjectUploadLogic.ScriptProblems(ValidateVisualScripting.CollectDisallowedInAvatar(_prefab)));
-                }
-                else
-                {
-                    problems = BundleObjectRules.Problems(_prefab, out _summary, warnings);
-                    problems.AddRange(ObjectUploadLogic.ScriptProblems(ValidateVisualScripting.CollectDisallowedInObject(_prefab)));
-                }
-                _checks = ObjectUploadLogic.Checks(problems, warnings, _summary, _prefab.GetComponentsInChildren<Renderer>(true).Length > 0, _prefabUnsaved);
-            }
-
-            Show(_checkSection, _prefab != null);
-            Show(_pictureSection, _prefab != null && !_avatars);
-            Show(_facts, _summary != null);
-            _facts.text = _summary == null ? "" : ObjectUploadLogic.FactsText(_summary);
-            _checkSummary.text = ObjectUploadLogic.ChecksSummary(_checks);
-            _checkList.Clear();
-            Show(_checkList, _checks.Count > 0);
-            for (var i = 0; i < _checks.Count; i++) _checkList.Add(CheckRow(_checks[i], i == _checks.Count - 1));
-            RefreshControls();
-        }
-
         static VisualElement CheckRow(ObjectCheck check, bool last)
         {
             var row = Element("checklist-row");
@@ -567,20 +491,20 @@ namespace BS.SDKEditor.Objects
         void WantPictures()
         {
             // The avatar slot keeps no pictures.
-            if (_avatars || _picturesWanted || _prefab == null || _busy) return;
+            if (_avatars || _picturesWanted || OwnersPrefab == null || _busy) return;
             _picturesWanted = true;
             _pictureNote.text = "Taking pictures...";
             // Next time the window draws, so it opens, and says what it is doing, before it stops for a moment.
             _root.schedule.Execute(() =>
             {
                 _picturesWanted = false;
-                if (_prefab != null && !_busy) TakePictures(ObjectView.Hero(_heroYaw), ObjectView.Front, ObjectView.Side, ObjectView.Back);
+                if (OwnersPrefab != null && !_busy) TakePictures(ObjectView.Hero(_heroYaw), ObjectView.Front, ObjectView.Side, ObjectView.Back);
             });
         }
 
         void TurnHero(float degrees)
         {
-            if (_prefab == null || _busy) return;
+            if (OwnersPrefab == null || _busy) return;
             // The camera goes round the object, so it turns the other way.
             _heroYaw = Mathf.Repeat(_heroYaw - degrees, 360f);
             TakePictures(ObjectView.Hero(_heroYaw));
@@ -590,7 +514,7 @@ namespace BS.SDKEditor.Objects
         {
             try
             {
-                foreach (var picture in ObjectPhotographer.Take(_prefab, views))
+                foreach (var picture in ObjectPhotographer.Take(OwnersPrefab, views))
                 {
                     var at = _pictures.FindIndex(old => old.Name == picture.Name);
                     if (at < 0)
@@ -643,9 +567,10 @@ namespace BS.SDKEditor.Objects
             if (EditorApplication.isCompiling) return "Waiting for scripts to finish compiling...";
             if (_api?.User == null) return "Sign in to build and upload.";
             if (_account != ObjectAccount.Ready) return _accountLoading ? W("Checking your inventory...", "Checking your avatar slot...") : "";
-            if (_prefab == null) return "Pick a prefab.";
+            if (Prefab == null) return "Put a prefab in at least one of the three slots.";
             if (string.IsNullOrWhiteSpace(_name)) return "Give it a name.";
             if (ObjectUploadLogic.Blocks(_checks)) return "Fix the problems on the checklist first.";
+            if (ObjectUploadLogic.Unpicked(_shaders, _picks) > 0) return "Pick a built-in shader for each of the Safe version's shaders.";
             if (_pictures.Count == 0 && !_avatars) return "Its pictures haven't been taken yet.";
             return null;
         }
@@ -690,14 +615,20 @@ namespace BS.SDKEditor.Objects
                 SetMessage(missing, true);
                 return;
             }
-            // Again: it may have changed since it was last looked at.
-            CheckPrefab();
+            // Again: it may have changed since it was last looked at, the Safe version's shaders too.
+            if (ReadSetup()) ShowSlotFields();
+            CheckSlots();
             if (ObjectUploadLogic.Blocks(_checks))
             {
                 SetMessage("Fix the problems on the checklist first.", true);
                 return;
             }
-            var guid = GuidOf(_prefab);
+            if (ObjectUploadLogic.Unpicked(_shaders, _picks) > 0)
+            {
+                SetMessage("Pick a built-in shader for each of the Safe version's shaders first.", true);
+                return;
+            }
+            var guid = GuidOf(Prefab);
             var upload = new ObjectUpload
             {
                 Name = ObjectUploadLogic.CleanName(_name),
@@ -710,7 +641,7 @@ namespace BS.SDKEditor.Objects
             ShowProgress("Building for Windows and Quest", 0f);
             // A moment for the window to show it: Unity stops while it builds.
             await Task.Delay(50);
-            using (var built = await ObjectBundleBuilder.Build(_prefab, upload.Name))
+            using (var built = await ObjectBundleBuilder.Build(_safe, _balanced, _fullTrust, ObjectUploadLogic.PicksToBuild(_shaders, _picks), upload.Name))
             {
                 if (built.Error != null)
                 {
@@ -742,7 +673,7 @@ namespace BS.SDKEditor.Objects
                 }
                 if (Cancelled()) return;
 
-                var existing = ObjectUploadLogic.FindMine(_entries, string.IsNullOrEmpty(updating) ? ObjectMappings.Load().KeyFor(guid) : updating);
+                var existing = ObjectUploadLogic.FindMine(_entries, string.IsNullOrEmpty(updating) ? MappedKey() : updating);
                 var plan = ObjectUploadLogic.Plan(upload.Name, built.Bytes, _storage, existing);
                 if (plan.Refusal != null)
                 {
@@ -838,9 +769,9 @@ namespace BS.SDKEditor.Objects
             UseDetailsOf(entry.Object);
             var path = AssetDatabase.GUIDToAssetPath(ObjectMappings.Load().PrefabFor(_updatingKey) ?? "");
             var prefab = string.IsNullOrEmpty(path) ? null : AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            // Without one, the prefab already picked stays: the creator says which it is.
+            // Without one, the slots already filled stay: the creator says which it is.
             SetMessage("", false);
-            SetPrefab(prefab != null ? prefab : _prefab, false);
+            if (prefab != null) SetPrefab(prefab, false);
             RefreshAll();
             _root.Q<ScrollView>().scrollOffset = Vector2.zero;
         }
@@ -1040,8 +971,9 @@ namespace BS.SDKEditor.Objects
             Show(_why, !string.IsNullOrEmpty(why));
             Show(_cancel, _building);
             _cancel.SetEnabled(!_cancelled);
-            foreach (var element in new VisualElement[] { _prefabField, _nameField, _descriptionField, _turnLeft, _turnRight, _retake, _refresh, _mineList, _updating, _notice })
+            foreach (var element in new VisualElement[] { _nameField, _descriptionField, _turnLeft, _turnRight, _retake, _refresh, _mineList, _updating, _notice, _shaderList })
                 element.SetEnabled(!_busy);
+            foreach (var slot in _slotViews) slot.Field.SetEnabled(!_busy);
         }
 
         void RefreshMessage()

@@ -420,7 +420,7 @@ namespace BS.SDKEditor.Tests
 
             var fine = ObjectUploadLogic.Checks(none, new[] { "heavy" }, summary, true, false);
             Assert.IsFalse(ObjectUploadLogic.Blocks(fine));
-            Assert.IsTrue(fine.Any(check => check.Severity == ObjectCheckSeverity.Info && check.Text.StartsWith("Scripts in objects are not switched on yet")));
+            Assert.IsTrue(fine.Any(check => check.Severity == ObjectCheckSeverity.Info && check.Text.StartsWith("Its scripts run on your own copy")));
             Assert.IsTrue(fine.Any(check => check.Severity == ObjectCheckSeverity.Info && check.Text.StartsWith("It has no collider")));
             Assert.AreEqual("Ready to build, with 1 warning.", ObjectUploadLogic.ChecksSummary(fine));
 
