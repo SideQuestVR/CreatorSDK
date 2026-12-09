@@ -119,6 +119,8 @@ namespace BS.AvatarCreator
         internal readonly int[] Gesture = { -1, -1 };
         internal bool FocusHands, ShowEye = true;
         internal int FocusSide = 1;
+        /// <summary>2D hand close-ups: degrees round from the front view (90: from the avatar's right).</summary>
+        internal float HandYaw;
         internal string VrError { get; private set; }
 
         /// <summary>The walk clip whose legs "Walk with stick" uses; the play space moves forward at its speed.</summary>
@@ -437,6 +439,16 @@ namespace BS.AvatarCreator
         Vector3 followAt;
         bool followSet;
 
+        // Between the knuckles and the fingertips: the index's middle bone, else any finger's, else the hand (no fingers).
+        static readonly int[] MiddleBones = { 4, 7, 10, 13 };
+
+        Vector3 HandMiddle(int side)
+        {
+            foreach (int b in MiddleBones)
+                if (handPoses.Bones[side, b] != null) return handPoses.Bones[side, b].position;
+            return handPoses.Hands[side].position;
+        }
+
         /// <summary>Places the camera, lights and floor for the next render.</summary>
         void Aim()
         {
@@ -479,16 +491,16 @@ namespace BS.AvatarCreator
                 center = eyeAt;
                 distance = 1.1f * Zoom * height / PlayerHeight;
             }
-            else if (FocusHands && handPoses != null && handPoses.Bones[0, 4] != null && handPoses.Bones[1, 4] != null)
+            else if (FocusHands && handPoses != null && handPoses.Hands[0] != null && handPoses.Hands[1] != null)
             {
                 // Both hands when they are together (a clap, the heart), else the chosen one.
-                var left = handPoses.Bones[0, 4].position;
-                var right = handPoses.Bones[1, 4].position;
+                var left = HandMiddle(0);
+                var right = HandMiddle(1);
                 bool together = Vector3.Distance(left, right) < 0.35f;
                 center = together ? Vector3.Lerp(left, right, 0.5f) : FocusSide == 0 ? left : right;
                 distance = (together ? 0.75f : 0.5f) * Zoom;
                 // 2D: the camera isn't orbited by hand there; the hands are seen from the front.
-                if (desktop) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f, 1f - Mathf.Exp(-6f * aimDt));
+                if (desktop) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f + HandYaw, 1f - Mathf.Exp(-6f * aimDt));
             }
             var rotation = Quaternion.Euler(Pitch, Yaw, 0f);
             var camera = utility.camera;

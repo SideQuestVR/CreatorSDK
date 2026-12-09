@@ -23,13 +23,14 @@ namespace BS.AvatarCreator
             var saved = new Quaternion[2, bones];
             for (int s = 0; s < 2; s++)
                 for (int b = 0; b < bones; b++)
-                    saved[s, b] = poses.Bones[s, b].localRotation;
+                    if (poses.Bones[s, b] != null) saved[s, b] = poses.Bones[s, b].localRotation;
             // Each fingertip in its end bone's own frame (as the app's hand rig finds it), so the end joint's bend counts.
             var tipLocal = new Vector3[2, 5];
             for (int s = 0; s < 2; s++)
                 for (int f = 0; f < 5; f++)
                 {
                     var end = poses.Bones[s, f * 3 + 2];
+                    if (end == null) continue;
                     tipLocal[s, f] = Quaternion.Inverse(saved[s, f * 3 + 2]) * end.localPosition * 0.75f;
                 }
             try
@@ -37,7 +38,7 @@ namespace BS.AvatarCreator
                 for (int side = 0; side < 2; side++)
                 {
                     var hand = hands[side];
-                    if (hand == null) continue;
+                    if (hand == null || !poses.Posed(side)) continue;
                     poses.Apply(side, flat);
                     var open = Tips(poses, side, tipLocal);
                     poses.Apply(side, fist);
@@ -49,6 +50,7 @@ namespace BS.AvatarCreator
                     var mean = Vector3.zero;
                     for (int f = 1; f < 5; f++)
                     {
+                        if (poses.Bones[side, f * 3] == null) continue;
                         var previous = hand.position;
                         for (int j = 0; j < 3; j++)
                         {
@@ -67,6 +69,7 @@ namespace BS.AvatarCreator
                     var hand_ = side == 0 ? "Left" : "Right";
                     for (int f = 1; f < 5; f++)
                     {
+                        if (poses.Bones[side, f * 3] == null) continue;
                         for (int j = 0; j < 3; j++)
                             if (angles[f, j] > MinBend && Vector3.Dot(axes[f, j], mean) < -0.3f)
                                 problems.Add($"{hand_} {Fingers[f]} bends backwards at its {Joints[j]} in a fist.");
@@ -83,7 +86,7 @@ namespace BS.AvatarCreator
             {
                 for (int s = 0; s < 2; s++)
                     for (int b = 0; b < bones; b++)
-                        poses.Bones[s, b].localRotation = saved[s, b];
+                        if (poses.Bones[s, b] != null) poses.Bones[s, b].localRotation = saved[s, b];
             }
             return problems;
         }
@@ -92,7 +95,7 @@ namespace BS.AvatarCreator
         {
             var tips = new Vector3[5];
             for (int f = 0; f < 5; f++)
-                tips[f] = poses.Bones[side, f * 3 + 2].TransformPoint(tipLocal[side, f]);
+                if (poses.Bones[side, f * 3 + 2] != null) tips[f] = poses.Bones[side, f * 3 + 2].TransformPoint(tipLocal[side, f]);
             return tips;
         }
     }
