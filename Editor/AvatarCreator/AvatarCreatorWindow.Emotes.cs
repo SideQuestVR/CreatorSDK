@@ -197,21 +197,18 @@ namespace BS.AvatarCreator
         static List<string> SwitchableParts(GameObject prefab)
         {
             var root = prefab.transform;
-            var skeleton = new HashSet<Transform>();
-            foreach (var skin in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-                foreach (var bone in skin.bones)
-                    for (var t = bone; t != null && t != root; t = t.parent) skeleton.Add(t);
-            var bones = BSAvatarFit.HumanBones(prefab);
-            if (bones != null)
-                foreach (var bone in bones)
-                    for (var t = bone; t != null && t != root; t = t.parent) skeleton.Add(t);
+            var skeleton = BSAvatarMenu.Skeleton(root);
             var shows = new HashSet<Transform>();
             foreach (var c in prefab.GetComponentsInChildren<Component>(true))
             {
                 if (c is Renderer || c is ParticleSystem || c is Light || c is AudioSource)
                     for (var t = c.transform; t != null && t != root; t = t.parent) shows.Add(t);
             }
-            return shows.Where(t => !skeleton.Contains(t)).Select(t => AnimationUtility.CalculateTransformPath(t, root)).OrderBy(p => p, StringComparer.Ordinal).ToList();
+            // A part is saved by its path: one that names another part first (a sibling of the same name) can't be picked.
+            return shows.Where(t => !skeleton.Contains(t))
+                .Select(t => (t, path: AnimationUtility.CalculateTransformPath(t, root)))
+                .Where(p => root.Find(p.path) == p.t)
+                .Select(p => p.path).OrderBy(p => p, StringComparer.Ordinal).ToList();
         }
 
         static (List<EmoteRow>, List<ToggleRow>) ReadMenu(GameObject prefab)
@@ -237,12 +234,14 @@ namespace BS.AvatarCreator
         {
             rootVisualElement.schedule.Execute(() =>
             {
+                var lost = new List<string>();
                 JiggleSetup.EditPrefab(prefab, root =>
                 {
                     GameObject Find(string path)
                     {
                         if (string.IsNullOrEmpty(path)) return null;
                         var t = root.transform.Find(path);
+                        if (t == null) lost.Add(path);
                         return t != null ? t.gameObject : null;
                     }
                     var menu = root.GetComponent<BSAvatarMenu>();
@@ -262,6 +261,7 @@ namespace BS.AvatarCreator
                         hide = t.Parts.Where(p => p.hide).Select(p => Find(p.path)).Where(g => g != null).ToArray(),
                     }).ToArray();
                 });
+                menuError = lost.Count > 0 ? "Not found in the prefab, so left out: " + string.Join(", ", lost) + ". Rename or pick the part again." : null;
                 stage.StopEmote();
                 // The preview's copy is built again from the saved prefab.
                 stage.Show(null);

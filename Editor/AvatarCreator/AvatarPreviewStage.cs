@@ -951,6 +951,7 @@ namespace BS.AvatarCreator
             emoteLayer = AvatarEmoteLayer.Create(animator, menu.emotes[index]);
             if (emoteLayer == null) return false;
             EmoteIndex = index;
+            playingBeforeEmote = Playing;
             Playing = true;
             ShowFrame = false;
             return true;
@@ -958,10 +959,14 @@ namespace BS.AvatarCreator
 
         internal void StopEmote()
         {
+            if (emoteLayer != null) Playing = playingBeforeEmote;
             emoteLayer?.Dispose();
             emoteLayer = null;
             EmoteIndex = -1;
         }
+
+        // Paused before the emote: paused (relaxed) again after it.
+        bool playingBeforeEmote;
 
         // True when the emote poses the arms (the hand gesture stays off).
         bool ApplyEmote(float dt)

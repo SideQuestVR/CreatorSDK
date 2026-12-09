@@ -71,6 +71,7 @@ namespace BS
             if (!(emote.clip.length > 0f) || emote.clip.length > MaxSeconds) return label + "'s animation is " + emote.clip.length.ToString("0.#") + " s long; an emote may be up to " + MaxSeconds.ToString("0") + " s.";
             if (!Enum.IsDefined(typeof(Part), emote.part)) return label + " has no body part.";
             if (emote.effect != null && !IsPart(emote.effect, root)) return label + "'s effect must be a part inside the avatar (not its root).";
+            if (emote.effect != null && Skeleton(root).Contains(emote.effect.transform)) return label + "'s effect \"" + emote.effect.name + "\" is part of the skeleton: pick a part that only shows something.";
             return null;
         }
 
@@ -80,6 +81,7 @@ namespace BS
             var name = NameProblem(toggle.name, toggle.emoji, "toggle", out var label);
             if (name != null) return name;
             int count = 0;
+            HashSet<Transform> skeleton = null;
             foreach (var list in new[] { toggle.show, toggle.hide })
             {
                 if (list == null) continue;
@@ -87,6 +89,8 @@ namespace BS
                 {
                     if (part == null) continue;
                     if (!IsPart(part, root)) return label + " switches \"" + part.name + "\", which isn't a part inside the avatar (or is its root).";
+                    skeleton ??= Skeleton(root);
+                    if (skeleton.Contains(part.transform)) return label + " switches \"" + part.name + "\", which is part of the skeleton: pick a part that only shows something.";
                     count++;
                 }
             }
@@ -107,6 +111,57 @@ namespace BS
         /// <summary>Whether <paramref name="part"/> is inside the avatar at <paramref name="root"/>, and not the root itself.</summary>
         public static bool IsPart(GameObject part, Transform root) =>
             part != null && root != null && part.transform != root && part.transform.IsChildOf(root);
+
+        /// <summary>
+        /// The skeleton of the avatar at <paramref name="root"/>: its humanoid bones, the bones its skinned meshes use, and
+        /// their parents. Switching one off would take the body (and what is held by it) with it.
+        /// </summary>
+        public static HashSet<Transform> Skeleton(Transform root)
+        {
+            var skeleton = new HashSet<Transform>();
+            if (root == null) return skeleton;
+            void Add(Transform bone)
+            {
+                for (var t = bone; t != null && t != root; t = t.parent)
+                    if (!skeleton.Add(t)) break;
+            }
+            foreach (var skin in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                foreach (var bone in skin.bones)
+                    if (bone != null) Add(bone);
+            var human = BSAvatarFit.HumanBones(root.gameObject);
+            if (human != null)
+                foreach (var bone in human)
+                    if (bone != null) Add(bone);
+            return skeleton;
+        }
+
+        /// <summary>
+        /// Leaves out every part a toggle or an effect may not switch (outside the avatar, its root, or its skeleton), so
+        /// <see cref="Apply"/> never touches one. Indices stay as they are: the wearer's state means the same on every copy.
+        /// </summary>
+        public void Sanitize()
+        {
+            var root = transform;
+            var skeleton = Skeleton(root);
+            bool Allowed(GameObject part) => IsPart(part, root) && !skeleton.Contains(part.transform);
+            GameObject[] Clean(GameObject[] parts)
+            {
+                if (parts == null) return Array.Empty<GameObject>();
+                var kept = new List<GameObject>();
+                foreach (var part in parts)
+                    if (Allowed(part) && kept.Count < MaxToggleParts) kept.Add(part);
+                return kept.ToArray();
+            }
+            if (toggles != null)
+                for (int i = 0; i < toggles.Length; i++)
+                {
+                    toggles[i].show = Clean(toggles[i].show);
+                    toggles[i].hide = Clean(toggles[i].hide);
+                }
+            if (emotes != null)
+                for (int i = 0; i < emotes.Length; i++)
+                    if (emotes[i].effect != null && !Allowed(emotes[i].effect)) emotes[i].effect = null;
+        }
 
         /// <summary>
         /// The toggles' parts as the <paramref name="on"/> bits say (bit i is toggle i; a part in several follows the last), and
@@ -190,10 +245,19 @@ namespace BS
             var parts = new List<string>();
             for (var i = 0; i < text.Length; i++)
             {
-                var code = char.ConvertToUtf32(text, i);
-                if (char.IsHighSurrogate(text[i])) i++;
+                int code;
+                if (char.IsHighSurrogate(text[i]))
+                {
+                    // A pair cut in half (a field's length limit) is left out.
+                    if (i + 1 >= text.Length || !char.IsLowSurrogate(text[i + 1])) continue;
+                    code = char.ConvertToUtf32(text[i], text[i + 1]);
+                    i++;
+                }
+                else if (char.IsLowSurrogate(text[i])) continue;
+                else code = text[i];
                 parts.Add(code.ToString("x"));
             }
+            if (parts.Count > 8) parts.RemoveRange(8, parts.Count - 8);
             return string.Join("-", parts);
         }
     }

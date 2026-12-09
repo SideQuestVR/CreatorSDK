@@ -55,6 +55,10 @@ namespace BS
             {
                 if (real[i] == null || real[i] == avatar.transform || !pairs.TryGetValue(real[i], out var copy)) continue;
                 if (!Moves(emote.part, (HumanBodyBones)i)) continue;
+                // Nothing may pose these again after the emote: the face and toes keep what the body gives them.
+                var human = (HumanBodyBones)i;
+                if (human == HumanBodyBones.Jaw || human == HumanBodyBones.LeftEye || human == HumanBodyBones.RightEye
+                    || human == HumanBodyBones.LeftToes || human == HumanBodyBones.RightToes) continue;
                 if ((HumanBodyBones)i == HumanBodyBones.Hips)
                 {
                     realHips = real[i];
@@ -114,7 +118,8 @@ namespace BS
                 if (!Finite(copy.localRotation)) continue;
                 real.localRotation = Quaternion.Slerp(real.localRotation, copy.localRotation, weight);
             }
-            if (realHips != null && copyHips != null && Finite(copyHips.localPosition))
+            // Legs: the hips stay where the body put them, so the tracked head and hands keep their place.
+            if (Emote.part != BSAvatarMenu.Part.Legs && realHips != null && copyHips != null && Finite(copyHips.localPosition))
                 realHips.localPosition = Vector3.Lerp(realHips.localPosition, copyHips.localPosition, weight);
             if (spine != null) spine.rotation = spineTurn;
         }
