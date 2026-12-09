@@ -9,7 +9,7 @@ This builds a scripted lantern in two versions: a Balanced one that flickers, pl
    - a light;
    - an audio source with the crackle clip;
    - a particle system for sparks (at most 100 particles);
-   - a script graph that flickers the light.
+   - a script graph that flickers the light, in a Script Machine on the prefab's root (an object has one at most, and one Animator at most, also on the root).
 2. Add a collider so it can be picked up.
 
 Use the [held-object nodes](scripts.md#nodes-for-held-objects) for anything that should react to the player holding it. For example, **Is Held By Me** and **Holder Haptics** can buzz the hand when the lantern is shaken.

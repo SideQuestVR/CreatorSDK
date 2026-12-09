@@ -144,7 +144,6 @@ namespace BS.SDKEditor.Tests
             Assert.That(hologram.IsVisible, Is.False, "Editor fitting does not turn on the runtime hint.");
         }
 
-#if !BANTER_FLEX
         [Test]
         public void RuntimeOptOut_DoesNotBlockTheNativeGrabOrChangeItsJointPose()
         {
@@ -163,7 +162,6 @@ namespace BS.SDKEditor.Tests
             Assert.That(Vector3.Distance(data.GrabJoint.connectedAnchor, pose.position), Is.LessThan(.0001f));
             Assert.That(Quaternion.Angle(data.GrabJoint.targetRotation, pose.rotation * Quaternion.Inverse(data.RotOffset)), Is.LessThan(.01f));
         }
-#endif
 
         void Update() => hologram.Update(handle, hand, Vector3.zero, .1f);
         object Field(string name) => typeof(BSGripHologram).GetField(name, PrivateInstance).GetValue(hologram);

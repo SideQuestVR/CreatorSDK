@@ -15,8 +15,9 @@ namespace BS.Security
     internal static class BundleAvatarRules
     {
         /// <summary>Stamped into an avatar when it is built. Raise it when a list or limit here changes.</summary>
-        /// <remarks>2: the safety levels (roles by level, cloth, timelines, Full Trust components, jiggle bones not rigs).</remarks>
-        internal const int Version = 2;
+        /// <remarks>2: the safety levels (roles by level, cloth, timelines, Full Trust components, jiggle bones not rigs).
+        /// 3: BS.BSAvatarFit (the Builder's alignment with the robot), on the version's root only.</remarks>
+        internal const int Version = 3;
 
         internal const int MaxGameObjects = 1500;
         /// <summary>Everyone in the room draws it, Quest included: one limit for both platforms (one prefab builds both).</summary>
@@ -129,7 +130,8 @@ namespace BS.Security
                         refused[name] = transform.name;
                         continue;
                     }
-                    var misplaced = BundleObjectRules.VariantsProblem(component, root) ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
+                    var misplaced = BundleObjectRules.VariantsProblem(component, root) ?? FitProblem(component, root)
+                                    ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
                     if (misplaced != null) placed.Add(misplaced);
                     Count(component, summary, materials, bones);
                 }
@@ -169,6 +171,17 @@ namespace BS.Security
             }
             return problems;
         }
+
+        internal const string FitType = "BS.BSAvatarFit";
+
+        /// <summary>
+        /// <see cref="FitType"/> anywhere but the avatar's root: the Builder puts it on the root of each version it builds, and it
+        /// poses that root's own bones. Null when it may be.
+        /// </summary>
+        internal static string FitProblem(Component component, GameObject root) =>
+            component != null && component.transform != root.transform && component.GetType().FullName == FitType
+                ? "BS Avatar Fit is on \"" + component.name + "\". The Builder adds it to the root of what it builds; remove it."
+                : null;
 
         static void Count(Component component, Summary summary, HashSet<Material> materials, HashSet<Transform> bones)
         {

@@ -1,4 +1,3 @@
-#if !BANTER_FLEX
 using System.Reflection;
 using BS;
 using NUnit.Framework;
@@ -90,4 +89,3 @@ namespace BS.SDKEditor.Tests
         }
     }
 }
-#endif

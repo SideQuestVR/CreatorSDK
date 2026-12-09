@@ -71,11 +71,7 @@ namespace BS
 
 #if !GREENFIELD_PROJECT
             SetupExtraEvents();
-#if !BANTER_FLEX
-            BSDesktopController.Spawn(scene);
-#else
-            LogLine.Do("FlexaBody is installed, so the SDK desktop controller is not spawned.");
-#endif
+            BSFlexaPlayer.Spawn(scene);
             StartCoroutine(OpenPageDev());
 #endif
 #if UNITY_EDITOR

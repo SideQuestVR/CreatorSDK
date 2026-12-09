@@ -18,15 +18,11 @@ namespace BS
 
         static bool Release(GameObject target, int side)
         {
-#if !BANTER_FLEX
             if (side == (int)HandSide.LEFT)
                 return false;
             var controller = BSDesktopController.Instance;
             var hand = controller != null ? controller.MouseHand : null;
             return hand != null && hand.ReleaseFromScript(target);
-#else
-            return false;
-#endif
         }
     }
 }

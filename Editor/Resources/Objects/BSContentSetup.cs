@@ -11,15 +11,36 @@ namespace BS.SDKEditor.Objects
     /// <summary>
     /// What the Builder's Inventory or Avatars tab remembers about one object or avatar: the prefab in each of its three slots
     /// (Safe, Balanced, Full Trust; any may be empty, several may be the same prefab) and the built-in shader the creator
-    /// picked for each other shader the Safe one uses. Kept as "&lt;first slot's prefab&gt; Setup.asset" beside that prefab, so
+    /// picked for each other shader the Safe one uses; for an avatar, the pose each of its prefabs was lined up in against the
+    /// robot (<see cref="AvatarAlignmentWindow"/>). Kept as "&lt;first slot's prefab&gt; Setup.asset" beside that prefab, so
     /// it survives restarts and can be committed. Editor only: nothing in a build refers to it.
     /// </summary>
     public sealed class BSContentSetup : ScriptableObject
     {
+        /// <summary>One bone of an avatar's alignment.</summary>
+        [Serializable]
+        internal struct FitBone
+        {
+            public HumanBodyBones bone;
+            /// <summary>Its local rotation, lined up with the robot.</summary>
+            public Quaternion rotation;
+            /// <summary>Its local rotation in the prefab when it was lined up: a model whose pose changed since needs aligning again.</summary>
+            public Quaternion before;
+        }
+
+        /// <summary>A prefab's alignment: the bones it turned away from the prefab's own pose (none when that already fit).</summary>
+        [Serializable]
+        internal sealed class AvatarFit
+        {
+            public GameObject prefab;
+            public List<FitBone> bones = new List<FitBone>();
+        }
+
         [SerializeField] GameObject safe;
         [SerializeField] GameObject balanced;
         [SerializeField] GameObject fullTrust;
         [SerializeField] List<BSContentVariants.ShaderChoice> safeShaders = new List<BSContentVariants.ShaderChoice>();
+        [SerializeField] List<AvatarFit> avatarFits = new List<AvatarFit>();
 
         internal GameObject For(SafetyLevel level) => level == SafetyLevel.Safe ? safe : level == SafetyLevel.Balanced ? balanced : fullTrust;
 
@@ -38,6 +59,58 @@ namespace BS.SDKEditor.Objects
             balanced = balancedPrefab;
             fullTrust = fullTrustPrefab;
             safeShaders = new List<BSContentVariants.ShaderChoice>(choices ?? Array.Empty<BSContentVariants.ShaderChoice>());
+        }
+
+        /// <summary>How <paramref name="prefab"/> was lined up with the robot; null when it hasn't been. Several slots with the same prefab share it.</summary>
+        internal AvatarFit FitFor(GameObject prefab)
+        {
+            if (prefab == null || avatarFits == null) return null;
+            foreach (var fit in avatarFits)
+            {
+                if (fit != null && fit.prefab == prefab) return fit;
+            }
+            return null;
+        }
+
+        /// <summary>Keeps <paramref name="bones"/> as <paramref name="prefab"/>'s alignment, replacing any it had. The caller records it for Undo first.</summary>
+        internal void SetFit(GameObject prefab, IEnumerable<FitBone> bones)
+        {
+            if (prefab == null) return;
+            if (avatarFits == null) avatarFits = new List<AvatarFit>();
+            var fit = FitFor(prefab);
+            if (fit == null)
+            {
+                fit = new AvatarFit { prefab = prefab };
+                avatarFits.Add(fit);
+            }
+            fit.bones = new List<FitBone>(bones ?? Array.Empty<FitBone>());
+        }
+
+        /// <summary>Forgets <paramref name="prefab"/>'s alignment. The caller records it for Undo first. False when it had none.</summary>
+        internal bool RemoveFit(GameObject prefab) =>
+            prefab != null && avatarFits != null && avatarFits.RemoveAll(fit => fit == null || fit.prefab == prefab) > 0;
+
+        /// <summary>Changes whenever an alignment does (Undo included), for a view to tell it must look again.</summary>
+        internal string FitsKey
+        {
+            get
+            {
+                if (avatarFits == null || avatarFits.Count == 0) return "";
+                var key = new System.Text.StringBuilder();
+                foreach (var fit in avatarFits)
+                {
+                    if (fit == null) continue;
+                    var sum = 0d;
+                    if (fit.bones != null)
+                    {
+                        foreach (var bone in fit.bones)
+                            sum += (int)bone.bone + bone.rotation.x * 3d + bone.rotation.y * 5d + bone.rotation.z * 7d + bone.rotation.w * 11d;
+                    }
+                    key.Append(fit.prefab != null ? fit.prefab.GetInstanceID() : 0).Append(':').Append(fit.bones?.Count ?? -1).Append(':')
+                        .Append(sum.ToString("R", System.Globalization.CultureInfo.InvariantCulture)).Append(';');
+                }
+                return key.ToString();
+            }
         }
 
         /// <summary>

@@ -56,13 +56,14 @@ namespace BS.SDKEditor.Objects
         /// An inventory object's or custom avatar's three versions in one bundle: a root holding one copy of each different
         /// prefab, and a <see cref="BSContentVariants"/> saying which is the Safe, Balanced and Full Trust one (any may be
         /// missing) and the built-in shaders picked for the Safe one's. Meshes and textures the versions share are stored once.
+        /// <paramref name="fits"/>: an avatar's alignment with the robot, by prefab, put on that version's copy.
         /// </summary>
         internal static Task<Result> Build(GameObject safe, GameObject balanced, GameObject fullTrust,
-            IReadOnlyList<BSContentVariants.ShaderChoice> safeShaders, string name)
+            IReadOnlyList<BSContentVariants.ShaderChoice> safeShaders, string name, IReadOnlyDictionary<GameObject, BSAvatarFit.Bone[]> fits = null)
         {
             if (safe == null && balanced == null && fullTrust == null)
                 return Task.FromResult(new Result { Error = "There is no prefab in any of the three slots." });
-            return Build((scene, folderName) => AddBasis(CopyVersions(safe, balanced, fullTrust, safeShaders, scene), folderName, name), content =>
+            return Build((scene, folderName) => AddBasis(CopyVersions(safe, balanced, fullTrust, safeShaders, scene, fits), folderName, name), content =>
             {
                 var variants = content.GetComponent<BSContentVariants>();
                 return new[] { (safe, variants.safe), (balanced, variants.balanced), (fullTrust, variants.fullTrust) }
@@ -203,10 +204,12 @@ namespace BS.SDKEditor.Objects
 
         /// <summary>
         /// The versions' root in <paramref name="scene"/>, named after the first slot's prefab: one unpacked copy of each
-        /// different prefab under it, and the <see cref="BSContentVariants"/> that says which is which.
+        /// different prefab under it, and the <see cref="BSContentVariants"/> that says which is which. A copy whose prefab
+        /// has an alignment in <paramref name="fits"/> gets a <see cref="BSAvatarFit"/> holding it, on the copy's root; the
+        /// prefab itself never does.
         /// </summary>
         internal static GameObject CopyVersions(GameObject safe, GameObject balanced, GameObject fullTrust,
-            IReadOnlyList<BSContentVariants.ShaderChoice> safeShaders, Scene scene)
+            IReadOnlyList<BSContentVariants.ShaderChoice> safeShaders, Scene scene, IReadOnlyDictionary<GameObject, BSAvatarFit.Bone[]> fits = null)
         {
             var first = safe != null ? safe : balanced != null ? balanced : fullTrust;
             // Made under an inactive parent so nothing on them wakes, and straight in the preview scene so no open scene changes.
@@ -234,6 +237,11 @@ namespace BS.SDKEditor.Objects
                 if (copies.TryGetValue(prefab, out var made)) return made;
                 made = UnityEngine.Object.Instantiate(prefab, root.transform);
                 made.name = prefab.name;
+                if (fits != null && fits.TryGetValue(prefab, out var bones) && bones != null && bones.Length > 0)
+                {
+                    if (!made.TryGetComponent<BSAvatarFit>(out var fit)) fit = made.AddComponent<BSAvatarFit>();
+                    fit.bones = (BSAvatarFit.Bone[])bones.Clone();
+                }
                 copies[prefab] = made;
                 return made;
             }

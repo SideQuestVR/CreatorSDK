@@ -17,8 +17,8 @@ namespace BS.Security
     {
         /// <summary>Stamped into an object when it is built. Raise it when a list or limit here changes.</summary>
         /// <remarks>3: the safety levels (roles by level, joints, seats, Full Trust components, jiggle bones not rigs).
-        /// 4: BS.BSBakedLighting (Balanced on objects).</remarks>
-        internal const int Version = 4;
+        /// 4: BS.BSBakedLighting (Balanced on objects). 5: one Script Machine and one Animator at most, each on the root.</remarks>
+        internal const int Version = 5;
 
         internal const int MaxGameObjects = 1000;
         internal const int MaxTriangles = 500000;
@@ -225,6 +225,8 @@ namespace BS.Security
             var materials = new HashSet<Material>();
             var placed = new SortedSet<string>(StringComparer.Ordinal);
             var missing = false;
+            var scriptMachines = new List<Component>();
+            var animators = new List<Component>();
             foreach (var transform in root.GetComponentsInChildren<Transform>(true))
             {
                 summary.GameObjects++;
@@ -243,6 +245,8 @@ namespace BS.Security
                     }
                     var misplaced = VariantsProblem(component, root) ?? CameraProblem(component as Camera, transform.name);
                     if (misplaced != null) placed.Add(misplaced);
+                    if (name == ScriptMachineType) scriptMachines.Add(component);
+                    else if (component is Animator) animators.Add(component);
                     Count(component, summary, materials);
                 }
             }
@@ -252,6 +256,8 @@ namespace BS.Security
             if (missing) problems.Add("A script on it is missing. Remove the missing script.");
             foreach (var pair in refused) problems.Add(ShortName(pair.Key) + " can't be in an object (on \"" + pair.Value + "\").");
             problems.AddRange(placed);
+            OneOnTheRoot(problems, scriptMachines, root, "Script Machine", "Script Machines");
+            OneOnTheRoot(problems, animators, root, "Animator", "Animators");
             Limit(problems, summary.GameObjects, MaxGameObjects, "GameObjects");
             Limit(problems, summary.Triangles, MaxTriangles, "triangles");
             Limit(problems, summary.Materials, MaxMaterials, "materials");
@@ -271,6 +277,20 @@ namespace BS.Security
             if (warnings != null && summary.Triangles > WarnTriangles && summary.Triangles <= MaxTriangles)
                 warnings.Add($"{summary.Triangles:N0} triangles is a lot for an object: under {WarnTriangles:N0} runs well on Quest.");
             return problems;
+        }
+
+        /// <summary>Named, not referenced: the runtime has no Visual Scripting assembly reference here.</summary>
+        internal const string ScriptMachineType = "Unity.VisualScripting.ScriptMachine";
+
+        /// <summary>
+        /// An object has at most one of <paramref name="found"/> (Script Machines or Animators), and it is on the object's root:
+        /// at every safety level, the owner's copy too. The Builder won't upload one that breaks this, and the app won't show it.
+        /// </summary>
+        static void OneOnTheRoot(List<string> problems, List<Component> found, GameObject root, string one, string many)
+        {
+            if (found.Count > 1) problems.Add($"It has {found.Count} {many}; an object may have one, on its root (\"{root.name}\").");
+            else if (found.Count == 1 && found[0].transform != root.transform)
+                problems.Add($"Its {one} is on \"{found[0].name}\"; put it on the object's root (\"{root.name}\").");
         }
 
         static void Limit(List<string> problems, long count, long max, string what) => Limit(problems, count, max, what, "objects");

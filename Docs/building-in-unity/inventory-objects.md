@@ -25,14 +25,16 @@ Both **Android** and **Windows** Build Support have to be installed (see [Instal
 | Meshes, skinned meshes, sprites, lines, trails | With any material. Other players at Safe see the [built-in shaders](../safety-levels/shaders.md) you pick (see below) |
 | Particle systems, lights | |
 | 3D audio | |
-| Animator and Animation | They may move, show and hide parts, and change material values (colours, numbers) and blend shapes. They can't swap materials or sprites, change lights, sounds, physics or scripts, or have events |
+| Animator and Animation | **One Animator at most, on the prefab's root.** They may move, show and hide parts, and change material values (colours, numbers) and blend shapes. They can't swap materials or sprites, change lights, sounds, physics or scripts, or have events |
 | LOD groups | |
 | Text | Text Mesh, TextMeshPro and BS Text |
 | Physics | Rigidbody, and box, sphere, capsule and mesh colliders |
 | Constraints | Position, Rotation, Scale, Parent, Aim and Look At |
-| Jiggle bones | Jiggle Rig, up to 8 |
+| Jiggle bones | Jiggle Rigs, up to 24 bones in all (fewer at Safe and Balanced: see [Safety Levels](../safety-levels/overview.md)) |
 | BS components | Text, Billboard, Light, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Held Events, Geometry, Object Id, and Attached Object (see [Your copy](#your-copy-and-everyone-elses)) |
-| Visual Scripting graphs | Made of the nodes on the object list. Scripts in objects are not switched on for everyone yet: until they are, they stay off |
+| Visual Scripting graphs | **One Script Machine at most, on the prefab's root.** Made of the nodes on the object list. Scripts in objects are not switched on for everyone yet: until they are, they stay off |
+
+The one-Animator, one-Script-Machine rule holds in every version and at every safety level. The Builder won't upload a version with two of either, or one on a child, and the app won't show one.
 
 Joints, seats, cameras that draw to a texture, video, browsers and mirrors are allowed too, but other players only run them at some [safety levels](../safety-levels/overview.md): seats from Balanced, and cameras, video, browsers and mirrors only at Full Trust. Anything else is refused: canvases, portals, teleporters, settings, page scripts, events set in the Inspector, and any script that isn't in the list. The checklist names the component and where it is. [What Each Level May Use](what-content-may-use.md) lists every component and node, by level.
 

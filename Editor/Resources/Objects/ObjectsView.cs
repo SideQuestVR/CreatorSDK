@@ -649,7 +649,7 @@ namespace BS.SDKEditor.Objects
             ShowProgress("Building for Windows and Quest", 0f);
             // A moment for the window to show it: Unity stops while it builds.
             await Task.Delay(50);
-            using (var built = await ObjectBundleBuilder.Build(_safe, _balanced, _fullTrust, ObjectUploadLogic.PicksToBuild(_shaders, _picks), upload.Name))
+            using (var built = await ObjectBundleBuilder.Build(_safe, _balanced, _fullTrust, ObjectUploadLogic.PicksToBuild(_shaders, _picks), upload.Name, FitsToBuild()))
             {
                 if (built.Error != null)
                 {
@@ -982,6 +982,7 @@ namespace BS.SDKEditor.Objects
             foreach (var element in new VisualElement[] { _nameField, _descriptionField, _turnLeft, _turnRight, _retake, _refresh, _mineList, _updating, _notice, _shaderList })
                 element.SetEnabled(!_busy);
             foreach (var slot in _slotViews) slot.Field.SetEnabled(!_busy);
+            RefreshFitButtons();
         }
 
         void RefreshMessage()

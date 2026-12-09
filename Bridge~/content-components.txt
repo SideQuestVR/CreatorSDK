@@ -47,6 +47,8 @@ component   BS.BSText                                                    safe   
 component   BS.BSBillboard                                               safe      safe
 component   BS.BSGeometry                                                safe      safe
 component   BS.BSContentVariants                                         safe      safe
+# The pose the creator lined an avatar up in against the robot (the Builder's Align), on the version's root only.
+component   BS.BSAvatarFit                                               -         safe
 asset       TMPro.TMP_FontAsset                                          safe      safe
 asset       TMPro.TMP_SpriteAsset                                        safe      safe
 asset       TMPro.TMP_ColorGradient                                      safe      safe

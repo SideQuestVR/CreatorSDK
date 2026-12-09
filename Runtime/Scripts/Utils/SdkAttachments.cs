@@ -54,11 +54,9 @@ namespace BS
             var go = attachment.attachedObject.gameObject;
             if (attachment.avatarAttachmentType == AvatarAttachmentType.AvatarAttachTo)
             {
-#if !BANTER_FLEX
                 var controller = BSDesktopController.Instance;
                 if (go != null && controller != null && controller.IsSeatedOn(go.transform))
                     controller.Unseat(false);
-#endif
                 return;
             }
             if (go != null && Camera.main != null && go.transform.parent == Camera.main.transform)
@@ -69,7 +67,6 @@ namespace BS
         // detached, as the client's seat does, so the page sees it.
         static void SeatLocalUser(BSAttachment attachment, GameObject go)
         {
-#if !BANTER_FLEX
             var controller = BSDesktopController.Instance;
             if (controller == null)
             {
@@ -83,9 +80,6 @@ namespace BS
                 if (attached != null)
                     attached._Detach(uid);
             });
-#else
-            Debug.LogWarning($"[SdkAttachments] seating is not emulated with BANTER_FLEX; '{go.name}' stays in place");
-#endif
         }
 
         static bool IsHead(BSAttachment attachment) =>

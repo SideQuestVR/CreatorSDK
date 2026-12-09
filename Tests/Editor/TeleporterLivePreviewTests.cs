@@ -108,7 +108,7 @@ namespace BS.SDKEditor.Tests
 
     }
 
-#if !GREENFIELD_PROJECT && !BANTER_FLEX
+#if !GREENFIELD_PROJECT
     public class TeleporterLivePlayModeTests
     {
         GameObject root, cameraObject, linkObject;

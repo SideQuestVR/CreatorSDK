@@ -190,3 +190,81 @@
     overflow: hidden;
     background-color: rgba(128, 128, 128, 0.15);
 }
+
+/* -- An avatar version's alignment row (ObjectsView.Alignment.cs) ----------------------------- */
+
+.objects__fit {
+    align-items: center;
+}
+
+/* -- Align (AvatarAlignmentWindow.cs): its own window, in the Builder's look ------------------- */
+
+.align .objects__build-row {
+    margin-top: 2px;
+}
+
+.unity-button.align__primary {
+    margin-right: 6px;
+}
+
+.align__options {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 2px 0 4px 0;
+}
+
+.align__toggle {
+    margin: 0 16px 4px 0;
+}
+
+.align__toggle > .unity-label {
+    min-width: 0;
+}
+
+.align__selected {
+    flex-direction: row;
+    align-items: center;
+    margin: 10px 0 6px 0;
+}
+
+.align__selected-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    -unity-font-style: bold;
+}
+
+.align__group {
+    margin-top: 8px;
+}
+
+.align__group-title {
+    font-size: 11px;
+    -unity-font-style: bold;
+    padding: 0;
+    margin: 0 0 3px 0;
+    opacity: 0.75;
+}
+
+.align__bones {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 0 -2px;
+}
+
+.unity-button.align__bone {
+    margin: 2px;
+    padding: 2px 8px;
+    min-width: 64px;
+}
+
+/* Turned away from the prefab's own pose: the Scene view's blue. */
+.unity-button.align__bone--turned {
+    border-color: rgb(88, 160, 232);
+}
+
+/* Picked: the Builder's pink, as its dot in the Scene view. */
+.unity-button.align__bone--selected {
+    background-color: rgb(186, 38, 98);
+    border-color: rgb(214, 66, 126);
+    color: rgb(255, 255, 255);
+}

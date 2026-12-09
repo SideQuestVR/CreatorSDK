@@ -29,18 +29,13 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "nunit.framework.dll",
-        "SideQuest.Ora.dll"
+        "SideQuest.Ora.dll",
+        "SideQuest.FlexaBody.dll"
     ],
     "autoReferenced": false,
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [
-        {
-            "name": "com.sidequest.flexabody",
-            "expression": "0.0.1",
-            "define": "BANTER_FLEX"
-        }
-    ],
+    "versionDefines": [],
     "noEngineReferences": false
 }

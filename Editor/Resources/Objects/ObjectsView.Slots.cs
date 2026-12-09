@@ -321,6 +321,8 @@ namespace BS.SDKEditor.Objects
         {
             var key = new StringBuilder();
             foreach (var level in ObjectUploadLogic.Levels) AppendKey(key, Slot(level)).Append(IsOpenAndUnsaved(Slot(level)) ? "*;" : ";");
+            // An avatar's slots also show whether each is lined up with the robot.
+            if (_avatars && _setup != null) key.Append(_setup.FitsKey);
             return key.ToString();
         }
 
@@ -383,7 +385,10 @@ namespace BS.SDKEditor.Objects
                 view.Facts.text = prefab != null && summaries.TryGetValue(prefab, out var facts) ? ObjectUploadLogic.FactsText(facts) : "";
                 Show(view.Facts, view.Facts.text.Length > 0);
                 view.List.Clear();
-                Show(view.List, checks.Count > 0);
+                // An avatar version's first row: whether it is lined up with the robot, and Align.
+                var fitRow = _avatars && prefab != null;
+                Show(view.List, checks.Count > 0 || fitRow);
+                if (fitRow) view.List.Add(FitRow(prefab, checks.Count == 0));
                 for (var row = 0; row < checks.Count; row++) view.List.Add(CheckRow(checks[row], row == checks.Count - 1));
             }
             var owner = OwnersPrefab;

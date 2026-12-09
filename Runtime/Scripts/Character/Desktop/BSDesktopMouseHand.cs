@@ -1,4 +1,4 @@
-#if !GREENFIELD_PROJECT && !BANTER_FLEX
+#if !GREENFIELD_PROJECT
 
 using SideQuest.FlexaBody;
 using UnityEngine;
