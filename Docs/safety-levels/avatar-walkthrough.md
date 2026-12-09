@@ -38,7 +38,15 @@ The Builder checks each one against its level.
 
 If the Safe version uses shaders other than the built-in ones, the Builder lists them. Pick a built-in shader for each and confirm it. Toon shaders map well to **Toon** or **Toon Outline**.
 
-## 6. Build and Upload
+## 6. Line It Up with the Robot
+
+1. Press **Align** in the Full Trust slot's checklist.
+2. Press **Auto Align**, then turn any fingers and feet that are still off with the rotate tool (**E**).
+3. Press **Save**.
+
+Do the same for each other prefab. Slots with the same prefab share one alignment. See [Aligning Your Avatar](../building-in-unity/custom-avatars.md#aligning-your-avatar).
+
+## 7. Build and Upload
 
 Press **Build and upload**. The three versions go into one file in your custom avatar slot, replacing the avatar there (SideQuest deletes the old one).
 

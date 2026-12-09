@@ -1,3 +1,5 @@
+#if !GREENFIELD_PROJECT || UNITY_EDITOR
+// Creator Play mode and the Builder's avatar alignment only: kept in the editor, never in the game.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -130,3 +132,4 @@ namespace BS
         }
     }
 }
+#endif

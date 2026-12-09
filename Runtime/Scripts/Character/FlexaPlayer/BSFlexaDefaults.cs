@@ -1,3 +1,5 @@
+#if !GREENFIELD_PROJECT || UNITY_EDITOR
+// Creator Play mode only: kept in the editor for the app's test that holds these to its own defaults, never in the game.
 using System.Collections.Generic;
 using SideQuest.FlexaBody;
 using UnityEngine;
@@ -171,3 +173,4 @@ namespace BS
         }
     }
 }
+#endif
