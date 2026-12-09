@@ -265,5 +265,36 @@ namespace BS.SDKEditor.Tests
                 UnityEngine.Object.DestroyImmediate(texture);
             }
         }
+
+        [Test]
+        public void AnObjectHasOneScriptMachineAndOneAnimator_OnItsRoot()
+        {
+            var root = new GameObject("Lamp");
+            try
+            {
+                root.AddComponent<Unity.VisualScripting.ScriptMachine>();
+                root.AddComponent<Animator>();
+                Assert.IsFalse(BundleObjectRules.Problems(root, out _).Any(p => p.Contains("Script Machine") || p.Contains("Animator")), "one of each, on the root");
+
+                var part = new GameObject("Shade");
+                part.transform.SetParent(root.transform, false);
+                var second = part.AddComponent<Unity.VisualScripting.ScriptMachine>();
+                Assert.IsTrue(BundleObjectRules.Problems(root, out _).Any(p => p.Contains("2 Script Machines")));
+                UnityEngine.Object.DestroyImmediate(second);
+                part.AddComponent<Animator>();
+                Assert.IsTrue(BundleObjectRules.Problems(root, out _).Any(p => p.Contains("2 Animators")));
+
+                UnityEngine.Object.DestroyImmediate(root.GetComponent<Animator>());
+                UnityEngine.Object.DestroyImmediate(root.GetComponent<Unity.VisualScripting.ScriptMachine>());
+                part.AddComponent<Unity.VisualScripting.ScriptMachine>();
+                var problems = BundleObjectRules.Problems(root, out _);
+                Assert.IsTrue(problems.Any(p => p.Contains("Its Script Machine is on \"Shade\"")), string.Join("\n", problems));
+                Assert.IsTrue(problems.Any(p => p.Contains("Its Animator is on \"Shade\"")), string.Join("\n", problems));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
     }
 }

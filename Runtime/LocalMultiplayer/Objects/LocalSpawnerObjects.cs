@@ -3,8 +3,9 @@
 // (requests, the record mirror, SpawnHandler, ObjectSnapshot / RecordRemoved for the client's snapshot / deleted
 // events); SyncedObjectSystem.AddNetworkComponents becomes SyncedObjectsModule.SetUpSpawnedCopy. Differences: the
 // module creates and tears this down (no binder/client polling), a space load clears copies through the module's
-// OnLoad hook rather than OnSceneReset, a hand is let go through the desktop mouse hand (the press ends too), and
-// while installed it sets BSSpawnerObject.NetworkMakesCopies so the desktop hand leaves spawner grabs to this.
+// OnLoad hook rather than OnSceneReset, a hand is let go through the Play-mode player (BSFlexaPlayer.Release, what
+// GrabNetworkBridge.ReleaseLocal does), and while installed it sets BSSpawnerObject.NetworkMakesCopies so the player
+// leaves spawner grabs to this.
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -72,7 +73,7 @@ namespace BS.LocalMultiplayer.Objects
             _live = true;
         }
 
-        /// <summary>Local multiplayer is stopping: its copies go, and spawner grabs are the desktop hand's again.</summary>
+        /// <summary>Local multiplayer is stopping: its copies go, and the player makes spawner copies itself again.</summary>
         internal void Teardown()
         {
             if (!_live) return;
@@ -468,12 +469,11 @@ namespace BS.LocalMultiplayer.Objects
             _parked.Clear();
         }
 
-        // GrabNetworkBridge.ReleaseLocal for the desktop player: its mouse hand lets go and the press ends.
+        // GrabNetworkBridge.ReleaseLocal: whichever of the player's hands holds it lets go.
         static void ReleaseLocal(GameObject target)
         {
-            var controller = BSDesktopController.Instance;
-            var hand = controller != null ? controller.MouseHand : null;
-            if (hand != null) hand.ReleaseFromScript(target);
+            var player = BSFlexaPlayer.Instance;
+            if (player != null) player.Release(target, -1);
         }
 
         static string Meta(SyncedObjectRecord record, string key)

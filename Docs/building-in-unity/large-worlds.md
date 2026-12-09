@@ -239,7 +239,7 @@ settings.ClippingPlane = new BS.Vector2(0.05, 20000);
 await scene.SetSettings(settings);
 ```
 
-A-Frame pages set the same on the scene: `sq-safetynetheight="-600"`, `sq-disablesafetynet`, `sq-disabledistancelimit`. The [settings tables](../javascript-api/scene-settings.md#general-settings) list them all. None of the three has any effect on players in SDK Play Mode.
+A-Frame pages set the same on the scene: `sq-safetynetheight="-600"`, `sq-disablesafetynet`, `sq-disabledistancelimit`. The [settings tables](../javascript-api/scene-settings.md#general-settings) list them all. SDK Play Mode follows all three.
 
 ## Travelling a long way at once
 

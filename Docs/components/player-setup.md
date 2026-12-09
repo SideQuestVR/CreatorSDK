@@ -218,7 +218,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `physicsGrappleSpringiness` | number | 10 | `PhysicsGrappleSpringiness`: grapple springiness |
 | `physicsGorillaMode` | boolean | false | `PhysicsGorillaMode`: in VR, players move by pushing their hands against the floor and walls instead of with the sticks |
 
-`enableHandHold`, `enableRadar`, `enablePortals` and `physicsFreeFallAngularDrag` don't work in the app yet: see [Not working yet](../javascript-api/scene-settings.md#not-working-yet). In SDK Play Mode only `clippingPlane` has an effect.
+`enableHandHold`, `enableRadar`, `enablePortals` and `physicsFreeFallAngularDrag` don't work in the app yet: see [Not working yet](../javascript-api/scene-settings.md#not-working-yet). SDK Play Mode follows `enableTeleport`, `teleportMaxRange`, `enableForceGrab`, `enableRun`, the safety net and its height, `enableDistanceLimit` and `clippingPlane`; the `physics…` settings only take effect in the app.
 
 **Locks**
 

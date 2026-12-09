@@ -96,7 +96,7 @@ namespace BS
                  "landing on each other make a two-way portal.")]
         [See(initial = "false")][SerializeField] internal bool walkThrough = false;
 
-        // Banter's local player torso and the SDK's desktop player body both carry this tag.
+        // The local player's torso carries this tag: Banter's, and the SDK's Play-mode player (the same FlexaBody rig).
         internal const string LocalPlayerTag = "BSLocalCharacter";
 
         float readyAt;

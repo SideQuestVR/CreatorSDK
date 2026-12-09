@@ -12,7 +12,7 @@ namespace BS.LocalMultiplayer.Tests
 {
     /// <summary>
     /// The avatar module's wiring to the session: the services it provides, which orb a pose frame reaches, and the
-    /// orbs it lets go of when a player or the whole session leaves (edit mode, without a desktop player).
+    /// orbs it lets go of when a player or the whole session leaves (edit mode, without a Play-mode player).
     /// </summary>
     public class AvatarModuleTests
     {

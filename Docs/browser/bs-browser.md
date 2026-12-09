@@ -49,7 +49,7 @@ The page is drawn at **1300 pixels per metre**, centred on the object:
 ## Interaction
 
 - **Pointing:** players click (left button) and scroll the page. Hovering works too, so menus and tooltips behave as they do on a desktop.
-- **Typing** goes to the page whose text field has focus. In SDK Play Mode, type on your keyboard (not while flying).
+- **Typing** goes to the page whose text field has focus. In SDK Play Mode, type on your keyboard. The keys also reach the player there, so W, A, S and D walk you while you type.
 - **View-only:** `browser.ToggleInteraction(false)` stops clicks and scrolling from reaching the page; `true` turns them back on.
 - **One window:** popups and new windows (`window.open`, links with `target="_blank"`) are blocked, so keep links in the same page.
 - **Sound** plays from the browser's position, as 3D sound, on PC. See [Sound](#sound).

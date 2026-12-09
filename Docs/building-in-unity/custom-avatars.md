@@ -12,19 +12,48 @@ its storage. What objects and avatars may be made of follows the same rules, but
    with the **Animator** on the prefab's root.
 2. Open **Creator SDK > Builder** and sign in. The **Avatars** tab shows once your account is level 50.
 3. **Pick the prefab** and give it a name. The checklist says what has to change first.
-4. **Press Build and upload.** The avatar is built for Windows and Quest into one [encrypted bundle](encrypted-bundles.md) and
+4. **Line it up with the robot**: press **Align** in its checklist. See [Aligning Your Avatar](custom-avatars.md#aligning-your-avatar).
+5. **Press Build and upload.** The avatar is built for Windows and Quest into one [encrypted bundle](encrypted-bundles.md) and
    goes in your avatar slot. If the slot already holds one, the Builder asks first: the new avatar replaces it, and SideQuest
    deletes the old file.
-5. In the app, open **Me > Avatar**, choose **Your custom avatar…**, pick it and press **Wear**.
+6. In the app, open **Me > Avatar**, choose **Your custom avatar…**, pick it and press **Wear**.
 
 **Remove**, beside the avatar in the tab's **Your avatar slot**, empties the slot and deletes the file.
 
 The Avatars tab also has **Build a file only**: a local build with no checks and no upload, for avatars that ship with the app.
 
+## Aligning Your Avatar
+
+FlexaBody, the body that moves your avatar, starts from the pose it finds it in. Without an alignment, that is the pose
+your model was imported in. If that pose is far from the robot's (arms hanging down, curled fingers, feet turned out), arms, fingers and feet can
+point the wrong way when you move. Line your avatar up with the robot first.
+
+1. In the Avatars tab, each filled slot's checklist starts with **Not aligned** and an **Align** button. Press **Align**.
+2. Your avatar opens over a ghost robot in a T-pose, away from your scene. Your scene doesn't change.
+3. Press **Auto Align**. Your avatar's arms, hands, fingers, legs and feet turn to point the robot's way.
+4. Fix what is left, fingers and feet especially. Pick a bone in the list, or click its dot in the Scene view, and turn it
+   with the rotate tool (**E**). With **Mirror left and right** on, the same bone on the other side turns too.
+5. Press **Save**. The slot now says **Aligned with the robot**.
+
+Aim for the robot's pose: arms straight out to the sides and level, palms down, fingers straight along the hand, legs
+straight down and feet pointing forward. Auto Align leaves a small bend in each elbow. Keep it: a dead straight arm doesn't
+say which way the elbow bends.
+
+The spine, neck and head stay as you made them: they are your avatar's natural posture.
+
+**Undo** works as usual. **Reset bone** puts one bone back as your model has it, and **Reset** puts them all back.
+
+Your prefab never changes. The pose is kept in the Builder's setup beside it, and slots with the same prefab share one
+alignment. The build puts it in the avatar, and the app puts every copy in that pose before it moves.
+
+If your model's pose changes later (you export it again, say), the slot says so: align it again. **Remove** forgets the
+alignment.
+
 ## What It Can Be Made Of
 
 Skinned and plain meshes, sprites, lines and trails, particles, one point or spot light, up to two 3D sounds, LOD groups,
-text, constraints, jiggle bones (Jiggle Rig), BS Text, BS Billboard and BS Geometry, and Visual Scripting graphs. No
+text, constraints, jiggle bones (Jiggle Rig, from the Jiggle Physics package that comes with the SDK), BS Text, BS
+Billboard and BS Geometry, and Visual Scripting graphs. No
 physics: an avatar has no Rigidbody, colliders or joints, and nothing to hold. [What Objects and Avatars May
 Use](what-content-may-use.md) lists every component and node.
 

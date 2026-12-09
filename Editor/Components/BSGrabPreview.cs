@@ -99,7 +99,7 @@ namespace BS.SDKEditor
                 if (Application.isPlaying)
                 {
                     EditorGUILayout.LabelField("Runtime hand", "Automatic (nearby hand)");
-                    EditorGUILayout.HelpBox("The hologram follows the nearby tracked hand automatically. SDK desktop Play Mode uses its simulated right hand.", MessageType.Info);
+                    EditorGUILayout.HelpBox("The hologram follows the nearby tracked hand automatically. In desktop Play Mode it shows where the aimed grab will put the hand.", MessageType.Info);
                     return;
                 }
                 EditorGUI.BeginChangeCheck();

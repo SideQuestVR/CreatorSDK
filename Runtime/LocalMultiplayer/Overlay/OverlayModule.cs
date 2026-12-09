@@ -15,8 +15,8 @@ namespace BS.LocalMultiplayer.Overlay
     /// with the pill, because their Game views are small (<see cref="OverlayLayout.PanelVisibleOnStart"/>).
     /// </summary>
     /// <remarks>
-    /// Clicks never reach the world: the canvas is screen-space UI, which the desktop controller already gives
-    /// to the EventSystem (see <see cref="OverlayCanvas"/>), so no input hook is needed. The text is rebuilt at
+    /// Clicks never reach the world: the canvas is screen-space UI, which the EventSystem ranks before the world's
+    /// hits (see <see cref="OverlayCanvas"/>), so no input hook is needed. The text is rebuilt at
     /// most four times a second and only when something it shows changed; between rebuilds a frame costs a key
     /// poll and a few comparisons.
     /// </remarks>

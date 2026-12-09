@@ -59,7 +59,9 @@ public class BuilderWindow : EditorWindow
     BuilderTab activeTab = BuilderTab.World;
     readonly Dictionary<BuilderTab, Button> tabButtons = new Dictionary<BuilderTab, Button>();
     readonly Dictionary<BuilderTab, VisualElement> tabPages = new Dictionary<BuilderTab, VisualElement>();
-    VisualElement worldIntro;
+    // The line above the tabs: what the open tab is for. World's text is the UXML's.
+    Label tabIntro;
+    string worldIntroText;
 
     [SerializeField] private VisualTreeAsset _mainWindowVisualTree = default;
     [SerializeField] private StyleSheet _mainWindowStyleSheet = default;
@@ -897,11 +899,14 @@ public class BuilderWindow : EditorWindow
         tabPages.Clear();
         var world = rootVisualElement.Q<VisualElement>("TabSections");
         var parent = world.parent;
-        worldIntro = parent.Q<Label>(className: "builder__intro");
+        tabIntro = parent.Q<Label>(className: "builder__intro");
+        worldIntroText = tabIntro?.text;
 
         var bar = new VisualElement { name = "BuilderTabs" };
         bar.AddToClassList("builder__tabs");
         parent.Insert(parent.IndexOf(world), bar);
+        // The line saying what the open tab is for goes under the tabs.
+        tabIntro?.PlaceInFront(bar);
 
         tabPages[BuilderTab.World] = world;
         var at = parent.IndexOf(world) + 1;
@@ -951,6 +956,14 @@ public class BuilderWindow : EditorWindow
         _ => "World",
     };
 
+    string TabIntro(BuilderTab tab) => tab switch
+    {
+        BuilderTab.Inventory => "Turn a prefab into an object for your inventory: players bring it into worlds, and can save their own copy.",
+        BuilderTab.SnippetBundles => "Build a prefab into an encrypted bundle for a snippet: one .bee file for Windows and Quest. Host it, and put its address in the snippet's asset.",
+        BuilderTab.Avatars => "Turn a humanoid prefab into your custom avatar: one per account, only you wear it, in any world that allows them.",
+        _ => worldIntroText,
+    };
+
     // The level is read by either view: the Inventory tab with its storage, the Avatars tab with the avatar slot.
     bool AvatarsTabAllowed => Math.Max(objectsView?.Level ?? 0, avatarsView?.Level ?? 0) >= AvatarsTabLevel;
 
@@ -962,7 +975,7 @@ public class BuilderWindow : EditorWindow
         EditorPrefs.SetString(ActiveTabPref, tab.ToString());
         foreach (var pair in tabPages) pair.Value.style.display = pair.Key == tab ? DisplayStyle.Flex : DisplayStyle.None;
         foreach (var pair in tabButtons) pair.Value.EnableInClassList("builder__tab--active", pair.Key == tab);
-        if (worldIntro != null) worldIntro.style.display = tab == BuilderTab.World ? DisplayStyle.Flex : DisplayStyle.None;
+        if (tabIntro != null) tabIntro.text = TabIntro(tab);
         if (tab == BuilderTab.Inventory) objectsView.Focus();
         if (tab == BuilderTab.Avatars) avatarsView?.Focus();
         UpdateAvatarsTab();

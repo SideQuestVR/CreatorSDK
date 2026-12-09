@@ -76,7 +76,7 @@ Copy/Paste transfers poses between handles. Editing supports Undo and prefab ove
 **Save Preset…** writes the left and right poses to a `.handpose.json` file, and **Load Preset…** replaces both on another handle, with Undo. The file keeps the hand in the same place when the new handle has a different Grab Radius. Check the grip after loading, because the new object's shape may differ. Files that are damaged, incomplete, the wrong kind or from a newer SDK are refused without changing the pose. Click **Folder…** to choose a preset folder for this project; **Folder Preset** then lists its hand presets, and selecting one loads it.
 Grip offsets use metres in the handle's rotated coordinate frame. Existing objects keep their original grab behaviour until custom posing is enabled.
 
-The hover hologram, SDK mouse grab and Flexabody client use the same saved pose and point-grab solver. SDK Play Mode keeps the custom hand visible while holding so you can inspect it; **Show Runtime Visual** still controls the hologram.
+The hover hologram and the FlexaBody player (in the app and in SDK Play Mode) use the same saved pose and point-grab solver. **Show Runtime Visual** controls the hologram.
 The real avatar's fingers adopt the pose while held and return to controller/tracking input on release. Avatar proportions and Humanoid muscle limits can change fingertip contact; test important grips with the intended avatars.
 Custom pose settings are serialized Unity authoring data, not JavaScript or Visual Scripting properties. A separately authored BS Grab Handle owns its settings when BS Grababble is also present.
 
@@ -178,7 +178,7 @@ attached.Attach(scene.localUser.uid); // Attach to the local player
 attached.Detach(scene.localUser.uid); // Detach again
 ```
 
-Attaching only ever moves the local player: you can't attach an object to someone else. Pass the local player's `uid` (`"me"` works too). In the app any `uid` attaches the local player; in SDK Play Mode another player's `uid` does nothing, and only head attachments and seats are acted out (the object is parented to the camera, or the desktop player sits).
+Attaching only ever moves the local player: you can't attach an object to someone else. Pass the local player's `uid` (`"me"` works too). In the app any `uid` attaches the local player; in SDK Play Mode another player's `uid` does nothing. Play mode attaches as the app does: to a hand, the head or a bone of the ghost robot the player wears, and a seat or vehicle sits the player on it.
 
 An object on a player follows its bone exactly, offset by `attachmentPosition` and `attachmentRotation`, until `Detach`. Attaching an object that is already attached moves it to the new settings. For a seat or vehicle (`AvatarAttachTo`), [Seat](player-setup.md#seat) sets everything up for you.
 

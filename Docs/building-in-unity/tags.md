@@ -17,8 +17,8 @@ that still use one, with a button to fix them.
 | BSLocalCharacterHead | The local player's head. |
 | BSLocalCharacterFeet | The local player's feet: the rolling ball they move on, and the collider just above it. |
 
-Only the local player carries the BSLocalCharacter tags; don't put them on your own objects. In Play mode the
-SDK's desktop player only has `BSLocalCharacter` (on its body), so test hand, head and feet checks in the app.
+Only the local player carries the BSLocalCharacter tags; don't put them on your own objects. The SDK's Play-mode
+player carries all five, as in the app.
 
 ## Detecting the Player
 

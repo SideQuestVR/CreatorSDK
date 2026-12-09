@@ -1,16 +1,14 @@
 // <mirror source="Assets/Systems/Attachments/AttachmentsSystem.cs" sha256="09150bde1e0c4a8f4ac82f215becd7a949851d4a534d413b576488b344aa36ae" mode="port" />
-// AttachmentsSystem (:66-939) on the SDK desktop player, line by line. Substitutions:
-//   _flexaBall (torso Rigidbody)      -> ILocalRig.TorsoBody / Torso, the desktop rig's hip anchor
+// AttachmentsSystem (:66-939) on the SDK's Play-mode player (BSFlexaPlayer, FlexaBody), line by line. Substitutions:
+//   _flexaBall (the loco ball)        -> ILocalRig.TorsoBody; the torso anchor -> ILocalRig.Torso (FlexaRig's, upright)
 //   _physicsHands.PhysHands[0/1].RB   -> ILocalRig.LeftHand / RightHand
-//   FlexaMover.AttachToSeat           -> BSDesktopController.Seat, skipped while already seated ("if (SeatJoint) return;").
-//                                        It reads a BSSeat's view mode and pose itself, as the BSSeat overload passes them
-//   FlexaMover.RemoveSeatJoint        -> BSDesktopController.Unseat(true): it raises the stand-up callback whenever a
-//                                        seat was left, as RemoveSeatJoint raises OnSeatRemoved
-//   FlexaMover.OnSeatRemoved          -> the Seat(...) stand-up callback -> OnDesktopSeatRemoved (port of OnFlexaSeatRemoved)
-//   FlexaMover.SetSeated(isSeat)      -> nothing here: the orb's seated leg pose follows the seat the desktop player sits on
-//   the local avatar's humanoid bones -> the player's own orb (DesktopRig.LocalOrb), posed in the rig's LateUpdate;
-//                                        its torso stand-in -> ILocalRig.Torso, which already stays upright
-//   OnLocalAvatarChanged              -> nothing: a body target that is destroyed (the rig rebuilt) re-resolves
+//   ToggleFlexaPhysics, SetSeated,    -> BSFlexaPlayer.Sit / Stand / IgnoreSeatCollisions / HoldSeatCollisionsUntilClear /
+//   IgnoreSeatCollisions,                SeatRemoved (BSFlexaPlayer.Seat.cs, which mirrors the current AttachmentsSystem;
+//   HoldSeatCollisionsUntilClear,        SdkAttachments uses the same calls). OnSeatRemoved -> OnPlayerSeatRemoved
+//   FlexaMover.OnSeatRemoved             (port of OnFlexaSeatRemoved)
+//   NetworkService.CurrentLocalAvatar -> the ghost robot (BSFlexaPlayer.Avatar)
+//   GetLocalAvatarBone                -> SdkAttachments.AvatarBone, the SDK player's own lookup
+//   OnLocalAvatarChanged              -> DriveBodyAttachments seeing BSFlexaPlayer.Avatar change
 //   OnEnable / OnDisable              -> Install / TearDown (onBeforeRender, sceneUnloaded)
 //   a dropped object's world scene    -> any loaded scene it came from but DontDestroyOnLoad, where page-made objects
 //                                        live under their page's root (a dropped one whose root is gone is destroyed,
@@ -18,14 +16,10 @@
 //                                        which an editor scene isn't
 //   `??` on UnityEngine.Object        -> explicit null checks, i.e. what a shipped build does
 //   Destroy                           -> DestroyImmediate while the host tears down, and in edit mode
-// Left out: the seat's View Smoothing (the desktop view doesn't smooth), the world-scope extension (BSUnityEventGuard
-// only reads it in the client), RemoteAttachmentDestroyed (the bridge only queues again what ReleaseRemoteAttachment
-// says it released, which a destroyed object never is), and the safety-bubble scale.
+// Left out: the world-scope extension (BSUnityEventGuard only reads it in the client), RemoteAttachmentDestroyed (the
+// bridge only queues again what ReleaseRemoteAttachment says it released, which a destroyed object never is), the
+// safety-bubble scale, personal seat poses and the measuring switch SeatIgnoresHands.
 // SyncedObjectSystem.ReleaseAfterRiding -> SyncedObjectsModule.ReleaseAfterRiding.
-// Not ported: the hold on getting off a seat (HoldSeatCollisionsUntilClear, SeatExitClearance: the seat's body and
-// the player collide again only once the player is clear of it) and the measuring switch SeatIgnoresHands. Here
-// ILocalRig.LocalPlayerColliders switch back on against the seat's body at once, as production did before; whether
-// the desktop player throws a light vehicle that way has not been measured.
 // Deviations (plan parity ledger): RestoreRemoteReproductions on the player's own leave, and the host teardown.
 using System;
 using System.Collections.Generic;
@@ -40,7 +34,7 @@ namespace BS.LocalMultiplayer.Attachments
     /// <summary>
     /// Manages object attachments to the local player — parent constraints for objects on the player, and seats (the
     /// player attached to an object, the only Physics attachment) — as the Greenfield client's AttachmentsSystem does,
-    /// with the desktop player's rig standing in for FlexaBody. Owns BSScene.data.AttachObject/DetachObject while the
+    /// on the Play-mode player's FlexaBody rig. Owns BSScene.data.AttachObject/DetachObject while the
     /// host runs, in place of the SDK's SdkAttachments.
     /// </summary>
     /// <remarks>
@@ -72,7 +66,10 @@ namespace BS.LocalMultiplayer.Attachments
 
         readonly ILocalHost _host;
         readonly AttachmentDiagnostics _diag;
-        readonly Action _onDesktopSeatRemoved;
+        readonly Action _onPlayerSeatRemoved;
+        BSFlexaPlayer _player;
+        // The avatar the body-driven attachments' targets were found on.
+        GameObject _targetsAvatar;
         readonly Action<BSAttachment> _attachDelegate;
         readonly Action<BSAttachment> _detachDelegate;
         readonly UnityEngine.Events.UnityAction _driveBodyAttachments;
@@ -106,7 +103,7 @@ namespace BS.LocalMultiplayer.Attachments
         {
             _host = host;
             _diag = diagnostics;
-            _onDesktopSeatRemoved = OnDesktopSeatRemoved;
+            _onPlayerSeatRemoved = OnPlayerSeatRemoved;
             _attachDelegate = OnAttachObject;
             _detachDelegate = OnDetachObject;
             _driveBodyAttachments = DriveBodyAttachments;
@@ -115,7 +112,7 @@ namespace BS.LocalMultiplayer.Attachments
 
         /// <summary>
         /// False before <see cref="Install"/>, once play mode is exiting, and after <see cref="TearDown"/>: Attachment
-        /// components and the stand-up callback then do nothing.
+        /// components and the player's SeatRemoved then do nothing here.
         /// </summary>
         public bool IsLive => _installed && !_sceneDying;
 
@@ -149,6 +146,11 @@ namespace BS.LocalMultiplayer.Attachments
             Application.onBeforeRender += _driveBodyAttachments;
             SceneManager.sceneUnloaded -= _onSceneUnloaded;
             SceneManager.sceneUnloaded += _onSceneUnloaded;
+            // Start: _flexaMover.OnSeatRemoved += OnFlexaSeatRemoved.
+            UnhookPlayer();
+            _player = BSFlexaPlayer.Instance;
+            if (_player != null)
+                _player.SeatRemoved += _onPlayerSeatRemoved;
             if (scene == null || scene.data == null)
             {
                 return;
@@ -193,13 +195,22 @@ namespace BS.LocalMultiplayer.Attachments
                 Detach(data.attachedObject);
         }
 
-        void OnDesktopSeatRemoved()
+        void UnhookPlayer()
+        {
+            // ReferenceEquals: a destroyed player still holds the subscription.
+            if (!ReferenceEquals(_player, null))
+                _player.SeatRemoved -= _onPlayerSeatRemoved;
+            _player = null;
+            _targetsAvatar = null;
+        }
+
+        void OnPlayerSeatRemoved()
         {
             if (!IsLive || _tearingDown)
                 return;
 
-            // The LOCAL player just stood up (BSDesktopController.Unseat(true): jump, move, a teleport, or a seat
-            // released by DestroyAttachmentComponents). Find their seat attachment directly. _attachmentsTo only
+            // The LOCAL player just stood up (FlexaMover.RemoveSeatJoint: jump, move, a teleport, or a seat released
+            // by DestroyAttachmentComponents). Find their seat attachment directly. _attachmentsTo only
             // holds the local player's pilot attachments (remotes are handled via the avatar module), so the isSeat
             // entry here is the seat we just left.
             Attachment attachment = null;
@@ -226,8 +237,8 @@ namespace BS.LocalMultiplayer.Attachments
             // Route back through the SDK's own detach so the seat's BSAttachedObject resets ITS state too,
             // not just our runtime components: _Detach -> BSScene.DetachObject -> DetachAvatar runs the same
             // cleanup. Use the attachment's OWN uid (the key it's stored under). Re-entrancy is safe: by the time
-            // the stand-up callback runs the desktop player is no longer seated, so the Unseat in
-            // DestroyAttachmentComponents no-ops (no callback re-fire).
+            // SeatRemoved runs the player has no seat joint, so the Stand in DestroyAttachmentComponents raises
+            // nothing again.
             var seatGo = attachment.data.attachedObject.gameObject;
             BSAttachedObject bsAttached = null;
             if (seatGo != null)
@@ -423,16 +434,17 @@ namespace BS.LocalMultiplayer.Attachments
             {
                 _attached.attachedRigidbody = GetRigidBody(_attached);
 
-                // Attach player to object (seat / vehicle). The sit-point is the attached object. Production
-                // also resolves the body the torso joints to (seatPoint.GetComponentInParent<Rigidbody>(), else
-                // the attached Rigidbody); the desktop seat follows the sit-point's transform instead.
+                // Attach player to object (seat / vehicle). The sit-point is the attached object; the body the torso
+                // joints to is its own, or a parent vehicle's.
                 var seatPoint = _attached.data.attachedObject.gameObject.transform;
+                var body = seatPoint.GetComponentInParent<Rigidbody>();
+                if (body == null) body = _attached.attachedRigidbody;
                 if (_attached.data.jointAvatar)
                 {
-                    ToggleDesktopSeat(true, seatPoint,
-                        _attached.data.unseatOnMove, _attached.data.unseatOnJump);
-                    // Production: if (isSeat) _flexaMover.SetSeated(true) — the seated pose. The avatar module
-                    // reads it from the seat the desktop player sits on.
+                    var player = SeatPlayer(warn: true);
+                    if (player != null)
+                        player.Sit(body, seatPoint, _attached.data.unseatOnMove, _attached.data.unseatOnJump,
+                            _attached.data.isSeat);
                 }
 
                 // Auto-take-ownership on pilot: the local pilot becomes the publisher of the seat/vehicle's
@@ -444,12 +456,12 @@ namespace BS.LocalMultiplayer.Attachments
                 if (syncedObjects != null) syncedObjects.TakeForSeat(syncedBso);
                 else if (syncedBso != null) syncedBso._TakeOwnership();
 
-                IgnoreCollision(_attached.attachedRigidbody, true);
+                SeatPlayer(warn: false)?.IgnoreSeatCollisions(_attached.attachedRigidbody);
             }
             else // Non-Physics attachment
             {
-                // Torso, hips, limbs: posed by us after the rig's LateUpdate (see DriveBodyAttachments), not by a
-                // ParentConstraint, which evaluates before the rig poses the orb's bones and would trail them a frame.
+                // Torso, hips, limbs: posed by us after FlexaBody's LateUpdate (see DriveBodyAttachments), not by a
+                // ParentConstraint, which evaluates before FlexaBody poses the bones and would trail them a frame.
                 _attached.bodyDriven = isAttachment && GetAttachmentTransform(_attached.data) == null;
                 _attached.bodyTarget = null; // (re)resolved on the next drive
                 if (_attached.bodyDriven)
@@ -527,17 +539,17 @@ namespace BS.LocalMultiplayer.Attachments
         Transform GetAttachmentTransform(BSAttachment data)
         {
             var rig = Rig;
-            switch (DesktopAttachmentTargets.Resolve(data.avatarAttachmentPoint))
+            switch (LocalAttachmentTargets.Resolve(data.avatarAttachmentPoint))
             {
-                case DesktopAnchor.LeftHand:
+                case LocalAnchor.LeftHand:
                     if (rig != null && rig.LeftHand != null)
                         return rig.LeftHand;
                     break;
-                case DesktopAnchor.RightHand:
+                case LocalAnchor.RightHand:
                     if (rig != null && rig.RightHand != null)
                         return rig.RightHand;
                     break;
-                case DesktopAnchor.Head:
+                case LocalAnchor.Head:
                     var main = Camera.main;
                     if (main != null)
                         return main.transform;
@@ -548,30 +560,18 @@ namespace BS.LocalMultiplayer.Attachments
         }
 
         /// <summary>
-        /// What a body-driven attachment follows: the player's own orb's bone (the stand-in for the local avatar, posed
-        /// from the pose this player publishes, as remotes reproduce it via LocalAttachmentBridge, so the broadcast
-        /// offset means the same for every player), or, with no orb to follow, the rig's torso.
+        /// What a body-driven attachment follows: the local avatar's humanoid bone (the ghost robot's, as remotes
+        /// reproduce it on this player's orb via LocalAttachmentBridge, so the broadcast offset means the same for
+        /// every player), or, with no posed body to follow, the rig's torso, which tracks the ball's position but not
+        /// its spin.
         /// </summary>
         Transform ResolveBodyTarget(AvatarBoneName point)
         {
-            var bone = GetLocalAvatarBone(point);
+            var bone = SdkAttachments.AvatarBone(_player != null ? _player.Avatar : null, point);
             if (bone != null)
                 return bone;
             var rig = Rig;
             return rig != null ? rig.Torso : null;
-        }
-
-        Transform GetLocalAvatarBone(AvatarBoneName point)
-        {
-            var orb = Rig is BS.LocalMultiplayer.Avatars.DesktopRig desktop ? desktop.LocalOrb : null;
-            if (orb == null)
-                return null;
-
-            Transform bone = null;
-            if (AvatarBoneMapping.TryGetHumanBone(point, out var humanBone))
-                orb.TryGetBone(humanBone, out bone);
-            // Bones the orb doesn't have (UpperChest, jaw, eyes): use the hips instead.
-            return bone != null ? bone : orb.Hips;
         }
 
         // A world object a peer is holding sits under that peer's orb bone, outside its scene, so unloading the scene
@@ -593,13 +593,23 @@ namespace BS.LocalMultiplayer.Attachments
 
         /// <summary>
         /// Poses body-driven local attachments on their target. Runs in onBeforeRender, which is after every
-        /// LateUpdate — so after DesktopRig.LateUpdate has posed this frame's orb. Same offset semantics as the remote
+        /// LateUpdate — so after FlexaBody has posed this frame's avatar. Same offset semantics as the remote
         /// reproduction (the offset is in the target's local space).
         /// </summary>
         void DriveBodyAttachments()
         {
             if (!IsLive)
                 return;
+            // OnLocalAvatarChanged: the avatar was bound, swapped or torn down, so every body-driven attachment finds its
+            // target again: nothing follows a destroyed bone, or stays on the torso once a posed body exists.
+            var avatar = _player != null ? _player.Avatar : null;
+            if (!ReferenceEquals(avatar, _targetsAvatar))
+            {
+                _targetsAvatar = avatar;
+                foreach (var attachment in _attachments.Values)
+                    if (attachment != null && attachment.bodyDriven)
+                        attachment.bodyTarget = null;
+            }
             foreach (var attachment in _attachments.Values)
             {
                 if (attachment == null || attachment.isDestroyed || !attachment.isAttached || !attachment.bodyDriven
@@ -617,51 +627,15 @@ namespace BS.LocalMultiplayer.Attachments
             }
         }
 
-        // FlexaMover.AttachToSeat (enabled) / RemoveSeatJoint (disabled) on the desktop player.
-        void ToggleDesktopSeat(bool enabled, Transform seatPoint = null,
-            bool unseatOnMove = true, bool unseatOnJump = true)
+        // The player whose seat events and avatar this system follows: the one there was at Install (production's
+        // _flexaMover and CurrentLocalAvatar's owner).
+        BSFlexaPlayer SeatPlayer(bool warn)
         {
-            var controller = BSDesktopController.Instance;
-            if (controller == null)
-            {
-                if (enabled)
-                    _diag.Warn("attach.noDesktop", "There is no desktop player to seat, so seats do nothing.");
-                return;
-            }
-            if (enabled)
-            {
-                // AttachToSeat: "if (SeatJoint) return;" — a player already in a seat stays in it.
-                if (controller.IsSeated)
-                    return;
-                controller.Seat(seatPoint, unseatOnMove, unseatOnJump, _onDesktopSeatRemoved);
-            }
-            else if (controller.IsSeated)
-            {
-                // RemoveSeatJoint leaves whatever seat the player is in and raises OnSeatRemoved, which runs the
-                // stand-up handler. The host's teardown stands the player up without it.
-                controller.Unseat(!_tearingDown);
-            }
-        }
-
-        void IgnoreCollision(Rigidbody body, bool ignore = true)
-        {
-            var rig = Rig;
-            // Only a Physics pilot has a body (a NonPhysics seat has none), and a seat destroyed under its rider has
-            // none left either.
-            if (rig == null || body == null) return;
-
-            // Ignore collision between seat and all player physics bodies
-            var playerColliders = rig.LocalPlayerColliders;
-            var bodyColliders = body.GetComponentsInChildren<Collider>();
-            if (playerColliders == null) return;
-            for (var i = 0; i < playerColliders.Count; i++)
-            {
-                var pc = playerColliders[i];
-                // GetComponentsInChildren on the torso only ever returned live colliders.
-                if (pc == null) continue;
-                foreach (var bc in bodyColliders)
-                    Physics.IgnoreCollision(bc, pc, ignore);
-            }
+            if (_player != null)
+                return _player;
+            if (warn)
+                _diag.Warn("attach.noPlayer", "There is no Play-mode player to seat, so seats do nothing.");
+            return null; // a real null, also for a destroyed player, so callers can use ?.
         }
 
         public void DetachAvatar(string uid)
@@ -745,7 +719,7 @@ namespace BS.LocalMultiplayer.Attachments
 
         // The attached object is being destroyed: drop every entry pointing at it, so a later Attach for the same uid
         // or object doesn't trip over it. Nothing is broadcast from here. A seat still broadcasts the unseat: standing
-        // up raises the stand-up callback, and OnDesktopSeatRemoved detaches the seat.
+        // up raises SeatRemoved, and OnPlayerSeatRemoved detaches the seat.
         void ForgetDestroyed(Attachment attachment)
         {
             RemoveEntriesOf(_attachments, attachment);
@@ -770,14 +744,11 @@ namespace BS.LocalMultiplayer.Attachments
             bool isLocalPilotWithJoint = isPilot && attachment.data.jointAvatar;
 
             if (isLocalPilotWithJoint)
-            {
-                ToggleDesktopSeat(false); // seatPoint unused on release
-                // Production: if (isSeat) _flexaMover.SetSeated(false) — the seated pose ends with the seat.
-            }
+                SeatPlayer(warn: false)?.Stand(attachment.data.isSeat);
 
             if (isPilot)
             {
-                IgnoreCollision(attachment.attachedRigidbody, false);
+                SeatPlayer(warn: false)?.HoldSeatCollisionsUntilClear(attachment.attachedRigidbody);
                 var seat = attachment.data.attachedObject.gameObject;
                 var syncedBso = seat != null ? seat.GetComponentInParent<BSSyncedObject>() : null;
                 var syncedObjects = AttachmentServices.Get<BS.LocalMultiplayer.Objects.SyncedObjectsModule>(_host);
@@ -905,7 +876,7 @@ namespace BS.LocalMultiplayer.Attachments
             TearDownAll(_remoteAttachments);
         }
 
-        // On a copy: a seat's teardown raises the stand-up callback, which detaches it from the map being walked. One
+        // On a copy: a seat's teardown raises SeatRemoved, which detaches it from the map being walked. One
         // that throws is logged, so the rest still go.
         void TearDownAll<TKey>(Dictionary<TKey, Attachment> map)
         {
@@ -1079,6 +1050,7 @@ namespace BS.LocalMultiplayer.Attachments
             {
                 Application.onBeforeRender -= _driveBodyAttachments;
                 SceneManager.sceneUnloaded -= _onSceneUnloaded;
+                UnhookPlayer();
                 _attachments.Clear();
                 _attachmentsTo.Clear();
                 _remoteAttachments.Clear();
@@ -1119,9 +1091,9 @@ namespace BS.LocalMultiplayer.Attachments
                 var data = attachment.data;
                 var isPilot = data != null && data.avatarAttachmentType == AvatarAttachmentType.AvatarAttachTo;
                 if (isPilot && data.jointAvatar)
-                    ToggleDesktopSeat(false);
+                    SeatPlayer(warn: false)?.Stand(data.isSeat);
                 if (isPilot && attachment.attachedRigidbody != null)
-                    IgnoreCollision(attachment.attachedRigidbody, false);
+                    SeatPlayer(warn: false)?.HoldSeatCollisionsUntilClear(attachment.attachedRigidbody);
             }
             catch (Exception e)
             {

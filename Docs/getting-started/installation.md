@@ -20,7 +20,7 @@ The installer adds the SideQuest package registry to your project's `Packages/ma
 
 ## Without the Installer
 
-The SDK and some of the packages it depends on (Ora, the Basis packages and BouncyCastle) come from the SideQuest package registry, so the project needs that registry either way. Add this to `Packages/manifest.json`, next to `"dependencies"`; it's the entry the installer adds:
+The SDK and some of the packages it depends on (Ora, FlexaBody, Jiggle Physics, the Basis packages and BouncyCastle) come from the SideQuest package registry, so the project needs that registry either way. Add this to `Packages/manifest.json`, next to `"dependencies"`; it's the entry the installer adds:
 
 ```json
 "scopedRegistries": [
@@ -33,11 +33,15 @@ The SDK and some of the packages it depends on (Ora, the Basis packages and Boun
       "com.basis.common",
       "com.basis.sdk",
       "com.sidequest.ora",
+      "com.sidequest.flexabody",
+      "com.gator-dragon-games.jigglephysics",
       "com.sidequest.thirdparty.bouncycastle"
     ]
   }
 ]
 ```
+
+!> **An update says `com.sidequest.flexabody` or `com.gator-dragon-games.jigglephysics` can't be found?** Your project's registry entry is from before the SDK depended on them. Add both names to its `"scopes"` list, as above, save `manifest.json`, then update again.
 
 Then either:
 

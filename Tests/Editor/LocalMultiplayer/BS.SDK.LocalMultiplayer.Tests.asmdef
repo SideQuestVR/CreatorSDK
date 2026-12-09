@@ -8,7 +8,8 @@
         "BS.SDK.LocalMultiplayer",
         "BS.SDK.LocalMultiplayer.Editor",
         "Unity.VisualScripting.Core",
-        "Unity.VisualScripting.Flow"
+        "Unity.VisualScripting.Flow",
+        "GUID:af6e7370d62c866409111f9afdb8c47a"
     ],
     "includePlatforms": [
         "Editor"
@@ -18,13 +19,13 @@
     "overrideReferences": true,
     "precompiledReferences": [
         "nunit.framework.dll",
-        "Newtonsoft.Json.dll"
+        "Newtonsoft.Json.dll",
+        "SideQuest.FlexaBody.dll"
     ],
     "autoReferenced": false,
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS",
         "!GREENFIELD_PROJECT",
-        "!BANTER_FLEX",
         "BS_ORA_RELAY"
     ],
     "versionDefines": [
@@ -32,11 +33,6 @@
             "name": "com.sidequest.ora",
             "expression": "0.1.0",
             "define": "BS_ORA_RELAY"
-        },
-        {
-            "name": "com.sidequest.flexabody",
-            "expression": "0.0.1",
-            "define": "BANTER_FLEX"
         },
         {
             "name": "com.unity.multiplayer.playmode",

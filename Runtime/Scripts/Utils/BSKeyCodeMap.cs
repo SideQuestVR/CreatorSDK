@@ -7,7 +7,7 @@ namespace BS
     /// <summary>
     /// Maps Input System <see cref="Key"/> values to the Unity <see cref="KeyCode"/> the Creator SDK's
     /// page-side <c>key-press</c> / <c>key-release</c> events carry. Shared by the app's input relay and
-    /// the SDK's Play mode desktop controller, so both send the same values.
+    /// its port on the SDK's Play-mode player (BSFlexaInputRelay), so both send the same values.
     ///
     /// <para>Why a table: the Input System has no Key → KeyCode conversion. The page compares
     /// <c>e.detail.key</c> against <c>BS.KeyCode</c>, which (<c>com.sidequest.injection/Shared/key-code.ts</c>)

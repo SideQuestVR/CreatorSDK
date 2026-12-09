@@ -88,11 +88,12 @@
     margin-top: 2px;
 }
 
+/* Under the tabs: what the open tab is for. */
 .builder__intro {
     flex-shrink: 0;
     white-space: normal;
     padding: 0;
-    margin: 12px 20px 14px 20px;
+    margin: 10px 20px 8px 20px;
     opacity: 0.85;
 }
 
@@ -551,7 +552,8 @@
 .builder__tabs {
     flex-direction: row;
     flex-shrink: 0;
-    margin: 0 12px 6px 12px;
+    /* Room under the header; the tab's description line follows. */
+    margin: 14px 12px 0 12px;
     border-bottom-width: 1px;
     border-bottom-color: rgba(128, 128, 128, 0.35);
 }

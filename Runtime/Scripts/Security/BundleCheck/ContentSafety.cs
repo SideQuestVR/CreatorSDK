@@ -265,14 +265,30 @@ namespace BS.Security
                 if (camera != null && camera.targetTexture == null) camera.enabled = false;
         }
 
+#if GREENFIELD_PROJECT
         /// <summary>
         /// Marks a copy of player content (its root): a world's graphs and the page bridge then can't add components or objects
-        /// under it (<see cref="Unity.VisualScripting.ContentRootMarker"/>). Every copy, the owner's too.
+        /// under it (Unity.VisualScripting.ContentRootMarker). Every copy, the owner's too.
+        /// The marker lives in the Visual Scripting fork, which only the app has; creator projects run stock Visual Scripting.
         /// </summary>
         internal static void MarkAsPlayerContent(GameObject root)
         {
             if (root != null && root.GetComponent<Unity.VisualScripting.ContentRootMarker>() == null)
                 root.AddComponent<Unity.VisualScripting.ContentRootMarker>();
+        }
+#endif
+
+        /// <summary>
+        /// Whether <paramref name="go"/> is part of a copy of player content (<c>MarkAsPlayerContent</c>). Only the app makes such
+        /// copies, so in a creator project nothing is.
+        /// </summary>
+        internal static bool IsPlayerContent(GameObject go)
+        {
+#if GREENFIELD_PROJECT
+            return Unity.VisualScripting.ContentRootMarker.IsInside(go);
+#else
+            return false;
+#endif
         }
 
         /// <summary>

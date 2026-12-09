@@ -177,8 +177,7 @@ namespace BS.SDKEditor.Objects
             var signOut = Text("Sign out", "alt-link", signedIn);
             signOut.AddToClassList("builder__sign-out");
             BuildHeader(window, signIn, code, signedIn);
-            Text(W("Turn a prefab into an object for your inventory: players bring it into worlds, and can save their own copy.",
-                   "Turn a humanoid prefab into your custom avatar. It goes in your account's one avatar slot, apart from your inventory: you wear it in every world that allows custom avatars, and nobody else can wear it."), "builder__intro", window);
+            // What the tab is for is the Builder's line above the tabs (BuilderWindow.TabIntro).
 
             var scroll = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
             scroll.AddToClassList("builder__scroll");
@@ -228,7 +227,8 @@ namespace BS.SDKEditor.Objects
 
         void BuildPrefabSection(VisualElement content)
         {
-            Text(W("Object", "Avatar"), "builder__section", content);
+            // Avatars have no name or description to give: their one heading is the versions' ("Avatar versions").
+            if (!_avatars) Text("Object", "builder__section", content);
             _updating = Element("objects__notice", content);
             _updatingText = Text("", "objects__notice-text", _updating);
             SmallButton("Stop", StopUpdating, _updating);
@@ -248,7 +248,8 @@ namespace BS.SDKEditor.Objects
             _descriptionField.AddToClassList("objects__description");
             _descriptionField.RegisterValueChangedCallback(_ => _description = _descriptionField.value);
             content.Add(_descriptionField);
-            // The slot keeps a file, with no description.
+            // The slot holds one file, which each upload replaces: no name or description to give (the file is named after the prefab).
+            Show(_nameField, !_avatars);
             Show(_descriptionField, !_avatars);
 
             BuildSlots(content);
@@ -449,6 +450,13 @@ namespace BS.SDKEditor.Objects
             if (before != null) _description = "";
         }
 
+        /// <summary>What the avatar's file is called in the slot: the first slot's prefab, so the slot shows which avatar it holds.</summary>
+        string AvatarFileName()
+        {
+            var name = ObjectUploadLogic.CleanName(Prefab != null ? Prefab.name : "");
+            return name.Length > 0 ? name : "Custom avatar";
+        }
+
         void UseDetailsOf(SqEditorInventoryObject item)
         {
             _name = item.Name ?? "";
@@ -568,7 +576,7 @@ namespace BS.SDKEditor.Objects
             if (_api?.User == null) return "Sign in to build and upload.";
             if (_account != ObjectAccount.Ready) return _accountLoading ? W("Checking your inventory...", "Checking your avatar slot...") : "";
             if (Prefab == null) return "Put a prefab in at least one of the three slots.";
-            if (string.IsNullOrWhiteSpace(_name)) return "Give it a name.";
+            if (!_avatars && string.IsNullOrWhiteSpace(_name)) return "Give it a name.";
             if (ObjectUploadLogic.Blocks(_checks)) return "Fix the problems on the checklist first.";
             if (ObjectUploadLogic.Unpicked(_shaders, _picks) > 0) return "Pick a built-in shader for each of the Safe version's shaders.";
             if (_pictures.Count == 0 && !_avatars) return "Its pictures haven't been taken yet.";
@@ -631,7 +639,7 @@ namespace BS.SDKEditor.Objects
             var guid = GuidOf(Prefab);
             var upload = new ObjectUpload
             {
-                Name = ObjectUploadLogic.CleanName(_name),
+                Name = _avatars ? AvatarFileName() : ObjectUploadLogic.CleanName(_name),
                 Description = _description,
                 Pictures = PicturesToSend(),
                 Stats = ObjectUploadLogic.StatsFor(_summary, Application.unityVersion, PackageManagerUtility.currentVersion),
@@ -641,7 +649,7 @@ namespace BS.SDKEditor.Objects
             ShowProgress("Building for Windows and Quest", 0f);
             // A moment for the window to show it: Unity stops while it builds.
             await Task.Delay(50);
-            using (var built = await ObjectBundleBuilder.Build(_safe, _balanced, _fullTrust, ObjectUploadLogic.PicksToBuild(_shaders, _picks), upload.Name))
+            using (var built = await ObjectBundleBuilder.Build(_safe, _balanced, _fullTrust, ObjectUploadLogic.PicksToBuild(_shaders, _picks), upload.Name, FitsToBuild()))
             {
                 if (built.Error != null)
                 {
@@ -974,6 +982,7 @@ namespace BS.SDKEditor.Objects
             foreach (var element in new VisualElement[] { _nameField, _descriptionField, _turnLeft, _turnRight, _retake, _refresh, _mineList, _updating, _notice, _shaderList })
                 element.SetEnabled(!_busy);
             foreach (var slot in _slotViews) slot.Field.SetEnabled(!_busy);
+            RefreshFitButtons();
         }
 
         void RefreshMessage()

@@ -18,6 +18,12 @@ namespace BS.LocalMultiplayer.Objects
     /// <summary>Read and apply a pose through the Transform, or through a Rigidbody (PacketPartySynchronizedTransform.cs:10).</summary>
     public enum TransformPoseBinding { Transform, Rigidbody }
 
+    /// <summary>
+    /// When received poses are applied: once per rendered frame, or once per physics step at that step's own time
+    /// (PacketPartySynchronizedTransform.cs:11; see <see cref="LocalSyncedTransform.PresentationClock"/>).
+    /// </summary>
+    public enum TransformPresentationClock { Render, Fixed }
+
     [Serializable]
     public struct SynchronizedTransformSample
     {

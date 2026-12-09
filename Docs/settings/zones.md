@@ -34,6 +34,6 @@ The app reads your zones out of the published world when it loads and watches th
 - **Only zones in the published scene count.** One made by a script, or in a prefab spawned later, does nothing.
 - **Zones inside zones:** the one entered last wins for a setting both change.
 - **A script can still put a player inside one.** Turn **Scripts may move players** off if that matters.
-- **In Play Mode** zones work as they do in the app.
+- **In Play Mode** a zone only changes what the Play-mode player follows (see [What works in Play mode](../getting-started/testing-in-play-mode.md#what-works-in-play-mode)); its gravity, speeds and other physics values take effect in the app.
 
 To react to one, put a trigger collider and BS Collider Events in the same place: zones raise no events of their own.

@@ -79,11 +79,12 @@ namespace BS.LocalMultiplayer.Tests
         [Test]
         public void TheOrbHasNoColliders_AndEveryPartOnItsLayer()
         {
-            var rig = OrbRig.Build(NewRoot().transform, Tint, DesktopRig.LocalOrbLayer);
+            const int layer = 7;
+            var rig = OrbRig.Build(NewRoot().transform, Tint, layer);
             Assert.That(rig.GetComponentsInChildren<Collider>(true), Is.Empty);
             foreach (var t in rig.GetComponentsInChildren<Transform>(true))
             {
-                Assert.That(t.gameObject.layer, Is.EqualTo(DesktopRig.LocalOrbLayer), t.name);
+                Assert.That(t.gameObject.layer, Is.EqualTo(layer), t.name);
             }
         }
 
@@ -136,17 +137,13 @@ namespace BS.LocalMultiplayer.Tests
         }
 
         [Test]
-        public void RemotePlayer_TheBodyIsOutOfTheDesktopPointersWay()
+        public void RemotePlayer_TheBodyIsOnThePrefabsPointerLayer()
         {
-            // BSDesktopController clicks layers 5 (UI) and 22 (Menu) and grabs layer 20; a trigger on any of them stops
-            // the grab ray, and one on the click layers becomes a click target. The prefab's layer 5 would do both, so
-            // the body sits on 0 (Default), an ordinary layer that trigger volumes and raycasts still see.
-            const int clickMask = (1 << 5) | (1 << 22);
-            const int grabbableLayer = 20;
-            Assert.That(RemoteOrbAvatar.BodyLayer, Is.EqualTo(0));
-            Assert.That((1 << RemoteOrbAvatar.BodyLayer) & clickMask, Is.EqualTo(0));
-            Assert.That(RemoteOrbAvatar.BodyLayer, Is.Not.EqualTo(grabbableLayer));
-            Assert.That((1 << RemoteOrbAvatar.BodyLayer) & Physics.DefaultRaycastLayers, Is.Not.EqualTo(0));
+            // RemotePlayer.prefab's Body is on 5 (UI), one of the app pointer's layers (UI, Menu, ClientUI), which the
+            // SDK's BSWorldRaycaster uses too.
+            const int pointerLayers = (1 << 5) | (1 << 22) | (1 << 28);
+            Assert.That(RemoteOrbAvatar.BodyLayer, Is.EqualTo(5));
+            Assert.That((1 << RemoteOrbAvatar.BodyLayer) & pointerLayers, Is.Not.EqualTo(0));
         }
 
         [Test]

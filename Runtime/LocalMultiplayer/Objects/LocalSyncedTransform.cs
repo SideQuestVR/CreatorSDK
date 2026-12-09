@@ -1,10 +1,14 @@
 // <mirror source="Packages/com.sidequest.packetparty/Runtime/Transforms/PacketPartySynchronizedTransform.cs" sha256="651f879f279d96c94c5c5d31f899f64e9220ad3f270bc7adb72c526d7814f5d8" mode="port" />
 // The automatic-identity path of PacketPartySynchronizedTransform: ConfigureAutomatic (:294-314), the authored
 // kinematic capture on every enable (:584-602), the authority switch of RefreshAutomaticBindingAsync (:963-1022),
-// remote presentation (:724-819, Render clock) and OnDisable (:627-651). The runtime's descriptor registration, views
-// and hierarchy are replaced by this component's own publisher gate and playback buffer over the relay's tf.objects
-// lane: a publisher (re)start bumps the epoch, which receivers treat as production's new descriptor handle. Timestamps
-// are the shared MachineClock (plan parity ledger: "the QPC clock"), so no remote-clock offset is estimated.
+// remote presentation (:724-819) and OnDisable (:627-651). The Fixed presentation clock (PresentationClock, the step
+// clock, the kinematic body moved per step) is ported from a later revision, packetparty aed8ee8 ("a per-physics-step
+// receive clock"), for SyncedObjectsModule.MoveEachPhysicsStep; the rest of that revision and the later ones (fast
+// objects aren't teleports, global positions for large worlds, a body target for seats) are not, so the sha above still
+// names the last full review. The runtime's descriptor registration, views and hierarchy are replaced by this
+// component's own publisher gate and playback buffer over the relay's tf.objects lane: a publisher (re)start bumps the
+// epoch, which receivers treat as production's new descriptor handle. Timestamps are the shared MachineClock (plan
+// parity ledger: "the QPC clock"), so no remote-clock offset is estimated.
 using System;
 using UnityEngine;
 
@@ -33,6 +37,7 @@ namespace BS.LocalMultiplayer.Objects
         const float MaximumExtrapolationMs = 100;
 
         TransformPoseBinding poseBinding = TransformPoseBinding.Transform;
+        TransformPresentationClock presentationClock = TransformPresentationClock.Render;
         bool synchronizeRotation = true;
         bool synchronizeVelocity = true;
         float maximumSourceHz = 30;
@@ -75,6 +80,21 @@ namespace BS.LocalMultiplayer.Objects
         public bool SynchronizesVelocity => synchronizeVelocity;
         public event Action OnRemotePoseApplied;
         public event Action OnRemotePoseReady;
+
+        /// <summary>
+        /// When received poses are applied: once per rendered frame (Render), or once per physics step at that step's own
+        /// time (Fixed). Can change at any time. Fixed is for a player whose physics bodies are jointed to this object (a
+        /// player seated on a vehicle someone else drives): frames and physics steps do not line up (72 or 90 Hz against
+        /// 50 Hz), so a per-frame pose moves the object 0, 1 or 2 frames' worth in a step, and a body jointed to it on
+        /// springs (the seated player's hands) is thrown about by the uneven motion. While Fixed, a kinematic Rigidbody on
+        /// this object is moved with MovePosition (its interpolation draws it smoothly between steps) whichever binding it
+        /// has.
+        /// </summary>
+        public TransformPresentationClock PresentationClock
+        {
+            get => presentationClock;
+            set => presentationClock = value;
+        }
 
         /// <summary>Configures the normal sibling-identity workflow before this component starts.</summary>
         internal void ConfigureAutomatic(
@@ -124,7 +144,54 @@ namespace BS.LocalMultiplayer.Objects
         {
             if (!_live) return;
             RefreshAutomaticBinding();
-            ApplyRemote(MachineClock.NowMs);
+            if (presentationClock == TransformPresentationClock.Render) ApplyRemote(MachineClock.NowMs);
+        }
+
+        void FixedUpdate()
+        {
+            if (!_live) return;
+            if (presentationClock == TransformPresentationClock.Fixed) ApplyRemote(FixedStepClockMs());
+        }
+
+        // The physics step's own time on the wall clock the render clock uses. A frame's steps all run at its start, at
+        // one wall time: sampled at that time, the second step of a frame would get the first's pose and the object
+        // would stand still for a step and jump the next. Each step instead advances by its length, eased towards the
+        // wall clock (under a tenth of a millisecond a step, so the motion stays even) and set to it after a hitch.
+        // Unscaled, so a world's time scale does not make it fall behind. One clock for every object, advanced once per
+        // step.
+        const double StepClockEase = 0.005, StepClockResyncMs = 250.0;
+        static double stepClockMs;
+        static double stepClockFixedTime = -1.0;
+
+        static double FixedStepClockMs() => StepClockMs(Time.fixedUnscaledTimeAsDouble, MachineClock.NowMs);
+
+        /// <summary>The step clock at physics time <paramref name="fixedTime"/> (s) and wall time <paramref name="wallMs"/>.</summary>
+        internal static double StepClockMs(double fixedTime, double wallMs)
+        {
+            if (fixedTime == stepClockFixedTime) return stepClockMs;
+            double predicted = stepClockFixedTime < 0.0 || fixedTime < stepClockFixedTime
+                ? wallMs
+                : stepClockMs + (fixedTime - stepClockFixedTime) * 1000.0;
+            double error = wallMs - predicted;
+            stepClockMs = Math.Abs(error) > StepClockResyncMs ? wallMs : predicted + error * StepClockEase;
+            stepClockFixedTime = fixedTime;
+            return stepClockMs;
+        }
+
+        /// <summary>Forgets the step clock (tests).</summary>
+        internal static void ResetStepClock()
+        {
+            stepClockMs = 0.0;
+            stepClockFixedTime = -1.0;
+        }
+
+        /// <summary>The kinematic Rigidbody moved per physics step while the clock is Fixed and the binding is Transform.</summary>
+        Rigidbody FixedClockBody()
+        {
+            if (presentationClock != TransformPresentationClock.Fixed || poseBinding != TransformPoseBinding.Transform)
+                return null;
+            Rigidbody body = ResolveRigidbody();
+            return body != null && body.isKinematic ? body : null;
         }
 
         void OnDisable()
@@ -355,7 +422,8 @@ namespace BS.LocalMultiplayer.Objects
                 RateAwareInterpolation,
                 MaximumRateAwareInterpolationDelayMs);
             if (!_playback.TrySample(presentationMs, MaximumExtrapolationMs, out SynchronizedTransformSample sample)) return;
-            if (poseBinding == TransformPoseBinding.Rigidbody)
+            // Per physics step, a kinematic body is moved as a body (see PresentationClock), not through its transform.
+            if (poseBinding == TransformPoseBinding.Rigidbody || FixedClockBody() != null)
             {
                 if (rigidbodyAdapter == null)
                 {

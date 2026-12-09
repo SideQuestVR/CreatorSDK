@@ -76,8 +76,8 @@ namespace BS
         internal override void StartStuff()
         {
             SetLoadedIfNot();
-            // Configures FlexaBody's GrabHandle in Banter, and the SDK's port of it otherwise
-            // (Utils/FlexaBody), which the desktop controller grabs with.
+            // Configures FlexaBody's GrabHandle, which the local player grabs with (Banter's, or the SDK's Play-mode
+            // player).
             grabHandle = GetComponent<GrabHandle>();
             if (grabHandle == null)
             {

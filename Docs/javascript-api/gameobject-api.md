@@ -256,7 +256,8 @@ obj.On("browser-message", (e) => {
     listening for `pointer-enter`, it fires at once.
   - Players on older app versions get none of these events, so keep anything they must be able to do working
     from `click`.
-- **`grab`** gives the point and the hand; `drop` gives the hand. In Play mode the mouse grabs as `BS.HandSide.RIGHT`.
+- **`grab`** gives the point and the hand; `drop` gives the hand. On desktop, E grabs with the right hand, and G and H
+  with the left and right.
 - **Collision and trigger events** need a [ColliderEvents](../components/physics.md#colliderevents) component on
   this object, and, as always in Unity, a Rigidbody on at least one of the two objects. `e.detail` has the
   other object's `name` and `tag`, `collider` (the other GameObject when the page knows it, otherwise its

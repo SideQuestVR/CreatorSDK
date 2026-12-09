@@ -1,0 +1,248 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &5418937230485136641
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 13928897743175891, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 180317238261309711, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: _avatar
+      value: 
+      objectReference: {fileID: 0}
+    - target: {fileID: 479777517938513699, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 693240893008553517, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_TagString
+      value: BSLocalCharacter
+      objectReference: {fileID: 0}
+    - target: {fileID: 899410022568276885, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1048268292780961958, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_TagString
+      value: BSLocalCharacterRightHand
+      objectReference: {fileID: 0}
+    - target: {fileID: 2148863065666644542, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2199595361016897335, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2206621404040638993, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: _playerHeightOverride
+      value: 1.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 2206621404040638993, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: PlayerSettings.DeviceMode
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2206621404040638993, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: GrabSettings.GrabLayers.m_Bits
+      value: 1052672
+      objectReference: {fileID: 0}
+    - target: {fileID: 2206621404040638993, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: PlayerSettings.RightClickMouseMove
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3267827906646841319, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_TagString
+      value: Untagged
+      objectReference: {fileID: 0}
+    - target: {fileID: 3804441241097784540, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Layer
+      value: 24
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4102793090015339786, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4606267588683551034, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_TagString
+      value: BSLocalCharacterFeet
+      objectReference: {fileID: 0}
+    - target: {fileID: 4637393497620744648, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5213399786942564644, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: _fallThreshold
+      value: -250
+      objectReference: {fileID: 0}
+    - target: {fileID: 6025490508273285274, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6378435656638540944, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6674192773282276914, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6777665240812860713, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_TagString
+      value: BSLocalCharacterFeet
+      objectReference: {fileID: 0}
+    - target: {fileID: 6873608721665940585, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7210141578591908283, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Layer
+      value: 24
+      objectReference: {fileID: 0}
+    - target: {fileID: 7219320063316561821, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: _vrRig
+      value: 
+      objectReference: {fileID: 5418937230485136642}
+    - target: {fileID: 7288475033941078679, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_ClearFlags
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7288475033941078679, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: far clip plane
+      value: 1500
+      objectReference: {fileID: 0}
+    - target: {fileID: 7288475033941078679, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_CullingMask.m_Bits
+      value: 4292870143
+      objectReference: {fileID: 0}
+    - target: {fileID: 7482753406429130252, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Name
+      value: BSFlexaPlayer
+      objectReference: {fileID: 0}
+    - target: {fileID: 7487706126656349567, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: _lineWidth
+      value: 0.01
+      objectReference: {fileID: 0}
+    - target: {fileID: 7487706126656349567, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: _lineStartForward
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7695561621473416617, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_TagString
+      value: BSLocalCharacterLeftHand
+      objectReference: {fileID: 0}
+    - target: {fileID: 7956822976443550637, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: _featureAllowed
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8044345558109055245, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_TagString
+      value: BSLocalCharacterHead
+      objectReference: {fileID: 0}
+    - target: {fileID: 8055857829797174565, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7288475033941078677, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5418937230485136644}
+  m_SourcePrefab: {fileID: 100100000, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+--- !u!4 &5418937230485136642 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7288475032774538213, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+  m_PrefabInstance: {fileID: 5418937230485136641}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &5418937230485136643 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7288475033941078677, guid: 30ab64459e8723f44b86dd0d2ce6fe32, type: 3}
+  m_PrefabInstance: {fileID: 5418937230485136641}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &5418937230485136644
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5418937230485136643}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 1
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2

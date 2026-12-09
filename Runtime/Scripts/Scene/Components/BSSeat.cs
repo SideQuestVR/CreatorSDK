@@ -13,7 +13,7 @@ namespace BS
     at the top of the cushion. Its colliders (the ones it has when it starts) are what gets clicked; put them on the UI or Menu layer,
     the only clickable layers. Its Pointer Range component defaults to 2 m from the player's head to the sitting
     position, independently of trigger size; it gates clicks, hover marker and targeting ray. Scripted Sit still works
-    from any distance. In the SDK's Play Mode, Space (jump) or WASD stands the desktop player up.
+    from any distance. The SDK's Play Mode player stands up as the app's does: on desktop, WASD moves and Space jumps.
     Turn on `useExitPosition` to put the player somewhere else when they get off (beside a bench, outside a car).
     Without it they are lifted 1 m straight up from the seat with their velocity cleared, and drop back down, so getting
     off can't fling them.

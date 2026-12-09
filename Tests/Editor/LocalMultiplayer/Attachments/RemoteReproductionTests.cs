@@ -18,7 +18,8 @@ namespace BS.LocalMultiplayer.Tests
     /// AttachmentsSystem), built in edit mode with stand-in orbs. A peer whose socket closes keeps their user state on
     /// the relay for the 30 s they may resume in, and a resume sends nothing again: what they wore drops in place and
     /// goes back on the orb the resume builds, and their seat stays taken meanwhile. A release drops an object under the
-    /// parent it had when it was put on.
+    /// parent it had when it was put on. What this player wears is told under a key of its own, taken away again when
+    /// they take it off, and not told at all when the object's Id can't be a key.
     /// </summary>
     public class RemoteReproductionTests
     {
@@ -32,12 +33,14 @@ namespace BS.LocalMultiplayer.Tests
         LocalAttachmentsSystem _system;
         LocalAttachmentBridge _bridge;
         Func<BSSeat, bool> _savedResolver;
+        Func<string, string, bool> _savedMayWear;
         readonly List<GameObject> _created = new List<GameObject>();
 
         [SetUp]
         public void SetUp()
         {
             _savedResolver = BSSeat.OccupiedByOtherResolver;
+            _savedMayWear = AttachmentRules.MayWear;
             _session = new BridgeSession();
             _host = new LocalObjectBinderTests.FakeHost(_session);
             _bones = new FakeBones();
@@ -61,6 +64,7 @@ namespace BS.LocalMultiplayer.Tests
             }
             _created.Clear();
             BSSeat.OccupiedByOtherResolver = _savedResolver;
+            AttachmentRules.MayWear = _savedMayWear;
         }
 
         // Only what the bridge reads: the object registry and the users. No constructor, so no page, input or global
@@ -222,6 +226,70 @@ namespace BS.LocalMultiplayer.Tests
             Assert.IsFalse(_system.ReleaseRemoteAttachment("hat"), "nothing is left to release");
         }
 
+        // This player, as the page's users list has them.
+        string AddLocalUser()
+        {
+            var user = Add("me").AddComponent<UserData>();
+            user.id = Me;
+            user.uid = "uid_me";
+            user.isLocal = true;
+            _scene.users.Add(user);
+            return user.uid;
+        }
+
+        // This player puts on a scene object, synced, on their hips.
+        BSAttachment PutOn(GameObject go, string uid)
+        {
+            var data = LeftHandHat();
+            data.avatarAttachmentPoint = AvatarBoneName.HIPS;
+            data.autoSync = true;
+            data.uid = uid;
+            data.attachedObject = new UnityAndBanterObject { gameObject = go, id = go.GetComponent<BSObjectId>() };
+            _system.Attach(data);
+            return data;
+        }
+
+        [Test]
+        public void PuttingSomethingOnAndTakingItOff_SetsItsKey_ThenTakesTheKeyAway()
+        {
+            var hat = AddSceneObject("hat");
+            var data = PutOn(hat, AddLocalUser());
+            Assert.AreEqual(1, _session.Sets.Count, "told once");
+            Assert.AreEqual("attachment_hat", _session.Sets[0].Key);
+            Assert.That(_session.Sets[0].Value, Is.Not.Null.And.Not.Empty);
+
+            _system.Detach(data.attachedObject);
+            Assert.AreEqual(2, _session.Sets.Count);
+            Assert.AreEqual("attachment_hat", _session.Sets[1].Key);
+            Assert.IsNull(_session.Sets[1].Value, "the key goes (null), not an empty value");
+        }
+
+        [Test]
+        public void SomethingWhoseIdCantBeAKey_IsWornButNotTold()
+        {
+            var hat = AddSceneObject("hat.blue");
+            var data = PutOn(hat, AddLocalUser());
+            Assert.IsNotNull(hat.GetComponent<Attachment>(), "this player still wears it");
+            _system.Detach(data.attachedObject);
+            Assert.IsEmpty(_session.Sets, "nothing is told, on or off");
+        }
+
+        [Test]
+        public void SomethingTheWearerMayNotWear_IsNotPutOnTheirOrb_AndIsForgotten()
+        {
+            var hat = AddSceneObject("hat");
+            var hand = Add("their hand").transform;
+            _bones.Orbs[Other] = hand;
+            AttachmentRules.MayWear = (objectId, roomSessionId) => roomSessionId != Other;
+            _session.RaiseUserState(Other, AttachmentWireCodec.KeyPrefix + "hat", AttachmentWireCodec.Serialize(LeftHandHat()));
+            Assert.IsNull(hat.transform.parent);
+            Assert.AreEqual(0, _bridge.PendingAttachmentCount, "not kept waiting either");
+
+            AttachmentRules.MayWear = null;
+            _bridge.Update();
+            Assert.IsNull(hat.transform.parent, "a refused attachment isn't retried");
+        }
+
         // ─── Fakes ──────────────────────────────────────────────────────────────
 
         // The orbs: one transform per peer stands in for every bone; a seat glue is remembered while the orb exists.
@@ -282,7 +350,9 @@ namespace BS.LocalMultiplayer.Tests
             public event Action<string, ParticipantFrame> ParticipantFrameReceived;
             public void QueueObjectFrame(in ObjectFrame frame) { }
             public event Action<string, ObjectFrame> ObjectFrameReceived;
-            public void SetEngineUserState(string key, string value) { }
+            // What this player told about themselves, in order: a null value takes the key away.
+            public readonly List<(string Key, string Value)> Sets = new List<(string Key, string Value)>();
+            public void SetEngineUserState(string key, string value) => Sets.Add((key, value));
             public event Action<string, string, string, bool> EngineUserStateChanged;
             public event Action<IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>> EngineUserStateSnapshot;
             public event Action<string> EngineUserStateRemoved;

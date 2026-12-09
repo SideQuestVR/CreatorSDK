@@ -371,7 +371,7 @@ namespace BS
             if (!loggedSdkNote)
             {
                 loggedSdkNote = true;
-                LogLine.Do($"[BSSettings] Applied the scene settings from '{name}'. The SDK's desktop player only uses the clipping planes; the rest take effect in the client.");
+                LogLine.Do($"[BSSettings] Applied the scene settings from '{name}'. The SDK's Play-mode player follows Enable Teleport, Teleport Max Range, Enable Force Grab, Enable Run, the safety net, Enable Distance Limit and the clipping planes; the rest take effect in the client.");
             }
 #endif
         }

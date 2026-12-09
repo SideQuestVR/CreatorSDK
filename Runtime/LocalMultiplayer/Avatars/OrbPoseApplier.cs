@@ -315,8 +315,7 @@ namespace BS.LocalMultiplayer.Avatars
         PoseExt RootOnlyTarget()
         {
             var root = _root != null ? _root : transform;
-            float hipHeight = DesktopHipModel.HipLocalHeight(DesktopHipModel.StandingEyeHeight, false);
-            return PoseExtCodec.RestPose(root.TransformPoint(0f, hipHeight, 0f), root.rotation);
+            return PoseExtCodec.RestPose(root.TransformPoint(0f, OrbHipModel.StandingHipHeight, 0f), root.rotation);
         }
     }
 }

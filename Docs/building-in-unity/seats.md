@@ -229,7 +229,7 @@ In the two upright modes:
 
 - Only rotation is smoothed, never position. At higher values the cabin swings a little around the player as the vehicle turns.
 - It makes the view lag on purpose. It does not fix a rider who appears off their seat; see [Vehicles](#vehicles) for that.
-- It is read when the player sits and needs a client that has the setting. It is set in the Unity Inspector only, and the SDK's desktop Play mode ignores it.
+- It is read when the player sits and needs a client that has the setting. It is set in the Unity Inspector only.
 
 ## Vehicles
 
@@ -259,7 +259,7 @@ The rest of the rider's body (spine, head, arms, legs) is their normal avatar po
 
 ## Testing
 
-In SDK Play mode, click a seat to sit the desktop player on it. **Space** stands them up (unless they are holding something: then Space is the held object's primary button), and so does moving while flying (right mouse + WASD). See [Testing in Play Mode](../getting-started/testing-in-play-mode.md).
+In SDK Play mode, click a seat to sit on it. Jumping (Space) or walking (W, A, S, D) stands you up, as in the app, unless **Unseat On Jump** or **Unseat On Move** is off. Personal seat poses aren't used in Play mode. See [Testing in Play Mode](../getting-started/testing-in-play-mode.md).
 
 In [SDK local multiplayer](../multiplayer/local-testing.md), do not judge pose or mode edits made while a seat is occupied: late joiners and recreated preview avatars can use the newly edited settings while existing observers keep the earlier pose, and a stand-and-sit nobody observed cannot always be told apart. The app itself sends the solved avatar bones instead.
 

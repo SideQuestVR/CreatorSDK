@@ -108,7 +108,7 @@ namespace BS.SDKEditor.Tests
 
     }
 
-#if !GREENFIELD_PROJECT && !BANTER_FLEX
+#if !GREENFIELD_PROJECT
     public class TeleporterLivePlayModeTests
     {
         GameObject root, cameraObject, linkObject;
@@ -121,9 +121,9 @@ namespace BS.SDKEditor.Tests
         [UnityTest]
         public IEnumerator LiveTransitions_ReuseCamera_Throttle_ReturnToPhoto_ReenterImmediately_AndReleaseOnHide()
         {
-            UnityEditor.SessionState.SetBool("BS_SEAT_PLAY_TEST_SUPPRESS_BROWSER", true);
+            UnityEditor.SessionState.SetBool(TeleporterTriggerPlayModeTests.SuppressBrowserKey, true);
             yield return new EnterPlayMode();
-            UnityEditor.SessionState.SetBool("BS_SEAT_PLAY_TEST_SUPPRESS_BROWSER", false);
+            UnityEditor.SessionState.SetBool(TeleporterTriggerPlayModeTests.SuppressBrowserKey, false);
             UnityGame.SetMainThread();
             var scene = BSScene.Instance();
             scene.state = SceneState.UNITY_READY;
@@ -232,7 +232,7 @@ namespace BS.SDKEditor.Tests
         [UnityTearDown]
         public IEnumerator Cleanup()
         {
-            UnityEditor.SessionState.SetBool("BS_SEAT_PLAY_TEST_SUPPRESS_BROWSER", false);
+            UnityEditor.SessionState.SetBool(TeleporterTriggerPlayModeTests.SuppressBrowserKey, false);
             RenderPipelineManager.endCameraRendering -= ViewerRendered;
             if (root != null) Object.Destroy(root);
             if (cameraObject != null) Object.Destroy(cameraObject);

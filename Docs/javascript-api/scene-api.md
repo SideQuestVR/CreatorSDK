@@ -280,8 +280,7 @@ const dropped = await sword.ReleaseGrab();   // only this object, whichever hand
 Each resolves `true` if something was let go and `false` if there was nothing to let go. The object's `drop`
 event fires as for a normal drop, and a synced object is dropped for everyone. It only ever acts on the local
 player: an object another player holds stays in their hand (to make them let go, have their own page call it,
-for example from a [one-shot](scene-events.md#one-shot-events)). In SDK Play Mode the desktop player only grabs with the
-right hand, so `BS.HandSide.LEFT` lets go of nothing there.
+for example from a [one-shot](scene-events.md#one-shot-events)). SDK Play Mode lets go as the app does, with either hand.
 
 ## Going to Another Space
 

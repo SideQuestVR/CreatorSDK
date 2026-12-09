@@ -10,7 +10,7 @@ namespace BS.LocalMultiplayer.Attachments
     /// and seat as user state and reproduces everyone else's on their orb avatars.
     /// </summary>
     /// <remarks>
-    /// Needs the avatar module's <see cref="ILocalRig"/> (the desktop player's hands and torso) and
+    /// Needs the avatar module's <see cref="ILocalRig"/> (the Play-mode player's hands and torso) and
     /// <see cref="IRemoteBoneSource"/> (the remote orbs' bones and seat glue). When this player's session ends (Leave,
     /// a Rejoin or page load, which close it, or a resume the relay refused), objects reproduced on remote avatars go
     /// back where they were first (<see cref="LocalAttachmentsSystem.RestoreRemoteReproductions"/>): a deliberate
@@ -123,6 +123,15 @@ namespace BS.LocalMultiplayer.Attachments
                 return;
             }
             _bridge.Update();
+        }
+
+        void LateUpdate()
+        {
+            if (!_installed)
+            {
+                return;
+            }
+            _bridge.LateUpdate();
         }
 
         void OnDestroy()
