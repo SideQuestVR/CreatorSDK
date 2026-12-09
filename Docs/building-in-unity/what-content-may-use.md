@@ -53,6 +53,7 @@ Every copy keeps these, at every level.
 | BSAvatarFit | BS.BSAvatarFit | No | Yes |
 | BSAvatarMenu | BS.BSAvatarMenu | No | Yes |
 | BSAvatarLocomotion | BS.BSAvatarLocomotion | No | Yes |
+| BSLimbFollow | BS.BSLimbFollow | No | Yes |
 | Rigidbody | UnityEngine.Rigidbody | Yes | No |
 | BoxCollider | UnityEngine.BoxCollider | Yes | No |
 | SphereCollider | UnityEngine.SphereCollider | Yes | No |

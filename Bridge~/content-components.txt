@@ -52,6 +52,8 @@ component   BS.BSAvatarFit                                               -      
 # The emotes and toggles its wearer picks from the emoji menu (humanoid clips, parts shown and hidden), on the root only.
 component   BS.BSAvatarMenu                                              -         safe
 component   BS.BSAvatarLocomotion                                        -         safe
+# An extra limb copying a humanoid arm or leg (bones inside the avatar only).
+component   BS.BSLimbFollow                                              -         safe
 asset       TMPro.TMP_FontAsset                                          safe      safe
 asset       TMPro.TMP_SpriteAsset                                        safe      safe
 asset       TMPro.TMP_ColorGradient                                      safe      safe

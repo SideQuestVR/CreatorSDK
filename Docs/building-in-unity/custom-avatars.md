@@ -57,6 +57,10 @@ Billboard and BS Geometry, and Visual Scripting graphs. No
 physics: an avatar has no Rigidbody, colliders or joints, and nothing to hold. [What Objects and Avatars May
 Use](what-content-may-use.md) lists every component and node.
 
+Extra arms and legs (a second pair of arms, a centaur's hind legs) aren't part of the humanoid skeleton, so nothing
+animates them: they stay as modelled. The Avatar Creator's Check step lists each one and can make it copy the humanoid
+arm or leg on its side (BS Limb Follow), limb by limb; every player's copy does that on its own, nothing more is sent.
+
 Animations may move, show and hide parts, and change material values (colours, numbers) and blend shapes. They can't swap
 materials or sprites, and can't have events. An avatar that grows past twice its size limit while it plays is shown in its
 wearer's usual look instead.

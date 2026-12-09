@@ -765,6 +765,7 @@ namespace BS.AvatarCreator
                     PoseHands();
                 }
                 Network(now);
+                FollowLimbs();
                 TickJiggle(now);
                 Changed?.Invoke();
                 return;
@@ -816,6 +817,7 @@ namespace BS.AvatarCreator
                 }
                 if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
                 Network(now);
+                FollowLimbs();
                 TickJiggle(now);
                 Changed?.Invoke();
                 return;
@@ -842,6 +844,7 @@ namespace BS.AvatarCreator
             instance.transform.SetPositionAndRotation(rootStart + SpinTurn * (root - rootStart), SpinTurn * turn);
             if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
             Network(now);
+            FollowLimbs();
             TickJiggle(now);
             Changed?.Invoke();
         }
@@ -1029,6 +1032,14 @@ namespace BS.AvatarCreator
             if (handPoses == null) return;
             for (int side = 0; side < 2; side++)
                 if (Gesture[side] >= 0 && Gesture[side] < handPoses.Poses.GetLength(1)) handPoses.Apply(side, Gesture[side]);
+        }
+
+        /// <summary>Extra limbs copying their humanoid limb (<see cref="BS.BSLimbFollow"/>): in edit mode nothing runs them.</summary>
+        void FollowLimbs()
+        {
+            foreach (var copy in new[] { instance, others })
+                if (copy != null)
+                    foreach (var follow in copy.GetComponentsInChildren<BS.BSLimbFollow>(true)) follow.Apply();
         }
 
         /// <summary>What another player gets: the synced bones every 1/30 s, shown <see cref="AppOnlyPreview.RemoteDelay"/> late.</summary>

@@ -252,7 +252,7 @@ namespace BS.AvatarCreator
             FacingAndPoseRows(rows, bones, importer);
             FingerRows(rows, mapping);
             FingerFixRow(rows, importer, mapping, ours, changed);
-            ExtraBoneRows(rows, target, bones);
+            ExtraBoneRows(rows, target, bones, changed);
             SkinFollowRows(rows, target, changed);
             if (animator.runtimeAnimatorController != null)
                 rows.Add(new CheckRow(Severity.Differs, "Its Animator Controller runs on each player's copy on its own, so what it plays can differ between players.")
@@ -341,7 +341,7 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>Humanoid name to model bone name, from the Avatar when it is valid, else from the importer's partial mapping.</summary>
-        static Dictionary<string, string> HumanMapping(Avatar avatar, ModelImporter importer)
+        internal static Dictionary<string, string> HumanMapping(Avatar avatar, ModelImporter importer)
         {
             var human = avatar != null && avatar.isValid && avatar.isHuman ? avatar.humanDescription.human : importer?.humanDescription.human;
             var map = new Dictionary<string, string>();
@@ -358,7 +358,7 @@ namespace BS.AvatarCreator
             return FindBones(target, HumanMapping(animator.avatar, null));
         }
 
-        static Dictionary<string, Transform> FindBones(GameObject target, Dictionary<string, string> mapping)
+        internal static Dictionary<string, Transform> FindBones(GameObject target, Dictionary<string, string> mapping)
         {
             var byName = new Dictionary<string, Transform>();
             foreach (var t in target.GetComponentsInChildren<Transform>(true))
@@ -483,30 +483,50 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>Skinned chains outside the humanoid skeleton (tails, ears, wings, extra arms): not sent to other players.</summary>
-        static void ExtraBoneRows(List<CheckRow> rows, GameObject target, Dictionary<string, Transform> bones)
+        static void ExtraBoneRows(List<CheckRow> rows, GameObject target, Dictionary<string, Transform> bones, Action changed)
         {
             var chains = ExtraChains(target, new HashSet<Transform>(bones.Values));
-            // An extra arm (a chain ending in fingers) isn't animated: it keeps the pose it's modelled in.
-            var human = new HashSet<Transform>(bones.Values);
-            // As long as half an arm at least (a bow isn't one), and not a copy of a humanoid limb (SkinFollow's job).
-            var arm = bones.TryGetValue("LeftUpperArm", out var upper) && bones.TryGetValue("LeftHand", out var hand) ? Vector3.Distance(upper.position, hand.position) : 0f;
-            var copies = new HashSet<Transform>(SkinFollow.Find(target).Select(p => p.bone));
-            var raised = chains.SelectMany(c => FreeBranches(c.root, human))
-                .Where(t => ChainLength(t) >= 3 && !copies.Contains(t) && t.GetComponentsInChildren<Transform>(true).Any(f => f.childCount >= 3)
-                    && (Farthest(t).position - t.position).magnitude >= arm * 0.5f
-                    && Vector3.Angle(Farthest(t).position - t.position, -target.transform.up) > 45f)
-                .Distinct().ToList();
-            if (raised.Count > 0)
-                rows.Add(new CheckRow(Severity.Differs, $"\"{raised[0].name}\"{(raised.Count > 1 ? $" and {raised.Count - 1} more" : "")} look like extra arms. Only the two humanoid arms move, "
-                    + "so these stay as modelled: sticking out. Model them hanging down, or give them a jiggle rig so they swing.") { Ping = raised[0] });
+            LimbRows(rows, target, changed);
             foreach (var (root, depth) in chains.Take(5))
                 rows.Add(new CheckRow(Severity.Differs, $"\"{root.name}\" ({depth} bones) isn't sent to other players. For them it follows {root.parent.name} stiffly, unless a jiggle rig moves it.")
                     { Ping = root });
             if (chains.Count > 5) rows.Add(new CheckRow(Severity.Differs, $"{chains.Count - 5} more chains like these."));
         }
 
+        /// <summary>
+        /// Extra arms and legs nothing animates: each may copy the humanoid arm or leg on its side (<see cref="BSLimbFollow"/>),
+        /// or stay as modelled. The creator picks, limb by limb.
+        /// </summary>
+        static void LimbRows(List<CheckRow> rows, GameObject target, Action changed)
+        {
+            var model = PrefabUtility.GetPrefabAssetType(target) == PrefabAssetType.Model;
+            foreach (var limb in LimbFollowSetup.Find(target).Take(8))
+            {
+                var name = limb.Root.name;
+                var kind = limb.Arm ? "arm" : "leg";
+                if (limb.Root.TryGetComponent<BSLimbFollow>(out _))
+                {
+                    rows.Add(new CheckRow(Severity.Ok, $"\"{name}\" copies the {limb.Copies}'s moves.")
+                    {
+                        Ping = limb.Root, FixLabel = "Stop copying",
+                        Fix = () => { JiggleSetup.EditPrefab(target, root => LimbFollowSetup.Unfollow(root, name)); changed(); },
+                    });
+                    continue;
+                }
+                var still = $"\"{name}\" looks like an extra {kind}. Nothing animates it, so it stays as modelled, unless it copies the {limb.Copies}'s moves.";
+                if (model)
+                    rows.Add(new CheckRow(Severity.Tip, still + " Save the prefab to choose.") { Ping = limb.Root });
+                else
+                    rows.Add(new CheckRow(Severity.Tip, still)
+                    {
+                        Ping = limb.Root, FixLabel = $"Copy the {limb.Copies}",
+                        Fix = () => { JiggleSetup.EditPrefab(target, root => LimbFollowSetup.Follow(root, name)); changed(); },
+                    });
+            }
+        }
+
         /// <summary>The biggest bone trees under <paramref name="root"/> (itself included) with no humanoid bone in them.</summary>
-        static IEnumerable<Transform> FreeBranches(Transform root, HashSet<Transform> human)
+        internal static IEnumerable<Transform> FreeBranches(Transform root, HashSet<Transform> human)
         {
             if (!root.GetComponentsInChildren<Transform>(true).Any(human.Contains)) { yield return root; yield break; }
             foreach (Transform child in root)
@@ -514,14 +534,14 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>Bones in the longest chain from <paramref name="root"/> down, itself included.</summary>
-        static int ChainLength(Transform root)
+        internal static int ChainLength(Transform root)
         {
             var most = 0;
             foreach (Transform child in root) most = Math.Max(most, ChainLength(child));
             return most + 1;
         }
 
-        static Transform Farthest(Transform root) =>
+        internal static Transform Farthest(Transform root) =>
             root.GetComponentsInChildren<Transform>(true).OrderByDescending(t => (t.position - root.position).sqrMagnitude).First();
 
         /// <summary>Skin on a copy of a limb that FlexaBody doesn't move (<see cref="SkinFollow"/>): it tears when the avatar moves.</summary>
