@@ -191,6 +191,7 @@ namespace BS.AvatarCreator
         {
             var clipBefore = clip;
             ClearInstance();
+            ForgetDrive();
             circleAlong = 0f;
             Source = source;
             if (source == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -741,10 +742,11 @@ namespace BS.AvatarCreator
                         if (Playing) TrackTime += dt * Speed;
                         if (Recording != null) Recording.Evaluate(TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
                         else MotionTracks.Evaluate(Track, TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
+                        DriveHead(ref head, ref left, ref right, dt);
                     }
                     flexa.RigRotation = SpinTurn;
                     legsLive = false;
-                    WalkLegs();
+                    if (Handles || !Drive(dt)) WalkLegs();
                     if (Handles) PosedLegs();
                     try
                     {

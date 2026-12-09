@@ -150,14 +150,50 @@ namespace BS.AvatarCreator
                 stage.Frame();
                 e.Use();
             }
+            DriveKeys(e);
             if (e.type == EventType.Repaint)
             {
                 stage.ViewShift = visible.center.x - rect.center.x;
                 stage.Draw(rect);
             }
             var hint = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.LowerCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } };
-            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), "Drag to turn the avatar · right-drag to pan · scroll to zoom · F to frame", hint);
+            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), stage.Mode == AvatarPreviewStage.PreviewMode.VR && step == Step.Move
+                ? "WASD walk · Shift runs · Q/E turn · C crouch · Space jump · Home back · drag turns · F frames"
+                : "Drag to turn the avatar · right-drag to pan · scroll to zoom · F to frame", hint);
         }
+
+        static readonly KeyCode[] DriveKeyCodes = { KeyCode.W, KeyCode.A, KeyCode.S, KeyCode.D, KeyCode.Q, KeyCode.E, KeyCode.C, KeyCode.Space };
+
+        /// <summary>The Move step's FlexaBody preview walks with the keyboard, as a player does.</summary>
+        void DriveKeys(Event e)
+        {
+            if (step != Step.Move || stage.Mode != AvatarPreviewStage.PreviewMode.VR || stage.Handles) return;
+            if (e.type != EventType.KeyDown && e.type != EventType.KeyUp) return;
+            stage.Run = e.shift;
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Home)
+            {
+                stage.ResetDrive();
+                e.Use();
+                return;
+            }
+            if (Array.IndexOf(DriveKeyCodes, e.keyCode) < 0) return;
+            bool wasShowing = stage.ShowSlot != null;
+            if (e.type == EventType.KeyDown)
+            {
+                // Held keys repeat: only the first press counts for C and Space.
+                if (!heldKeys.Add(e.keyCode) && (e.keyCode == KeyCode.C || e.keyCode == KeyCode.Space)) { e.Use(); return; }
+                stage.KeyDown(e.keyCode);
+            }
+            else
+            {
+                heldKeys.Remove(e.keyCode);
+                stage.KeyUp(e.keyCode);
+            }
+            if (wasShowing) Refresh();
+            e.Use();
+        }
+
+        readonly HashSet<KeyCode> heldKeys = new HashSet<KeyCode>();
 
         /// <summary>The part of the view the floating panels leave free.</summary>
         static Rect VisibleRect(Rect rect) =>
@@ -214,6 +250,7 @@ namespace BS.AvatarCreator
             page.Add(modes);
             if (stage.Mode == AvatarPreviewStage.PreviewMode.VR) VrControls();
             else AnimationControls();
+            LocomotionControls();
             HandControls();
             MenuControls();
             BodyControls();
@@ -322,6 +359,7 @@ namespace BS.AvatarCreator
                 stage.TrackTime = 0f;
                 stage.Playing = true;
                 stage.Handles = false;
+                stage.ResetDrive();
                 recordingError = null;
                 if (e.newValue == byHand)
                 {

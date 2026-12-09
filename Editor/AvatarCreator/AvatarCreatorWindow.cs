@@ -72,6 +72,7 @@ namespace BS.AvatarCreator
             stage.Changed += () => { view?.MarkDirtyRepaint(); UpdateTimeSlider(); };
             stage.EmoteEnded = () => rootVisualElement.schedule.Execute(Refresh);
             view = new IMGUIContainer(DrawPreview) { focusable = true, style = { position = Position.Absolute, left = 0, top = 0, right = 0, bottom = 0 } };
+            view.RegisterCallback<FocusOutEvent>(_ => { heldKeys.Clear(); stage?.ReleaseKeys(); });
             root.Add(view);
 
             // One panel on the right: the avatar's name, the steps as tabs, then the step's page.

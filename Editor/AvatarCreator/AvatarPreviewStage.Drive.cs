@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Animations;
+using UnityEngine.Playables;
+using Slot = BS.BSAvatarLocomotion.Slot;
+
+namespace BS.AvatarCreator
+{
+    /// <summary>
+    /// Moving the FlexaBody preview as a player does: WASD walks (Shift runs), Q/E turn, C crouches, Space jumps. The legs
+    /// play the locomotion slot clips the way the app's blend tree picks them; the head and hands keep the motion picked.
+    /// </summary>
+    internal sealed partial class AvatarPreviewStage
+    {
+        /// <summary>The clip a slot plays on this avatar: its own, or its style's. Set by the window.</summary>
+        internal Func<Slot, AnimationClip> SlotClip;
+        /// <summary>A slot shown on its own (the ▶ of a slot row) while no key is held; null: none.</summary>
+        internal Slot? ShowSlot;
+        internal bool Run, Crouch;
+        /// <summary>The driven play space has left its start, or a key moves it: the slots drive the legs.</summary>
+        internal bool Driving => driving;
+        internal Slot DriveSlot => driveSlot;
+
+        readonly HashSet<KeyCode> keys = new HashSet<KeyCode>();
+        readonly Dictionary<AnimationClip, float> speeds = new Dictionary<AnimationClip, float>();
+        bool driving, jumpAsked;
+        Vector3 driveAt, driveVelocity;
+        float slotTime, airHeight, airSpeed, crouchAmount;
+        Slot driveSlot;
+        enum Air { Ground, TakeOff, Falling, Landing }
+        Air air;
+
+        const float JumpSpeed = 4.2f, Gravity = 9.81f, TakeOffTime = 0.2f, CrouchDrop = 0.38f;
+
+        internal void KeyDown(KeyCode key)
+        {
+            if (key == KeyCode.Space) jumpAsked = true;
+            else if (key == KeyCode.C) Crouch = !Crouch;
+            else keys.Add(key);
+            driving = true;
+            ShowSlot = null;
+        }
+
+        internal void KeyUp(KeyCode key) => keys.Remove(key);
+
+        /// <summary>Lets go of every key (the view lost focus).</summary>
+        internal void ReleaseKeys() => keys.Clear();
+
+        /// <summary>A new copy of the avatar starts standing where it started.</summary>
+        void ForgetDrive()
+        {
+            keys.Clear();
+            driving = jumpAsked = false;
+            driveAt = driveVelocity = Vector3.zero;
+            airHeight = airSpeed = crouchAmount = slotTime = 0f;
+            air = Air.Ground;
+            speeds.Clear();
+        }
+
+        /// <summary>Back to where it started, standing.</summary>
+        internal void ResetDrive()
+        {
+            keys.Clear();
+            driving = jumpAsked = Crouch = false;
+            ShowSlot = null;
+            driveAt = driveVelocity = Vector3.zero;
+            airHeight = airSpeed = crouchAmount = slotTime = 0f;
+            air = Air.Ground;
+            if (flexa != null)
+            {
+                flexa.RigPosition = rootStart;
+                flexa.ResetFeet();
+            }
+        }
+
+        /// <summary>Shows one slot's clip on the moving avatar; null stops.</summary>
+        internal void ShowSlotClip(Slot? slot)
+        {
+            ResetDrive();
+            ShowSlot = slot;
+            driving = slot != null;
+        }
+
+        /// <summary>
+        /// How fast <paramref name="clip"/> travels at human scale 1 (m/s): the stance foot sweeping back on this avatar, as
+        /// the app measures its styles. A turn's speed is its turn rate (degrees/s).
+        /// </summary>
+        internal float SpeedOf(AnimationClip clip, Slot slot)
+        {
+            if (clip == null) return 0f;
+            if (BSAvatarLocomotion.Turns(slot)) return Mathf.Abs(clip.averageAngularSpeed) * Mathf.Rad2Deg;
+            if (!BSAvatarLocomotion.Travels(slot)) return 0f;
+            if (speeds.TryGetValue(clip, out var known)) return known;
+            var measured = Measure(clip);
+            speeds[clip] = measured;
+            return measured;
+        }
+
+        float HumanScale => Mathf.Max(0.01f, (animator != null ? animator.humanScale : 1f) * instance.transform.lossyScale.y);
+
+        float Measure(AnimationClip clip)
+        {
+            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return clip.averageSpeed.magnitude;
+            var lf = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            var rf = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            if (lf == null || rf == null) return clip.averageSpeed.magnitude;
+            const int n = 90;
+            var l = new Vector3[n + 1];
+            var r = new Vector3[n + 1];
+            var bones = HumanBones();
+            var saved = new Quaternion[bones.Length];
+            for (int i = 0; i < bones.Length; i++) saved[i] = bones[i].localRotation;
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var savedHips = hips != null ? hips.localPosition : Vector3.zero;
+            var graph = PlayableGraph.Create("Avatar Creator measure");
+            try
+            {
+                graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                var playable = AnimationClipPlayable.Create(graph, clip);
+                playable.SetApplyFootIK(false);
+                AnimationPlayableOutput.Create(graph, "Measure", animator).SetSourcePlayable(playable);
+                for (int i = 0; i <= n; i++)
+                {
+                    playable.SetTime(clip.length * i / n);
+                    graph.Evaluate();
+                    l[i] = lf.position;
+                    r[i] = rf.position;
+                }
+            }
+            finally
+            {
+                graph.Destroy();
+                for (int i = 0; i < bones.Length; i++) bones[i].localRotation = saved[i];
+                if (hips != null) hips.localPosition = savedHips;
+            }
+            float dt = clip.length / n;
+            var found = new List<float>();
+            foreach (var (foot, other) in new[] { (l, r), (r, l) })
+            {
+                float lo = float.MaxValue;
+                foreach (var p in foot) lo = Mathf.Min(lo, p.y);
+                for (int i = 1; i < foot.Length; i++)
+                    if (foot[i].y < lo + 0.05f && foot[i - 1].y < lo + 0.05f && foot[i].y < other[i].y - 0.01f)
+                    {
+                        var d = foot[i] - foot[i - 1];
+                        found.Add(new Vector2(d.x, d.z).magnitude / dt);
+                    }
+            }
+            if (found.Count == 0) return new Vector2(clip.averageSpeed.x, clip.averageSpeed.z).magnitude;
+            found.Sort();
+            return found[found.Count / 2] / HumanScale;
+        }
+
+        Transform[] HumanBones()
+        {
+            if (humanBones == null)
+            {
+                var list = new List<Transform>();
+                for (int b = 0; b < (int)HumanBodyBones.LastBone; b++)
+                {
+                    var t = animator.GetBoneTransform((HumanBodyBones)b);
+                    if (t != null) list.Add(t);
+                }
+                humanBones = list.ToArray();
+                savedRotations = new Quaternion[humanBones.Length];
+            }
+            return humanBones;
+        }
+
+        /// <summary>The head and hands of the picked motion, lowered while crouching.</summary>
+        void DriveHead(ref Pose head, ref Pose left, ref Pose right, float dt)
+        {
+            crouchAmount = Mathf.MoveTowards(crouchAmount, driving && Crouch ? 1f : 0f, dt * 3f);
+            if (crouchAmount <= 0f) return;
+            var down = Vector3.down * (crouchAmount * CrouchDrop * PlayerHeight);
+            head.position += down;
+            left.position += down * 0.8f;
+            right.position += down * 0.8f;
+        }
+
+        /// <summary>One frame of driving: picks the slot, moves the play space, hands FlexaBody the slot clip's legs. False: not driving.</summary>
+        bool Drive(float dt)
+        {
+            if (!driving || SlotClip == null || animator == null || animator.avatar == null || !animator.avatar.isHuman) return false;
+            float x = (keys.Contains(KeyCode.D) ? 1f : 0f) - (keys.Contains(KeyCode.A) ? 1f : 0f);
+            float z = (keys.Contains(KeyCode.W) ? 1f : 0f) - (keys.Contains(KeyCode.S) ? 1f : 0f);
+            float turn = (keys.Contains(KeyCode.E) ? 1f : 0f) - (keys.Contains(KeyCode.Q) ? 1f : 0f);
+            bool moving = x != 0f || z != 0f;
+
+            if (jumpAsked && air == Air.Ground)
+            {
+                air = Air.TakeOff;
+                slotTime = 0f;
+            }
+            jumpAsked = false;
+
+            var slot = PickSlot(x, z, turn, moving);
+            if (slot != driveSlot)
+            {
+                // Walk, run and strafe keep their step phase; the rest start at their beginning.
+                bool cycle = BSAvatarLocomotion.Travels(slot) && BSAvatarLocomotion.Travels(driveSlot);
+                var before = SlotClip(driveSlot);
+                var after = SlotClip(slot);
+                slotTime = cycle && before != null && after != null ? slotTime / Mathf.Max(0.01f, before.length) * after.length : 0f;
+                driveSlot = slot;
+            }
+            var clip = SlotClip(slot) ?? SlotClip(Slot.Idle);
+            if (clip == null) return false;
+            slotTime += dt * Speed;
+
+            var facing = SpinTurn;
+            if (air == Air.Ground || air == Air.Landing)
+            {
+                Vector3 direction = Vector3.zero;
+                if (ShowSlot != null && !moving) direction = Direction(slot);
+                else if (moving) direction = new Vector3(x, 0f, z).normalized;
+                float speed = direction == Vector3.zero ? 0f : SpeedOf(clip, slot) * HumanScale;
+                if (speed <= 0.05f && direction != Vector3.zero) speed = (Run ? 3.5f : 1.3f) * HumanScale;
+                driveVelocity = facing * direction * speed * Speed;
+                if (BSAvatarLocomotion.Turns(slot))
+                    Spin += (slot == Slot.TurnRight ? 1f : -1f) * Mathf.Max(30f, SpeedOf(clip, slot)) * dt * Speed;
+            }
+            driveAt += driveVelocity * dt;
+            Fly(clip, dt);
+
+            flexa.RigPosition = rootStart + driveAt + Vector3.up * airHeight;
+            instance.transform.SetPositionAndRotation(flexa.RigPosition, facing);
+            bool once = slot == Slot.JumpStart || slot == Slot.Land;
+            float time = once ? Mathf.Min(slotTime, clip.length) : Mathf.Repeat(slotTime, Mathf.Max(0.01f, clip.length));
+            SampleLegsWith(clip, time, () => Legs(p => p, r => r, facing * Vector3.forward));
+            return true;
+        }
+
+        void Fly(AnimationClip clip, float dt)
+        {
+            switch (air)
+            {
+                case Air.TakeOff:
+                    if (slotTime >= Mathf.Min(TakeOffTime, clip.length))
+                    {
+                        air = Air.Falling;
+                        airSpeed = JumpSpeed * Mathf.Sqrt(HumanScale);
+                        slotTime = 0f;
+                    }
+                    break;
+                case Air.Falling:
+                    airSpeed -= Gravity * dt * Speed;
+                    airHeight += airSpeed * dt * Speed;
+                    if (airHeight <= 0f)
+                    {
+                        airHeight = 0f;
+                        air = Air.Landing;
+                        slotTime = 0f;
+                        driveVelocity *= 0.3f;
+                    }
+                    break;
+                case Air.Landing:
+                    if (slotTime >= Mathf.Min(0.45f, clip.length)) air = Air.Ground;
+                    break;
+            }
+        }
+
+        Slot PickSlot(float x, float z, float turn, bool moving)
+        {
+            switch (air)
+            {
+                case Air.TakeOff: return Slot.JumpStart;
+                case Air.Falling: return Slot.Fall;
+                case Air.Landing: return Slot.Land;
+            }
+            if (!moving && turn == 0f && ShowSlot != null) return ShowSlot.Value;
+            if (Crouch) return moving ? Slot.CrouchWalk : Slot.CrouchIdle;
+            if (!moving) return turn > 0f ? Slot.TurnRight : turn < 0f ? Slot.TurnLeft : Slot.Idle;
+            if (Mathf.Abs(z) >= Mathf.Abs(x)) return z > 0f ? (Run ? Slot.Run : Slot.Walk) : Slot.WalkBack;
+            if (x > 0f) return Run ? Slot.StrafeRunRight : Slot.StrafeWalkRight;
+            return Run ? Slot.StrafeRunLeft : Slot.StrafeWalkLeft;
+        }
+
+        static Vector3 Direction(Slot slot) => slot switch
+        {
+            Slot.Walk or Slot.Jog or Slot.Run or Slot.CrouchWalk => Vector3.forward,
+            Slot.WalkBack => Vector3.back,
+            Slot.StrafeWalkLeft or Slot.StrafeRunLeft => Vector3.left,
+            Slot.StrafeWalkRight or Slot.StrafeRunRight => Vector3.right,
+            _ => Vector3.zero,
+        };
+
+        /// <summary><see cref="SampleLegs"/> with any clip: the legs graph plays <paramref name="clip"/>.</summary>
+        void SampleLegsWith(AnimationClip clip, float time, Action read)
+        {
+            if (!walkGraph.IsValid() || walkPlayable.GetAnimationClip() != clip)
+            {
+                if (walkGraph.IsValid()) walkGraph.Destroy();
+                walkGraph = PlayableGraph.Create("Avatar Creator legs");
+                walkGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                walkPlayable = AnimationClipPlayable.Create(walkGraph, clip);
+                walkPlayable.SetApplyFootIK(true);
+                AnimationPlayableOutput.Create(walkGraph, "Walk", animator).SetSourcePlayable(walkPlayable);
+            }
+            SampleLegs(time, read);
+        }
+    }
+}

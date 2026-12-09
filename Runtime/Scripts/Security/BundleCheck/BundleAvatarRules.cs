@@ -20,8 +20,9 @@ namespace BS.Security
         /// 3: BS.BSAvatarFit (the Builder's alignment with the robot), on the version's root only.
         /// 4: BS.BSAvatarMenu (emotes: humanoid clips; toggles: parts shown and hidden), on the root only.
         /// 5: one Animator and one Script Machine, on the root; trails and lines (count, trail time, line points); constraints
-        /// (count and chain depth).</remarks>
-        internal const int Version = 5;
+        /// (count and chain depth).
+        /// 6: BS.BSAvatarLocomotion (a style and the avatar's own clips for its slots), on the root only.</remarks>
+        internal const int Version = 6;
 
         internal const int MaxGameObjects = 1500;
         /// <summary>Everyone in the room draws it, Quest included: one limit for both platforms (one prefab builds both).</summary>
@@ -146,7 +147,7 @@ namespace BS.Security
                         continue;
                     }
                     var misplaced = BundleObjectRules.VariantsProblem(component, root) ?? FitProblem(component, root)
-                                    ?? EmotesProblem(component, root) ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
+                                    ?? EmotesProblem(component, root) ?? LocomotionProblem(component, root) ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
                     if (misplaced != null) placed.Add(misplaced);
                     if (name == BundleObjectRules.ScriptMachineType) scriptMachines.Add(component);
                     else if (component is Animator) animators.Add(component);
@@ -190,6 +191,7 @@ namespace BS.Security
 #if UNITY_EDITOR
             BundleObjectRules.AuthoringProblems(root, problems, MaxDataBytes, "an avatar's", "Avatars");
             EmoteProblems(root, problems);
+            LocomotionClipProblems(root, problems);
 #endif
             if (warnings != null)
             {
@@ -218,7 +220,40 @@ namespace BS.Security
                 ? "BS Avatar Menu is on \"" + component.name + "\". The emotes and toggles belong on the avatar's root."
                 : null;
 
+        /// <summary>
+        /// <see cref="BSAvatarLocomotion"/> anywhere but the avatar's root, or one whose slots don't hold up. Null when it may be.
+        /// </summary>
+        internal static string LocomotionProblem(Component component, GameObject root)
+        {
+            if (component is not BSAvatarLocomotion locomotion) return null;
+            if (component.transform != root.transform)
+                return "BS Avatar Locomotion is on \"" + component.name + "\". The walk, run and jump clips belong on the avatar's root.";
+            return locomotion.Problem();
+        }
+
 #if UNITY_EDITOR
+        /// <summary>Each locomotion clip only moving the humanoid body (no swapped assets, nothing else animated).</summary>
+        static void LocomotionClipProblems(GameObject root, List<string> problems)
+        {
+            if (!root.TryGetComponent<BSAvatarLocomotion>(out var locomotion) || locomotion.clips == null) return;
+            foreach (var entry in locomotion.clips)
+            {
+                if (entry.clip == null) continue;
+                var label = "The " + BSAvatarLocomotion.ObjectName(entry.slot) + " slot's clip";
+                if (UnityEditor.AnimationUtility.GetObjectReferenceCurveBindings(entry.clip).Length > 0)
+                {
+                    problems.Add(label + " swaps assets; a locomotion clip only moves the body.");
+                    continue;
+                }
+                foreach (var binding in UnityEditor.AnimationUtility.GetCurveBindings(entry.clip))
+                {
+                    if (binding.type == typeof(Animator) && string.IsNullOrEmpty(binding.path)) continue;
+                    problems.Add(label + " animates more than the humanoid body (" + (binding.type?.Name ?? "a missing type") + " on \"" + binding.path + "\").");
+                    break;
+                }
+            }
+        }
+
         /// <summary>Each emote within its limits, and its clip only moving the humanoid body (no events, nothing else animated).</summary>
         static void EmoteProblems(GameObject root, List<string> problems)
         {
