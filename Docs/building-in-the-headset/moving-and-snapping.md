@@ -39,7 +39,7 @@ Three buttons on the tool strip under the panel's header set how the gizmo works
 
 | Button | What it does | Key |
 |---|---|---|
-| Mode | Cycles **Move**, **Rotate** and **Scale**. | `G` |
+| Mode | Cycles **Move**, **Rotate** and **Scale**. A portal skips **Rotate**. | `G` |
 | **Axes** | **World** lines the handles up with the world. **Local** lines them up with the object, so they turn with it. Scale always uses the object's own axes. | `L` |
 | **Handles at** | **Pivot** puts the handles at the object's own origin. **Centre** puts them in the middle of its bounds. | `P` |
 
@@ -69,7 +69,7 @@ When you select an object, a strip of round buttons appears beside it, to your r
 | **Duplicate** | Makes a copy in the same place. |
 | **Delete** | Deletes the object. Press it twice: the first press turns it red. |
 
-Only the buttons that apply to the selected object are shown. A locked object shows only **Done**, **Lock** and **Duplicate**.
+Only the buttons that apply to the selected object are shown. A portal has no **Rotate**: it turns itself to face whoever looks at it, so its handles go back to **Move**. A locked object shows only **Done**, **Lock** and **Duplicate**.
 
 Above the buttons a short tag says what you have selected when that is not obvious: **GROUP**, **IN GROUP** or **LOCKED**. While you are snapping it says **SNAP** and the line-up, for example **SNAP · CENTRE**.
 

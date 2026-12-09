@@ -105,7 +105,7 @@ Select the text, then press **Text - type what it says** on the quick menu. A wi
 | **Words** | What it says now. **Edit** opens the **Edit text** window to type new words. |
 | **Size** | **-** and **+** step through the sizes, from 0.25 to 16. |
 | **Colour** | Eleven colours: white, black, grey and a bright set. |
-| **Line up** | **Left**, **Centre** or **Right**. |
+| **Align** | **Left**, **Centre** or **Right**. |
 
 Each press is one step in [History](organising.md#undo-and-redo). Press **Text - type what it says** again to close the window.
 

@@ -21,7 +21,7 @@ See [Adding objects](adding-objects.md) and [Selecting, grouping, duplicating, l
 | To | On desktop | In a headset |
 |---|---|---|
 | Drag a gizmo handle | Aim at it, hold the mouse button and move | Point at it, hold the trigger and move |
-| Switch between Move, Rotate and Scale | `G`, or the tool strip or quick menu | The tool strip or quick menu |
+| Switch between Move, Rotate and Scale (a portal has no Rotate) | `G`, or the tool strip or quick menu | The tool strip or quick menu |
 | Switch the axes between World and Local | `L` | The tool strip or quick menu |
 | Put the handles at the pivot or the centre | `P` | The tool strip or quick menu |
 | Move an object with your hand | Headset only | Grip it once to select it, then grip it again and move your hand |
@@ -35,7 +35,7 @@ See [Moving, rotating, scaling and snapping](moving-and-snapping.md).
 | To | On desktop | In a headset |
 |---|---|---|
 | Snap while dragging | Hold `Shift` | Hold the trigger on your other hand. When moving an object with your hands, either trigger. |
-| Change how a snap lines up (Flush, Centre, Edges) | **Snap** on the quick menu | **Snap** on the quick menu, or a quick grip squeeze with nothing within reach |
+| Change how a snap lines up (Flush, Centre, Edges) | **Snap** on the quick menu | **Snap** on the quick menu, or a quick grip squeeze with nothing within reach, even with the panel minimised |
 | Open the snap settings | **Snapping** on the tool strip | The same |
 
 The quick grip squeeze works only while the panel is open (not minimised), with controllers rather than hand tracking, and not while you are holding the hand camera or something else with that hand. A short, still squeeze counts; holding the grip still grabs as usual.
@@ -57,7 +57,7 @@ See [Building in the headset](README.md) for opening, minimising and closing the
 
 ## Free camera
 
-The **Free camera** button on the tool strip lets you fly instead of walking: no gravity, and you pass through walls. You move the way you are looking, up and down included. It stays on while the editor is minimised. When you close the editor you drop to the floor where you are.
+The **Free camera** button on the tool strip lets you fly instead of walking: no gravity, and you pass through walls. You move the way you are looking, up and down included. It turns itself on when the editor opens with no floor under you, or after a second of falling. It stays on while the editor is minimised. When you close the editor you drop to the floor where you are.
 
 | To | On desktop | In a headset |
 |---|---|---|

@@ -8,25 +8,25 @@ Abilities and components are the same thing. An ability is one of the components
 
 Select an object in Simple mode and the inspector shows a short card.
 
-<!-- screenshot: the simple card for a selected box: name, "A box", Locked, Solid, Falls, Can be picked up, and More folded -->
+<!-- screenshot: the simple card for a selected box: Name, "A box", Locked, Solid, Falls, Pick up, and More folded -->
 
 | Part | What it does |
 |---|---|
-| Name and the X | The object's name. The X (**Clear selection**) deselects it. |
+| **Name** and the X | The object's name. Type to rename it; the rename is one step in History. The X (**Clear selection**) deselects it. |
 | The line under the name | What the object is, in plain words: "A box", "A spotlight, shining one way", "A group of 3 things". |
 | **Locked** | **stays put in the world**. See [Locking](organising.md#lock-an-object). |
 | **Solid** | **people bump into it**. Off, people and objects pass through it, but you can still point at it and select it. |
 | **Falls** | **physics**. On, it falls under gravity and lands on things. |
-| **Can be picked up** | Players can grab it, carry it and throw it, and everyone sees it move. |
-| **More** | The name, position, rotation and scale, and **Reset**. For a light, also **Shadows**. |
+| **Pick up** | **players can grab it**, carry it and throw it, and everyone sees it move. |
+| **More** | The position, rotation and scale, and **Reset**. For a light, also **Shadows**. |
 
-**Solid**, **Falls** and **Can be picked up** only appear on shapes and kit pieces. A kit piece has no **Solid** switch: its collision comes with the piece.
+**Solid**, **Falls** and **Pick up** only appear on shapes and kit pieces. A kit piece has no **Solid** switch: its collision comes with the piece.
 
 The switches look after each other:
 
 - Turning **Solid** off on something that falls stops it falling first, so it does not drop through the floor for ever.
 - Turning **Falls** on for something that is not solid makes it solid first.
-- **Can be picked up** on its own holds the object still: when a player lets go, it stays where they let go. Turn on **Falls** as well to have it drop.
+- **Pick up** on its own holds the object still: when a player lets go, it stays where they let go. Turn on **Falls** as well to have it drop.
 - Turning a switch off takes away only what that switch added. A setting you changed yourself in Advanced mode stays.
 
 The quick menu's **Gravity** button does the same as **Falls**, and is shown for the same objects. It asks before it adds or removes anything: **Add physics?** when the object has no physics yet, and **Remove physics too?** when you turn gravity off, where **Keep physics** holds the object still and **Remove physics** puts it back as it was.
@@ -35,7 +35,7 @@ The quick menu's **Gravity** button does the same as **Falls**, and is shown for
 
 A light gets its own rows on the card: **Colour**, **Brightness**, **Reach** (point lights and spotlights) and **Spread** (spotlights). See [Lighting](lighting.md).
 
-A portal gets **Goes to**: the address of the space it leads to, the link you would share to it. You can type the address, or type part of a world's or game's name in **Find a world or game** and press one of the public worlds and games it lists. While you are editing, walking into a portal goes nowhere. Close the editor to try it.
+A portal gets **Goes to**: the address of the space it leads to, the link you would share to it. You can type the address, or press a world under it: **YOUR WORLDS** lists your own, newest first, and typing part of a name in **Find a world or game** finds any public world or game. While you are editing, walking into a portal goes nowhere. Close the editor to try it.
 
 ## Add an ability (Simple mode)
 

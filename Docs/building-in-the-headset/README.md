@@ -35,7 +35,7 @@ You can also add two buttons to the radial menu with **Edit Radial Menu** (the p
 | Part | What it is |
 |---|---|
 | Header | **World Editor**, then the panel's buttons: the object list's **Tree** or **Top level** view, **Lighting**, **World settings**, **Advanced mode**, **History - undo and redo**, **Scenes - save and load** and **Minimise**. |
-| Tool strip | Under the header: the scene's name (press it for your scenes), the gizmo's mode (move, rotate or scale), its axes (world or local) and where its handles sit (centre or pivot), the **Free camera** and **Snapping**. |
+| Tool strip | Under the header: the scene's name (press it for your scenes), the gizmo's mode (move, rotate or scale), its axes (world or local) and where its handles sit (centre or pivot), **Snapping** and the **Free camera**. |
 | Left column | The inspector: everything about the selected object. |
 | Right column | **Add object** and the list of objects in the scene. |
 
@@ -49,7 +49,7 @@ The **Advanced mode** button (the sliders, on the header) switches between two v
 
 | | Simple | Advanced |
 |---|---|---|
-| The selected object | A short card: its name, **Locked**, rows for a light or a portal, **Solid**, **Falls** and **Can be picked up** (shapes and kit pieces only), and **More** (name, position, rotation, scale) | Every component, with all its settings |
+| The selected object | A short card: its **Name**, **Locked**, rows for a light or a portal, **Solid**, **Falls** and **Pick up** (shapes and kit pieces only), and **More** (position, rotation, scale) | Every component, with all its settings |
 | Adding to an object | **Add an ability**: light, text, sound, video, a web page, mirrors, photos, portals, seats, spawn points, spawners, 3D models, street view, always facing the viewer | **Add component**: everything, by category |
 | Header | The buttons you need to build | Also collider wireframes and scene and object statistics |
 

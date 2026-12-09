@@ -54,7 +54,7 @@ The quick menu says **GROUP** over its buttons when a group is selected, and **I
 | **Add objects to this group - point at them, then press again** | A group | Each object you point at, or press in the list, joins the group. Press again when done. |
 | **Ungroup all - keep what is in it** | A group | Removes the group. What was in it stays. |
 
-The object list offers most of the same tools in each row's menu (the three dots), with **Add new object** for a group. While you add objects to a group from the list, a **Done adding to** button under the list ends it. **Move to top level**, on the **OBJECTS** heading, takes the selected object out of every group.
+The object list offers most of the same tools in each row's menu (the three dots), with **Add new object** for a group. While you add objects to a group from the list, a **Done adding to** button under the list ends it. To take an object out of its group, use **Remove from its group** in its row menu.
 
 With a group selected, **Add object** puts the new object inside the group.
 
@@ -72,7 +72,7 @@ Press **Duplicate** on the quick menu, at the foot of the inspector, or in an ob
 
 Locking stops an object being moved or changed in the world by accident, such as the floor while you build on it.
 
-To lock or unlock, use the **Locked** switch on the simple card, or **Lock** on the quick menu. With several selected, the quick menu's **Lock** locks them all.
+To lock or unlock, use the **Locked** switch on the simple card, **Lock** on the quick menu, **Lock** or **Unlock** in its row menu in the object list, or **Locked** under the name in the inspector's **OBJECT** section in Advanced mode. With several selected, the quick menu's **Lock** locks them all.
 
 A locked object:
 
@@ -80,6 +80,7 @@ A locked object:
 - Gets no move handles and cannot be grabbed.
 - Has only **Done - deselect this object**, **Lock** (lit, press to unlock) and **Duplicate** on its quick menu. The copy is not locked.
 - Says **Locked** under its name in the object list.
+- Stays where it is in the groups: it cannot be grouped, ungrouped, or moved into or out of a group. A locked group takes no new objects.
 
 Locking a group locks everything in it. To unlock something locked by its group, press its **Lock**: the editor selects the group, whose **Lock** is the one to turn off.
 
@@ -111,7 +112,7 @@ History keeps your last 100 steps. It is cleared when you open another scene.
 
 ## The object list
 
-The **OBJECTS** list on the right shows everything in the scene. Under each name it says what the object is, such as **Sphere**, **Kit item** or **Group 3** (a group of three things), and, when it applies, who sees it and whether it is locked.
+The **OBJECTS** list on the right shows everything in the scene, in the order chosen on its heading: **Order added** or **Name A-Z**. Under each name it says what the object is, such as **Sphere**, **Kit item** or **Group 3** (a group of three things), and, when it applies, who sees it and whether it is locked.
 
 The **Tree** button on the panel's header switches the list between two views. Its label says which view is on:
 
