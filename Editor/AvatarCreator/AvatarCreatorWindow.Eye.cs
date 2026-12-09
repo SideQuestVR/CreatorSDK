@@ -71,7 +71,10 @@ namespace BS.AvatarCreator
                 page.Add(RowElement(new CheckRow(Severity.Ok, "Feet: the soles are measured and stored, so it stands on the floor.")));
                 return;
             }
-            page.Add(RowElement(new CheckRow(Severity.Differs, "Feet: the soles aren't stored. The app can't measure this model's mesh, so it guesses and the avatar floats or sinks a few centimetres.")
+            var misplaced = SolePoints.Misplaced(prefab);
+            page.Add(RowElement(new CheckRow(misplaced != null ? Severity.Blocks : Severity.Differs, misplaced != null
+                ? $"Feet: the stored soles are {misplaced:0.##} m from the feet (measured on a broken skeleton), so the app would size the avatar wrong. Measure them again."
+                : "Feet: the soles aren't stored. The app can't measure this model's mesh, so it guesses and the avatar floats or sinks a few centimetres.")
             {
                 FixLabel = "Measure the soles",
                 Fix = () =>

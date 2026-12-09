@@ -72,7 +72,9 @@ namespace BS.AvatarCreator
         /// Replaces the stored humanoid skeleton (the pose Unity reads the mapping in) with the file's own bind pose. A skeleton
         /// stored from an earlier, broken version of the file survives re-exports and keeps the avatar collapsed.
         /// </summary>
-        internal static void RebuildSkeleton(ModelImporter importer)
+        /// <param name="keepPose">Keeps the stored rotations (the pose the mapping was set up in) and takes only the bone
+        /// positions and scales from the file: for a skeleton stored at another size than the model.</param>
+        internal static void RebuildSkeleton(ModelImporter importer, bool keepPose = false)
         {
             var description = importer.humanDescription;
             var optimized = importer.optimizeGameObjects;
@@ -86,9 +88,17 @@ namespace BS.AvatarCreator
                 if (model != null)
                 {
                     var root = description.skeleton != null && description.skeleton.Length > 0 ? description.skeleton[0].name : model.name;
-                    description.skeleton = model.GetComponentsInChildren<Transform>(true).Select(t => new SkeletonBone
+                    var stored = new Dictionary<string, Quaternion>();
+                    if (keepPose && description.skeleton != null)
+                        foreach (var bone in description.skeleton) stored[bone.name] = bone.rotation;
+                    description.skeleton = model.GetComponentsInChildren<Transform>(true).Select(t =>
                     {
-                        name = t == model.transform ? root : t.name, position = t.localPosition, rotation = t.localRotation, scale = t.localScale,
+                        var name = t == model.transform ? root : t.name;
+                        return new SkeletonBone
+                        {
+                            name = name, position = t.localPosition, scale = t.localScale,
+                            rotation = stored.TryGetValue(name, out var pose) ? pose : t.localRotation,
+                        };
                     }).ToArray();
                 }
             }
@@ -100,6 +110,29 @@ namespace BS.AvatarCreator
                 importer.optimizeGameObjects = optimized;
                 importer.SaveAndReimport();
             }
+        }
+
+        /// <summary>
+        /// How much bigger the avatar's stored skeleton is than the model's own bones (the median over the mapped bones), or null
+        /// when it can't tell.
+        /// </summary>
+        internal static float? SkeletonSize(Avatar avatar, Dictionary<string, Transform> bones)
+        {
+            var skeleton = avatar != null ? avatar.humanDescription.skeleton : null;
+            if (skeleton == null || skeleton.Length == 0) return null;
+            var byName = new Dictionary<string, SkeletonBone>();
+            foreach (var bone in skeleton) byName[bone.name] = bone;
+            var ratios = new List<float>();
+            foreach (var t in bones.Values)
+            {
+                if (t == null || !byName.TryGetValue(t.name, out var stored)) continue;
+                var own = t.localPosition.magnitude;
+                if (own < 1e-5f || stored.position.magnitude < 1e-7f) continue;
+                ratios.Add(stored.position.magnitude / own);
+            }
+            if (ratios.Count < 5) return null;
+            ratios.Sort();
+            return ratios[ratios.Count / 2];
         }
 
         /// <summary>Every bone name under the model, in hierarchy order, for picking a missing bone.</summary>
@@ -197,6 +230,18 @@ namespace BS.AvatarCreator
                     Ping = flat != null ? flat : (UnityEngine.Object)avatar,
                     FixLabel = rebuild ? "Rebuild it from the file" : null,
                     Fix = rebuild ? () => { RebuildSkeleton(importer); changed(); } : null,
+                });
+                return rows;
+            }
+            if (SkeletonSize(avatar, FindBones(target, mapping)) is float size && (size > 1.5f || size < 0.67f))
+            {
+                var rebuild = importer != null && importer.avatarSetup == ModelImporterAvatarSetup.CreateFromThisModel;
+                rows.Add(new CheckRow(Severity.Blocks, $"Its humanoid skeleton was set up at {size:0.##}× the model's size (usually after the import scale changed), "
+                    + "so every animation would throw its parts far away." + (rebuild ? "" : " Set up the avatar again in its model's Rig tab."))
+                {
+                    Ping = avatar,
+                    FixLabel = rebuild ? "Rebuild it at the model's size" : null,
+                    Fix = rebuild ? () => { RebuildSkeleton(importer, keepPose: true); changed(); } : null,
                 });
                 return rows;
             }
@@ -362,7 +407,15 @@ namespace BS.AvatarCreator
                     : $"Its feet are {-below:0.##} m above its origin. Avatars stand on their origin, so it floats. Move it down to the origin in your 3D app."));
             Action fix = null;
             if (importer != null)
-                fix = () => { importer.globalScale *= StandardHeight / height; importer.SaveAndReimport(); changed(); };
+                fix = () =>
+                {
+                    importer.globalScale *= StandardHeight / height;
+                    importer.SaveAndReimport();
+                    // The stored humanoid skeleton keeps the old size: it is rebuilt at the new one.
+                    if (importer.animationType == ModelImporterAnimationType.Human && importer.avatarSetup == ModelImporterAvatarSetup.CreateFromThisModel)
+                        RebuildSkeleton(importer, keepPose: true);
+                    changed();
+                };
             if (height > 3f)
                 rows.Add(new CheckRow(Severity.Blocks, $"It is {height:0.##} m tall; avatars may be up to 3 m. Probably centimetres.")
                     { FixLabel = fix != null ? "Scale to 1.75 m" : null, Fix = fix });

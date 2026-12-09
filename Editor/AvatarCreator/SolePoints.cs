@@ -12,14 +12,34 @@ namespace BS.AvatarCreator
     {
         static readonly HumanBodyBones[] Feet = { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot };
 
-        /// <summary>Both feet have a stored sole point.</summary>
+        /// <summary>Both feet have a stored sole point near the foot.</summary>
         internal static bool Stored(GameObject root)
         {
             var animator = root != null ? root.GetComponentInChildren<Animator>() : null;
             if (animator == null || !animator.isHuman) return false;
             foreach (var f in Feet)
-                if (HumanoidAvatarBinder.SolePoint(animator.GetBoneTransform(f)) == null) return false;
+            {
+                var foot = animator.GetBoneTransform(f);
+                if (!HumanoidAvatarBinder.SoleFits(foot, HumanoidAvatarBinder.SolePoint(foot))) return false;
+            }
             return true;
+        }
+
+        /// <summary>How far the farthest stored sole point is from its foot, when one is too far to be right (else null).</summary>
+        internal static float? Misplaced(GameObject root)
+        {
+            var animator = root != null ? root.GetComponentInChildren<Animator>() : null;
+            if (animator == null || !animator.isHuman) return null;
+            float? worst = null;
+            foreach (var f in Feet)
+            {
+                var foot = animator.GetBoneTransform(f);
+                var marker = HumanoidAvatarBinder.SolePoint(foot);
+                if (marker == null || HumanoidAvatarBinder.SoleFits(foot, marker)) continue;
+                var d = Vector3.Distance(foot.position, marker.position);
+                if (worst == null || d > worst) worst = d;
+            }
+            return worst;
         }
 
         /// <summary>Measures the soles in the current (bind) pose and stores them; false when the feet have no geometry.</summary>
