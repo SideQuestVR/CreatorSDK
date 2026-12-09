@@ -77,6 +77,7 @@ namespace BS.AvatarCreator
             var root = rootVisualElement;
             stage?.Dispose();
             stage = new AvatarPreviewStage();
+            stage.GestureArm = (side, gesture) => gesture < AppOnlyPreview.GestureNames.Length ? GesturePose(AppOnlyPreview.GestureNames[gesture], side, 0f) : null;
             stage.Changed += () => { view?.MarkDirtyRepaint(); UpdateTimeSlider(); };
             stage.EmoteEnded = () => rootVisualElement.schedule.Execute(Refresh);
             AvatarTestDrive.Changed -= DriveChanged;

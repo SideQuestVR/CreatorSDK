@@ -461,8 +461,11 @@ namespace BS.AvatarCreator
             page.Add(grid);
             if (stage.Mode == AvatarPreviewStage.PreviewMode.VR)
             {
-                var arms = new Toggle("Arms show the gesture") { value = poseArms, tooltip = "Moves the controllers where a player holds a hand to show it (the head and controller handles then stay for you to adjust)." };
-                arms.RegisterValueChangedCallback(e => poseArms = e.newValue);
+                stage.ShowGestureArms = poseArms;
+                var arms = new Toggle("Arms show the gesture") { value = poseArms, tooltip = stage.Desktop
+                    ? "Lifts the arm to where a player holds a hand to show it (in the app's 2D play only the fingers change)."
+                    : "Moves the controllers where a player holds a hand to show it (the head and controller handles then stay for you to adjust)." };
+                arms.RegisterValueChangedCallback(e => { poseArms = e.newValue; stage.ShowGestureArms = e.newValue; });
                 page.Add(arms);
             }
             if (stage.FingerProblems.Count == 0) Text("Fingers: all close into a fist the right way.");
@@ -489,6 +492,12 @@ namespace BS.AvatarCreator
             {
                 // FlexaBody does the spacing: the preview switches to it. Nothing is saved until the slider is let go.
                 if (stage.Mode != AvatarPreviewStage.PreviewMode.VR) stage.Mode = AvatarPreviewStage.PreviewMode.VR;
+                // A 2D player's body comes from the clips alone, as in the app: the headset player shows the spacing.
+                if (stage.Desktop)
+                {
+                    stage.Desktop = false;
+                    rootVisualElement.schedule.Execute(Refresh);
+                }
                 try
                 {
                     stage.SetBodySpace(armSlider.value, legSlider.value);
@@ -514,7 +523,7 @@ namespace BS.AvatarCreator
                 page.Add(show);
                 page.Add(new Button(() => SaveBodySpace(prefab, arm, leg, true)) { text = "Fit the body shape again", tooltip = "After changing the mesh." });
             }
-            Text("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody (the preview switches to VR): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
+            Text("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody for a headset player (the preview switches to one; in 2D the clips pose the body): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
         }
 
         (int arm, int leg)? pendingSpace;

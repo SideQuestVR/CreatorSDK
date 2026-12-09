@@ -450,7 +450,8 @@ namespace BS.AvatarCreator
             {
                 // Follows like a game camera: it eases after the avatar's turns and steps instead of being bolted on.
                 float ease = 1f - Mathf.Exp(-6f * aimDt);
-                Yaw = Mathf.LerpAngle(Yaw, Spin, ease);
+                // Standing and showing a gesture: round to the front, where the hands can be seen.
+                Yaw = Mathf.LerpAngle(Yaw, ShowsGestureFront ? Spin + 180f : Spin, ease);
                 Pitch = Mathf.Clamp(Pitch, 5f, 40f);
                 Pan = Vector2.zero;
                 var target = instance.transform.position + Vector3.up * height * 0.65f;
@@ -486,6 +487,8 @@ namespace BS.AvatarCreator
                 bool together = Vector3.Distance(left, right) < 0.35f;
                 center = together ? Vector3.Lerp(left, right, 0.5f) : FocusSide == 0 ? left : right;
                 distance = (together ? 0.75f : 0.5f) * Zoom;
+                // 2D: the camera isn't orbited by hand there; the hands are seen from the front.
+                if (desktop) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f, 1f - Mathf.Exp(-6f * aimDt));
             }
             var rotation = Quaternion.Euler(Pitch, Yaw, 0f);
             var camera = utility.camera;
@@ -756,7 +759,11 @@ namespace BS.AvatarCreator
             if (mode == PreviewMode.VR && Desktop && DriveDesktop(dt))
             {
                 if (eyeMarker != null) eyeMarker.SetActive(false);
-                if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
+                if (!ApplyEmote(Playing ? dt : 0f))
+                {
+                    ShowGestures(dt);
+                    PoseHands();
+                }
                 Network(now);
                 TickJiggle(now);
                 Changed?.Invoke();

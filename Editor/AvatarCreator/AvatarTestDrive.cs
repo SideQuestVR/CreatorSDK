@@ -5,7 +5,6 @@ using System.Reflection;
 using BS.Security;
 using SideQuest.FlexaBody;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
@@ -17,13 +16,13 @@ namespace BS.AvatarCreator
     /// Test drive: Play mode with a saved avatar on the real FlexaBody player, in 2D or in a headset, bound by the player's
     /// own loader as the app binds a worn avatar. Beside it, another player's copy: what others get over the network (the
     /// synced bones, late, with the network's jitter and loss) and what their safety level lets it run.
-    /// <para>The scene: the host's own (<see cref="OpenScene"/>, Greenfield's PlayerAvatarTEST), else the open scene when it
-    /// has something to stand on, else a new untitled one with a floor. Nothing is saved; the copies end with Play mode.</para>
+    /// <para>It plays the open scene. A scene with its own FlexaBody player (or the SDK's, made at Play) keeps it; else the
+    /// whole player is dropped in where the Scene view looks, with a floor under it when there is none. Nothing is saved:
+    /// all of it, and the player settings it changed, end with Play mode.</para>
     /// </summary>
     internal static class AvatarTestDrive
     {
-        /// <summary>Set by a project with its own player scene: opens it, false when the user cancelled.</summary>
-        internal static Func<bool> OpenScene;
+        const string PlayerPrefab = "Packages/com.sidequest.creator-sdk/Runtime/Objects/Player/BSFlexaPlayer.prefab";
 
         /// <summary>How the other player's copy is sent and shown.</summary>
         [Serializable]
@@ -100,11 +99,12 @@ namespace BS.AvatarCreator
                 Arm(path);
                 return;
             }
-            if (!PrepareScene())
-            {
-                SessionState.EraseString(Key);
-                return;
-            }
+            // Where the player goes if the scene has none: under the Scene view's centre.
+            var view = SceneView.lastActiveSceneView;
+            var at = view != null ? view.pivot : Vector3.zero;
+            var facing = view != null ? Vector3.ProjectOnPlane(view.rotation * Vector3.forward, Vector3.up) : Vector3.forward;
+            SessionState.SetVector3(Key + ".At", at);
+            SessionState.SetFloat(Key + ".Yaw", facing.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(facing).eulerAngles.y : 0f);
             EditorApplication.isPlaying = true;
         }
 
@@ -116,19 +116,6 @@ namespace BS.AvatarCreator
         }
 
         internal static bool Driving => EditorApplication.isPlaying && !string.IsNullOrEmpty(SessionState.GetString(Key, ""));
-
-        static bool PrepareScene()
-        {
-            if (OpenScene != null) return OpenScene();
-            // The SDK puts its player in any scene at Play: one with something to stand on will do.
-            if (Object.FindAnyObjectByType<FlexabodyPlayer>() != null || Object.FindAnyObjectByType<Collider>() != null) return true;
-            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
-            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            floor.name = "Floor";
-            floor.transform.localScale = new Vector3(4f, 1f, 4f);
-            return true;
-        }
 
         [InitializeOnLoadMethod]
         static void Hook()
@@ -170,11 +157,23 @@ namespace BS.AvatarCreator
             }
             if (++waitFrames < 10) return;
             var player = Object.FindAnyObjectByType<FlexabodyPlayer>();
-            var body = player != null ? player.GetComponentInChildren<AvatarSystem>(true) : null;
+            if (player == null)
+            {
+                // The SDK makes its player in its first frames; a scene without one gets this one.
+                if (waitFrames < 30) return;
+                if (SpawnPlayer() == null)
+                {
+                    pendingPath = null;
+                    EditorApplication.update -= WaitForPlayer;
+                    Changed?.Invoke();
+                }
+                waitFrames = 0;
+                return;
+            }
+            var body = player.GetComponentInChildren<AvatarSystem>(true);
             if (body == null)
             {
-                if (waitFrames < 600) return;
-                Problem = "This scene has no FlexaBody player.";
+                Problem = "The scene's FlexaBody player has no AvatarSystem.";
                 pendingPath = null;
                 EditorApplication.update -= WaitForPlayer;
                 Changed?.Invoke();
@@ -184,6 +183,53 @@ namespace BS.AvatarCreator
             var path = pendingPath;
             pendingPath = null;
             Wear(body, AssetDatabase.LoadAssetAtPath<GameObject>(path));
+        }
+
+        static GameObject spawned, floor;
+        static BSFlexaDefaults.Snapshot savedSettings;
+
+        /// <summary>The whole player, set up as the SDK sets up its Play-mode player, its camera the main one.</summary>
+        static FlexabodyPlayer SpawnPlayer()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerPrefab);
+            if (prefab == null)
+            {
+                Problem = PlayerPrefab + " is missing: there is no player to put on.";
+                return null;
+            }
+            var at = SessionState.GetVector3(Key + ".At", Vector3.zero);
+            var yaw = Quaternion.Euler(0f, SessionState.GetFloat(Key + ".Yaw", 0f), 0f);
+            if (Physics.Raycast(at + Vector3.up * 50f, Vector3.down, out var hit, 200f, ~0, QueryTriggerInteraction.Ignore)) at = hit.point;
+            else
+            {
+                at.y = 0f;
+                floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                floor.name = "Test drive floor";
+                floor.transform.SetPositionAndRotation(at, Quaternion.identity);
+                floor.transform.localScale = new Vector3(4f, 1f, 4f);
+            }
+            // Made under an inactive parent, so nothing on the rig wakes before its settings are set.
+            var holder = new GameObject("Test drive player (making)");
+            holder.SetActive(false);
+            var root = Object.Instantiate(prefab, holder.transform);
+            root.name = "Test drive player";
+            root.SetActive(false);
+            root.transform.SetParent(null, false);
+            Object.Destroy(holder);
+            root.transform.SetPositionAndRotation(at, yaw);
+            var settings = root.GetComponentInChildren<SettingsInstance>(true);
+            if (settings != null)
+            {
+                savedSettings = BSFlexaDefaults.Save(settings);
+                BSFlexaDefaults.Apply(settings, VR ? PlayerDeviceMode.XR : PlayerDeviceMode.Desktop);
+            }
+            foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                if (camera.enabled && camera.CompareTag("MainCamera")) camera.enabled = false;
+            foreach (var listener in Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+                listener.enabled = false;
+            root.SetActive(true);
+            spawned = root;
+            return root.GetComponentInChildren<FlexabodyPlayer>(true);
         }
 
         static void Wear(AvatarSystem body, GameObject prefab)
@@ -235,7 +281,11 @@ namespace BS.AvatarCreator
             pendingPath = null;
             Worn = null;
             others = null;
+            spawned = floor = null;
             packets.Clear();
+            // The settings assets the spawned player shares are put back as they were.
+            savedSettings?.Restore();
+            savedSettings = null;
             if (startedXR) StopXR();
             startedXR = false;
             Changed?.Invoke();
