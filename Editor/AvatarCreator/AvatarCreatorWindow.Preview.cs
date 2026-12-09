@@ -433,6 +433,13 @@ namespace BS.AvatarCreator
                 tooltip = "Seated as on an app seat without a pose of its own: the head and hands keep the motion. W A S D stands up.",
             };
             sit.RegisterValueChangedCallback(e => { stage.Seated = e.newValue; Refresh(); });
+            var fly = new Toggle("Fly")
+            {
+                value = stage.Flying,
+                tooltip = "Flying with wings, as the app's bird flight: arms spread, the body lies along the flight. A and D bank.",
+            };
+            fly.RegisterValueChangedCallback(e => { stage.Flying = e.newValue; Refresh(); });
+            page.Add(fly);
             stage.SeatChanged -= Refresh;
             stage.SeatChanged += Refresh;
             page.Add(sit);

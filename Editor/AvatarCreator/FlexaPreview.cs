@@ -46,6 +46,23 @@ namespace BS.AvatarCreator
 
         internal bool Seated => seat != null;
 
+        /// <summary>Flying: how much the torso lies along the travel (0..1), the travel in the rig's frame, the bank (-1..1).</summary>
+        internal float FlightWeight;
+        internal Vector3 FlightVelocity;
+        internal float FlightBank;
+
+        /// <summary>FlexaBody's flight body pose (TruePoseSystem.ApplyFlightBody), with the preview's own travel instead of the flight system's.</summary>
+        void FlightBody()
+        {
+            if (FlightWeight <= 0f) return;
+            var settings = player.GetComponent<FlexabodyPlayer>()?.Flight?.Settings;
+            float pitch = settings != null ? settings.MaximumBodyPitch : 170f, bankAngle = settings != null ? settings.BodyBankAngle : 25f;
+            var rotation = BirdFlightBodyPose.Rotation(FlightVelocity, poseData.BodyForwardQuat, FlightBank, pitch, bankAngle);
+            var lengths = new Vector3(Vector3.Distance(poseData.Neck.position, poseData.Chest.position),
+                Vector3.Distance(poseData.Chest.position, poseData.Spine.position), Vector3.Distance(poseData.Spine.position, poseData.Hip.position));
+            BirdFlightBodyPose.Apply(poseData, rotation, FlightWeight, lengths);
+        }
+
         /// <summary>
         /// Sits the player on a seat in front of the play space (the default seat pose, as an app seat without its own), or
         /// stands them up. The seat frame is what FlexaMover publishes for a seated player; here it stands still.
@@ -230,6 +247,7 @@ namespace BS.AvatarCreator
                 if (Seated) SeatFrame();
                 else PlaceFeet(head);
                 truePose.PlayerUpdate(false);
+                FlightBody();
                 for (int side = 0; side < 2; side++)
                 {
                     var hand = hands.Hands[side].RB;

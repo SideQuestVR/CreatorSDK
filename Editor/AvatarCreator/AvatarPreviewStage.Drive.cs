@@ -46,7 +46,55 @@ namespace BS.AvatarCreator
 
         const float JumpSpeed = 4.2f, Gravity = 9.81f, TakeOffTime = 0.2f, CrouchDrop = 0.38f;
 
-        bool seated;
+        bool seated, flying;
+        float flyBank, flyHeight;
+        const float FlySpeed = 10f, FlyHeight = 0.9f;
+
+        /// <summary>Flying with wings (the app's bird flight, arms spread): A and D bank the turn. Off: back on the ground at the start.</summary>
+        internal bool Flying
+        {
+            get => flying;
+            set
+            {
+                if (flying == value) return;
+                if (value) Seated = false;
+                ResetDrive();
+                flying = value;
+                flyBank = flyHeight = 0f;
+                if (flexa != null) flexa.FlightWeight = 0f;
+            }
+        }
+
+        /// <summary>A flying player: arms out as wings with a slow flap, the play space travelling and climbing to flying height.</summary>
+        void FlyPoses(ref Pose head, ref Pose left, ref Pose right, float dt)
+        {
+            if (!flying || flexa == null) return;
+            float turn = (keys.Contains(KeyCode.D) ? 1f : 0f) - (keys.Contains(KeyCode.A) ? 1f : 0f);
+            flyBank = Mathf.MoveTowards(flyBank, turn, dt * 1.5f);
+            Spin += flyBank * 50f * dt * Speed;
+            flyHeight = Mathf.MoveTowards(flyHeight, FlyHeight, dt * 1.2f);
+            float eye = PlayerHeight * EyeShare, flap = Mathf.Sin(TrackTime * Mathf.PI * 1.6f);
+            var tilt = Quaternion.Euler(0f, 0f, -flyBank * 20f);
+            head = new Pose(new Vector3(0f, eye, 0f), Quaternion.Euler(12f, 0f, 0f) * tilt);
+            for (int i = 0; i < 2; i++)
+            {
+                float side = i == 0 ? -1f : 1f;
+                var hand = new Pose(tilt * new Vector3(side * 0.72f, eye - 0.12f + flap * 0.16f - side * flyBank * 0.2f, -0.3f),
+                    tilt * Quaternion.Euler(0f, side * 80f, side * -90f));
+                if (i == 0) left = hand;
+                else right = hand;
+            }
+            float speed = FlySpeed * Speed;
+            driveAt += SpinTurn * Vector3.forward * speed * dt;
+            flexa.RigPosition = rootStart + driveAt + Vector3.up * flyHeight;
+            instance.transform.SetPositionAndRotation(flexa.RigPosition, SpinTurn);
+            flexa.FlightVelocity = Vector3.forward * speed;
+            flexa.FlightBank = flyBank;
+            flexa.FlightWeight = Mathf.MoveTowards(flexa.FlightWeight, BirdFlightWeight(speed), dt * 2f);
+        }
+
+        /// <summary>The app's lean for a flight speed (BirdFlightBodyPose.Weight with the default settings: from 2 m/s, full at 12).</summary>
+        static float BirdFlightWeight(float speed) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2f, 12f, speed));
 
         /// <summary>Sitting on a seat (the default seat pose): head and hands keep the motion picked, the seat holds the rest. A move key stands up.</summary>
         internal bool Seated
@@ -55,6 +103,7 @@ namespace BS.AvatarCreator
             set
             {
                 if (seated == value) return;
+                if (value && flying) Flying = false;
                 ResetDrive();
                 seated = value;
                 SitFlexa();
@@ -82,6 +131,11 @@ namespace BS.AvatarCreator
 
         internal void KeyDown(KeyCode key)
         {
+            if (flying)
+            {
+                if (key == KeyCode.A || key == KeyCode.D) keys.Add(key);
+                return;
+            }
             if (seated)
             {
                 Seated = false;

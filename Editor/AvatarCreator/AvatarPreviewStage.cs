@@ -437,6 +437,9 @@ namespace BS.AvatarCreator
         void Aim()
         {
             var center = instance.transform.position + Vector3.up * height * 0.55f;
+            // Flying, the body hangs level behind the head: the camera looks at the hips.
+            var flyingHips = flying && animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
+            if (flyingHips != null) center = flyingHips.position;
             var distance = height * 2.2f * Zoom;
             if (others != null)
             {
@@ -755,10 +758,11 @@ namespace BS.AvatarCreator
                         else MotionTracks.Evaluate(Track, TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
                         DriveHead(ref head, ref left, ref right, dt);
                         SeatHead(ref head, ref left, ref right);
+                        FlyPoses(ref head, ref left, ref right, dt);
                     }
                     flexa.RigRotation = SpinTurn;
                     legsLive = false;
-                    if (seated) flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
+                    if (seated || flying) flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
                     else if (Handles || !Drive(dt)) WalkLegs();
                     if (Handles) PosedLegs();
                     try
