@@ -41,6 +41,7 @@ namespace BS.AvatarCreator
         Vector3 driveAt, driveVelocity;
         float slotTime, airHeight, airSpeed, crouchAmount;
         Slot driveSlot;
+        float stepSpin, mouseTurn, mouseSign;
         enum Air { Ground, TakeOff, Falling, Landing }
         Air air;
 
@@ -333,6 +334,12 @@ namespace BS.AvatarCreator
             float z = (keys.Contains(KeyCode.W) ? 1f : 0f) - (keys.Contains(KeyCode.S) ? 1f : 0f);
             float turn = (keys.Contains(KeyCode.E) ? 1f : 0f) - (keys.Contains(KeyCode.Q) ? 1f : 0f);
             bool moving = x != 0f || z != 0f;
+            // Turned with the mouse since the last frame: standing, the turn clips play as the app's do on a turn in place.
+            bool keyTurn = turn != 0f;
+            float mouseRate = dt > 0f ? Mathf.DeltaAngle(stepSpin, Spin) / dt : 0f;
+            mouseTurn = Mathf.Abs(mouseRate) > 25f ? 0.25f : Mathf.Max(0f, mouseTurn - dt);
+            if (mouseTurn > 0f && Mathf.Abs(mouseRate) > 25f) mouseSign = Mathf.Sign(mouseRate);
+            if (!keyTurn && mouseTurn > 0f) turn = mouseSign;
 
             if (jumpAsked && air == Air.Ground)
             {
@@ -364,10 +371,11 @@ namespace BS.AvatarCreator
                 float speed = direction == Vector3.zero ? 0f : SpeedOf(clip, slot) * HumanScale;
                 if (speed <= 0.05f && direction != Vector3.zero) speed = (Run ? 3.5f : 1.3f) * HumanScale;
                 driveVelocity = facing * direction * speed * Speed;
-                if (BSAvatarLocomotion.Turns(slot))
+                if (BSAvatarLocomotion.Turns(slot) && keyTurn)
                     Spin += (slot == Slot.TurnRight ? 1f : -1f) * Mathf.Max(30f, SpeedOf(clip, slot)) * dt * Speed;
             }
             driveAt += driveVelocity * dt;
+            stepSpin = Spin;
             Fly(clip, dt);
             bool once = slot == Slot.JumpStart || slot == Slot.Land;
             time = once ? Mathf.Min(slotTime, clip.length) : Mathf.Repeat(slotTime, Mathf.Max(0.01f, clip.length));

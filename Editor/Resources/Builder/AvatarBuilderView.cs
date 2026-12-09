@@ -22,6 +22,28 @@ namespace BS.SDKEditor
     [Serializable]
     public class AvatarBuilderView
     {
+        /// <summary>Opens the Avatar Creator on an avatar prefab (null: empty). Set by the Avatar Creator's assembly.</summary>
+        public static Action<GameObject> OpenAvatarCreator;
+
+        /// <summary>The avatar's prefab asset (the Avatar Creator works on prefabs), or null.</summary>
+        static GameObject PrefabOf(GameObject go)
+        {
+            if (go == null) return null;
+            if (!go.scene.IsValid()) return go;
+            var root = PrefabUtility.GetOutermostPrefabInstanceRoot(go) ?? go;
+            return PrefabUtility.GetCorrespondingObjectFromSource(root);
+        }
+
+        static Button CreatorButton(Func<GameObject> avatar)
+        {
+            var button = new Button(() => OpenAvatarCreator?.Invoke(PrefabOf(avatar())))
+            {
+                text = "AVATAR CREATOR",
+                tooltip = "Check the rig, set up jiggle, try moves and hands, and save the avatar prefab: the Avatar Creator.",
+            };
+            button.style.display = OpenAvatarCreator != null ? DisplayStyle.Flex : DisplayStyle.None;
+            return button;
+        }
         // The one shared Greenfield bundle key, centralised in the SDK so build and runtime can't
         // drift. Seeds the editable key field below; a mismatch would fail decryption silently.
         private const string DefaultEncryptionKey = BS.GreenfieldBundleCrypto.Password;
@@ -130,6 +152,10 @@ namespace BS.SDKEditor
 
             RegisterDropTarget(dropArea);
             container.Add(dropArea);
+            var creator = CreatorButton(() => null);
+            creator.text = "OR MAKE ONE IN THE AVATAR CREATOR";
+            creator.style.alignSelf = Align.Center;
+            container.Add(creator);
             return container;
         }
 
@@ -157,7 +183,10 @@ namespace BS.SDKEditor
                 RefreshState();
                 SetStatus("Idle");
             });
-            titleRow.Add(reset);
+            var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+            buttons.Add(CreatorButton(() => _avatarGo));
+            buttons.Add(reset);
+            titleRow.Add(buttons);
             card.Add(titleRow);
 
             _selectedLabel = new Label("No avatar selected");

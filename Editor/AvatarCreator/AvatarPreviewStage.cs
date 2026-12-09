@@ -433,19 +433,32 @@ namespace BS.AvatarCreator
             DrawLabels(rect);
         }
 
+        double lastAim;
+        Vector3 followAt;
+        bool followSet;
+
         /// <summary>Places the camera, lights and floor for the next render.</summary>
         void Aim()
         {
             var center = instance.transform.position + Vector3.up * height * 0.55f;
             // A desktop player: the app's third-person camera, behind the avatar and turning with it.
             bool thirdPerson = mode == PreviewMode.VR && desktop && others == null && FocusPoint == null && !EyeEdit && !FocusHands;
+            var aimNow = EditorApplication.timeSinceStartup;
+            float aimDt = (float)Math.Min(0.1, aimNow - lastAim);
+            lastAim = aimNow;
             if (thirdPerson)
             {
-                Yaw = Spin;
+                // Follows like a game camera: it eases after the avatar's turns and steps instead of being bolted on.
+                float ease = 1f - Mathf.Exp(-6f * aimDt);
+                Yaw = Mathf.LerpAngle(Yaw, Spin, ease);
                 Pitch = Mathf.Clamp(Pitch, 5f, 40f);
                 Pan = Vector2.zero;
-                center = instance.transform.position + Vector3.up * height * 0.65f;
+                var target = instance.transform.position + Vector3.up * height * 0.65f;
+                followAt = followSet && (target - followAt).sqrMagnitude < 25f ? Vector3.Lerp(followAt, target, 1f - Mathf.Exp(-8f * aimDt)) : target;
+                followSet = true;
+                center = followAt;
             }
+            else followSet = false;
             // Flying, the body hangs level behind the head: the camera looks at the hips.
             var flyingHips = flying && animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
             if (flyingHips != null) center = flyingHips.position;

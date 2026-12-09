@@ -41,6 +41,13 @@ namespace BS.AvatarCreator
         [MenuItem("Creator SDK/Avatar Creator (Prototype)", false, 2)]
         static void Open() => GetWindow<AvatarCreatorWindow>("Avatar Creator").minSize = new Vector2(900, 560);
 
+        [InitializeOnLoadMethod]
+        static void OfferToBuilder() => BS.SDKEditor.AvatarBuilderView.OpenAvatarCreator = prefab =>
+        {
+            Open();
+            if (prefab != null) GetWindow<AvatarCreatorWindow>().SetSource(prefab);
+        };
+
         string PrefabPath => $"{Folder}/{avatarName}/{avatarName}.prefab";
         bool SourceIsModel => source != null && PrefabUtility.GetPrefabAssetType(source) == PrefabAssetType.Model;
         GameObject AtPrefabPath => SourceIsModel ? AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) : null;
