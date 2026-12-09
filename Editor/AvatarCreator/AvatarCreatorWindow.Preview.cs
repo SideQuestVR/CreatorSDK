@@ -101,8 +101,9 @@ namespace BS.AvatarCreator
                         else if (pan) stage.PanBy(e.delta, rect.height);
                         else
                         {
-                            // Turns the avatar itself (the camera stays), so jiggle swings with it.
-                            stage.Spin -= e.delta.x * 0.5f;
+                            // Move: the camera goes round (the avatar turns with Q/E, as a player). Elsewhere it turns the avatar, so jiggle swings.
+                            if (step == Step.Move) stage.Yaw += e.delta.x * 0.5f;
+                            else stage.Spin -= e.delta.x * 0.5f;
                             stage.Pitch = Mathf.Clamp(stage.Pitch + e.delta.y * 0.3f, -30f, 60f);
                         }
                         e.Use();
@@ -158,7 +159,7 @@ namespace BS.AvatarCreator
             }
             var hint = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.LowerCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } };
             GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), stage.Mode == AvatarPreviewStage.PreviewMode.VR && step == Step.Move
-                ? "WASD walk · Shift runs · Q/E turn · C crouch · Space jump · Home back · drag turns · F frames"
+                ? "WASD walk · Shift runs · Q/E turn · C crouch · Space jump · Home back · drag orbits · F frames"
                 : "Drag to turn the avatar · right-drag to pan · scroll to zoom · F to frame", hint);
         }
 
@@ -395,6 +396,13 @@ namespace BS.AvatarCreator
             var speed = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
             speed.RegisterValueChangedCallback(e => stage.Speed = e.newValue);
             page.Add(speed);
+            var estimation = new Toggle("Body estimation")
+            {
+                value = stage.BodyEstimation,
+                tooltip = "The player's Body Estimation setting (Comfort tab): the hips and legs follow the real body, kneeling and crawling too. Off: the procedural walk.",
+            };
+            estimation.RegisterValueChangedCallback(e => stage.BodyEstimation = e.newValue);
+            page.Add(estimation);
             var eye = new Toggle("Show eye point") { value = stage.ShowEye };
             eye.RegisterValueChangedCallback(e => stage.ShowEye = e.newValue);
             page.Add(eye);

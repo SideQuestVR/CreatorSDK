@@ -27,6 +27,7 @@ namespace BS.AvatarCreator
         readonly FootData feet;
         readonly XRManager xr;
         readonly Transform rig;
+        readonly FlexableSystem flexable;
         FlexaAvatar avatar;
         readonly TruePoseData poseData;
         readonly Vector3[] legAnkles = new Vector3[2], legKnees = new Vector3[2];
@@ -37,6 +38,13 @@ namespace BS.AvatarCreator
         bool feetPlaced, hipSeen, underHip;
 
         internal Transform Head => avatar != null ? avatar.Head : null;
+
+        /// <summary>The app's Body Estimation setting (Comfort tab): Flexable draws the hips and legs from the real body. Off: the procedural walk.</summary>
+        internal bool BodyEstimation
+        {
+            get => flexable != null && flexable.enabled;
+            set { if (flexable != null) flexable.enabled = value; }
+        }
 
         /// <summary>Where the camera sits: the eye point FlexaBody found on the avatar.</summary>
         internal Vector3 EyeWorld => avatar != null && avatar.Head != null ? avatar.Head.TransformPoint(avatar.EyeRef) : Vector3.zero;
@@ -71,7 +79,7 @@ namespace BS.AvatarCreator
             rig.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             system.LegSource = this;
 
-            var flexable = EditorUtility.CreateGameObjectWithHideFlags("Flexable", HideFlags.HideAndDontSave).AddComponent<FlexableSystem>();
+            flexable = EditorUtility.CreateGameObjectWithHideFlags("Flexable", HideFlags.HideAndDontSave).AddComponent<FlexableSystem>();
             flexable.transform.SetParent(player.transform, false);
             player.GetComponent<FlexabodyPlayer>().Flexable = flexable;
 

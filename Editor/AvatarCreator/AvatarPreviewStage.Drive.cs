@@ -18,6 +18,19 @@ namespace BS.AvatarCreator
         /// <summary>A slot shown on its own (the ▶ of a slot row) while no key is held; null: none.</summary>
         internal Slot? ShowSlot;
         internal bool Run, Crouch;
+
+        bool bodyEstimation = true;
+
+        /// <summary>The player's Body Estimation setting (Flexable): on, the hips and legs follow the real body.</summary>
+        internal bool BodyEstimation
+        {
+            get => bodyEstimation;
+            set
+            {
+                bodyEstimation = value;
+                if (flexa != null) flexa.BodyEstimation = value;
+            }
+        }
         /// <summary>The driven play space has left its start, or a key moves it: the slots drive the legs.</summary>
         internal bool Driving => driving;
         internal Slot DriveSlot => driveSlot;

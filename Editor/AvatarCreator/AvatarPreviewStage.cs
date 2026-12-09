@@ -244,6 +244,7 @@ namespace BS.AvatarCreator
             try
             {
                 flexa = new FlexaPreview(utility.camera.scene, PlayerHeight);
+                flexa.BodyEstimation = bodyEstimation;
                 VrError = flexa.Bind(instance);
             }
             catch (Exception e)
