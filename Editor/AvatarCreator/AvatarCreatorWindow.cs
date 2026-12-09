@@ -70,6 +70,7 @@ namespace BS.AvatarCreator
             stage?.Dispose();
             stage = new AvatarPreviewStage();
             stage.Changed += () => { view?.MarkDirtyRepaint(); UpdateTimeSlider(); };
+            stage.EmoteEnded = () => rootVisualElement.schedule.Execute(Refresh);
             view = new IMGUIContainer(DrawPreview) { focusable = true, style = { position = Position.Absolute, left = 0, top = 0, right = 0, bottom = 0 } };
             root.Add(view);
 

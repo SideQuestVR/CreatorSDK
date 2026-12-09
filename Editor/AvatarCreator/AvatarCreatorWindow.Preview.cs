@@ -204,6 +204,7 @@ namespace BS.AvatarCreator
             if (stage.Mode == AvatarPreviewStage.PreviewMode.VR) VrControls();
             else AnimationControls();
             HandControls();
+            MenuControls();
             BodyControls();
             ViewControls();
         }

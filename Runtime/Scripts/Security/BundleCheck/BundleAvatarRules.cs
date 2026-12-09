@@ -17,7 +17,7 @@ namespace BS.Security
         /// <summary>Stamped into an avatar when it is built. Raise it when a list or limit here changes.</summary>
         /// <remarks>2: the safety levels (roles by level, cloth, timelines, Full Trust components, jiggle bones not rigs).
         /// 3: BS.BSAvatarFit (the Builder's alignment with the robot), on the version's root only.
-        /// 4: BS.BSAvatarEmotes (humanoid emote clips), on the root only.</remarks>
+        /// 4: BS.BSAvatarMenu (emotes: humanoid clips; toggles: parts shown and hidden), on the root only.</remarks>
         internal const int Version = 4;
 
         internal const int MaxGameObjects = 1500;
@@ -185,22 +185,33 @@ namespace BS.Security
                 ? "BS Avatar Fit is on \"" + component.name + "\". The Builder adds it to the root of what it builds; remove it."
                 : null;
 
-        /// <summary><see cref="BSAvatarEmotes"/> anywhere but the avatar's root. Null when it may be.</summary>
+        /// <summary><see cref="BSAvatarMenu"/> anywhere but the avatar's root. Null when it may be.</summary>
         internal static string EmotesProblem(Component component, GameObject root) =>
-            component is BSAvatarEmotes && component.transform != root.transform
-                ? "BS Avatar Emotes is on \"" + component.name + "\". Emotes belong on the avatar's root."
+            component is BSAvatarMenu && component.transform != root.transform
+                ? "BS Avatar Menu is on \"" + component.name + "\". The emotes and toggles belong on the avatar's root."
                 : null;
 
 #if UNITY_EDITOR
         /// <summary>Each emote within its limits, and its clip only moving the humanoid body (no events, nothing else animated).</summary>
         static void EmoteProblems(GameObject root, List<string> problems)
         {
-            if (!root.TryGetComponent<BSAvatarEmotes>(out var list) || list.emotes == null) return;
-            if (list.emotes.Length > BSAvatarEmotes.MaxEmotes)
-                problems.Add($"It has {list.emotes.Length} emotes; an avatar may have up to {BSAvatarEmotes.MaxEmotes}.");
+            if (!root.TryGetComponent<BSAvatarMenu>(out var list)) return;
+            if (list.toggles != null)
+            {
+                if (list.toggles.Length > BSAvatarMenu.MaxToggles)
+                    problems.Add($"It has {list.toggles.Length} toggles; an avatar may have up to {BSAvatarMenu.MaxToggles}.");
+                foreach (var toggle in list.toggles)
+                {
+                    var problem = BSAvatarMenu.Problem(toggle, root.transform);
+                    if (problem != null) problems.Add(problem);
+                }
+            }
+            if (list.emotes == null) return;
+            if (list.emotes.Length > BSAvatarMenu.MaxEmotes)
+                problems.Add($"It has {list.emotes.Length} emotes; an avatar may have up to {BSAvatarMenu.MaxEmotes}.");
             foreach (var emote in list.emotes)
             {
-                var problem = BSAvatarEmotes.Problem(emote);
+                var problem = BSAvatarMenu.Problem(emote, root.transform);
                 if (problem != null)
                 {
                     problems.Add(problem);

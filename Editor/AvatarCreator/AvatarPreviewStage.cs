@@ -5,6 +5,7 @@ using System.Reflection;
 using BS.Security;
 using GatorDragonGames.JigglePhysics;
 using UnityEditor;
+using BS;
 using SideQuest.FlexaBody;
 using UnityEngine;
 using UnityEngine.Animations;
@@ -746,7 +747,7 @@ namespace BS.AvatarCreator
                         eyeMarker.transform.position = flexa.EyeWorld;
                     }
                 }
-                PoseHands();
+                if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
                 Network(now);
                 TickJiggle(now);
                 Changed?.Invoke();
@@ -772,7 +773,7 @@ namespace BS.AvatarCreator
                 root += rootTurn * Vector3.forward * travel;
             }
             instance.transform.SetPositionAndRotation(rootStart + SpinTurn * (root - rootStart), SpinTurn * turn);
-            PoseHands();
+            if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
             Network(now);
             TickJiggle(now);
             Changed?.Invoke();
@@ -933,6 +934,51 @@ namespace BS.AvatarCreator
             PoseHands();
         }
 
+        AvatarEmoteLayer emoteLayer;
+        /// <summary>Called when a one-off emote has played to its end.</summary>
+        internal Action EmoteEnded;
+        /// <summary>The emote playing over the preview (its index in the avatar's menu); -1 for none.</summary>
+        internal int EmoteIndex { get; private set; } = -1;
+        /// <summary>The menu's toggles as the preview shows them (bit i: toggle i on); -1 for their starting state.</summary>
+        internal int MenuToggles = -1;
+
+        /// <summary>Plays the avatar menu's emote <paramref name="index"/> over the preview (the clip or FlexaBody), as the app plays it.</summary>
+        internal bool PlayEmote(int index)
+        {
+            StopEmote();
+            if (instance == null || animator == null || !instance.TryGetComponent<BSAvatarMenu>(out var menu)) return false;
+            if (menu.emotes == null || index < 0 || index >= menu.emotes.Length) return false;
+            emoteLayer = AvatarEmoteLayer.Create(animator, menu.emotes[index]);
+            if (emoteLayer == null) return false;
+            EmoteIndex = index;
+            Playing = true;
+            ShowFrame = false;
+            return true;
+        }
+
+        internal void StopEmote()
+        {
+            emoteLayer?.Dispose();
+            emoteLayer = null;
+            EmoteIndex = -1;
+        }
+
+        // True when the emote poses the arms (the hand gesture stays off).
+        bool ApplyEmote(float dt)
+        {
+            if (instance != null && instance.TryGetComponent<BSAvatarMenu>(out var menu))
+                menu.Apply(MenuToggles < 0 ? menu.DefaultToggles() : MenuToggles, EmoteIndex);
+            if (emoteLayer == null) return false;
+            emoteLayer.Apply(dt * Speed, 1f);
+            var arms = emoteLayer.Emote.part != BSAvatarMenu.Part.Legs;
+            if (emoteLayer.Finished)
+            {
+                StopEmote();
+                EmoteEnded?.Invoke();
+            }
+            return arms;
+        }
+
         void PoseHands()
         {
             if (handPoses == null) return;
@@ -1060,6 +1106,7 @@ namespace BS.AvatarCreator
 
         void ClearInstance()
         {
+            StopEmote();
             humanBones = null;
             StopGraph();
             StopJiggle();
