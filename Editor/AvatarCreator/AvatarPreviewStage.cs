@@ -42,6 +42,10 @@ namespace BS.AvatarCreator
         internal float Time;
         internal float Speed = 1f;
         internal bool Playing, Loop = true, MoveWithClip;
+        /// <summary>Not playing, the avatar stands in a relaxed A-pose (the Move step) instead of its rest pose or a frame.</summary>
+        internal bool RelaxAtRest;
+        /// <summary>The paused clip's frame is shown (the time slider was moved), not the relaxed pose.</summary>
+        internal bool ShowFrame;
         /// <summary>Walks the clip round a circle at its own speed: steady travel and turning, so jiggle shows without jumps.</summary>
         /// <summary>The clip walks a circle round where the avatar stands (the jiggle test), instead of on the spot.</summary>
         internal bool Circle
@@ -196,6 +200,7 @@ namespace BS.AvatarCreator
             rootTurn = instance.transform.rotation;
             animator = instance.GetComponent<Animator>();
             if (animator != null) animator.applyRootMotion = false;
+            restBones = null;
             height = Mathf.Max(0.3f, AvatarRigCheck.MeshBounds(instance).size.y);
             FindEye();
             handPoses = AppOnlyPreview.GesturesFor(instance);
@@ -379,6 +384,7 @@ namespace BS.AvatarCreator
             StopGraph();
             clip = newClip;
             Playing = play && clip != null;
+            if (Playing) ShowFrame = false;
             if (clip == null || animator == null || animator.avatar == null) return;
             graph = PlayableGraph.Create("Avatar Creator preview");
             graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
@@ -392,6 +398,7 @@ namespace BS.AvatarCreator
         internal void Stop()
         {
             Playing = false;
+            ShowFrame = false;
             Time = 0f;
             Play(null, false);
             Show(Source);
@@ -745,7 +752,8 @@ namespace BS.AvatarCreator
                 Changed?.Invoke();
                 return;
             }
-            if (graph.IsValid()) Evaluate();
+            if (RelaxAtRest && !Playing && !ShowFrame && !jumping) Relax();
+            else if (graph.IsValid()) Evaluate();
 
             var root = rootStart;
             var turn = rootTurn;
@@ -882,6 +890,47 @@ namespace BS.AvatarCreator
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
                 if (t.name == name) return t;
             return null;
+        }
+
+        // Relaxed A-pose: upper arms this far below horizontal, a little forward; elbows this much bent.
+        const float RelaxedArmDown = 62f, RelaxedArmForward = 6f, RelaxedElbow = 12f;
+        (Transform bone, Vector3 position, Quaternion rotation)[] restBones;
+
+        /// <summary>The rest pose with the arms down by the sides, the elbows a little bent and the hands relaxed.</summary>
+        void Relax()
+        {
+            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return;
+            if (restBones == null || restBones.Length == 0 || restBones[0].bone == null)
+            {
+                var byName = instance.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
+                restBones = animator.avatar.humanDescription.skeleton
+                    .Where(sb => byName.ContainsKey(sb.name) && byName[sb.name] != instance.transform)
+                    .Select(sb => (byName[sb.name], sb.position, sb.rotation)).ToArray();
+            }
+            foreach (var (bone, position, rotation) in restBones)
+            {
+                bone.localPosition = position;
+                bone.localRotation = rotation;
+            }
+            var frame = instance.transform;
+            for (int side = 0; side < 2; side++)
+            {
+                var upper = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                var lower = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                var hand = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                if (upper == null || lower == null || hand == null) continue;
+                var outward = side == 0 ? -frame.right : frame.right;
+                float down = RelaxedArmDown * Mathf.Deg2Rad, forward = RelaxedArmForward * Mathf.Deg2Rad;
+                var want = (outward * Mathf.Cos(down) - frame.up * Mathf.Sin(down) + frame.forward * Mathf.Sin(forward)).normalized;
+                upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, want) * upper.rotation;
+                // The elbow bends forward.
+                var along = (hand.position - lower.position).normalized;
+                var ahead = Vector3.ProjectOnPlane(frame.forward, along).normalized;
+                float bend = RelaxedElbow * Mathf.Deg2Rad;
+                lower.rotation = Quaternion.FromToRotation(along, along * Mathf.Cos(bend) + ahead * Mathf.Sin(bend)) * lower.rotation;
+                if (handPoses != null && Gesture[side] < 0) handPoses.Apply(side, HandGesture.Neutral);
+            }
+            PoseHands();
         }
 
         void PoseHands()

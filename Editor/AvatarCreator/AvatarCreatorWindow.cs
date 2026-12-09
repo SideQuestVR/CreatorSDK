@@ -106,6 +106,7 @@ namespace BS.AvatarCreator
                 problems.RemoveAll(p => p.StartsWith("It needs a humanoid rig"));
             }
             if (stage != null && stage.Source != Target) stage.Show(Target);
+            if (stage != null) stage.RelaxAtRest = step == Step.Move;
             BuildRail();
             BuildPage();
             BuildTransport();

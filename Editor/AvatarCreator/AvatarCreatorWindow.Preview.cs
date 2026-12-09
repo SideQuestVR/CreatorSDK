@@ -253,7 +253,7 @@ namespace BS.AvatarCreator
             page.Add(own);
 
             var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 6 } };
-            buttons.Add(new Button(() => { stage.Stop(); Refresh(); }) { text = "Stop (rest pose)" });
+            buttons.Add(new Button(() => { stage.Stop(); Refresh(); }) { text = "Stop (relaxed pose)" });
             page.Add(buttons);
 
             var speed = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
@@ -264,6 +264,7 @@ namespace BS.AvatarCreator
             {
                 if (Mathf.Abs(e.newValue - stage.Time) < 0.001f) return;
                 stage.Playing = false;
+                stage.ShowFrame = true;
                 stage.Time = e.newValue;
             });
             page.Add(timeSlider);
@@ -759,7 +760,12 @@ namespace BS.AvatarCreator
                 if (ownClip != null) stage.Play(ownClip, true);
                 else PlayBuiltIn(true);
             }
-            else stage.Playing = !stage.Playing;
+            else
+            {
+                stage.Playing = !stage.Playing;
+                // Paused: the relaxed pose, not the frozen frame.
+                stage.ShowFrame = false;
+            }
             BuildTransport();
         }
 
