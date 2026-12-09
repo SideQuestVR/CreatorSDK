@@ -38,7 +38,6 @@ namespace BS.AvatarCreator
         VisualElement rail, page;
         Button play;
 
-        [MenuItem("Creator SDK/Avatar Creator (Prototype)", false, 2)]
         static void Open() => GetWindow<AvatarCreatorWindow>("Avatar Creator").minSize = new Vector2(900, 560);
 
         [InitializeOnLoadMethod]
