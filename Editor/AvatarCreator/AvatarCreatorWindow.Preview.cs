@@ -40,6 +40,22 @@ namespace BS.AvatarCreator
         bool heldEye;
         string poseName = "";
         [SerializeField] string recordingPath;
+        /// <summary>The VR preview's default motion: a player in a headset, recorded in the app.</summary>
+        const string DefaultRecording = Motion + "/Recordings/Headset.csv";
+
+        void LoadRecording(string path)
+        {
+            try
+            {
+                stage.Recording = MotionRecording.Load(path);
+                recordingPath = path;
+            }
+            catch (System.Exception ex)
+            {
+                stage.Recording = null;
+                recordingError = $"Couldn't read {Path.GetFileName(path)}: {ex.Message}";
+            }
+        }
         string recordingError;
 
         void DrawPreview()
@@ -291,46 +307,38 @@ namespace BS.AvatarCreator
             var style = Styles[Mathf.Clamp(styleIndex, 0, Styles.Length - 1)];
             stage.WalkClip = ClipIn($"{Packs}/{style}/Walk.fbx");
             stage.IdleClip = ClipIn($"{Packs}/{style}/Idle.fbx");
-            // Pose it by hand, a scripted track, or a body recording made in the app (Menu > Debug > Body recording).
-            const string byHand = "Pose it yourself (drag the dots)", load = "Load a recording…";
-            var recordings = Directory.Exists(MotionRecording.Folder)
-                ? Directory.GetFiles(MotionRecording.Folder, "*.csv").Where(f => !Path.GetFileNameWithoutExtension(f).Contains(".")).OrderByDescending(File.GetLastWriteTime).ToList()
-                : new List<string>();
-            if (stage.Recording != null && !recordings.Contains(recordingPath) && !string.IsNullOrEmpty(recordingPath)) recordings.Insert(0, recordingPath);
-            var options = new List<string> { byHand };
-            options.AddRange(MotionTracks.Names);
-            options.AddRange(recordings.Select(f => "Recorded: " + Path.GetFileNameWithoutExtension(f)));
+            // One headset recording (the default), walking with the stick, posing by hand, or a recording of your own.
+            const string headset = "Headset recording", walk = "Walk with stick", byHand = "Pose it yourself (drag the dots)", load = "Load a recording…";
+            var defaultPath = Path.GetFullPath(DefaultRecording);
+            if (!stage.Handles && stage.Recording == null && stage.Track != MotionTracks.Walk) LoadRecording(defaultPath);
+            var own = stage.Recording != null && !string.Equals(recordingPath, defaultPath, System.StringComparison.OrdinalIgnoreCase);
+            var options = new List<string> { headset, walk, byHand };
+            if (own) options.Insert(1, "Recorded: " + stage.Recording.Name);
             options.Add(load);
-            var current = stage.Handles ? 0 : stage.Recording != null ? 1 + MotionTracks.Names.Length + Mathf.Max(0, recordings.IndexOf(recordingPath)) : 1 + Mathf.Clamp(stage.Track, 0, MotionTracks.Names.Length - 1);
+            var current = stage.Handles ? byHand : stage.Recording == null ? walk : own ? options[1] : headset;
             var motion = new PopupField<string>("Motion", options, current);
             motion.RegisterValueChangedCallback(e =>
             {
-                var i = options.IndexOf(e.newValue);
                 stage.TrackTime = 0f;
                 stage.Playing = true;
                 stage.Handles = false;
-                stage.Recording = null;
                 recordingError = null;
-                if (i == 0)
+                if (e.newValue == byHand)
                 {
+                    stage.Recording = null;
                     stage.Handles = true;
                     stage.ResetHandles();
                 }
-                else if (i <= MotionTracks.Names.Length) stage.Track = i - 1;
-                else
+                else if (e.newValue == walk)
                 {
-                    var path = e.newValue == load
-                        ? EditorUtility.OpenFilePanel("Body recording", Directory.Exists(MotionRecording.Folder) ? MotionRecording.Folder : "", "csv")
-                        : recordings[i - 1 - MotionTracks.Names.Length];
-                    if (!string.IsNullOrEmpty(path))
-                    {
-                        try
-                        {
-                            stage.Recording = MotionRecording.Load(path);
-                            recordingPath = path;
-                        }
-                        catch (System.Exception ex) { recordingError = $"Couldn't read {Path.GetFileName(path)}: {ex.Message}"; }
-                    }
+                    stage.Recording = null;
+                    stage.Track = MotionTracks.Walk;
+                }
+                else if (e.newValue == headset) LoadRecording(defaultPath);
+                else if (e.newValue == load)
+                {
+                    var path = EditorUtility.OpenFilePanel("Body recording", Directory.Exists(MotionRecording.Folder) ? MotionRecording.Folder : "", "csv");
+                    if (!string.IsNullOrEmpty(path)) LoadRecording(path);
                 }
                 Refresh();
             });
