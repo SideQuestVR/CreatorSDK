@@ -29,7 +29,7 @@ namespace BS.AvatarCreator
         bool legsLive;
         readonly List<TestPose> undo = new List<TestPose>();
 
-        bool ShowsHandles => Handles && mode == PreviewMode.VR && flexa != null;
+        bool ShowsHandles => Handles && mode == PreviewMode.VR && !desktop && flexa != null;
         bool HasRotation(int i) => i >= 0 && i < LeftKnee;
         internal bool CanUndo => undo.Count > 0;
 

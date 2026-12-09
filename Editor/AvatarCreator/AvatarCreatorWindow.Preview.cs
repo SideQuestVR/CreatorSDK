@@ -22,7 +22,6 @@ namespace BS.AvatarCreator
         static readonly string[] Moves = { "Idle", "Walk", "Run", "StrafeWalk_Left", "StrafeWalk_Right", "Turn_Left", "Jump" };
 
         [SerializeField] int styleIndex, clipIndex;
-        [SerializeField] string clipName;
         [SerializeField] int handSide;
         [SerializeField] bool poseArms = true;
         [SerializeField] AnimationClip ownClip;
@@ -104,7 +103,9 @@ namespace BS.AvatarCreator
                         else
                         {
                             // Move: the camera goes round (the avatar turns with Q/E, as a player). Elsewhere it turns the avatar, so jiggle swings.
-                            if (step == Step.Move) stage.Yaw += e.delta.x * 0.5f;
+                            // A desktop player turns with the mouse; the camera stays behind.
+                            if (step == Step.Move && stage.Desktop) stage.Spin += e.delta.x * 0.3f;
+                            else if (step == Step.Move) stage.Yaw += e.delta.x * 0.5f;
                             else stage.Spin -= e.delta.x * 0.5f;
                             stage.Pitch = Mathf.Clamp(stage.Pitch + e.delta.y * 0.3f, -30f, 60f);
                         }
@@ -161,7 +162,9 @@ namespace BS.AvatarCreator
             }
             var hint = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.LowerCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } };
             GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), stage.Mode == AvatarPreviewStage.PreviewMode.VR && step == Step.Move
-                ? "WASD walk · Shift runs · Q/E turn · C crouch · Space jump · Home back · drag orbits · F frames"
+                ? stage.Desktop
+                    ? "WASD walk · Shift runs · drag turns · C crouch · Space jump · Home back · scroll zooms"
+                    : "WASD walk · Shift runs · Q/E turn · C crouch · Space jump · Home back · drag orbits · F frames"
                 : "Drag to turn the avatar · right-drag to pan · scroll to zoom · F to frame", hint);
         }
 
@@ -235,105 +238,18 @@ namespace BS.AvatarCreator
                 Text("Fix the skeleton in the Check step first.");
                 return;
             }
-            var modes = new VisualElement { style = { flexDirection = FlexDirection.Row, marginBottom = 6 } };
-            foreach (var m in new[] { AvatarPreviewStage.PreviewMode.Animation, AvatarPreviewStage.PreviewMode.VR })
+            // The Move step is the app's body: FlexaBody for a headset, the locomotion clips for a desktop player.
+            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR)
             {
-                var pick = m;
-                var button = new Button(() =>
-                {
-                    stage.Mode = pick;
-                    if (pick == AvatarPreviewStage.PreviewMode.VR) stage.Playing = true;
-                    else if (ownClip != null) stage.Play(ownClip, true);
-                    else PlayBuiltIn(true);
-                    Refresh();
-                }) { text = m == AvatarPreviewStage.PreviewMode.VR ? "VR (FlexaBody)" : "Animation", style = { flexGrow = 1, height = 24 } };
-                if (stage.Mode == m) button.style.backgroundColor = new Color(0.27f, 0.45f, 0.75f);
-                modes.Add(button);
+                stage.Mode = AvatarPreviewStage.PreviewMode.VR;
+                stage.Playing = true;
             }
-            page.Add(modes);
-            if (stage.Mode == AvatarPreviewStage.PreviewMode.VR) VrControls();
-            else AnimationControls();
+            VrControls();
             LocomotionControls();
             HandControls();
             MenuControls();
             BodyControls();
             ViewControls();
-        }
-
-        void AnimationControls()
-        {
-            var clips = BuiltInClips();
-            // Back from the Jiggle step's idle, or a fresh preview (after a recompile or Play mode): the chosen clip plays again.
-            if ((stage.Clip == null || jiggleIdle) && !moveStopped)
-            {
-                if (ownClip != null) stage.Play(ownClip, true);
-                else PlayBuiltIn(true);
-            }
-            jiggleIdle = false;
-            var style = new PopupField<string>("Walk style", Styles.ToList(), Mathf.Clamp(styleIndex, 0, Styles.Length - 1));
-            style.RegisterValueChangedCallback(e =>
-            {
-                styleIndex = Styles.ToList().IndexOf(e.newValue);
-                var again = BuiltInClips().FindIndex(c => c.name == clipName);
-                clipIndex = again >= 0 ? again : 0;
-                if (ownClip == null) PlayBuiltIn(stage.Playing);
-                Refresh();
-            });
-            page.Add(style);
-            if (clips.Count > 0)
-            {
-                var names = clips.Select(c => c.name).ToList();
-                clipIndex = Mathf.Clamp(clipIndex, 0, names.Count - 1);
-                var pick = new PopupField<string>("Animation", names, clipIndex);
-                pick.RegisterValueChangedCallback(e =>
-                {
-                    clipIndex = names.IndexOf(e.newValue);
-                    clipName = e.newValue;
-                    ownClip = null;
-                    PlayBuiltIn(true);
-                    Refresh();
-                });
-                page.Add(pick);
-            }
-            var own = new ObjectField("Or your clip") { objectType = typeof(AnimationClip), allowSceneObjects = false, value = ownClip };
-            own.RegisterValueChangedCallback(e =>
-            {
-                ownClip = e.newValue as AnimationClip;
-                if (ownClip != null && ownClip.legacy)
-                {
-                    Debug.LogWarning($"[Avatar Creator] {ownClip.name} is a legacy clip; set its rig to Humanoid to preview it.");
-                    ownClip = null;
-                }
-                if (ownClip != null && !ownClip.humanMotion) Debug.LogWarning($"[Avatar Creator] {ownClip.name} isn't a humanoid clip: it only plays on the rig it was made for.");
-                moveStopped = false;
-                if (ownClip != null) stage.Play(ownClip, true);
-                else PlayBuiltIn(true);
-                Refresh();
-            });
-            page.Add(own);
-
-            var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 6 } };
-            buttons.Add(new Button(() => { moveStopped = true; stage.Stop(); Refresh(); }) { text = "Stop (relaxed pose)" });
-            page.Add(buttons);
-
-            var speed = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
-            speed.RegisterValueChangedCallback(e => stage.Speed = e.newValue);
-            page.Add(speed);
-            timeSlider = new Slider("Time", 0f, Mathf.Max(0.01f, stage.Clip != null ? stage.Clip.length : 1f)) { value = stage.Time };
-            timeSlider.RegisterValueChangedCallback(e =>
-            {
-                if (Mathf.Abs(e.newValue - stage.Time) < 0.001f) return;
-                stage.Playing = false;
-                stage.ShowFrame = true;
-                stage.Time = e.newValue;
-            });
-            page.Add(timeSlider);
-            var loop = new Toggle("Loop") { value = stage.Loop };
-            loop.RegisterValueChangedCallback(e => stage.Loop = e.newValue);
-            page.Add(loop);
-            var travel = new Toggle("Walk forward with it") { value = stage.MoveWithClip, tooltip = "Moves the avatar at the clip's speed, so jiggle trails behind as it would in the app." };
-            travel.RegisterValueChangedCallback(e => stage.MoveWithClip = e.newValue);
-            page.Add(travel);
         }
 
         void VrControls()
@@ -379,6 +295,7 @@ namespace BS.AvatarCreator
                 stage.TrackTime = 0f;
                 stage.Playing = true;
                 stage.Handles = false;
+                gestureHandles = false;
                 stage.ResetDrive();
                 recordingError = null;
                 if (e.newValue == byHand)
@@ -649,7 +566,6 @@ namespace BS.AvatarCreator
 
         void PlayBuiltIn(bool play)
         {
-            if (play) moveStopped = false;
             var clips = BuiltInClips();
             if (clips.Count == 0) return;
             stage.Play(ClipIn(clips[Mathf.Clamp(clipIndex, 0, clips.Count - 1)].path), play);
@@ -812,8 +728,6 @@ namespace BS.AvatarCreator
         }
 
         bool jiggleStopped;
-        /// <summary>The Move step's preview was stopped on purpose; the Jiggle step's idle is playing in place of its clip.</summary>
-        bool moveStopped, jiggleIdle;
 
         /// <summary>The Jiggle step's idle: the avatar stands in place (dragging the view turns it, so the jiggle swings).</summary>
         void PlayJiggleMove(bool play)
@@ -826,7 +740,6 @@ namespace BS.AvatarCreator
             stage.MoveWithClip = false;
             stage.Loop = true;
             stage.Play(idle, play);
-            jiggleIdle = true;
         }
 
         /// <summary>The play / pause icon under the avatar: shown when there is something to animate.</summary>
@@ -850,7 +763,6 @@ namespace BS.AvatarCreator
             }
             else if (stage.Mode == AvatarPreviewStage.PreviewMode.Animation && stage.Clip == null)
             {
-                moveStopped = false;
                 if (ownClip != null) stage.Play(ownClip, true);
                 else PlayBuiltIn(true);
             }
@@ -920,12 +832,24 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>Puts the controllers where a player shows the gesture: the arms follow through FlexaBody.</summary>
+        // The handles are on because a gesture posed the arms (not "Pose it yourself").
+        bool gestureHandles;
+
         void PoseArmsFor(int gesture)
         {
-            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR || !poseArms) return;
+            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR || !poseArms || stage.Desktop) return;
             var names = AppOnlyPreview.GestureNames;
+            if (gesture < 0 && gestureHandles)
+            {
+                // Off: the handles the gesture brought go, and the motion plays again.
+                gestureHandles = false;
+                stage.Handles = false;
+                LoadRecording(Path.GetFullPath(DefaultRecording));
+                return;
+            }
             if (!stage.Handles)
             {
+                gestureHandles = true;
                 stage.Handles = true;
                 stage.Recording = null;
                 stage.ResetHandles();

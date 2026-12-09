@@ -128,8 +128,17 @@ namespace BS.AvatarCreator
         internal bool BodyEstimation
         {
             get => flexable != null && flexable.enabled;
-            set { if (flexable != null) flexable.enabled = value; }
+            set
+            {
+                if (flexable == null || flexable.enabled == value) return;
+                flexable.enabled = value;
+                // Outside Play mode Unity calls neither: they register it on the player and reset it, as in the app.
+                Lifecycle(value ? "OnEnable" : "OnDisable");
+            }
         }
+
+        void Lifecycle(string method) =>
+            typeof(FlexableSystem).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(flexable, null);
 
         /// <summary>Where the camera sits: the eye point FlexaBody found on the avatar.</summary>
         internal Vector3 EyeWorld => avatar != null && avatar.Head != null ? avatar.Head.TransformPoint(avatar.EyeRef) : Vector3.zero;
@@ -167,6 +176,7 @@ namespace BS.AvatarCreator
             flexable = EditorUtility.CreateGameObjectWithHideFlags("Flexable", HideFlags.HideAndDontSave).AddComponent<FlexableSystem>();
             flexable.transform.SetParent(player.transform, false);
             player.GetComponent<FlexabodyPlayer>().Flexable = flexable;
+            Lifecycle("OnEnable");
 
             // The standing torso asks the XR manager about extra trackers: none here.
             xrHolder = EditorUtility.CreateGameObjectWithHideFlags("xr", HideFlags.HideAndDontSave);
@@ -235,7 +245,7 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>One frame: <paramref name="head"/> and the controllers in the rig's frame (floor at y 0).</summary>
-        internal void Tick(Pose head, Pose left, Pose right)
+        internal void Tick(Pose head, Pose left, Pose right, float dt)
         {
             if (avatar == null) return;
             WithXR(() =>
@@ -246,6 +256,8 @@ namespace BS.AvatarCreator
                 tracking.Controllers[1] = right;
                 if (Seated) SeatFrame();
                 else PlaceFeet(head);
+                // FlexabodyPlayer.Update runs Flexable first, then the pose systems.
+                if (flexable != null && flexable.enabled) flexable.PlayerUpdate(dt);
                 truePose.PlayerUpdate(false);
                 FlightBody();
                 for (int side = 0; side < 2; side++)

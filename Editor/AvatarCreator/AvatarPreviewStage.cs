@@ -437,10 +437,19 @@ namespace BS.AvatarCreator
         void Aim()
         {
             var center = instance.transform.position + Vector3.up * height * 0.55f;
+            // A desktop player: the app's third-person camera, behind the avatar and turning with it.
+            bool thirdPerson = mode == PreviewMode.VR && desktop && others == null && FocusPoint == null && !EyeEdit && !FocusHands;
+            if (thirdPerson)
+            {
+                Yaw = Spin;
+                Pitch = Mathf.Clamp(Pitch, 5f, 40f);
+                Pan = Vector2.zero;
+                center = instance.transform.position + Vector3.up * height * 0.65f;
+            }
             // Flying, the body hangs level behind the head: the camera looks at the hips.
             var flyingHips = flying && animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
             if (flyingHips != null) center = flyingHips.position;
-            var distance = height * 2.2f * Zoom;
+            var distance = height * (thirdPerson ? 2f : 2.2f) * Zoom;
             if (others != null)
             {
                 center = Vector3.Lerp(center, others.transform.position + Vector3.up * height * 0.55f, 0.5f);
@@ -767,7 +776,7 @@ namespace BS.AvatarCreator
                     if (Handles) PosedLegs();
                     try
                     {
-                        flexa.Tick(head, left, right);
+                        flexa.Tick(head, left, right, dt);
                         var hips = animator != null && animator.avatar != null && animator.avatar.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
                         if (hips != null && float.IsNaN(hips.position.x)) throw new InvalidOperationException("it posed the avatar at an invalid position (NaN). See the Check step.");
                     }
@@ -1168,6 +1177,7 @@ namespace BS.AvatarCreator
             StopJiggle();
             rigs = Array.Empty<JiggleRig>();
             if (walkGraph.IsValid()) walkGraph.Destroy();
+            StopSlots();
             flexa?.Dispose();
             flexa = null;
             if (eyeMarker != null) Object.DestroyImmediate(eyeMarker);

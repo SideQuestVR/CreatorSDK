@@ -165,6 +165,7 @@ namespace BS.AvatarCreator
             airHeight = airSpeed = crouchAmount = slotTime = 0f;
             air = Air.Ground;
             speeds.Clear();
+            StopSlots();
         }
 
         /// <summary>Back to where it started, standing.</summary>
@@ -309,9 +310,7 @@ namespace BS.AvatarCreator
             driving = true;
             if (!Step(dt, out var clip, out var time)) return false;
             instance.transform.SetPositionAndRotation(rootStart + driveAt + Vector3.up * airHeight, SpinTurn);
-            if (!walkGraph.IsValid() || walkPlayable.GetAnimationClip() != clip) SampleLegsWith(clip, time, () => { });
-            walkPlayable.SetTime(time);
-            walkGraph.Evaluate();
+            EvaluateSlot(clip, time, dt);
             return true;
         }
 
@@ -322,7 +321,7 @@ namespace BS.AvatarCreator
             if (!Step(dt, out var clip, out var time)) return false;
             flexa.RigPosition = rootStart + driveAt + Vector3.up * airHeight;
             instance.transform.SetPositionAndRotation(flexa.RigPosition, SpinTurn);
-            SampleLegsWith(clip, time, () => Legs(p => p, r => r, SpinTurn * Vector3.forward));
+            SampleSlot(clip, time, dt, () => Legs(p => p, r => r, SpinTurn * Vector3.forward));
             return true;
         }
 
@@ -429,19 +428,64 @@ namespace BS.AvatarCreator
             _ => Vector3.zero,
         };
 
-        /// <summary><see cref="SampleLegs"/> with any clip: the legs graph plays <paramref name="clip"/>.</summary>
-        void SampleLegsWith(AnimationClip clip, float time, Action read)
+        // The slot clips cross-fade as the app's locomotion blends them: the clip left fades out while the new one fades in.
+        PlayableGraph slotGraph;
+        AnimationMixerPlayable slotMixer;
+        AnimationClip slotFrom, slotTo;
+        float slotFromTime, slotFade = 1f;
+        const float SlotBlend = 0.25f;
+
+        /// <summary>Poses the avatar with <paramref name="clip"/> at <paramref name="time"/>, faded in from the clip before it.</summary>
+        void EvaluateSlot(AnimationClip clip, float time, float dt)
         {
-            if (!walkGraph.IsValid() || walkPlayable.GetAnimationClip() != clip)
+            if (!slotGraph.IsValid() || clip != slotTo)
             {
-                if (walkGraph.IsValid()) walkGraph.Destroy();
-                walkGraph = PlayableGraph.Create("Avatar Creator legs");
-                walkGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-                walkPlayable = AnimationClipPlayable.Create(walkGraph, clip);
-                walkPlayable.SetApplyFootIK(true);
-                AnimationPlayableOutput.Create(walkGraph, "Walk", animator).SetSourcePlayable(walkPlayable);
+                var from = slotGraph.IsValid() ? slotTo : null;
+                float fromTime = from == slotFrom ? slotFromTime : slotGraph.IsValid() ? (float)slotMixer.GetInput(1).GetTime() : 0f;
+                StopSlots();
+                slotFrom = from;
+                slotFromTime = fromTime;
+                slotTo = clip;
+                slotFade = from == null ? 1f : 0f;
+                slotGraph = PlayableGraph.Create("Avatar Creator slots");
+                slotGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                slotMixer = AnimationMixerPlayable.Create(slotGraph, 2);
+                for (int i = 0; i < 2; i++)
+                {
+                    var playable = AnimationClipPlayable.Create(slotGraph, i == 0 && from != null ? from : clip);
+                    playable.SetApplyFootIK(true);
+                    slotGraph.Connect(playable, 0, slotMixer, i);
+                }
+                AnimationPlayableOutput.Create(slotGraph, "Slots", animator).SetSourcePlayable(slotMixer);
             }
-            SampleLegs(time, read);
+            else if (slotFrom != null) slotFromTime += dt * Speed;
+            slotFade = Mathf.MoveTowards(slotFade, 1f, dt * Speed / SlotBlend);
+            if (slotFade >= 1f) slotFrom = null;
+            if (slotFrom != null)
+                slotMixer.GetInput(0).SetTime(slotFrom.isLooping ? Mathf.Repeat(slotFromTime, Mathf.Max(0.01f, slotFrom.length)) : Mathf.Min(slotFromTime, slotFrom.length));
+            slotMixer.GetInput(1).SetTime(time);
+            slotMixer.SetInputWeight(0, slotFrom != null ? 1f - slotFade : 0f);
+            slotMixer.SetInputWeight(1, slotFrom != null ? slotFade : 1f);
+            slotGraph.Evaluate();
+        }
+
+        /// <summary><see cref="EvaluateSlot"/> read and put back: the legs FlexaBody gets.</summary>
+        void SampleSlot(AnimationClip clip, float time, float dt, Action read)
+        {
+            var bones = HumanBones();
+            for (int i = 0; i < bones.Length; i++) savedRotations[i] = bones[i].localRotation;
+            var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+            var hipsAt = hips != null ? hips.localPosition : Vector3.zero;
+            EvaluateSlot(clip, time, dt);
+            read();
+            for (int i = 0; i < bones.Length; i++) bones[i].localRotation = savedRotations[i];
+            if (hips != null) hips.localPosition = hipsAt;
+        }
+
+        void StopSlots()
+        {
+            if (slotGraph.IsValid()) slotGraph.Destroy();
+            slotFrom = slotTo = null;
         }
     }
 }
