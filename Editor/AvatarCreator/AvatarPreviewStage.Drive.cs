@@ -62,7 +62,11 @@ namespace BS.AvatarCreator
                 ResetDrive();
                 flying = value;
                 flyBank = flyHeight = 0f;
-                if (flexa != null) flexa.FlightWeight = 0f;
+                if (flexa != null)
+                {
+                    flexa.FlightWeight = 0f;
+                    flexa.Held = null;
+                }
             }
         }
 
@@ -87,8 +91,7 @@ namespace BS.AvatarCreator
             }
             float speed = FlySpeed * Speed;
             driveAt += SpinTurn * Vector3.forward * speed * dt;
-            flexa.RigPosition = rootStart + driveAt + Vector3.up * flyHeight;
-            instance.transform.SetPositionAndRotation(flexa.RigPosition, SpinTurn);
+            flexa.Held = new Pose(rootStart + driveAt + Vector3.up * flyHeight, SpinTurn);
             flexa.FlightVelocity = Vector3.forward * speed;
             flexa.FlightBank = flyBank;
             flexa.FlightWeight = Mathf.MoveTowards(flexa.FlightWeight, BirdFlightWeight(speed), dt * 2f);
@@ -178,10 +181,13 @@ namespace BS.AvatarCreator
             driveAt = driveVelocity = Vector3.zero;
             airHeight = airSpeed = crouchAmount = slotTime = 0f;
             air = Air.Ground;
+            jumpHeld = offGround = 0f;
             if (flexa != null)
             {
-                flexa.RigPosition = rootStart;
-                flexa.ResetFeet();
+                flexa.Move = flexa.Turn = Vector2.zero;
+                flexa.Jump = false;
+                flexa.PlaceAt(rootStart, Quaternion.identity);
+                flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
             }
         }
 
@@ -315,16 +321,100 @@ namespace BS.AvatarCreator
             return true;
         }
 
-        /// <summary>One frame of driving: picks the slot, moves the play space, hands FlexaBody the slot clip's legs. False: not driving.</summary>
+        /// <summary>
+        /// One frame of driving in VR: the keys are the stick FlexaBody's locomotion moves the body with, as in the app; the
+        /// slot clip follows what the body does (its speed, direction, the ground) and hands FlexaBody the legs. False: not driving.
+        /// </summary>
         bool Drive(float dt)
         {
-            if (!driving || SlotClip == null || animator == null || animator.avatar == null || !animator.avatar.isHuman) return false;
-            if (!Step(dt, out var clip, out var time)) return false;
-            flexa.RigPosition = rootStart + driveAt + Vector3.up * airHeight;
-            instance.transform.SetPositionAndRotation(flexa.RigPosition, SpinTurn);
-            SampleSlot(clip, time, dt, () => Legs(p => p, r => r, SpinTurn * Vector3.forward));
+            flexa.Move = flexa.Turn = Vector2.zero;
+            flexa.Run = Run;
+            if (!driving || SlotClip == null || animator == null || animator.avatar == null || !animator.avatar.isHuman)
+            {
+                flexa.Jump = false;
+                return false;
+            }
+            float x = (keys.Contains(KeyCode.D) ? 1f : 0f) - (keys.Contains(KeyCode.A) ? 1f : 0f);
+            float z = (keys.Contains(KeyCode.W) ? 1f : 0f) - (keys.Contains(KeyCode.S) ? 1f : 0f);
+            float turn = (keys.Contains(KeyCode.E) ? 1f : 0f) - (keys.Contains(KeyCode.Q) ? 1f : 0f);
+            if (ShowSlot is Slot shown && x == 0f && z == 0f && turn == 0f)
+            {
+                // A slot's ▶: the stick that plays it.
+                var d = Direction(shown);
+                x = d.x;
+                z = d.z;
+                if (BSAvatarLocomotion.Turns(shown)) turn = shown == Slot.TurnRight ? 1f : -1f;
+                flexa.Run = shown == Slot.Run || shown == Slot.StrafeRunLeft || shown == Slot.StrafeRunRight;
+                if (shown == Slot.CrouchIdle || shown == Slot.CrouchWalk) Crouch = true;
+            }
+            flexa.Move = new Vector2(x, z);
+            flexa.Turn = new Vector2(turn, 0f);
+            if (jumpAsked && air == Air.Ground)
+            {
+                air = Air.TakeOff;
+                slotTime = 0f;
+                jumpHeld = 0.15f;
+            }
+            jumpAsked = false;
+            jumpHeld -= dt;
+            flexa.Jump = jumpHeld > 0f;
+
+            var facing = flexa.RigRotation;
+            var velocity = Quaternion.Inverse(facing) * flexa.BodyVelocity;
+            velocity.y = 0f;
+            float speed = velocity.magnitude;
+            bool grounded = flexa.Grounded;
+            switch (air)
+            {
+                case Air.TakeOff:
+                    if (!grounded) { air = Air.Falling; slotTime = 0f; }
+                    else if (slotTime > 0.5f) air = Air.Ground;
+                    break;
+                case Air.Falling:
+                    if (grounded) { air = Air.Landing; slotTime = 0f; }
+                    break;
+                case Air.Landing:
+                    if (slotTime > 0.35f) air = Air.Ground;
+                    break;
+                default:
+                    offGround = grounded ? 0f : offGround + dt;
+                    if (offGround > 0.2f) { air = Air.Falling; slotTime = 0f; }
+                    break;
+            }
+            bool moving = speed > 0.3f;
+            var slot = PickSlot(moving ? velocity.x / speed : 0f, moving ? velocity.z / speed : 0f, turn, moving, flexa.Run || speed > 2.6f * HumanScale);
+            if (slot != driveSlot)
+            {
+                bool cycle = BSAvatarLocomotion.Travels(slot) && BSAvatarLocomotion.Travels(driveSlot);
+                var before = SlotClip(driveSlot);
+                var after = SlotClip(slot);
+                slotTime = cycle && before != null && after != null ? slotTime / Mathf.Max(0.01f, before.length) * after.length : 0f;
+                driveSlot = slot;
+            }
+            if (slot == Slot.Idle && air == Air.Ground)
+            {
+                // Standing: FlexaBody's own feet, as when the stick is idle in the app.
+                slotTime += dt;
+                flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
+                return true;
+            }
+            var clip = SlotClip(slot) ?? SlotClip(Slot.Idle);
+            if (clip == null) return false;
+            // The clip keeps pace with the body: its stride at the body's speed.
+            float rate = 1f;
+            if (BSAvatarLocomotion.Travels(slot))
+            {
+                float clipSpeed = SpeedOf(clip, slot) * HumanScale;
+                if (clipSpeed > 0.1f) rate = Mathf.Clamp(speed / clipSpeed, 0.3f, 2.5f);
+            }
+            slotTime += dt * rate;
+            bool once = slot == Slot.JumpStart || slot == Slot.Land;
+            float time = once ? Mathf.Min(slotTime, clip.length) : Mathf.Repeat(slotTime, Mathf.Max(0.01f, clip.length));
+            SampleSlot(clip, time, dt, () => Legs(p => p, r => r, facing * Vector3.forward));
             return true;
         }
+
+        float jumpHeld, offGround;
 
         /// <summary>Picks the slot from the keys, moves the play space; the slot's clip and where in it.</summary>
         bool Step(float dt, out AnimationClip clip, out float time)
@@ -411,7 +501,9 @@ namespace BS.AvatarCreator
             }
         }
 
-        Slot PickSlot(float x, float z, float turn, bool moving)
+        Slot PickSlot(float x, float z, float turn, bool moving) => PickSlot(x, z, turn, moving, Run);
+
+        Slot PickSlot(float x, float z, float turn, bool moving, bool run)
         {
             switch (air)
             {
@@ -422,9 +514,9 @@ namespace BS.AvatarCreator
             if (!moving && turn == 0f && ShowSlot != null) return ShowSlot.Value;
             if (Crouch) return moving ? Slot.CrouchWalk : Slot.CrouchIdle;
             if (!moving) return turn > 0f ? Slot.TurnRight : turn < 0f ? Slot.TurnLeft : Slot.Idle;
-            if (Mathf.Abs(z) >= Mathf.Abs(x)) return z > 0f ? (Run ? Slot.Run : Slot.Walk) : Slot.WalkBack;
-            if (x > 0f) return Run ? Slot.StrafeRunRight : Slot.StrafeWalkRight;
-            return Run ? Slot.StrafeRunLeft : Slot.StrafeWalkLeft;
+            if (Mathf.Abs(z) >= Mathf.Abs(x)) return z > 0f ? (run ? Slot.Run : Slot.Walk) : Slot.WalkBack;
+            if (x > 0f) return run ? Slot.StrafeRunRight : Slot.StrafeWalkRight;
+            return run ? Slot.StrafeRunLeft : Slot.StrafeWalkLeft;
         }
 
         static Vector3 Direction(Slot slot) => slot switch

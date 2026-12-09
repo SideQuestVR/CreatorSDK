@@ -782,7 +782,6 @@ namespace BS.AvatarCreator
                         SeatHead(ref head, ref left, ref right);
                         FlyPoses(ref head, ref left, ref right, dt);
                     }
-                    flexa.RigRotation = SpinTurn;
                     legsLive = false;
                     if (seated || flying) flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
                     else if (Handles || !Drive(dt)) WalkLegs();
@@ -790,6 +789,8 @@ namespace BS.AvatarCreator
                     try
                     {
                         flexa.Tick(head, left, right, dt);
+                        // The player turns with the stick (Q/E): the view and the 2D camera follow FlexaBody's rig.
+                        Spin = flexa.RigRotation.eulerAngles.y;
                         var hips = animator != null && animator.avatar != null && animator.avatar.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
                         if (hips != null && float.IsNaN(hips.position.x)) throw new InvalidOperationException("it posed the avatar at an invalid position (NaN). See the Check step.");
                     }
@@ -845,56 +846,15 @@ namespace BS.AvatarCreator
 
         void WalkLegs()
         {
-            bool walking = Track == MotionTracks.Walk && WalkClip != null && Recording == null && !Handles;
-            var legClip = walking ? WalkClip : IdleClip;
-            if (legClip == null || animator == null || animator.avatar == null || !animator.avatar.isHuman)
+            // "Walk with stick": the stick held forward, the walk slot on the legs; else FlexaBody's own standing feet.
+            bool walking = Track == MotionTracks.Walk && Recording == null && !Handles;
+            if (walking && SlotClip != null)
             {
-                if (walkGraph.IsValid())
-                {
-                    walkGraph.Destroy();
-                    flexa.RigPosition = rootStart;
-                    flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
-                }
-                return;
+                driving = true;
+                ShowSlot = BS.BSAvatarLocomotion.Slot.Walk;
+                if (Drive(UnityEngine.Time.deltaTime > 0f ? Mathf.Min(0.1f, UnityEngine.Time.deltaTime) : 0.016f)) return;
             }
-            if (!walkGraph.IsValid() || walkPlayable.GetAnimationClip() != legClip)
-            {
-                if (walkGraph.IsValid()) walkGraph.Destroy();
-                walkGraph = PlayableGraph.Create("Avatar Creator legs");
-                walkGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-                walkPlayable = AnimationClipPlayable.Create(walkGraph, legClip);
-                walkPlayable.SetApplyFootIK(true);
-                AnimationPlayableOutput.Create(walkGraph, "Walk", animator).SetSourcePlayable(walkPlayable);
-            }
-            if (!walking)
-            {
-                // Standing: the clip's legs under the feet FlexaBody last stepped to.
-                if (walkAlong > 0f)
-                {
-                    // Back from a walk: the feet stood ahead, and jiggle would read the jump as a swing.
-                    walkAlong = 0f;
-                    flexa.RigPosition = rootStart;
-                    flexa.ResetFeet();
-                    StopJiggle();
-                    StartJiggle();
-                }
-                instance.transform.SetPositionAndRotation(rootStart, SpinTurn);
-                var feet = flexa.Feet;
-                var toFeet = feet.rotation * Quaternion.Inverse(instance.transform.rotation);
-                SampleLegs(Mathf.Repeat(TrackTime, Mathf.Max(0.01f, legClip.length)),
-                    () => Legs(p => feet.position + toFeet * (p - instance.transform.position), r => toFeet * r, feet.rotation * Vector3.forward));
-                return;
-            }
-            // A humanoid clip's speed is in human units: scaled to this avatar, as the app's locomotion does.
-            float speed = WalkClip.averageSpeed.magnitude * (WalkClip.humanMotion ? animator.humanScale * instance.transform.lossyScale.y : 1f);
-            if (speed < 0.2f) speed = 1.3f;
-            var forward = SpinTurn * Vector3.forward;
-            // Straight on, never back to the start: the camera and the floor's disc follow, the grid shows the walk.
-            float along = TrackTime * speed;
-            walkAlong = along;
-            flexa.RigPosition = rootStart + forward * along;
-            instance.transform.position = flexa.RigPosition;
-            SampleLegs(Mathf.Repeat(TrackTime, Mathf.Max(0.01f, WalkClip.length)), () => Legs(p => p, r => r, forward));
+            flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
         }
 
         Transform[] humanBones;
