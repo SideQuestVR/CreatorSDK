@@ -1,0 +1,392 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using BS.Security;
+using SideQuest.FlexaBody;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
+
+namespace BS.AvatarCreator
+{
+    /// <summary>
+    /// Test drive: Play mode with a saved avatar on the real FlexaBody player, in 2D or in a headset, bound by the player's
+    /// own loader as the app binds a worn avatar. Beside it, another player's copy: what others get over the network (the
+    /// synced bones, late, with the network's jitter and loss) and what their safety level lets it run.
+    /// <para>The scene: the host's own (<see cref="OpenScene"/>, Greenfield's PlayerAvatarTEST), else the open scene when it
+    /// has something to stand on, else a new untitled one with a floor. Nothing is saved; the copies end with Play mode.</para>
+    /// </summary>
+    internal static class AvatarTestDrive
+    {
+        /// <summary>Set by a project with its own player scene: opens it, false when the user cancelled.</summary>
+        internal static Func<bool> OpenScene;
+
+        /// <summary>How the other player's copy is sent and shown.</summary>
+        [Serializable]
+        internal sealed class Network
+        {
+            public bool Others = true;
+            public SafetyLevel Level = SafetyLevel.Balanced;
+            public int LatencyMs = 80;
+            public int JitterMs = 20;
+            public float LossPercent;
+            public int SendRate = 30;
+        }
+
+        const string Key = "BS.AvatarCreator.TestDrive";
+        static readonly Vector3 OthersOffset = new Vector3(1.4f, 0f, 0f);
+
+        internal static Network Net = Load();
+        internal static bool VR;
+        /// <summary>Why the last test drive didn't start, or what it lacks; null when all is well.</summary>
+        internal static string Problem;
+        /// <summary>The avatar on the player now (Play mode).</summary>
+        internal static GameObject Worn { get; private set; }
+        internal static GameObject OthersCopy => others;
+        /// <summary>What the other player's copy lost to its safety level.</summary>
+        internal static readonly List<string> OthersNotes = new List<string>();
+        internal static event Action Changed;
+
+        static string pendingPath;
+        static int waitFrames;
+        static GameObject others;
+        static Transform[] youBones = Array.Empty<Transform>(), othersBones = Array.Empty<Transform>();
+        static readonly List<Packet> packets = new List<Packet>();
+        static double lastSent;
+        static bool startedXR;
+
+        struct Packet
+        {
+            public double Sent, Arrives;
+            public Vector3 Hip;
+            public Quaternion[] Rotations;
+        }
+
+        static Network Load()
+        {
+            var json = EditorPrefs.GetString(Key + ".Net", "");
+            var net = new Network();
+            if (!string.IsNullOrEmpty(json)) JsonUtility.FromJsonOverwrite(json, net);
+            return net;
+        }
+
+        /// <summary>The network options changed: kept for the next test drive, and the copy remade with its level.</summary>
+        internal static void NetChanged()
+        {
+            EditorPrefs.SetString(Key + ".Net", JsonUtility.ToJson(Net));
+            if (EditorApplication.isPlaying && Worn != null) MakeOthers();
+        }
+
+        /// <summary>Starts a test drive of <paramref name="prefab"/> (in Play mode already: wears it now).</summary>
+        internal static void Start(GameObject prefab, bool vr)
+        {
+            Problem = null;
+            VR = vr;
+            var path = AssetDatabase.GetAssetPath(prefab);
+            if (string.IsNullOrEmpty(path))
+            {
+                Problem = "Save the avatar first: the test drive wears the saved prefab.";
+                return;
+            }
+            SessionState.SetString(Key, path);
+            SessionState.SetBool(Key + ".VR", vr);
+            if (EditorApplication.isPlaying)
+            {
+                SetXR(vr);
+                Arm(path);
+                return;
+            }
+            if (!PrepareScene())
+            {
+                SessionState.EraseString(Key);
+                return;
+            }
+            EditorApplication.isPlaying = true;
+        }
+
+        /// <summary>Ends the test drive (Play mode).</summary>
+        internal static void Stop()
+        {
+            SessionState.EraseString(Key);
+            if (EditorApplication.isPlaying) EditorApplication.isPlaying = false;
+        }
+
+        internal static bool Driving => EditorApplication.isPlaying && !string.IsNullOrEmpty(SessionState.GetString(Key, ""));
+
+        static bool PrepareScene()
+        {
+            if (OpenScene != null) return OpenScene();
+            // The SDK puts its player in any scene at Play: one with something to stand on will do.
+            if (Object.FindAnyObjectByType<FlexabodyPlayer>() != null || Object.FindAnyObjectByType<Collider>() != null) return true;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
+            EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.name = "Floor";
+            floor.transform.localScale = new Vector3(4f, 1f, 4f);
+            return true;
+        }
+
+        [InitializeOnLoadMethod]
+        static void Hook()
+        {
+            EditorApplication.playModeStateChanged += PlayModeChanged;
+            // After the domain reload that enters Play mode, the state change has already gone by.
+            if (EditorApplication.isPlaying && Driving && Worn == null) EditorApplication.delayCall += Begin;
+        }
+
+        static void PlayModeChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.EnteredPlayMode && Driving) Begin();
+            else if (state == PlayModeStateChange.ExitingPlayMode) End();
+        }
+
+        static void Begin()
+        {
+            if (Worn != null || pendingPath != null) return;
+            VR = SessionState.GetBool(Key + ".VR", false);
+            SetXR(VR);
+            Arm(SessionState.GetString(Key, ""));
+        }
+
+        static void Arm(string path)
+        {
+            pendingPath = path;
+            waitFrames = 0;
+            EditorApplication.update -= WaitForPlayer;
+            EditorApplication.update += WaitForPlayer;
+        }
+
+        // The player wears its own avatar in Start (the SDK's ghost robot): put this one on after that.
+        static void WaitForPlayer()
+        {
+            if (!EditorApplication.isPlaying || pendingPath == null)
+            {
+                EditorApplication.update -= WaitForPlayer;
+                return;
+            }
+            if (++waitFrames < 10) return;
+            var player = Object.FindAnyObjectByType<FlexabodyPlayer>();
+            var body = player != null ? player.GetComponentInChildren<AvatarSystem>(true) : null;
+            if (body == null)
+            {
+                if (waitFrames < 600) return;
+                Problem = "This scene has no FlexaBody player.";
+                pendingPath = null;
+                EditorApplication.update -= WaitForPlayer;
+                Changed?.Invoke();
+                return;
+            }
+            EditorApplication.update -= WaitForPlayer;
+            var path = pendingPath;
+            pendingPath = null;
+            Wear(body, AssetDatabase.LoadAssetAtPath<GameObject>(path));
+        }
+
+        static void Wear(AvatarSystem body, GameObject prefab)
+        {
+            if (prefab == null)
+            {
+                Problem = "The saved prefab is gone.";
+                Changed?.Invoke();
+                return;
+            }
+            var loader = body.GetComponentInParent<FlexabodyPlayer>().GetComponentInChildren<HumanoidAvatarLoader>(true);
+            if (loader == null)
+            {
+                loader = body.gameObject.AddComponent<HumanoidAvatarLoader>();
+                // The app's finger driver.
+                JsonUtility.FromJsonOverwrite("{\"_fingerPosing\":1}", loader);
+            }
+            loader.AvatarSystem = body;
+            loader.HandsOnly = false;
+            var previous = body.Avatar != null ? body.Avatar.gameObject : null;
+            var copy = Object.Instantiate(prefab);
+            copy.SetActive(false); // bound before anything poses it; Load activates it
+            copy.name = prefab.name + " (test drive)";
+            if (loader.Load(copy) == null)
+            {
+                Object.Destroy(copy);
+                Problem = "FlexaBody couldn't bind it (the Console says why).";
+                Changed?.Invoke();
+                return;
+            }
+            if (previous != null && previous != copy)
+            {
+                if (previous == Worn) Object.Destroy(previous);
+                else previous.SetActive(false);
+            }
+            // As in the app: limbs posed far from the bind pose are not culled.
+            foreach (var r in copy.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
+            Worn = copy;
+            MakeOthers();
+            RenderPipelineManager.beginContextRendering -= BeforeRender;
+            RenderPipelineManager.beginContextRendering += BeforeRender;
+            Changed?.Invoke();
+        }
+
+        static void End()
+        {
+            EditorApplication.update -= WaitForPlayer;
+            RenderPipelineManager.beginContextRendering -= BeforeRender;
+            pendingPath = null;
+            Worn = null;
+            others = null;
+            packets.Clear();
+            if (startedXR) StopXR();
+            startedXR = false;
+            Changed?.Invoke();
+        }
+
+        // ---- The other player's copy -----------------------------------------------------------------------------------
+
+        static void MakeOthers()
+        {
+            if (others != null) Object.Destroy(others);
+            others = null;
+            OthersNotes.Clear();
+            packets.Clear();
+            lastSent = 0;
+            if (!Net.Others || Worn == null) return;
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(SessionState.GetString(Key, ""));
+            if (source == null) return;
+            GameObject version;
+            try
+            {
+                version = SdkBridge.VersionFor(source, Net.Level, out var reason);
+                if (version == null)
+                {
+                    OthersNotes.Add("They see no avatar: " + reason);
+                    return;
+                }
+                if (!string.IsNullOrEmpty(reason)) OthersNotes.Add("They get a safer version: " + reason);
+            }
+            catch (Exception e)
+            {
+                version = source;
+                OthersNotes.Add("Couldn't pick their version like the app: " + (e.InnerException ?? e).Message);
+            }
+            // Made asleep, so nothing on it wakes before it is stripped as the app strips it for this viewer.
+            var holder = new GameObject("Others (building)");
+            holder.SetActive(false);
+            others = Object.Instantiate(version, holder.transform, false);
+            others.name = source.name + " (as others see it)";
+            others.transform.SetParent(null, false);
+            Object.Destroy(holder);
+            try { SdkBridge.StripFor(others, Net.Level, OthersNotes); }
+            catch (Exception e) { OthersNotes.Add("Couldn't strip it like the app: " + (e.InnerException ?? e).Message); }
+            foreach (var a in others.GetComponentsInChildren<Animator>(true)) a.enabled = false;
+            foreach (var r in others.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
+            others.transform.SetPositionAndRotation(Worn.transform.position + OthersOffset, Worn.transform.rotation);
+            others.transform.localScale = Worn.transform.localScale;
+            others.SetActive(true);
+
+            var animator = Worn.GetComponentsInChildren<Animator>(true).FirstOrDefault(a => a.avatar != null && a.avatar.isHuman);
+            var synced = AppOnlyPreview.SyncedBones;
+            youBones = new Transform[synced.Length];
+            othersBones = new Transform[synced.Length];
+            if (animator == null) return;
+            for (int i = 0; i < synced.Length; i++)
+            {
+                var bone = animator.GetBoneTransform(synced[i]);
+                if (bone == null) continue;
+                var path = AnimationUtility.CalculateTransformPath(bone, Worn.transform);
+                youBones[i] = bone;
+                othersBones[i] = path.Length == 0 ? others.transform : others.transform.Find(path);
+            }
+        }
+
+        // After the frame's poses (FlexaBody's LateUpdate), before it is drawn: send, and show what has arrived.
+        static void BeforeRender(ScriptableRenderContext context, List<Camera> cameras)
+        {
+            if (!EditorApplication.isPlaying || Worn == null || others == null || youBones.Length == 0 || youBones[0] == null) return;
+            double now = Time.realtimeSinceStartupAsDouble;
+            float interval = 1f / Mathf.Max(1, Net.SendRate);
+            if (now - lastSent >= interval)
+            {
+                lastSent = now;
+                if (Random.value * 100f >= Net.LossPercent)
+                {
+                    var rotations = new Quaternion[youBones.Length];
+                    for (int i = 0; i < youBones.Length; i++)
+                        if (youBones[i] != null) rotations[i] = i == 0 ? youBones[i].rotation : youBones[i].localRotation;
+                    packets.Add(new Packet
+                    {
+                        Sent = now,
+                        Arrives = now + (Net.LatencyMs + Random.value * Net.JitterMs) / 1000.0,
+                        Hip = youBones[0].position,
+                        Rotations = rotations,
+                    });
+                }
+                while (packets.Count > 2 && now - packets[1].Sent > 2.0) packets.RemoveAt(0);
+            }
+
+            // The receiver shows the sender's poses a buffer late, from the packets that have arrived (in send order).
+            double shown = now - Net.LatencyMs / 1000.0 - AppOnlyPreview.RemoteDelay;
+            int before = -1, after = -1;
+            for (int i = 0; i < packets.Count; i++)
+            {
+                if (packets[i].Arrives > now) continue;
+                if (packets[i].Sent <= shown) before = i;
+                else if (after < 0) after = i;
+            }
+            if (before < 0 && after < 0) return;
+            var a = packets[before >= 0 ? before : after];
+            var b = packets[after >= 0 ? after : before];
+            float t = b.Sent > a.Sent ? Mathf.Clamp01((float)((shown - a.Sent) / (b.Sent - a.Sent))) : 1f;
+            others.transform.localScale = Worn.transform.localScale;
+            for (int i = 0; i < othersBones.Length; i++)
+            {
+                if (othersBones[i] == null || a.Rotations == null) continue;
+                var rotation = Quaternion.Slerp(a.Rotations[i], b.Rotations[i], t);
+                if (i == 0) othersBones[i].SetPositionAndRotation(Vector3.Lerp(a.Hip, b.Hip, t) + OthersOffset, rotation);
+                else othersBones[i].localRotation = rotation;
+            }
+        }
+
+        // ---- 2D or headset ----------------------------------------------------------------------------------------------
+
+        static readonly Type GeneralSettings = Type.GetType("UnityEngine.XR.Management.XRGeneralSettings, Unity.XR.Management");
+
+        static object Manager => GeneralSettings?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) is object settings
+            ? GeneralSettings.GetProperty("Manager")?.GetValue(settings) : null;
+
+        /// <summary>Starts or stops the headset for this Play session (the project's XR setting decides only at Play).</summary>
+        static void SetXR(bool vr)
+        {
+            bool active = UnityEngine.XR.XRSettings.isDeviceActive;
+            var manager = Manager;
+            if (vr == active) return;
+            if (manager == null)
+            {
+                if (vr) Problem = "No XR Plug-in Management in this project: it plays in 2D.";
+                return;
+            }
+            var type = manager.GetType();
+            if (vr)
+            {
+                type.GetMethod("InitializeLoaderSync")?.Invoke(manager, null);
+                if (type.GetProperty("activeLoader")?.GetValue(manager) == null)
+                {
+                    Problem = "No headset answered: start it (SteamVR, Link), then press VR again.";
+                    return;
+                }
+                type.GetMethod("StartSubsystems")?.Invoke(manager, null);
+                startedXR = true;
+            }
+            else StopXR();
+        }
+
+        static void StopXR()
+        {
+            var manager = Manager;
+            if (manager == null) return;
+            var type = manager.GetType();
+            type.GetMethod("StopSubsystems")?.Invoke(manager, null);
+            type.GetMethod("DeinitializeLoader")?.Invoke(manager, null);
+        }
+    }
+}

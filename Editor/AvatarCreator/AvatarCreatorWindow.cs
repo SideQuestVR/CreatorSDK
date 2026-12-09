@@ -61,6 +61,7 @@ namespace BS.AvatarCreator
 
         void OnDisable()
         {
+            AvatarTestDrive.Changed -= DriveChanged;
             stage?.Dispose();
             stage = null;
         }
@@ -78,6 +79,8 @@ namespace BS.AvatarCreator
             stage = new AvatarPreviewStage();
             stage.Changed += () => { view?.MarkDirtyRepaint(); UpdateTimeSlider(); };
             stage.EmoteEnded = () => rootVisualElement.schedule.Execute(Refresh);
+            AvatarTestDrive.Changed -= DriveChanged;
+            AvatarTestDrive.Changed += DriveChanged;
             view = new IMGUIContainer(DrawPreview) { focusable = true, style = { position = Position.Absolute, left = 0, top = 0, right = 0, bottom = 0 } };
             view.RegisterCallback<FocusOutEvent>(_ => { heldKeys.Clear(); stage?.ReleaseKeys(); });
             root.Add(view);
@@ -367,6 +370,7 @@ namespace BS.AvatarCreator
             var open = new Button(OpenInBuilder) { text = "Open in Builder (Avatars)", style = { marginTop = 6 } };
             Primary(open);
             page.Add(open);
+            TestDriveControls();
         }
 
         void SavePrefab()
