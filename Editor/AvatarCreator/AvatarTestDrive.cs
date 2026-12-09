@@ -182,10 +182,15 @@ namespace BS.AvatarCreator
             EditorApplication.update -= WaitForPlayer;
             var path = pendingPath;
             pendingPath = null;
+            // FlexaBody sets its own facing from its rig, not from the root: turn the spawned player the Scene view's way.
+            if (spawned != null && player.GetComponentInChildren<Teleporter>(true) is Teleporter teleporter)
+                teleporter.TeleportTo(spawnAt, spawnYaw);
             Wear(body, AssetDatabase.LoadAssetAtPath<GameObject>(path));
         }
 
         static GameObject spawned, floor, group;
+        static Vector3 spawnAt;
+        static Quaternion spawnYaw = Quaternion.identity;
 
         /// <summary>
         /// Everything the test drive adds sits under one root, "Test drive", in the player's scene (FlexaBody keeps its
@@ -234,6 +239,8 @@ namespace BS.AvatarCreator
             root.transform.SetParent(null, false);
             Object.Destroy(holder);
             root.transform.SetPositionAndRotation(at, yaw);
+            spawnAt = at;
+            spawnYaw = yaw;
             var settings = root.GetComponentInChildren<SettingsInstance>(true);
             if (settings != null)
             {
