@@ -283,14 +283,15 @@ namespace BS.Security
         internal const string ScriptMachineType = "Unity.VisualScripting.ScriptMachine";
 
         /// <summary>
-        /// An object has at most one of <paramref name="found"/> (Script Machines or Animators), and it is on the object's root:
+        /// An object or avatar (<paramref name="what"/>) has at most one of <paramref name="found"/> (Script Machines or Animators), and it is on its root:
         /// at every safety level, the owner's copy too. The Builder won't upload one that breaks this, and the app won't show it.
         /// </summary>
-        static void OneOnTheRoot(List<string> problems, List<Component> found, GameObject root, string one, string many)
+        internal static void OneOnTheRoot(List<string> problems, List<Component> found, GameObject root, string one, string many, string what = "object")
         {
-            if (found.Count > 1) problems.Add($"It has {found.Count} {many}; an object may have one, on its root (\"{root.name}\").");
+            var article = what.Length > 0 && "aeiou".IndexOf(what[0]) >= 0 ? "an " : "a ";
+            if (found.Count > 1) problems.Add($"It has {found.Count} {many}; {article}{what} may have one, on its root (\"{root.name}\").");
             else if (found.Count == 1 && found[0].transform != root.transform)
-                problems.Add($"Its {one} is on \"{found[0].name}\"; put it on the object's root (\"{root.name}\").");
+                problems.Add($"Its {one} is on \"{found[0].name}\"; put it on the {what}'s root (\"{root.name}\").");
         }
 
         static void Limit(List<string> problems, long count, long max, string what) => Limit(problems, count, max, what, "objects");

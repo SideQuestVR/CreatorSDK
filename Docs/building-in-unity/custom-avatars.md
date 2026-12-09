@@ -72,6 +72,9 @@ wearer's usual look instead.
 | Lights | 1, point or spot, reaching 5 m |
 | Audio sources | 2, heard up to 10 m |
 | Particle systems | 6, with 1,000 particles at once between them |
+| Trail and line renderers | 4 between them; a trail lasts up to 2 s, a line has up to 64 points (scripts are held to both) |
+| Constraints | 100, waiting on each other at most 20 deep (a constraint waits on its sources and on constrained parts above it), no loops |
+| Animator, Script Machine | One of each, on the prefab's root |
 | Jiggle rigs | 8 |
 | Size | 3 m tall and 4 m across before it is scaled to you |
 | Textures and meshes, in memory | 64 MB on each platform |

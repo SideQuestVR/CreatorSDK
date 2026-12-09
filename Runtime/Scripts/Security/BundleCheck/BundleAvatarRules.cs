@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Animations;
 
 namespace BS.Security
 {
@@ -17,8 +18,10 @@ namespace BS.Security
         /// <summary>Stamped into an avatar when it is built. Raise it when a list or limit here changes.</summary>
         /// <remarks>2: the safety levels (roles by level, cloth, timelines, Full Trust components, jiggle bones not rigs).
         /// 3: BS.BSAvatarFit (the Builder's alignment with the robot), on the version's root only.
-        /// 4: BS.BSAvatarMenu (emotes: humanoid clips; toggles: parts shown and hidden), on the root only.</remarks>
-        internal const int Version = 4;
+        /// 4: BS.BSAvatarMenu (emotes: humanoid clips; toggles: parts shown and hidden), on the root only.
+        /// 5: one Animator and one Script Machine, on the root; trails and lines (count, trail time, line points); constraints
+        /// (count and chain depth).</remarks>
+        internal const int Version = 5;
 
         internal const int MaxGameObjects = 1500;
         /// <summary>Everyone in the room draws it, Quest included: one limit for both platforms (one prefab builds both).</summary>
@@ -33,6 +36,14 @@ namespace BS.Security
         internal const int MaxParticles = 1000;
         /// <summary>Bones its jiggle rigs move, all together (<see cref="ContentSafety.JiggleBonesOf"/>): Full Trust's count.</summary>
         internal const int MaxJiggleBones = 24;
+        /// <summary>Trail and line renderers together: Full Trust's count.</summary>
+        internal const int MaxTrailsAndLines = 4;
+        /// <summary>Seconds a trail lasts, and points a line has (scripts are held to them too).</summary>
+        internal const float MaxTrailSeconds = 2f;
+        internal const int MaxLinePoints = 64;
+        /// <summary>Position, rotation, scale, parent, aim and look-at constraints, and the longest chain of them that wait on each other.</summary>
+        internal const int MaxConstraints = 100;
+        internal const int MaxConstraintDepth = 20;
         /// <summary>Metres, before the app scales it to its wearer.</summary>
         internal const float MaxHeight = 3f;
         internal const float MaxWidth = 4f;
@@ -83,9 +94,9 @@ namespace BS.Security
         /// <summary>What an avatar holds, for its limits and for showing.</summary>
         internal sealed class Summary
         {
-            internal int GameObjects, Materials, Bones, Lights, AudioSources, ParticleSystems, JiggleBones;
+            internal int GameObjects, Materials, Bones, Lights, AudioSources, ParticleSystems, JiggleBones, TrailsAndLines, Constraints, ConstraintDepth;
             internal long Triangles, Particles;
-            internal bool HasGraphs, Humanoid;
+            internal bool HasGraphs, Humanoid, ConstraintLoop;
             internal Bounds Bounds;
 
             /// <summary>The same numbers in an object's summary, for what the Builder shows and sends about it.</summary>
@@ -114,6 +125,9 @@ namespace BS.Security
             var materials = new HashSet<Material>();
             var bones = new HashSet<Transform>();
             var placed = new SortedSet<string>(StringComparer.Ordinal);
+            var scriptMachines = new List<Component>();
+            var animators = new List<Component>();
+            var lengths = new SortedSet<string>(StringComparer.Ordinal);
             var missing = false;
             foreach (var transform in root.GetComponentsInChildren<Transform>(true))
             {
@@ -134,11 +148,16 @@ namespace BS.Security
                     var misplaced = BundleObjectRules.VariantsProblem(component, root) ?? FitProblem(component, root)
                                     ?? EmotesProblem(component, root) ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
                     if (misplaced != null) placed.Add(misplaced);
+                    if (name == BundleObjectRules.ScriptMachineType) scriptMachines.Add(component);
+                    else if (component is Animator) animators.Add(component);
+                    var length = LengthProblem(component);
+                    if (length != null) lengths.Add(length);
                     Count(component, summary, materials, bones);
                 }
             }
             summary.Materials = materials.Count;
             summary.Bones = bones.Count;
+            summary.ConstraintDepth = ConstraintDepth(root, out summary.ConstraintLoop);
             summary.Bounds = BundleObjectRules.BoundsOf(root);
             var animator = root.GetComponent<Animator>();
             summary.Humanoid = animator != null && animator.avatar != null && animator.avatar.isValid && animator.avatar.isHuman;
@@ -147,6 +166,10 @@ namespace BS.Security
             if (missing) problems.Add("A script on it is missing. Remove the missing script.");
             foreach (var pair in refused) problems.Add(BundleObjectRules.ShortName(pair.Key) + " can't be in an avatar (on \"" + pair.Value + "\").");
             problems.AddRange(placed);
+            BundleObjectRules.OneOnTheRoot(problems, scriptMachines, root, "Script Machine", "Script Machines", "avatar");
+            BundleObjectRules.OneOnTheRoot(problems, animators, root, "Animator", "Animators", "avatar");
+            problems.AddRange(lengths);
+            if (summary.ConstraintLoop) problems.Add("Its constraints wait on each other in a loop. Take one of the loop's sources away.");
             const string who = "avatars";
             BundleObjectRules.Limit(problems, summary.GameObjects, MaxGameObjects, "GameObjects", who);
             BundleObjectRules.Limit(problems, summary.Triangles, MaxTriangles, "triangles", who);
@@ -157,6 +180,10 @@ namespace BS.Security
             BundleObjectRules.Limit(problems, summary.ParticleSystems, MaxParticleSystems, "particle systems", who);
             BundleObjectRules.Limit(problems, summary.Particles, MaxParticles, "particles at once", who);
             BundleObjectRules.Limit(problems, summary.JiggleBones, MaxJiggleBones, "jiggle bones", who);
+            BundleObjectRules.Limit(problems, summary.TrailsAndLines, MaxTrailsAndLines, "trail and line renderers", who);
+            BundleObjectRules.Limit(problems, summary.Constraints, MaxConstraints, "constraints", who);
+            if (summary.ConstraintDepth > MaxConstraintDepth)
+                problems.Add($"Its constraints wait on each other {summary.ConstraintDepth} deep; avatars may chain up to {MaxConstraintDepth}.");
             var size = summary.Bounds.size;
             if (!(size.y <= MaxHeight)) problems.Add($"It is {size.y:0.#} m tall; avatars may be up to {MaxHeight:0} m before they are scaled to their wearer.");
             if (!(Mathf.Max(size.x, size.z) <= MaxWidth)) problems.Add($"It is {Mathf.Max(size.x, size.z):0.#} m across; avatars may be up to {MaxWidth:0} m.");
@@ -242,6 +269,7 @@ namespace BS.Security
                     {
                         if (material != null) materials.Add(material);
                     }
+                    if (renderer is TrailRenderer || renderer is LineRenderer) summary.TrailsAndLines++;
                     if (renderer is SkinnedMeshRenderer skinned)
                     {
                         summary.Triangles += BundleObjectRules.TrianglesOf(skinned.sharedMesh);
@@ -271,10 +299,73 @@ namespace BS.Security
                     summary.ParticleSystems++;
                     summary.Particles += Math.Max(0, particles.main.maxParticles);
                     break;
+                case IConstraint _:
+                    summary.Constraints++;
+                    break;
             }
             var type = component.GetType();
             if (type.FullName == BundleObjectRules.JiggleRigType) summary.JiggleBones += ContentSafety.JiggleBonesOf(component);
             if (Array.IndexOf(BundleObjectRules.GraphComponents, type.FullName) >= 0 && type.Name != "Variables") summary.HasGraphs = true;
+        }
+
+        /// <summary>A trail that lasts longer, or a line with more points, than an avatar's may. Null when it fits.</summary>
+        internal static string LengthProblem(Component component)
+        {
+            if (component is TrailRenderer trail && !(trail.time <= MaxTrailSeconds))
+                return $"The trail on \"{trail.name}\" lasts {trail.time:0.#} s; avatars' trails may last up to {MaxTrailSeconds:0.#} s.";
+            if (component is LineRenderer line && line.positionCount > MaxLinePoints)
+                return $"The line on \"{line.name}\" has {line.positionCount} points; avatars' lines may have up to {MaxLinePoints}.";
+            return null;
+        }
+
+        /// <summary>
+        /// The longest chain of constraints that wait on each other under <paramref name="root"/>: a constrained part waits on its
+        /// sources and on the constrained parts above it and above its sources. 0 when there are none; <paramref name="loop"/> when
+        /// a chain comes back to where it started. Not measured past four times <see cref="MaxConstraints"/> (that count fails).
+        /// </summary>
+        internal static int ConstraintDepth(GameObject root, out bool loop)
+        {
+            loop = false;
+            var constraints = root.GetComponentsInChildren<IConstraint>(true);
+            if (constraints.Length == 0 || constraints.Length > MaxConstraints * 4) return 0;
+            var waitsOn = new Dictionary<Transform, HashSet<Transform>>();
+            foreach (var constraint in constraints)
+            {
+                var part = (constraint as Component).transform;
+                if (!waitsOn.ContainsKey(part)) waitsOn[part] = new HashSet<Transform>();
+            }
+            foreach (var constraint in constraints)
+            {
+                var part = (constraint as Component).transform;
+                var these = waitsOn[part];
+                for (var above = part.parent; above != null; above = above.parent)
+                    if (waitsOn.ContainsKey(above)) these.Add(above);
+                for (var i = 0; i < constraint.sourceCount; i++)
+                    for (var source = constraint.GetSource(i).sourceTransform; source != null; source = source.parent)
+                        if (waitsOn.ContainsKey(source)) these.Add(source);
+            }
+            var depths = new Dictionary<Transform, int>();
+            var open = new HashSet<Transform>();
+            var deepest = 0;
+            var looped = false;
+            foreach (var part in waitsOn.Keys) deepest = Math.Max(deepest, Depth(part));
+            loop = looped;
+            return deepest;
+
+            int Depth(Transform part)
+            {
+                if (depths.TryGetValue(part, out var known)) return known;
+                if (!open.Add(part))
+                {
+                    looped = true;
+                    return 0;
+                }
+                var most = 0;
+                foreach (var other in waitsOn[part]) most = Math.Max(most, Depth(other));
+                open.Remove(part);
+                depths[part] = most + 1;
+                return most + 1;
+            }
         }
     }
 }

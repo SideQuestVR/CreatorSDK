@@ -17,6 +17,7 @@ Your own copy is never limited: the avatar you wear and the objects you spawn al
 | **Particle systems / particles** | Avatars 1 / 30, objects none | Avatars 2 / 200, objects 1 / 100 | Avatars 4 / 300, objects 2 / 200 |
 | **Lights, audio sources** | None | 1, 2 | Avatars 1, 2; objects 4, 4 |
 | **Jiggle bones** | 12 | 16 | 24 |
+| **Trail and line renderers** | None | Avatars 2 | Avatars 4 |
 | **Meshes and textures** | 32 MB | 48 MB | 64 MB |
 
 The same rules apply on PC and Quest.
