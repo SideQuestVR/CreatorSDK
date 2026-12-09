@@ -1,0 +1,485 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BS.Security;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace BS.AvatarCreator
+{
+    /// <summary>
+    /// Prototype of the Creator SDK's Avatar Creator: drop an avatar model in, fix its rig with buttons, see its limits per
+    /// safety level, and save the prefab the Builder's Avatars tab takes. Building and uploading stay in the Builder.
+    /// </summary>
+    public sealed partial class AvatarCreatorWindow : EditorWindow
+    {
+        enum Step { Check, Jiggle, Move, Save }
+
+        static readonly string[] StepNames = { "Check", "Jiggle", "Move", "Save prefab" };
+        static readonly Color Red = new Color(0.9f, 0.33f, 0.29f), Yellow = new Color(0.95f, 0.79f, 0.3f),
+            Grey = new Color(0.6f, 0.63f, 0.65f), Green = new Color(0.48f, 0.85f, 0.56f), Blue = new Color(0.23f, 0.44f, 0.85f),
+            RailBack = new Color(0.12f, 0.125f, 0.135f, 0.9f), Card = new Color(0.25f, 0.255f, 0.27f, 0.92f), BarBack = new Color(0.12f, 0.125f, 0.135f, 0.9f);
+        /// <summary>The panel floating over the 3D view on the right: step tabs and the step's page.</summary>
+        const float Margin = 10f, PageWidth = 390f;
+        const string Folder = "Assets/CustomAvatars";
+
+        [SerializeField] GameObject source;
+        [SerializeField] string avatarName = "";
+        [SerializeField] Step step;
+        [SerializeField] string unpackedTo;
+
+        AvatarPreviewStage stage;
+        IMGUIContainer view;
+        List<CheckRow> rigRows = new List<CheckRow>(), materialRows = new List<CheckRow>();
+        List<string> problems = new List<string>(), warnings = new List<string>();
+        VisualElement rail, page;
+        Button play;
+
+        [MenuItem("Creator SDK/Avatar Creator (Prototype)", false, 2)]
+        static void Open() => GetWindow<AvatarCreatorWindow>("Avatar Creator").minSize = new Vector2(900, 560);
+
+        string PrefabPath => $"{Folder}/{avatarName}/{avatarName}.prefab";
+        bool SourceIsModel => source != null && PrefabUtility.GetPrefabAssetType(source) == PrefabAssetType.Model;
+        GameObject AtPrefabPath => SourceIsModel ? AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) : null;
+        /// <summary>A prefab at the save path made from another model: the name is taken.</summary>
+        bool NameTaken => AtPrefabPath != null && PrefabUtility.GetCorrespondingObjectFromOriginalSource(AtPrefabPath) != source;
+        GameObject SavedPrefab => !SourceIsModel ? source : NameTaken ? null : AtPrefabPath;
+        /// <summary>What the checks judge: the saved prefab when there is one (that's what the Builder builds), else the model.</summary>
+        GameObject Target => SavedPrefab != null ? SavedPrefab : source;
+        bool RigBlocked => rigRows.Any(r => r.Severity == Severity.Blocks);
+        bool MaterialsBlocked => materialRows.Any(r => r.Severity == Severity.Blocks);
+
+        void OnDisable()
+        {
+            stage?.Dispose();
+            stage = null;
+        }
+
+        void OnFocus()
+        {
+            if (rail != null) Refresh();
+        }
+
+        void CreateGUI()
+        {
+            // The whole window is the 3D view; steps, options and status float over it.
+            var root = rootVisualElement;
+            stage?.Dispose();
+            stage = new AvatarPreviewStage();
+            stage.Changed += () => { view?.MarkDirtyRepaint(); UpdateTimeSlider(); };
+            view = new IMGUIContainer(DrawPreview) { focusable = true, style = { position = Position.Absolute, left = 0, top = 0, right = 0, bottom = 0 } };
+            root.Add(view);
+
+            // One panel on the right: the avatar's name, the steps as tabs, then the step's page.
+            var panel = new VisualElement { style = { position = Position.Absolute, right = Margin, top = Margin, bottom = Margin, width = PageWidth, backgroundColor = RailBack } };
+            Round(panel, 10);
+            rail = new VisualElement { style = { paddingTop = 10, paddingLeft = 12, paddingRight = 12 } };
+            panel.Add(rail);
+            page = new ScrollView { style = { flexGrow = 1, paddingLeft = 14, paddingRight = 12, paddingTop = 10, paddingBottom = 12 } };
+            panel.Add(page);
+            root.Add(panel);
+
+            // Play / pause: one round icon under the avatar.
+            var playRow = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, left = 0, right = PageWidth + 2 * Margin, bottom = 34, flexDirection = FlexDirection.Row, justifyContent = Justify.Center } };
+            play = new Button(TogglePlay) { tooltip = "Animate (Space jumps)", style = { width = 40, height = 40, backgroundColor = new Color(0.12f, 0.125f, 0.135f, 0.75f), unityBackgroundImageTintColor = new Color(0.9f, 0.91f, 0.93f), backgroundSize = new BackgroundSize(new Length(50, LengthUnit.Percent), new Length(50, LengthUnit.Percent)) } };
+            Round(play, 20);
+            Border(play, 0, Grey);
+            playRow.Add(play);
+            root.Add(playRow);
+            AcceptDrops(root);
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            if (source == null) step = Step.Check;
+            rigRows = source != null ? AvatarRigCheck.Run(Target, Refresh) : new List<CheckRow>();
+            materialRows = source != null ? AvatarMaterials.Run(Target, AvatarRigCheck.ImporterOf(source), Refresh) : new List<CheckRow>();
+            problems = new List<string>();
+            warnings = new List<string>();
+            if (source != null && !RigBlocked)
+            {
+                problems = SdkBridge.Problems(Target, warnings, out _, out _);
+                problems.RemoveAll(p => p.StartsWith("It needs a humanoid rig"));
+            }
+            if (stage != null && stage.Source != Target) stage.Show(Target);
+            BuildRail();
+            BuildPage();
+            BuildTransport();
+            Repaint();
+        }
+
+        void BuildRail()
+        {
+            rail.Clear();
+            var title = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexEnd, marginBottom = 8 } };
+            title.Add(new Label("Avatar Creator") { style = { unityFontStyleAndWeight = FontStyle.Bold, fontSize = 14, marginRight = 8 } });
+            title.Add(new Label(source != null ? source.name : "drag an avatar in") { style = { color = Grey, fontSize = 11, flexShrink = 1, overflow = Overflow.Hidden, textOverflow = TextOverflow.Ellipsis } });
+            rail.Add(title);
+            var rows = rigRows.Concat(materialRows).ToList();
+            var blocks = rows.Count(r => r.Severity == Severity.Blocks) + problems.Count;
+            var differs = rows.Count(r => r.Severity == Severity.Differs);
+            var tabs = new VisualElement { style = { flexDirection = FlexDirection.Row, borderBottomWidth = 1, borderBottomColor = new Color(0.32f, 0.33f, 0.35f) } };
+            for (var i = 0; i < StepNames.Length; i++)
+            {
+                var s = (Step)i;
+                var current = s == step;
+                var enabled = source != null;
+                var tab = new VisualElement { style = { flexGrow = 1, flexDirection = FlexDirection.Row, justifyContent = Justify.Center, alignItems = Align.Center, height = 30, borderBottomWidth = 2, borderBottomColor = current ? Blue : Color.clear, marginBottom = -1 } };
+                var name = new Label(i == (int)Step.Save ? "Save" : StepNames[i]) { style = { color = current ? Color.white : enabled ? new Color(0.78f, 0.79f, 0.81f) : new Color(0.45f, 0.46f, 0.48f), unityFontStyleAndWeight = current ? FontStyle.Bold : FontStyle.Normal } };
+                tab.Add(name);
+                // The Check tab shows what it found: red blocks the Builder, yellow differs for others; the rest show done.
+                Color? dot = s == Step.Check && source != null ? blocks > 0 ? Red : differs > 0 ? Yellow : (Color?)null : null;
+                if (dot == null && enabled && Done(s)) tab.Add(new Label("✓") { style = { color = Green, marginLeft = 4, fontSize = 11 } });
+                else if (dot != null)
+                {
+                    var mark = new VisualElement { style = { width = 7, height = 7, marginLeft = 5, backgroundColor = dot.Value } };
+                    Round(mark, 3.5f);
+                    mark.tooltip = blocks > 0 ? $"{blocks} blocking" : $"{differs} difference(s) for others";
+                    tab.Add(mark);
+                }
+                if (enabled)
+                {
+                    tab.RegisterCallback<ClickEvent>(_ => { step = s; Refresh(); });
+                    if (!current)
+                    {
+                        tab.RegisterCallback<PointerEnterEvent>(_ => name.style.color = Color.white);
+                        tab.RegisterCallback<PointerLeaveEvent>(_ => name.style.color = new Color(0.78f, 0.79f, 0.81f));
+                    }
+                }
+                tabs.Add(tab);
+            }
+            rail.Add(tabs);
+        }
+
+        bool Done(Step s) => s switch
+        {
+            Step.Check => source != null && !RigBlocked && problems.Count == 0 && !MaterialsBlocked,
+            Step.Jiggle => SavedPrefab != null && SavedPrefab.GetComponentsInChildren<GatorDragonGames.JigglePhysics.JiggleRig>(true).Length > 0,
+            Step.Save => source != null && SavedPrefab != null,
+            _ => false,
+        };
+
+        void BuildPage()
+        {
+            CommitBodySpace();
+            page.Clear();
+            if (stage != null)
+            {
+                stage.HighlightPaths = null;
+                stage.PickPaths = null;
+                stage.JigglingPaths = null;
+                stage.SelectedBonePath = stage.ListHoverPath = null;
+                stage.Circle = false;
+                if (step != Step.Check) stage.EyeEdit = false;
+            }
+            if ((uint)step >= StepNames.Length) step = Step.Check;
+            switch (step)
+            {
+                case Step.Check: if (source == null) EmptyPage(); else CheckPage(); break;
+                case Step.Jiggle: JigglePage(); break;
+                case Step.Move: MovePage(); break;
+                case Step.Save: SavePage(); break;
+            }
+        }
+
+        // ------------------------------------------------------------------ steps
+
+        /// <summary>Any avatar model (FBX) or prefab dragged anywhere onto the window loads it.</summary>
+        void AcceptDrops(VisualElement root)
+        {
+            root.RegisterCallback<DragUpdatedEvent>(_ =>
+            {
+                var ok = Dropped() != null;
+                DragAndDrop.visualMode = ok ? DragAndDropVisualMode.Copy : DragAndDropVisualMode.Rejected;
+                Border(view, ok ? 3 : 0, Blue);
+            }, TrickleDown.TrickleDown);
+            root.RegisterCallback<DragLeaveEvent>(_ => Border(view, 0, Blue), TrickleDown.TrickleDown);
+            root.RegisterCallback<DragExitedEvent>(_ => Border(view, 0, Blue), TrickleDown.TrickleDown);
+            root.RegisterCallback<DragPerformEvent>(_ =>
+            {
+                Border(view, 0, Blue);
+                var go = Dropped();
+                if (go == null) return;
+                DragAndDrop.AcceptDrag();
+                SetSource(go);
+            }, TrickleDown.TrickleDown);
+        }
+
+        void EmptyPage()
+        {
+            Text("Drag an avatar FBX or a prefab made from one anywhere onto this window. Its rig is made Humanoid for you.");
+            var field = new ObjectField("Or pick") { objectType = typeof(GameObject), allowSceneObjects = false };
+            field.RegisterValueChangedCallback(e => SetSource(e.newValue as GameObject));
+            page.Add(field);
+            Text("Then: Check what players will see, add Jiggle, try it in Move, and Save the prefab for the Builder.");
+        }
+
+        static GameObject Dropped()
+        {
+            var go = DragAndDrop.objectReferences.OfType<GameObject>().FirstOrDefault();
+            return go != null && EditorUtility.IsPersistent(go) ? go : null;
+        }
+
+        void SetSource(GameObject go)
+        {
+            source = go != null ? go.transform.root.gameObject : null;
+            unpackedTo = null;
+            avatarName = source != null ? CleanName(source.name) : "";
+            unpackedTo = Prepare(source);
+            if (stage != null) stage.Frame();
+            step = Step.Check;
+            Refresh();
+        }
+
+        /// <summary>Rig and look together: meters against each level, then what the skeleton and materials need.</summary>
+        void CheckPage()
+        {
+            var field = new ObjectField("Avatar") { objectType = typeof(GameObject), allowSceneObjects = false, value = source, style = { marginBottom = 8 } };
+            field.RegisterValueChangedCallback(e => SetSource(e.newValue as GameObject));
+            page.Add(field);
+            var target = Target;
+            if (!RigBlocked)
+            {
+                var have = SdkBridge.MeasureOf(target);
+                var limits = new[] { SafetyLevel.Safe, SafetyLevel.Balanced, SafetyLevel.FullTrust }.Select(SdkBridge.LimitsFor).ToArray();
+                page.Add(Meter("Triangles", have.Triangles, limits.Select(l => (float)l.Triangles).ToArray(), v => $"{v:N0}"));
+                page.Add(Meter("Materials", have.Materials, limits.Select(l => (float)l.Materials).ToArray(), v => $"{v:0}"));
+                page.Add(Meter("Jiggle bones", have.JiggleBones, limits.Select(l => (float)l.JiggleBones).ToArray(), v => $"{v:0}"));
+                page.Add(Meter("Meshes + textures", have.DataBytes / (1024f * 1024f), limits.Select(l => l.DataBytes / (1024f * 1024f)).ToArray(), v => $"{v:0.#} MB"));
+                var legend = new Label("Marks: Safe · Balanced · Full Trust. Past a mark, players at that level see a safer version you make, or your usual look.") { style = { whiteSpace = WhiteSpace.Normal, fontSize = 10, color = Grey, marginBottom = 4 } };
+                page.Add(legend);
+            }
+
+            Heading("Skeleton");
+            var importer = AvatarRigCheck.ImporterOf(source);
+            foreach (var row in rigRows.OrderByDescending(r => r.Severity))
+            {
+                page.Add(RowElement(row));
+                if (row.MissingHumanBone == null || importer == null) continue;
+                var names = new List<string> { "(pick a bone)" };
+                names.AddRange(AvatarRigCheck.BoneNames(AssetDatabase.LoadAssetAtPath<GameObject>(importer.assetPath)));
+                var pick = new PopupField<string>(names, 0) { style = { marginLeft = 18, marginBottom = 6 } };
+                var human = row.MissingHumanBone;
+                pick.RegisterValueChangedCallback(e =>
+                {
+                    if (e.newValue == names[0]) return;
+                    AvatarRigCheck.AssignBone(importer, human, e.newValue);
+                    Refresh();
+                });
+                page.Add(pick);
+            }
+            if (RigBlocked) return;
+
+            EyeControls();
+            SoleControls();
+
+            Heading("Materials");
+            if (!string.IsNullOrEmpty(unpackedTo))
+                page.Add(RowElement(new CheckRow(Severity.Ok, $"Unpacked the textures packed in the file to {unpackedTo}, so its materials use them.") { Ping = AssetDatabase.LoadAssetAtPath<Object>(unpackedTo) }));
+            if (materialRows.Count == 0) page.Add(RowElement(new CheckRow(Severity.Ok, "Every material is drawn by our renderer with its textures.")));
+            foreach (var row in materialRows.OrderByDescending(r => r.Severity)) page.Add(RowElement(row));
+            if (problems.Count + warnings.Count == 0) return;
+            Heading("For the Builder");
+            foreach (var problem in problems) page.Add(RowElement(new CheckRow(Severity.Blocks, problem) { Ping = target }));
+            foreach (var warning in warnings) page.Add(RowElement(new CheckRow(Severity.Tip, warning) { Ping = target }));
+        }
+
+        /// <summary>A value against the three levels' limits: a bar with a mark per level, green inside Safe, yellow inside Full Trust, red past it.</summary>
+        static VisualElement Meter(string label, float value, float[] limits, System.Func<float, string> format)
+        {
+            var box = new VisualElement { style = { marginBottom = 8 } };
+            var top = new VisualElement { style = { flexDirection = FlexDirection.Row } };
+            top.Add(new Label(label) { style = { flexGrow = 1 } });
+            var color = value <= limits[0] ? Green : value <= limits[2] ? Yellow : Red;
+            var fits = value <= limits[0] ? "fits Safe" : value <= limits[1] ? "fits Balanced" : value <= limits[2] ? "Full Trust only" : "over every level";
+            top.Add(new Label($"{format(value)}  ·  {fits}") { style = { unityFontStyleAndWeight = FontStyle.Bold, color = color } });
+            box.Add(top);
+            var scale = limits[2] * 1.15f;
+            var bar = new VisualElement { style = { height = 8, marginTop = 3, backgroundColor = new Color(0.3f, 0.31f, 0.33f) } };
+            Round(bar, 4);
+            var fill = new VisualElement { style = { position = Position.Absolute, left = 0, top = 0, bottom = 0, width = Length.Percent(Mathf.Clamp01(value / scale) * 100f), backgroundColor = color } };
+            Round(fill, 4);
+            bar.Add(fill);
+            foreach (var limit in limits)
+                bar.Add(new VisualElement { style = { position = Position.Absolute, top = -2, bottom = -2, width = 2, left = Length.Percent(limit / scale * 100f), backgroundColor = new Color(0.9f, 0.9f, 0.92f, 0.8f) } });
+            box.Add(bar);
+            var marks = new VisualElement { style = { flexDirection = FlexDirection.Row, height = 12 } };
+            for (int i = 0; i < limits.Length; i++)
+                marks.Add(new Label(format(limits[i])) { style = { position = Position.Absolute, left = Length.Percent(limits[i] / scale * 100f), translate = new Translate(Length.Percent(-50), 0), fontSize = 9, color = Grey } });
+            box.Add(marks);
+            return box;
+        }
+
+        void SavePage()
+        {
+            if (!SourceIsModel)
+            {
+                Text("This prefab is what the Builder takes.");
+            }
+            else
+            {
+                var nameField = new TextField("Name") { value = avatarName };
+                page.Add(nameField);
+                var path = new Label(PrefabPath) { style = { whiteSpace = WhiteSpace.Normal, marginBottom = 6, color = Grey } };
+                page.Add(path);
+                if (SavedPrefab == null)
+                {
+                    var save = new Button(SavePrefab) { text = "Save prefab" };
+                    Primary(save);
+                    var taken = new Label("Another avatar already uses this name. Pick another one.") { style = { color = Yellow, whiteSpace = WhiteSpace.Normal } };
+                    void Sync()
+                    {
+                        path.text = PrefabPath;
+                        taken.style.display = NameTaken ? DisplayStyle.Flex : DisplayStyle.None;
+                        save.SetEnabled(!RigBlocked && !NameTaken && AtPrefabPath == null);
+                    }
+                    // Only the path and the button change while typing: rebuilding the page would swallow the next click.
+                    nameField.RegisterValueChangedCallback(e =>
+                    {
+                        avatarName = CleanName(e.newValue);
+                        Sync();
+                    });
+                    Sync();
+                    page.Add(save);
+                    page.Add(taken);
+                    if (RigBlocked) Text("Fix the skeleton in the Check step first.");
+                    return;
+                }
+                nameField.SetEnabled(false);
+                Text("Saved. Changes you make to it (jiggle, extra parts) stay; saving again won't overwrite it.");
+            }
+            page.Add(new Button(() => EditorGUIUtility.PingObject(SavedPrefab)) { text = "Show prefab" });
+            if (problems.Count > 0) Text($"{problems.Count} blocking problem(s) left: the Builder will refuse it until they are fixed (see Check).");
+            var open = new Button(OpenInBuilder) { text = "Open in Builder (Avatars)", style = { marginTop = 6 } };
+            Primary(open);
+            page.Add(open);
+        }
+
+        void SavePrefab()
+        {
+            if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets", "CustomAvatars");
+            if (!AssetDatabase.IsValidFolder($"{Folder}/{avatarName}")) AssetDatabase.CreateFolder(Folder, avatarName);
+            if (AssetDatabase.LoadMainAssetAtPath(PrefabPath) != null)
+            {
+                Refresh();
+                return;
+            }
+            SaveAvatarPrefab(source, PrefabPath);
+            Refresh();
+        }
+
+        /// <summary>
+        /// What dropping a model in does: its rig goes Humanoid (only a skinned model: a prop dropped by mistake keeps its rig)
+        /// and textures packed inside the FBX are unpacked. The folder they went to, or null.
+        /// </summary>
+        internal static string Prepare(GameObject source)
+        {
+            var importer = source != null ? AvatarRigCheck.ImporterOf(source) : null;
+            var model = importer != null ? AssetDatabase.LoadAssetAtPath<GameObject>(importer.assetPath) : null;
+            if (model == null || model.GetComponentInChildren<SkinnedMeshRenderer>(true) == null) return null;
+            AvatarRigCheck.MakeHumanoid(importer, out _);
+            // Unity leaves textures packed inside an FBX unused: unpack them so the materials look right from the start.
+            return AvatarMaterials.UnpackEmbedded(importer, model);
+        }
+
+        /// <summary>The Save step: the model with its skin on the real bones and its sole points, as a prefab at <paramref name="path"/> (named as the file).</summary>
+        internal static bool SaveAvatarPrefab(GameObject source, string path)
+        {
+            var scene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(source, scene);
+                instance.name = System.IO.Path.GetFileNameWithoutExtension(path);
+                SkinFollow.Apply(instance);
+                SolePoints.Write(instance);
+                PrefabUtility.SaveAsPrefabAsset(instance, path, out var ok);
+                if (!ok) Debug.LogError($"[Avatar Creator] Couldn't save {path}.");
+                return ok;
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        void OpenInBuilder()
+        {
+            if (SavedPrefab != null && !SdkBridge.OpenInBuilder(SavedPrefab))
+                Debug.LogWarning("[Avatar Creator] The Builder's Avatars tab isn't showing: sign in there (custom avatars need level 50), then press Open in Builder again.");
+        }
+
+        // ------------------------------------------------------------------ UI bits
+
+        /// <summary>The page's title when the page is empty, else a section heading with a rule above it.</summary>
+        void Heading(string text)
+        {
+            if (page.childCount > 0) page.Add(new VisualElement { style = { height = 1, backgroundColor = new Color(0.32f, 0.33f, 0.35f), marginTop = 10, marginBottom = 8 } });
+            page.Add(new Label(text) { style = { unityFontStyleAndWeight = FontStyle.Bold, fontSize = 13, marginBottom = 6 } });
+        }
+
+        static void Round(VisualElement e, float r)
+        {
+            e.style.borderTopLeftRadius = r; e.style.borderTopRightRadius = r;
+            e.style.borderBottomLeftRadius = r; e.style.borderBottomRightRadius = r;
+        }
+
+        static void Border(VisualElement e, float width, Color color)
+        {
+            e.style.borderTopWidth = width; e.style.borderBottomWidth = width; e.style.borderLeftWidth = width; e.style.borderRightWidth = width;
+            e.style.borderTopColor = color; e.style.borderBottomColor = color; e.style.borderLeftColor = color; e.style.borderRightColor = color;
+        }
+
+        static void Primary(Button b)
+        {
+            b.style.backgroundColor = Blue;
+            b.style.color = Color.white;
+            b.style.height = 28;
+            b.style.unityFontStyleAndWeight = FontStyle.Bold;
+            Round(b, 5);
+            Border(b, 0, Blue);
+        }
+
+        static Label Chip(string text, Color color)
+        {
+            var chip = new Label(text) { style = { color = color, fontSize = 11, paddingLeft = 8, paddingRight = 8, height = 20, unityTextAlign = TextAnchor.MiddleCenter, marginRight = 6, backgroundColor = new Color(color.r * 0.25f, color.g * 0.25f, color.b * 0.25f, 0.9f) } };
+            Round(chip, 10);
+            return chip;
+        }
+
+        void Text(string text) =>
+            page.Add(new Label(text) { style = { whiteSpace = WhiteSpace.Normal, marginBottom = 6, color = Grey } });
+
+        static VisualElement RowElement(CheckRow row)
+        {
+            var color = row.Severity switch { Severity.Blocks => Red, Severity.Differs => Yellow, Severity.Tip => Grey, _ => Green };
+            var element = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginBottom = 5, paddingTop = 6, paddingBottom = 6, paddingLeft = 8, paddingRight = 6, backgroundColor = Card, borderLeftWidth = 3, borderLeftColor = color } };
+            Round(element, 5);
+            var text = new Label(row.Text) { style = { whiteSpace = WhiteSpace.Normal, flexGrow = 1, flexShrink = 1 } };
+            if (row.Ping != null)
+            {
+                text.tooltip = "Click to show it";
+                text.RegisterCallback<ClickEvent>(_ => EditorGUIUtility.PingObject(row.Ping));
+            }
+            element.Add(text);
+            if (row.Fix != null && row.FixLabel != null)
+            {
+                var fix = new Button(row.Fix) { text = row.FixLabel, style = { marginLeft = 6, flexShrink = 0 } };
+                Primary(fix);
+                fix.style.height = 24;
+                fix.style.unityFontStyleAndWeight = FontStyle.Normal;
+                element.Add(fix);
+            }
+            return element;
+        }
+
+        static string CleanName(string name)
+        {
+            var clean = new string((name ?? "").Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray()).Trim(' ', '.', '~');
+            return clean.Length > 0 ? clean : "Avatar";
+        }
+    }
+}
