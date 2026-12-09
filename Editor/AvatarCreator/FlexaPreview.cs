@@ -39,6 +39,74 @@ namespace BS.AvatarCreator
 
         internal Transform Head => avatar != null ? avatar.Head : null;
 
+        /// <summary>Seat height above the floor (metres, a 1.75 m player): the default seat pose's feet reach the floor from it.</summary>
+        internal const float SeatHeight = 0.6f;
+        Transform seat;
+        GameObject seatBox;
+
+        internal bool Seated => seat != null;
+
+        /// <summary>
+        /// Sits the player on a seat in front of the play space (the default seat pose, as an app seat without its own), or
+        /// stands them up. The seat frame is what FlexaMover publishes for a seated player; here it stands still.
+        /// </summary>
+        internal void Sit(bool on)
+        {
+            if (on == Seated) return;
+            if (on)
+            {
+                seat = EditorUtility.CreateGameObjectWithHideFlags("Seat", HideFlags.HideAndDontSave).transform;
+                SceneManager.MoveGameObjectToScene(seat.gameObject, player.scene);
+                seat.SetPositionAndRotation(rig.position + Vector3.up * SeatHeight, rig.rotation);
+                seatBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                seatBox.hideFlags = HideFlags.HideAndDontSave;
+                Object.DestroyImmediate(seatBox.GetComponent<Collider>());
+                SceneManager.MoveGameObjectToScene(seatBox, player.scene);
+                seatBox.transform.SetParent(seat, false);
+                seatBox.transform.localPosition = new Vector3(0f, -0.04f - (SeatHeight - 0.04f) * 0.5f, -0.04f);
+                seatBox.transform.localScale = new Vector3(0.5f, SeatHeight - 0.04f, 0.44f);
+                poseData.SeatedAnchor = seat;
+                poseData.SeatedPose = SideQuest.FlexaBody.SeatPose.Default;
+                poseData.SeatedViewMode = SideQuest.FlexaBody.SeatViewMode.FollowSeat;
+                poseData.UseAuthoredSeatPose = true;
+                poseData.IsSeated = true;
+            }
+            else
+            {
+                poseData.IsSeated = false;
+                poseData.UseAuthoredSeatPose = false;
+                poseData.SeatedAnchor = null;
+                Object.DestroyImmediate(seat.gameObject);
+                seat = null;
+                seatBox = null;
+                ResetFeet();
+            }
+        }
+
+        /// <summary>The material the seat box is drawn with (the stage's ground material).</summary>
+        internal void SeatMaterial(Material material)
+        {
+            if (seatBox != null && material != null) seatBox.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
+        /// <summary>The seat frame FlexaMover.PrepareSeatFrame publishes, and the feet on the seat pose (FootPlacerSystem's seated feet).</summary>
+        void SeatFrame()
+        {
+            poseData.SeatLocalToWorld = Matrix4x4.TRS(seat.position, seat.rotation, Vector3.one);
+            poseData.SeatWorldRotation = seat.rotation;
+            var pelvis = poseData.SeatPelvisWorld;
+            poseData.SeatPelvisTracking = new Pose(rig.InverseTransformPoint(pelvis.position), Quaternion.Inverse(rig.rotation) * pelvis.rotation);
+            var torso = player.GetComponentInChildren<LocoBallSystem>(true);
+            if (torso != null && torso.TorsoRB != null)
+            {
+                var inverse = Quaternion.Inverse(torso.TorsoRB.transform.rotation);
+                poseData.SeatTrackingToTorso = new Pose(inverse * (rig.position - torso.TorsoRB.transform.position), inverse * rig.rotation);
+            }
+            var pose = poseData.SeatedPose;
+            feet.Bases[0] = new Pose(poseData.SeatPointToWorld(pose.leftFootPosition), poseData.SeatWorldRotation * pose.leftFootRotation);
+            feet.Bases[1] = new Pose(poseData.SeatPointToWorld(pose.rightFootPosition), poseData.SeatWorldRotation * pose.rightFootRotation);
+        }
+
         /// <summary>The app's Body Estimation setting (Comfort tab): Flexable draws the hips and legs from the real body. Off: the procedural walk.</summary>
         internal bool BodyEstimation
         {
@@ -159,7 +227,8 @@ namespace BS.AvatarCreator
                 tracking.HMD = head;
                 tracking.Controllers[0] = left;
                 tracking.Controllers[1] = right;
-                PlaceFeet(head);
+                if (Seated) SeatFrame();
+                else PlaceFeet(head);
                 truePose.PlayerUpdate(false);
                 for (int side = 0; side < 2; side++)
                 {
@@ -228,6 +297,7 @@ namespace BS.AvatarCreator
 
         public void Dispose()
         {
+            if (seat != null) Object.DestroyImmediate(seat.gameObject);
             if (player != null) Object.DestroyImmediate(player);
             if (xrHolder != null) Object.DestroyImmediate(xrHolder);
         }

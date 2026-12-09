@@ -427,6 +427,15 @@ namespace BS.AvatarCreator
             };
             estimation.RegisterValueChangedCallback(e => { stage.BodyEstimation = e.newValue; Refresh(); });
             page.Add(estimation);
+            var sit = new Toggle("Sit on a seat")
+            {
+                value = stage.Seated,
+                tooltip = "Seated as on an app seat without a pose of its own: the head and hands keep the motion. W A S D stands up.",
+            };
+            sit.RegisterValueChangedCallback(e => { stage.Seated = e.newValue; Refresh(); });
+            stage.SeatChanged -= Refresh;
+            stage.SeatChanged += Refresh;
+            page.Add(sit);
             var eye = new Toggle("Show eye point") { value = stage.ShowEye };
             eye.RegisterValueChangedCallback(e => stage.ShowEye = e.newValue);
             page.Add(eye);

@@ -246,6 +246,7 @@ namespace BS.AvatarCreator
                 flexa = new FlexaPreview(utility.camera.scene, PlayerHeight);
                 flexa.BodyEstimation = bodyEstimation;
                 VrError = flexa.Bind(instance);
+                if (VrError == null && seated) SitFlexa();
             }
             catch (Exception e)
             {
@@ -753,10 +754,12 @@ namespace BS.AvatarCreator
                         if (Recording != null) Recording.Evaluate(TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
                         else MotionTracks.Evaluate(Track, TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
                         DriveHead(ref head, ref left, ref right, dt);
+                        SeatHead(ref head, ref left, ref right);
                     }
                     flexa.RigRotation = SpinTurn;
                     legsLive = false;
-                    if (Handles || !Drive(dt)) WalkLegs();
+                    if (seated) flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
+                    else if (Handles || !Drive(dt)) WalkLegs();
                     if (Handles) PosedLegs();
                     try
                     {

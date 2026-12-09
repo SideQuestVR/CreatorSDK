@@ -46,8 +46,47 @@ namespace BS.AvatarCreator
 
         const float JumpSpeed = 4.2f, Gravity = 9.81f, TakeOffTime = 0.2f, CrouchDrop = 0.38f;
 
+        bool seated;
+
+        /// <summary>Sitting on a seat (the default seat pose): head and hands keep the motion picked, the seat holds the rest. A move key stands up.</summary>
+        internal bool Seated
+        {
+            get => seated;
+            set
+            {
+                if (seated == value) return;
+                ResetDrive();
+                seated = value;
+                SitFlexa();
+            }
+        }
+
+        void SitFlexa()
+        {
+            if (flexa == null) return;
+            flexa.Sit(seated);
+            flexa.SeatMaterial(groundMaterial);
+            flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
+        }
+
+        /// <summary>A seated head: the motion's head turns and the hands' reach about it, at sitting eye height.</summary>
+        void SeatHead(ref Pose head, ref Pose left, ref Pose right)
+        {
+            if (!seated) return;
+            var sitting = new Vector3(0f, FlexaPreview.SeatHeight + 0.04f + PlayerHeight * 0.36f, 0.06f);
+            var shift = sitting - head.position;
+            head.position = sitting;
+            left.position += shift;
+            right.position += shift;
+        }
+
         internal void KeyDown(KeyCode key)
         {
+            if (seated)
+            {
+                Seated = false;
+                SeatChanged?.Invoke();
+            }
             if (key == KeyCode.Space) jumpAsked = true;
             else if (key == KeyCode.C) Crouch = !Crouch;
             else keys.Add(key);
@@ -56,6 +95,9 @@ namespace BS.AvatarCreator
         }
 
         internal void KeyUp(KeyCode key) => keys.Remove(key);
+
+        /// <summary>Stood up by a key: the window shows it.</summary>
+        internal event Action SeatChanged;
 
         /// <summary>Lets go of every key (the view lost focus).</summary>
         internal void ReleaseKeys() => keys.Clear();
