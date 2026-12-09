@@ -42,6 +42,8 @@ namespace BS.AvatarCreator
         [SerializeField] string recordingPath;
         /// <summary>The VR preview's default motion: a player in a headset, recorded in the app.</summary>
         const string DefaultRecording = Motion + "/Recordings/Headset.csv";
+        /// <summary>The same player going down: crouch, crawl, sitting, lying on the belly and the back (Body estimation's floor poses).</summary>
+        const string FloorRecording = Motion + "/Recordings/Floor.csv";
 
         void LoadRecording(string path)
         {
@@ -346,14 +348,16 @@ namespace BS.AvatarCreator
             stage.WalkClip = ClipIn($"{Packs}/{style}/Walk.fbx");
             stage.IdleClip = ClipIn($"{Packs}/{style}/Idle.fbx");
             // One headset recording (the default), walking with the stick, posing by hand, or a recording of your own.
-            const string headset = "Headset recording", walk = "Walk with stick", byHand = "Pose it yourself (drag the dots)", load = "Load a recording…";
+            const string headset = "Headset recording", floor = "Floor: crawl, sit, lie down", walk = "Walk with stick", byHand = "Pose it yourself (drag the dots)", load = "Load a recording…";
             var defaultPath = Path.GetFullPath(DefaultRecording);
+            var floorPath = Path.GetFullPath(FloorRecording);
+            bool onFloor = stage.Recording != null && string.Equals(recordingPath, floorPath, System.StringComparison.OrdinalIgnoreCase);
             if (!stage.Handles && stage.Recording == null && stage.Track != MotionTracks.Walk) LoadRecording(defaultPath);
-            var own = stage.Recording != null && !string.Equals(recordingPath, defaultPath, System.StringComparison.OrdinalIgnoreCase);
-            var options = new List<string> { headset, walk, byHand };
+            var own = stage.Recording != null && !onFloor && !string.Equals(recordingPath, defaultPath, System.StringComparison.OrdinalIgnoreCase);
+            var options = new List<string> { headset, floor, walk, byHand };
             if (own) options.Insert(1, "Recorded: " + stage.Recording.Name);
             options.Add(load);
-            var current = stage.Handles ? byHand : stage.Recording == null ? walk : own ? options[1] : headset;
+            var current = stage.Handles ? byHand : stage.Recording == null ? walk : own ? options[1] : onFloor ? floor : headset;
             var motion = new PopupField<string>("Motion", options, current);
             motion.RegisterValueChangedCallback(e =>
             {
@@ -374,6 +378,7 @@ namespace BS.AvatarCreator
                     stage.Track = MotionTracks.Walk;
                 }
                 else if (e.newValue == headset) LoadRecording(defaultPath);
+                else if (e.newValue == floor) LoadRecording(floorPath);
                 else if (e.newValue == load)
                 {
                     var path = EditorUtility.OpenFilePanel("Body recording", Directory.Exists(MotionRecording.Folder) ? MotionRecording.Folder : "", "csv");
@@ -389,6 +394,10 @@ namespace BS.AvatarCreator
                 if (stage.Recording != null)
                 {
                     Text($"{stage.Recording.Name}: {stage.Recording.Length:0} s of a player in VR. Walking and turning with the stick are left out; the moves in the room play.");
+                    if (string.Equals(recordingPath, Path.GetFullPath(FloorRecording), System.StringComparison.OrdinalIgnoreCase))
+                        Text(stage.BodyEstimation
+                            ? "Body estimation reads the floor poses from the head and hands, as in the app: crawling, sitting, lying on the belly and the back."
+                            : "Body estimation is off: players with it off keep standing legs. Turn it on below to see the floor poses.");
                     if (stage.Recording.HeadTravel < 0.05f)
                         page.Add(RowElement(new CheckRow(Severity.Differs, "The head hardly moves in this recording: it was made without a headset. Record one in VR (Menu > Debug > Body recording).")));
                 }
@@ -401,7 +410,7 @@ namespace BS.AvatarCreator
                 value = stage.BodyEstimation,
                 tooltip = "The player's Body Estimation setting (Comfort tab): the hips and legs follow the real body, kneeling and crawling too. Off: the procedural walk.",
             };
-            estimation.RegisterValueChangedCallback(e => stage.BodyEstimation = e.newValue);
+            estimation.RegisterValueChangedCallback(e => { stage.BodyEstimation = e.newValue; Refresh(); });
             page.Add(estimation);
             var eye = new Toggle("Show eye point") { value = stage.ShowEye };
             eye.RegisterValueChangedCallback(e => stage.ShowEye = e.newValue);
