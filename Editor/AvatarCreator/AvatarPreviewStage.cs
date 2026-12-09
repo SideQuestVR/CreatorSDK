@@ -982,6 +982,7 @@ namespace BS.AvatarCreator
             if (menu.emotes == null || index < 0 || index >= menu.emotes.Length) return false;
             emoteLayer = AvatarEmoteLayer.Create(animator, menu.emotes[index]);
             if (emoteLayer == null) return false;
+            emoteFrom = null;
             EmoteIndex = index;
             playingBeforeEmote = Playing;
             Playing = true;
@@ -997,6 +998,18 @@ namespace BS.AvatarCreator
             EmoteIndex = -1;
         }
 
+        // Where the avatar stood when the emote began (AvatarMenuPlayer: a full-body or legs emote ends when the wearer moves).
+        Vector3? emoteFrom;
+        const float EmoteMoveEnds = 0.6f;
+
+        bool MovedOff(float dt)
+        {
+            var at = instance.transform.position;
+            var from = emoteFrom ?? at;
+            emoteFrom = at;
+            return dt > 0f && new Vector2(at.x - from.x, at.z - from.z).magnitude / dt > EmoteMoveEnds;
+        }
+
         // Paused before the emote: paused (relaxed) again after it.
         bool playingBeforeEmote;
 
@@ -1006,6 +1019,12 @@ namespace BS.AvatarCreator
             if (instance != null && instance.TryGetComponent<BSAvatarMenu>(out var menu))
                 menu.Apply(MenuToggles < 0 ? menu.DefaultToggles() : MenuToggles, EmoteIndex);
             if (emoteLayer == null) return false;
+            if (emoteLayer.Emote.part != BSAvatarMenu.Part.UpperBody && MovedOff(dt))
+            {
+                StopEmote();
+                EmoteEnded?.Invoke();
+                return false;
+            }
             emoteLayer.Apply(dt * Speed, 1f);
             var arms = emoteLayer.Emote.part != BSAvatarMenu.Part.Legs;
             if (emoteLayer.Finished)
