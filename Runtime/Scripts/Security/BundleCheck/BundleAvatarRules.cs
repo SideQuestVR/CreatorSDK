@@ -16,8 +16,9 @@ namespace BS.Security
     {
         /// <summary>Stamped into an avatar when it is built. Raise it when a list or limit here changes.</summary>
         /// <remarks>2: the safety levels (roles by level, cloth, timelines, Full Trust components, jiggle bones not rigs).
-        /// 3: BS.BSAvatarFit (the Builder's alignment with the robot), on the version's root only.</remarks>
-        internal const int Version = 3;
+        /// 3: BS.BSAvatarFit (the Builder's alignment with the robot), on the version's root only.
+        /// 4: BS.BSAvatarEmotes (humanoid emote clips), on the root only.</remarks>
+        internal const int Version = 4;
 
         internal const int MaxGameObjects = 1500;
         /// <summary>Everyone in the room draws it, Quest included: one limit for both platforms (one prefab builds both).</summary>
@@ -131,7 +132,7 @@ namespace BS.Security
                         continue;
                     }
                     var misplaced = BundleObjectRules.VariantsProblem(component, root) ?? FitProblem(component, root)
-                                    ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
+                                    ?? EmotesProblem(component, root) ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
                     if (misplaced != null) placed.Add(misplaced);
                     Count(component, summary, materials, bones);
                 }
@@ -161,6 +162,7 @@ namespace BS.Security
             if (!(Mathf.Max(size.x, size.z) <= MaxWidth)) problems.Add($"It is {Mathf.Max(size.x, size.z):0.#} m across; avatars may be up to {MaxWidth:0} m.");
 #if UNITY_EDITOR
             BundleObjectRules.AuthoringProblems(root, problems, MaxDataBytes, "an avatar's", "Avatars");
+            EmoteProblems(root, problems);
 #endif
             if (warnings != null)
             {
@@ -182,6 +184,43 @@ namespace BS.Security
             component != null && component.transform != root.transform && component.GetType().FullName == FitType
                 ? "BS Avatar Fit is on \"" + component.name + "\". The Builder adds it to the root of what it builds; remove it."
                 : null;
+
+        /// <summary><see cref="BSAvatarEmotes"/> anywhere but the avatar's root. Null when it may be.</summary>
+        internal static string EmotesProblem(Component component, GameObject root) =>
+            component is BSAvatarEmotes && component.transform != root.transform
+                ? "BS Avatar Emotes is on \"" + component.name + "\". Emotes belong on the avatar's root."
+                : null;
+
+#if UNITY_EDITOR
+        /// <summary>Each emote within its limits, and its clip only moving the humanoid body (no events, nothing else animated).</summary>
+        static void EmoteProblems(GameObject root, List<string> problems)
+        {
+            if (!root.TryGetComponent<BSAvatarEmotes>(out var list) || list.emotes == null) return;
+            if (list.emotes.Length > BSAvatarEmotes.MaxEmotes)
+                problems.Add($"It has {list.emotes.Length} emotes; an avatar may have up to {BSAvatarEmotes.MaxEmotes}.");
+            foreach (var emote in list.emotes)
+            {
+                var problem = BSAvatarEmotes.Problem(emote);
+                if (problem != null)
+                {
+                    problems.Add(problem);
+                    continue;
+                }
+                var clip = emote.clip;
+                if (UnityEditor.AnimationUtility.GetAnimationEvents(clip).Length > 0 || UnityEditor.AnimationUtility.GetObjectReferenceCurveBindings(clip).Length > 0)
+                {
+                    problems.Add("The emote \"" + emote.name + "\" has events or swaps assets; an emote only moves the body.");
+                    continue;
+                }
+                foreach (var binding in UnityEditor.AnimationUtility.GetCurveBindings(clip))
+                {
+                    if (binding.type == typeof(Animator) && string.IsNullOrEmpty(binding.path)) continue;
+                    problems.Add("The emote \"" + emote.name + "\" animates more than the humanoid body (" + (binding.type?.Name ?? "a missing type") + " on \"" + binding.path + "\"); an emote only moves the body.");
+                    break;
+                }
+            }
+        }
+#endif
 
         static void Count(Component component, Summary summary, HashSet<Material> materials, HashSet<Transform> bones)
         {
