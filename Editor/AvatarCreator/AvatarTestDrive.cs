@@ -185,7 +185,24 @@ namespace BS.AvatarCreator
             Wear(body, AssetDatabase.LoadAssetAtPath<GameObject>(path));
         }
 
-        static GameObject spawned, floor;
+        static GameObject spawned, floor, group;
+
+        /// <summary>
+        /// Everything the test drive adds sits under one root, "Test drive", in the player's scene (FlexaBody keeps its
+        /// player in DontDestroyOnLoad). A scene's own player stays where it is.
+        /// </summary>
+        static void Group(GameObject go, GameObject player)
+        {
+            if (go == null) return;
+            if (group == null)
+            {
+                group = new GameObject("Test drive");
+                var scene = player != null ? player.scene : go.scene;
+                if (scene.name == "DontDestroyOnLoad") Object.DontDestroyOnLoad(group);
+                else if (scene.IsValid() && scene != group.scene) UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(group, scene);
+            }
+            go.transform.SetParent(group.transform, true);
+        }
         static BSFlexaDefaults.Snapshot savedSettings;
 
         /// <summary>The whole player, set up as the SDK sets up its Play-mode player, its camera the main one.</summary>
@@ -229,6 +246,8 @@ namespace BS.AvatarCreator
                 listener.enabled = false;
             root.SetActive(true);
             spawned = root;
+            Group(root, root);
+            Group(floor, root);
             return root.GetComponentInChildren<FlexabodyPlayer>(true);
         }
 
@@ -268,6 +287,7 @@ namespace BS.AvatarCreator
             // As in the app: limbs posed far from the bind pose are not culled.
             foreach (var r in copy.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
             Worn = copy;
+            Group(copy, body.GetComponentInParent<FlexabodyPlayer>().transform.root.gameObject);
             MakeOthers();
             RenderPipelineManager.beginContextRendering -= BeforeRender;
             RenderPipelineManager.beginContextRendering += BeforeRender;
@@ -281,7 +301,7 @@ namespace BS.AvatarCreator
             pendingPath = null;
             Worn = null;
             others = null;
-            spawned = floor = null;
+            spawned = floor = group = null;
             packets.Clear();
             // The settings assets the spawned player shares are put back as they were.
             savedSettings?.Restore();
@@ -333,6 +353,7 @@ namespace BS.AvatarCreator
             others.transform.SetPositionAndRotation(Worn.transform.position + OthersOffset, Worn.transform.rotation);
             others.transform.localScale = Worn.transform.localScale;
             others.SetActive(true);
+            Group(others, null);
 
             var animator = Worn.GetComponentsInChildren<Animator>(true).FirstOrDefault(a => a.avatar != null && a.avatar.isHuman);
             var synced = AppOnlyPreview.SyncedBones;
