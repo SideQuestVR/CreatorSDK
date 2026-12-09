@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SideQuest.FlexaBody;
 using UnityEngine;
 
 namespace BS.AvatarCreator
@@ -15,7 +16,7 @@ namespace BS.AvatarCreator
         const float MinBend = 15f;
 
         /// <summary>Problems on the copy whose finger bones <paramref name="poses"/> holds; the bones are left as found.</summary>
-        internal static List<string> Problems(AppOnlyPreview.HandPoses poses, Transform[] hands, int flat, int fist)
+        internal static List<string> Problems(HandGesturePoses poses, Transform[] hands, int flat, int fist)
         {
             var problems = new List<string>();
             int bones = poses.Bones.GetLength(1);
@@ -87,7 +88,7 @@ namespace BS.AvatarCreator
             return problems;
         }
 
-        static Vector3[] Tips(AppOnlyPreview.HandPoses poses, int side, Vector3[,] tipLocal)
+        static Vector3[] Tips(HandGesturePoses poses, int side, Vector3[,] tipLocal)
         {
             var tips = new Vector3[5];
             for (int f = 0; f < 5; f++)

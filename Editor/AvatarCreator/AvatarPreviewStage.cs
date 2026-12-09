@@ -5,6 +5,7 @@ using System.Reflection;
 using BS.Security;
 using GatorDragonGames.JigglePhysics;
 using UnityEditor;
+using SideQuest.FlexaBody;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
@@ -73,7 +74,7 @@ namespace BS.AvatarCreator
         PreviewMode mode;
         bool showOthers;
         FlexaPreview flexa;
-        AppOnlyPreview.HandPoses handPoses;
+        HandGesturePoses handPoses;
         GameObject others, eyeMarker;
         Material eyeMaterial, chainMaterial, groundMaterial;
         Texture2D groundTexture;

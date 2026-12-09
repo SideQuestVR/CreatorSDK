@@ -1,4 +1,5 @@
 using UnityEditor;
+using SideQuest.FlexaBody;
 using UnityEngine;
 
 namespace BS.AvatarCreator
@@ -15,7 +16,7 @@ namespace BS.AvatarCreator
         internal GameObject Instance => instance;
         internal Animator Animator => animator;
         internal FlexaPreview Flexa => flexa;
-        internal AppOnlyPreview.HandPoses HandPosesOf => handPoses;
+        internal HandGesturePoses HandPosesOf => handPoses;
 
         /// <summary>One frame of <paramref name="dt"/> seconds, as the editor's update would run it.</summary>
         internal void Step(float dt)
