@@ -27,12 +27,6 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
-    "versionDefines": [
-        {
-            "name": "com.gator-dragon-games.jigglephysics",
-            "expression": "13.0.0",
-            "define": "UNITY_JIGGLE_PHYSICS"
-        }
-    ],
+    "versionDefines": [],
     "noEngineReferences": false
 }

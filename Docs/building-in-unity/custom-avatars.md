@@ -52,7 +52,8 @@ alignment.
 ## What It Can Be Made Of
 
 Skinned and plain meshes, sprites, lines and trails, particles, one point or spot light, up to two 3D sounds, LOD groups,
-text, constraints, jiggle bones (Jiggle Rig), BS Text, BS Billboard and BS Geometry, and Visual Scripting graphs. No
+text, constraints, jiggle bones (Jiggle Rig, from the Jiggle Physics package that comes with the SDK), BS Text, BS
+Billboard and BS Geometry, and Visual Scripting graphs. No
 physics: an avatar has no Rigidbody, colliders or joints, and nothing to hold. [What Objects and Avatars May
 Use](what-content-may-use.md) lists every component and node.
 

@@ -24,6 +24,7 @@
     "com.basis.sdk": "0.0.21",
     "com.sidequest.ora": "0.2.14",
     "com.sidequest.flexabody": "0.0.32",
+    "com.gator-dragon-games.jigglephysics": "16.0.1",
     "com.sidequest.thirdparty.bouncycastle": "2.5.16",
     "com.sidequest.creator-sdk.ui-kit": "0.1.12",
     "com.unity.visualscripting": "1.9.1"
