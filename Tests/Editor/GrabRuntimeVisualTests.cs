@@ -148,15 +148,23 @@ namespace BS.SDKEditor.Tests
         public void RuntimeOptOut_DoesNotBlockTheNativeGrabOrChangeItsJointPose()
         {
             handle.gameObject.AddComponent<BSGrabHandle>().ShowRuntimeVisual = false;
+            // FlexaBody's GrabHand is set up by its prefab: its hand, physics hand and settings are serialized fields.
             var grabber = hand.gameObject.AddComponent<GrabHand>();
-            grabber.Setup(HandID.Right, hand, Vector3.zero);
+            var settings = hand.gameObject.AddComponent<SettingsInstance>();
+            settings.PhysicsSettings = new Settings_Physics();
+            settings.GrabSettings = new Settings_Grab();
+            var fields = new SerializedObject(grabber);
+            fields.FindProperty("_handId").intValue = (int)HandID.Right;
+            fields.FindProperty("_physicsHand").objectReferenceValue = hand;
+            fields.FindProperty("_settingsInstance").objectReferenceValue = settings;
+            fields.ApplyModifiedPropertiesWithoutUndo();
             var data = new HandData();
             grabber.PlayerStart(data);
             typeof(GrabHand).GetMethod("StartGrab", PrivateInstance).Invoke(grabber, new object[] { handle.Col });
             Update();
             Assert.That(hologram.IsVisible, Is.False);
             Assert.That(grabber.IsGrabbing, Is.True);
-            Assert.That(grabber.HeldHandle, Is.SameAs(handle));
+            Assert.That(data.HeldHandle, Is.SameAs(handle));
             Assert.That(data.GrabJoint, Is.Not.Null);
             var pose = handle.GetGrabPose(hand, Vector3.zero);
             Assert.That(Vector3.Distance(data.GrabJoint.connectedAnchor, pose.position), Is.LessThan(.0001f));

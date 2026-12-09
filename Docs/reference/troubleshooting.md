@@ -166,7 +166,7 @@ Its destination is inside its own trigger, so the player lands back in it and is
 
 ### The mouse and keyboard do nothing
 
-The project's **Active Input Handling** has to be **Both**: the desktop player, mouse grabbing, UI clicks and typing into pages need it. Run the item in the Setup panel; Unity restarts to apply it.
+The project's **Active Input Handling** has to be **Both**: the player's keyboard and mouse controls, UI clicks and typing into pages need it. Run the item in the Setup panel; Unity restarts to apply it.
 
 ### Page developer tools won't open
 

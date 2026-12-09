@@ -1,36 +1,36 @@
 // <mirror source="Assets/Systems/Attachments/AttachmentsSystem.cs" sha256="09150bde1e0c4a8f4ac82f215becd7a949851d4a534d413b576488b344aa36ae" mode="port" />
-// DesktopAttachmentTargets is the switch of GetAttachmentTransform (:411-470) with FlexaBody's parts swapped for the
-// desktop rig's, lifted out so it is testable.
+// LocalAttachmentTargets is the switch of GetAttachmentTransform (:411-470), lifted out so it is testable. The parts are
+// the Play-mode player's own FlexaBody ones, read through the rig.
 using BS;
 using UnityEngine;
 
 namespace BS.LocalMultiplayer.Attachments
 {
     /// <summary>The local body part an attachment goes to: production's physics hands, camera, or the body.</summary>
-    internal enum DesktopAnchor
+    internal enum LocalAnchor
     {
         /// <summary>
-        /// The body: every bone without a hand or head equivalent, and the fallback. Body-driven: the player's own orb's
-        /// bone for the point (production: the local avatar's humanoid bone), else the rig's torso.
+        /// The body: every bone without a hand or head equivalent, and the fallback. Body-driven: the local avatar's
+        /// humanoid bone for the point (the ghost robot's, as production uses its local avatar's), else the rig's torso.
         /// </summary>
         Torso,
         /// <summary>The rig's left hand anchor (PhysHands[0]).</summary>
         LeftHand,
-        /// <summary>The rig's right hand anchor (PhysHands[1]), which follows the mouse hand while it grabs.</summary>
+        /// <summary>The rig's right hand anchor (PhysHands[1]).</summary>
         RightHand,
-        /// <summary>Camera.main: the desktop player's head camera.</summary>
+        /// <summary>Camera.main: the player's head camera.</summary>
         Head,
     }
 
-    internal static class DesktopAttachmentTargets
+    internal static class LocalAttachmentTargets
     {
         /// <summary>
         /// Which body part GetAttachmentTransform picks for a bone: hands, lower arms and fingers to the hands, head and
         /// neck to the camera. Everything else, hips, spine, chest, shoulders, upper arms and legs included, is
-        /// body-driven (<see cref="DesktopAnchor.Torso"/>). When the picked part is missing at runtime (no hand, no main
+        /// body-driven (<see cref="LocalAnchor.Torso"/>). When the picked part is missing at runtime (no hand, no main
         /// camera) production makes the attachment body-driven as well.
         /// </summary>
-        public static DesktopAnchor Resolve(AvatarBoneName avatarAttachmentPoint)
+        public static LocalAnchor Resolve(AvatarBoneName avatarAttachmentPoint)
         {
             switch (avatarAttachmentPoint)
             {
@@ -51,7 +51,7 @@ namespace BS.LocalMultiplayer.Attachments
                 case AvatarBoneName.LEFTARM_HAND_THUMB1:
                 case AvatarBoneName.LEFTARM_HAND_THUMB2:
                 case AvatarBoneName.LEFTARM_HAND_THUMB3:
-                    return DesktopAnchor.LeftHand;
+                    return LocalAnchor.LeftHand;
 
                 case AvatarBoneName.RIGHTARM_HAND:
                 case AvatarBoneName.RIGHTARM_LOWER:
@@ -70,15 +70,15 @@ namespace BS.LocalMultiplayer.Attachments
                 case AvatarBoneName.RIGHTARM_HAND_THUMB1:
                 case AvatarBoneName.RIGHTARM_HAND_THUMB2:
                 case AvatarBoneName.RIGHTARM_HAND_THUMB3:
-                    return DesktopAnchor.RightHand;
+                    return LocalAnchor.RightHand;
 
                 case AvatarBoneName.HEAD:
                 case AvatarBoneName.NECK:
-                    return DesktopAnchor.Head;
+                    return LocalAnchor.Head;
             }
 
             // Body-driven
-            return DesktopAnchor.Torso;
+            return LocalAnchor.Torso;
         }
     }
 }

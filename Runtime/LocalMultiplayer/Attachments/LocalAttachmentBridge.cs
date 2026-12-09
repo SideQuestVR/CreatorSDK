@@ -1,7 +1,10 @@
-// <mirror source="Assets/Systems/Attachments/AttachmentNetworkBridge.cs" sha256="4ee507df371f0adfdc5604a5862ef2544a96742bacc37e5221bb379b50c5f8e9" mode="port" />
+// <mirror source="Assets/Systems/Attachments/AttachmentNetworkBridge.cs" sha256="619e45f5c04415d9fae195725f4dd63584b2e457c083bec1ff17d10fbf75f807" mode="port" />
+// <mirror source="Assets/Systems/Attachments/PilotOffset.cs" sha256="1a8d427f6cc2c0ee4c3dba737b83f880580826110f721eac461702e30fe10806" mode="port" />
 // AttachmentNetworkBridge (:27-391) with PacketParty swapped for the relay session, line by line. Substitutions:
 //   NetworkService.SetLocalUserState(key, value)        -> ILocalSession.SetEngineUserState (EditableOwnUserState)
-//   NetworkService.TryGetLocalHipBone                   -> ILocalRig.HipPosition / HipRotation, the desktop rig's hip
+//   NetworkService.TryGetLocalHipBone                   -> ILocalRig.HipPosition / HipRotation (FlexaRig: the player's
+//                                                          avatar's hip bone)
+//   AttachmentsSystem.TryGetLocalSeatSample             -> FlexaMover.TryGetSeatSample on the Play-mode player
 //   PacketPartyClient.OnUserStateChanged / Snapshot     -> ILocalSession.EngineUserStateChanged / EngineUserStateSnapshot
 //   PacketPartyClient.UserStates (HasUserState)         -> the players this bridge has seen engine user state for, until
 //                                                          their removal or the next snapshot (the session keeps no view)
@@ -21,13 +24,15 @@
 //                                                          builds; HasUserState drops it once their session ends
 //   RemoteAttachmentDestroyed                           -> nothing: only what ReleaseRemoteAttachment reports released
 //                                                          is queued again, and a destroyed object has nothing to release
+//   EditableOwnUserState.Remove(key)                    -> SetEngineUserState(key, null)
 // Left out: the reveal wait (an orb's reveal touches only its own renderers), the avatar-before-object lookup order (the
-// waiting diagnostics read the object first) and the profiler markers.
+// waiting diagnostics read the object first), the profiler markers and OldAppPoses (a pilot pose also in the old
+// layout, for app builds older than any local multiplayer peer).
 // Added, diagnostics only (behaviour unchanged): instructions pending over 3 s for an object or seat this scene
-// lacks, and Ids that make user-state paths the room refuses.
-// Reviewed 2026-11-20 and not ported: production now publishes the pilot offset from LateUpdate, against the seat pose
-// its avatar was posed on (PilotOffset), and skips the frame of sitting. Those correct a posed avatar's hip read a
-// frame late; the desktop rig here works its hip out from the seat when it is read, so the offset is already constant.
+// lacks, and, once per Id, the attachments not told because their Id can't be a user-state key (production logs each).
+// The pilot offset is published from LateUpdate (AttachmentModule's, after FlexaBody has posed the avatar), measured
+// against the seat pose the avatar was posed on (PilotOffset.Compute, below), and not in the frame of sitting, as
+// production does.
 using System;
 using System.Collections.Generic;
 using BS;
@@ -79,6 +84,7 @@ namespace BS.LocalMultiplayer.Attachments
         private Transform _localSeatTf;
         // The seat's object was found once: if it is gone afterwards, it was destroyed under the player.
         private bool _localSeatResolved;
+        private int _pilotSinceFrame = -1;
         private readonly PilotBroadcastGate _gate = new PilotBroadcastGate();
 
         // Diagnostics only: since when each instruction waits.
@@ -176,19 +182,26 @@ namespace BS.LocalMultiplayer.Attachments
         {
             var id = data?.attachedObject.id;
             if (id == null || string.IsNullOrEmpty(id.Id)) return;
-            CheckObjectId(id.Id);
-            // Empty string = detach (remotes clear on empty), matching Banter's PublicState convention.
-            SetLocalUserState(KeyPrefix + id.Id, attached ? AttachmentWireCodec.Serialize(data) : string.Empty);
+            // An id the room can't take as a key would fail every later batch of this player's state: it isn't told.
+            if (!AttachmentRules.TryKey(id.Id, out var key))
+            {
+                WarnUntoldAttachment(id.Id);
+                return;
+            }
+            if (attached) SetLocalUserState(key, AttachmentWireCodec.Serialize(data));
+            // Detach takes the key away (remotes clear on a deleted path as on an empty one), so keys don't pile up.
+            else RemoveLocalUserState(key);
         }
 
         private void OnLocalPilotChanged(string seatObjId, bool seated)
         {
             // A player rides one seat at a time. While seated we publish the seat objId + our hip's
-            // seat-relative offset (updated in Update as we shift). Empty = off.
+            // seat-relative offset (updated in LateUpdate as we shift). Empty = off.
             if (seated && !string.IsNullOrEmpty(seatObjId))
             {
                 CheckSeatId(seatObjId);
                 _localPilotSeatId = seatObjId;
+                _pilotSinceFrame = Time.frameCount;
                 _localSeatTf = null; // resolved lazily (the object may not exist the frame we sit)
                 _localSeatResolved = false;
                 _gate.ForceNextSend(); // force the first publish
@@ -225,10 +238,12 @@ namespace BS.LocalMultiplayer.Attachments
             var rig = Rig;
             if (rig == null) return; // no local rig (production: avatar not loaded yet)
 
-            // While the desktop player sits, the rig works its hip out from the seat at the moment it is read (the
-            // seat-locked torso), so this is the constant seat hip offset however the seat moves or the player looks.
-            Vector3 localPos = _localSeatTf.InverseTransformPoint(rig.HipPosition);
-            Quaternion localRot = Quaternion.Inverse(_localSeatTf.rotation) * rig.HipRotation;
+            var mover = BSFlexaPlayer.Instance != null ? BSFlexaPlayer.Instance.Mover : null;
+            Vector3 seatPos = default;
+            Quaternion seatRot = Quaternion.identity;
+            bool sampled = mover != null && mover.TryGetSeatSample(out seatPos, out seatRot);
+            ComputePilotOffset(_localSeatTf, rig.HipPosition, rig.HipRotation, sampled, seatPos, seatRot,
+                out Vector3 localPos, out Quaternion localRot);
 
             if (!_gate.ShouldSend(localPos, localRot, Time.time)) return;
 
@@ -243,6 +258,9 @@ namespace BS.LocalMultiplayer.Attachments
             if (_client != null && !string.IsNullOrEmpty(key))
                 _client.SetEngineUserState(key, value);
         }
+
+        // EditableOwnUserState.Remove: the key goes, and the next sync deletes it for everyone.
+        private void RemoveLocalUserState(string key) => SetLocalUserState(key, null);
 
         // ---------------------------------------------------------------- receive (remote peers)
 
@@ -357,10 +375,35 @@ namespace BS.LocalMultiplayer.Attachments
             }
         }
 
+        // After FlexaBody's LateUpdate (order -1100) has posed the avatar. Not in the frame the player sat down: a sit
+        // that came after that pose would publish the standing hip, and hold it for the gate's minimum interval.
+        public void LateUpdate()
+        {
+            if (_localPilotSeatId != null && Time.frameCount != _pilotSinceFrame) BroadcastLocalPilot();
+        }
+
+        /// <summary>
+        /// PilotOffset.Compute: the hip in <paramref name="seat"/>'s local space (its scale included, as the receiver's
+        /// TransformPoint expects). With <paramref name="hasSample"/>, the hip is first carried from the seat pose it was
+        /// posed on to where the seat is now, so the seat's movement since the sample cancels out.
+        /// </summary>
+        internal static void ComputePilotOffset(Transform seat, Vector3 hipPosition, Quaternion hipRotation,
+            bool hasSample, Vector3 samplePosition, Quaternion sampleRotation,
+            out Vector3 localPosition, out Quaternion localRotation)
+        {
+            if (hasSample)
+            {
+                Quaternion carry = seat.rotation * Quaternion.Inverse(sampleRotation);
+                hipPosition = seat.position + carry * (hipPosition - samplePosition);
+                hipRotation = carry * hipRotation;
+            }
+            localPosition = seat.InverseTransformPoint(hipPosition);
+            localRotation = Quaternion.Inverse(seat.rotation) * hipRotation;
+        }
+
         // Retry pending attachments/pilots whose object/seat/avatar weren't ready when the instruction arrived.
         public void Update()
         {
-            if (_localPilotSeatId != null) BroadcastLocalPilot();
             if (_pending.Count > 0)
             {
                 _retryScratch.Clear();
@@ -395,6 +438,9 @@ namespace BS.LocalMultiplayer.Attachments
                 _diag.Clear(UnknownObjectKey(objId)); // the object exists; the peer's avatar doesn't yet
                 return; // peer's avatar not loaded yet — keep pending
             }
+
+            // A part of someone's inventory object is worn only by who spawned it (no inventory here: anyone may).
+            if (!AttachmentRules.Allows(objId, pending.RoomSessionId)) { _pending.Remove(objId); ClearPendingDiagnostic(objId); return; }
 
             data.attachedObject = obj;
             var user = _scene.users.Find(u => !u.isLocal && u.id == pending.RoomSessionId);
@@ -512,26 +558,19 @@ namespace BS.LocalMultiplayer.Attachments
             _diag.Clear(UnknownSeatKey(roomSessionId));
         }
 
-        // Before broadcasting: a key the room refuses fails the whole engine batch it rides in (the session mirrors
-        // PacketPartyClient's EditableOwnUserState sync), taking this player's other attachments and seat with it.
-        private void CheckObjectId(string objId)
+        // AttachmentRules.TryKey refused the Id: the room would refuse the key, failing the whole engine batch it rides
+        // in and every one after it (the session mirrors PacketPartyClient's EditableOwnUserState sync), so, as in
+        // production, the attachment isn't told.
+        private void WarnUntoldAttachment(string objId)
         {
             var key = KeyPrefix + objId;
-            switch (EngineUserStateKey.Classify(key))
-            {
-                case EngineUserStateKey.Shape.Invalid:
-                    _diag.Warn(BadIdKey(objId),
-                        $"The attachment on BSObjectId '{objId}' is broadcast as user state '{key}', which the room "
-                        + "refuses (a key is 1-64 of A-Z a-z 0-9 _ - : @). As in production, the whole batch fails with "
-                        + "it, so other players may miss this player's attachments and seat. Give the object a plain "
-                        + "Id (Assign Stable Ids in the Local Multiplayer window, opened from Creator SDK > Setup).");
-                    break;
-                case EngineUserStateKey.Shape.Nested:
-                    _diag.Warn(BadIdKey(objId),
-                        $"BSObjectId '{objId}' contains '.', so its attachment goes out as the nested user-state path "
-                        + $"'{key}' and can collide with another object's. Give the object an Id without dots.");
-                    break;
-            }
+            string why = EngineUserStateKey.Classify(key) == EngineUserStateKey.Shape.Nested
+                ? "contains '.', which would make it a nested path"
+                : "isn't 1-64 of A-Z a-z 0-9 _ - : @";
+            _diag.Warn(BadIdKey(objId),
+                $"Other players don't see the attachment of BSObjectId '{objId}': its user-state key '{key}' {why}, "
+                + "so, as in production, it isn't sent. Give the object a plain Id (Assign Stable Ids in the Local "
+                + "Multiplayer window, opened from Creator SDK > Setup).");
         }
 
         private void CheckSeatId(string seatObjId)

@@ -13,13 +13,16 @@ namespace BS
     /// <para>The space's switches act as they do in the app: distance grab, running, the grapple and the teleport
     /// range follow BSSceneSettings, and Gravity Tilting stands the player against the space's gravity. The settings
     /// assets the rig shares are put back as they were when Play mode ends.</para>
+    /// <para>The space's events reach it as they reach the app's player: teleports, spawn points, seats (Seat.cs),
+    /// grabs and releases (Grab.cs). Attachments are <see cref="SdkAttachments"/>, page input
+    /// <see cref="BSFlexaInputRelay"/>, and in 2D the mouse's world clicks <see cref="BSSceneClickDispatcher"/>.</para>
     /// <para>A scene that has its own FlexaBody player keeps it, and this one isn't made.</para>
     /// </summary>
     [AddComponentMenu("")]
-    public class BSFlexaPlayer : MonoBehaviour
+    public partial class BSFlexaPlayer : MonoBehaviour
     {
-        /// <summary>Under Resources.</summary>
-        public const string PrefabPath = "Prefabs/BSFlexaPlayer";
+        /// <summary>The player prefab. Loaded through the AssetDatabase, so it exists in the editor only.</summary>
+        public const string PrefabPath = "Packages/com.sidequest.creator-sdk/Runtime/Objects/Player/BSFlexaPlayer.prefab";
 
         public static BSFlexaPlayer Instance { get; private set; }
 
@@ -31,11 +34,17 @@ namespace BS
         public SettingsInstance Settings { get; private set; }
         /// <summary>The ghost robot it wears.</summary>
         public GameObject Avatar { get; private set; }
+        /// <summary>The player's movement, and its seat.</summary>
+        public FlexaMover Mover { get; private set; }
+        /// <summary>The physics hands and the hands that grab with them.</summary>
+        public PhysicsHandSystem Hands { get; private set; }
+        /// <summary>The loco ball, its shock and the torso.</summary>
+        public LocoBallSystem LocoBall { get; private set; }
 
         BSScene _scene;
         BSFlexaDefaults.Snapshot _saved;
+        float _fixedDeltaTime;
         bool _xr;
-        FlexaMover _mover;
         GrappleSystem _grapple;
         BirdFlightSystem _birdFlight;
         FlexableSystem _flexable;
@@ -57,10 +66,14 @@ namespace BS
                 LogLine.Do($"[Player] The scene has its own FlexaBody player ('{own.name}'), so the SDK's player isn't made.");
                 return null;
             }
-            var prefab = Resources.Load<GameObject>(PrefabPath);
+#if UNITY_EDITOR
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+#else
+            GameObject prefab = null;
+#endif
             if (prefab == null)
             {
-                LogLine.Do($"[Player] Resources/{PrefabPath} is missing; there is no player in Play mode.");
+                LogLine.Do($"[Player] {PrefabPath} is missing; there is no player in Play mode.");
                 return null;
             }
 
@@ -80,7 +93,12 @@ namespace BS
             self.Settings = settings;
             self.Player = root.GetComponentInChildren<FlexabodyPlayer>(true);
             self.Camera = MainCameraIn(root);
+            self.Mover = root.GetComponentInChildren<FlexaMover>(true);
+            self.Hands = root.GetComponentInChildren<PhysicsHandSystem>(true);
+            self.LocoBall = root.GetComponentInChildren<LocoBallSystem>(true);
             self._xr = XRActive;
+            // FlexaBody's TimeManager sets the physics step to the display's rate; the project's own comes back after Play.
+            self._fixedDeltaTime = Time.fixedDeltaTime;
             if (settings != null)
             {
                 self._saved = BSFlexaDefaults.Save(settings);
@@ -91,6 +109,16 @@ namespace BS
             var user = root.AddComponent<UserData>();
             user.isLocal = true;
             user.Head = self.Camera != null ? self.Camera.transform : root.transform;
+
+            root.AddComponent<SdkAttachments>();
+            root.AddComponent<BSFlexaInputRelay>();
+            if (self.Camera != null)
+            {
+                // The mouse's world clicks and hover in 2D. Their raycaster needs the camera's GameObject.
+                self._worldRaycaster = self.Camera.gameObject.AddComponent<BSWorldRaycaster>();
+                self._clickDispatcher = self.Camera.gameObject.AddComponent<BSSceneClickDispatcher>();
+                self.ApplyDeviceMode();
+            }
 
             root.SetActive(true);
             return self;
@@ -120,6 +148,8 @@ namespace BS
             DisableOtherMainCameras();
             SceneManager.sceneLoaded += OnSceneLoaded;
             WearGhostRobot();
+            HookScene();
+            HookSeat();
         }
 
         void OnDestroy()
@@ -127,6 +157,9 @@ namespace BS
             if (Instance == this)
                 Instance = null;
             SceneManager.sceneLoaded -= OnSceneLoaded;
+            UnhookScene();
+            UnhookSeat();
+            ReleaseHands();
             ReleaseGravityTilt(true);
             BSSeat.ViewUp = Vector3.up;
             ActionsSystem.canRun = true;
@@ -135,6 +168,8 @@ namespace BS
             // In the editor the rig's settings are the project's FlexaBody assets: leave them as they were.
             _saved?.Restore();
             _saved = null;
+            if (_fixedDeltaTime > 0f)
+                Time.fixedDeltaTime = _fixedDeltaTime;
         }
 
         void OnSceneLoaded(Scene loaded, LoadSceneMode mode)
@@ -185,7 +220,12 @@ namespace BS
             {
                 _xr = xr;
                 settings.PlayerSettings.DeviceMode = xr ? PlayerDeviceMode.XR : PlayerDeviceMode.Desktop;
+                ApplyDeviceMode();
             }
+
+            FollowSceneState();
+            EnsureHandsHooked();
+            PlaySeatAnimation();
 
             // Distance grab and running: on unless the space turns them off. The teleport range: the space's maximum
             // can shorten it.
@@ -238,21 +278,20 @@ namespace BS
         /// </summary>
         void ApplyGravityTilt()
         {
-            if (_mover == null) _mover = GetComponentInChildren<FlexaMover>(true);
             var physics = Settings.PhysicsSettings;
             // Settings swapped for another copy: hand the old one back untouched.
             if (_tiltPhysics != null && _tiltPhysics != physics) ReleaseGravityTilt(true);
-            if (physics == null || _mover == null || !BSFlexaDefaults.GravityTilting) return;
+            if (physics == null || Mover == null || !BSFlexaDefaults.GravityTilting) return;
 
             Vector3 g = Physics.gravity;
             bool hasGravity = g.sqrMagnitude > 0.0001f;
             if (hasGravity)
             {
-                _mover.SeatUp = -g.normalized;
+                Mover.SeatUp = -g.normalized;
                 BSSeat.ViewUp = -g.normalized;
             }
 
-            if (_mover.SeatJoint != null)
+            if (Mover.SeatJoint != null)
             {
                 // Seated: the seat holds UseUpDirection, but keep the up current for the moment the player gets off.
                 if (_tiltPhysics != null && hasGravity) physics.UpDirection = -g.normalized;
@@ -276,15 +315,42 @@ namespace BS
             _tiltPhysics = null;
         }
 
+        BSWorldRaycaster _worldRaycaster;
+        BSSceneClickDispatcher _clickDispatcher;
+
+        // The mouse's world clicks and hover are 2D only. In a headset FlexaBody's own UI lines point.
+        void ApplyDeviceMode()
+        {
+            if (_worldRaycaster != null) _worldRaycaster.enabled = !_xr;
+            if (_clickDispatcher != null) _clickDispatcher.enabled = !_xr;
+        }
+
+        // The click dispatcher reads the stock Input System UI module's raycasts. A scene's own EventSystem is kept, but
+        // a module of another kind on it (Standalone, XR Interaction Toolkit's) is switched off for Play mode and the
+        // stock one added beside it, as the app ignores a world's input modules. Play mode's changes end with Play.
         static void EnsureEventSystem()
         {
-            if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null)
+            var eventSystem = EventSystem.current != null ? EventSystem.current : FindAnyObjectByType<EventSystem>();
+            if (eventSystem == null)
+            {
+                var go = new GameObject("EventSystem");
+                DontDestroyOnLoad(go);
+                eventSystem = go.AddComponent<EventSystem>();
+                eventSystem.sendNavigationEvents = false;
+            }
+            var stock = eventSystem.GetComponent<InputSystemUIInputModule>();
+            if (stock != null)
+            {
+                if (!stock.enabled) stock.enabled = true;
                 return;
-            var go = new GameObject("EventSystem");
-            DontDestroyOnLoad(go);
-            var eventSystem = go.AddComponent<EventSystem>();
-            eventSystem.sendNavigationEvents = false;
-            var module = go.AddComponent<InputSystemUIInputModule>();
+            }
+            foreach (var other in eventSystem.GetComponents<BaseInputModule>())
+            {
+                if (!other.enabled) continue;
+                other.enabled = false;
+                LogLine.Do($"[Player] Switched off {other.GetType().Name} on '{eventSystem.name}' for Play mode: the player's clicks use the Input System UI module.");
+            }
+            var module = eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
             module.rightClick = null;
             module.middleClick = null;
         }

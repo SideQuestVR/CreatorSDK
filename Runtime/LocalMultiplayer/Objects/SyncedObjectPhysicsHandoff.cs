@@ -55,7 +55,7 @@ namespace BS.LocalMultiplayer.Objects
     {
         /// <summary>Name of the child that carries the proximity trigger.</summary>
         public const string ProximityChildName = "[LocalMP] Ownership Proximity";
-        /// <summary>Unity's built-in Ignore Raycast layer: invisible to the desktop grab ray and the hand's grab scan.</summary>
+        /// <summary>Unity's built-in Ignore Raycast layer: outside FlexaBody's GrabLayers and the pointer rays.</summary>
         public const int ProximityLayer = 2;
 
         private static readonly string[] DefaultTags = { "BSLocalCharacter" };

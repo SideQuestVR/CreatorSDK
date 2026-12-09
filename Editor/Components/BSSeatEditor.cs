@@ -177,7 +177,7 @@ namespace BS.SDKEditor
                         ? "Move the pelvis to place the whole loop. Rotate it with E to turn this keyframe. The chest, limbs and limb rotations belong to the selected keyframe."
                         : seat.HasPoseAnimation
                         ? "The seat plays its animation: drag Pelvis to move it, Chest to lean it, and the feet, knees, hands and elbows to nudge them; press E on a sole or hand to turn it. Remove Animation clears the nudges with it."
-                        : "Click a pelvis, sole or knee point, then use the Move (W) gizmo. Press E to rotate the selected pelvis or sole. Drag a knee to place it: its foot stays while it can and follows past that. A knee above the hip never goes behind it. Drag Chest to lean the upper body. Hands (2D) and elbows place a desktop player's resting arms; press E on a hand to turn it.", MessageType.Info);
+                        : "Click a pelvis, sole or knee point, then use the Move (W) gizmo. Press E to rotate the selected pelvis or sole. Drag a knee to place it: its foot stays while it can and follows past that. A knee above the hip never goes behind it. Drag Chest to lean the upper body. Hands (2D) and elbows place a desktop-mode player's resting arms; press E on a hand to turn it.", MessageType.Info);
                 }
                 using (new EditorGUI.DisabledScope(previewingSample))
                 {
@@ -185,7 +185,7 @@ namespace BS.SDKEditor
                         SaveInspectorPose(seat, manual ? NeutralKeyPose(seat) : SeatPose.Default, "Reset seat pose");
                     var seated = EditPose(seat);
                     if ((!seat.HasPoseAnimation || manual) && (seated.HasLeftHand || seated.HasRightHand || seated.leftElbowHint != Vector3.zero || seated.rightElbowHint != Vector3.zero)
-                        && GUILayout.Button(new GUIContent("Clear Hands", "Desktop players' hands rest as usual again.")))
+                        && GUILayout.Button(new GUIContent("Clear Hands", "Desktop-mode players' hands rest as usual again.")))
                     {
                         seated.leftHandPosition = seated.rightHandPosition = seated.leftElbowHint = seated.rightElbowHint = Vector3.zero;
                         seated.leftHandRotation = seated.rightHandRotation = default;

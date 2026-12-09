@@ -27,8 +27,17 @@ namespace BS.SDKEditor.Tests
             var body = wrist.AddComponent<Rigidbody>();
             body.isKinematic = true;
             hand = wrist.AddComponent<PhysicsHand>();
-            hand.Setup(HandID.Right, body);
+            SetHand(HandID.Right, body);
             hologram = new BSGripHologram();
+        }
+
+        // FlexaBody's PhysicsHand is set up by its prefab: its hand and body are serialized fields.
+        void SetHand(HandID id, Rigidbody body)
+        {
+            var fields = new UnityEditor.SerializedObject(hand);
+            fields.FindProperty("_rb").objectReferenceValue = body;
+            fields.FindProperty("_handId").intValue = (int)id;
+            fields.ApplyModifiedPropertiesWithoutUndo();
         }
 
         GameObject New(string name)
@@ -56,7 +65,7 @@ namespace BS.SDKEditor.Tests
             hologram.Update(handle, hand, Vector3.zero, 1f);
             var trigger = typeof(BSGripHologram).GetField("fittedTrigger", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(trigger.GetValue(hologram), Is.False);
-            hand.Setup(HandID.Left, hand.RB);
+            SetHand(HandID.Left, hand.RB);
             hologram.Update(handle, hand, Vector3.zero, 1f);
             Assert.That(trigger.GetValue(hologram), Is.True);
         }

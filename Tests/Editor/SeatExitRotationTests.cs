@@ -32,7 +32,7 @@ namespace BS.SDKEditor.Tests
                 Notify(first, "OnAttached", "me");
                 var firstExit = BeginExit(first, Vector3.up);
 
-                // AttachmentsSystem and the desktop controller leave A, then attach B in the same frame.
+                // AttachmentsSystem (and its SDK port, SdkAttachments) leave A, then attach B in the same frame.
                 Notify(second, "OnAttached", "me");
                 var secondExit = standAgain ? BeginExit(second, Vector3.right) : null;
                 Assert.That(firstExit.MoveNext(), Is.False);

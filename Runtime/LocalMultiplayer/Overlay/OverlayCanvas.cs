@@ -7,11 +7,11 @@ namespace BS.LocalMultiplayer.Overlay
 {
     /// <summary>
     /// The overlay's uGUI view, built in code from the built-in font so it needs no assets and renders the same
-    /// in Multiplayer Play Mode clones. A screen-space overlay canvas with a GraphicRaycaster: GraphicRaycaster
-    /// reports distance 0 for overlay canvases, and the desktop controller's TryGetUIHit takes that as the nearest UI
-    /// (BSDesktopController.cs:433-488), so a press on the panel becomes a UI press (:358-366) and starts no grab or
-    /// scene click. The EventSystem then hands the click to the topmost graphic, which is this canvas at its
-    /// sorting order. It knows nothing about the session; <see cref="OverlayModule"/> fills it.
+    /// in Multiplayer Play Mode clones. A screen-space overlay canvas with a GraphicRaycaster: the EventSystem sorts
+    /// an overlay canvas's hits before the world's (BSWorldRaycaster's, which has no sorting order), so the panel is
+    /// the mouse's first hit, BSSceneClickDispatcher takes the press as one on UI (no scene click, and FlexaBody's 2D
+    /// grab is told the pointer is over UI), and the click goes to this canvas's topmost graphic. It knows nothing
+    /// about the session; <see cref="OverlayModule"/> fills it.
     /// </summary>
     internal sealed class OverlayCanvas
     {
@@ -237,7 +237,7 @@ namespace BS.LocalMultiplayer.Overlay
         }
 
         // A button keeps the EventSystem's selection after a click, and a scene EventSystem that sends navigation
-        // events would then press it again on Space or Enter (Space also stands the desktop player up).
+        // events would then press it again on Space or Enter (Space also makes the player jump, which stands them up).
         static void Clicked(Action action)
         {
             var eventSystem = EventSystem.current;
@@ -345,7 +345,7 @@ namespace BS.LocalMultiplayer.Overlay
         static void Style(Button button, Image image, Color normal, Color highlighted)
         {
             button.targetGraphic = image;
-            // Mouse only: arrow keys and WASD belong to the desktop player.
+            // Mouse only: arrow keys and WASD belong to the player's movement.
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             var colors = ColorBlock.defaultColorBlock;
             colors.normalColor = normal;

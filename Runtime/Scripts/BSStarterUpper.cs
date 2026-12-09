@@ -164,7 +164,7 @@ namespace BS
             scene.link.pipe.view.LoadUrl(pageUrl);
         }
 
-        // Teleports are handled by BSDesktopController, which owns the local user.
+        // Teleports are handled by the Play-mode player (BSFlexaPlayer.Scene.cs), which owns the local user.
         void SetupExtraEvents()
         {
             SoloSpaceState.Attach(scene.events, () => scene.link);

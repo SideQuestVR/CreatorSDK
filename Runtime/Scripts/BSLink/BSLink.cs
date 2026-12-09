@@ -887,9 +887,9 @@ namespace BS
 
             scene = BSScene.Instance();
 #if !GREENFIELD_PROJECT
-            // No Banter client in the SDK to attach objects to the local user; emulate the head.
+            // No Banter client in the SDK: attachments and scripted releases go to the Play-mode player (BSFlexaPlayer),
+            // ports of the app's own handling.
             SdkAttachments.Install(scene);
-            // Nor its hands: a script lets go through the desktop player's mouse hand.
             SdkGrabRelease.Install(scene);
 #endif
             ConnectPipe(view, manager);

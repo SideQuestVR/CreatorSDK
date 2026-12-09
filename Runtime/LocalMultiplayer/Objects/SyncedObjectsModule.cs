@@ -1,4 +1,4 @@
-// <mirror source="Assets/Systems/Networking/SyncedObjectSystem.cs" sha256="b0e84310e261fd09271706c5ce824c5d132d297cf213ed111b8c8fb5d16765e7" mode="port" />
+// <mirror source="Assets/Systems/Networking/SyncedObjectSystem.cs" sha256="49eedd62d964d41e5136c34e4bc617b55bdf29b569373797880ce82940af9897" mode="port" />
 // SyncedObjectSystem with its serialized Greenfield values (Assets/Scenes/Main.unity:366-377: 30 Hz, the five
 // local-player tags, fall threshold -250, a 15 s default idle reset, proximity margin 0.3). Differences: the
 // listeners are attached at install, before any scene object starts (BSSyncedObject announces itself from its own
@@ -6,8 +6,10 @@
 // meaning (the relay delivers at full rate); and an already-started object (late install) is replayed with Refresh().
 // Left out with the seat push: the driver's reclaim, the driver made by a world's own TakeOwnership and the giving
 // way to a rider who took the object (ReclaimIfDriving, NoteScriptTake, YieldToRidingOwner): nothing here takes an
-// object back, so a script's take sticks.
-// It also owns the binder, the transform runtime, the desktop grab bridge and the spawner-copy service
+// object back, so a script's take sticks. Also left out: the inventory objects' AddNetworkComponents (there is no
+// inventory here), the Ride Zone platform's per-step motion (LocalRidePlatform, IsRiddenByLocalZone: Ride Zones aren't
+// networked here) and the RiddenMovedEachStep A/B switch for profiling.
+// It also owns the binder, the transform runtime, the grab bridge (LocalGrabNetworkBridge) and the spawner-copy service
 // (LocalSpawnerObjects), which Greenfield's NetworkService and SyncedObjectSystem create. Not added: the safety
 // bubble's BubbleHeldHider (there is no safety bubble here).
 using System;
@@ -49,7 +51,7 @@ namespace BS.LocalMultiplayer.Objects
         /// </summary>
         public const float DefaultResetAfterSeconds = 15f;
         const float OwnershipProximityMargin = 0.3f;
-        // The desktop player's body trigger (BSDesktopController) is on PhysicsPlayer.
+        // The local player's body (FlexaBody's, on the Play-mode player) is on PhysicsPlayer.
         const int PhysicsPlayerLayer = 23;
 
         ILocalHost _host;
@@ -141,6 +143,7 @@ namespace BS.LocalMultiplayer.Objects
             _pending.Clear();
             _takeWhenReady.Clear();
             _rideWhenReady.Clear();
+            foreach (var ridden in _riding) MoveEachPhysicsStep(ridden, false);
             _riding.Clear();
             _takesUnderWay.Clear();
             _resetAfter.Clear();
@@ -446,7 +449,7 @@ namespace BS.LocalMultiplayer.Objects
             }
 
             // Grab ownership: LocalGrabbable lets LocalGrabNetworkBridge atomically acquire+lock the
-            // object when the desktop hand grabs it. LocalHeldObject then replicates the held pose
+            // object when a hand of the local player grabs it. LocalHeldObject then replicates the held pose
             // relative to the grabber's hand, and HeldSyncSuspender disables the LocalSyncedTransform while
             // held so HeldObject drives (lag-free, tracks the visible hand). Only for objects that opt in.
             if (bso.TakeOwnershipOnGrab)
@@ -486,8 +489,7 @@ namespace BS.LocalMultiplayer.Objects
         /// The local player sat on a seat of <paramref name="bso"/>: take it, so their riding reaches the others. Unlike a
         /// script's take this one is aimed at whoever owns the object, or sitting right after load would never drive. It
         /// is never taken while someone else rides a seat on it, whether it had to wait or not: the local player then
-        /// rides as a passenger. As the client's HoldWhileRiding, without the seat-push handling, which the desktop
-        /// player doesn't have.
+        /// rides as a passenger. As the client's HoldWhileRiding, with its MoveEachPhysicsStep.
         /// </summary>
         internal void TakeForSeat(BSSyncedObject bso)
         {
@@ -495,6 +497,7 @@ namespace BS.LocalMultiplayer.Objects
             if (bso.TryGetComponent(out LocalNetworkObject netObj))
             {
                 if (!_riding.Add(netObj)) return;
+                MoveEachPhysicsStep(netObj, true);
                 if (_takesUnderWay.Add(netObj)) _ = AcquireAsync(netObj, !netObj.IsBound, forSeat: true);
             }
             else if (!bso.TryGetComponent(out BSSpawnerObject _)) _rideWhenReady.Add(bso);
@@ -510,7 +513,25 @@ namespace BS.LocalMultiplayer.Objects
         {
             if (bso == null) return;
             _rideWhenReady.Remove(bso);
-            if (bso.TryGetComponent(out LocalNetworkObject netObj)) _riding.Remove(netObj);
+            if (bso.TryGetComponent(out LocalNetworkObject netObj) && _riding.Remove(netObj))
+                MoveEachPhysicsStep(netObj, false);
+        }
+
+        /// <summary>
+        /// While the local player rides it, someone else's copy of the object is moved once per physics step, at that
+        /// step's time, instead of once per frame. The player's body is jointed to it and their hands hang off the body on
+        /// springs: moved per frame (72-90 Hz against 50 Hz physics) the object goes 0, 1 or 2 frames' worth in a step,
+        /// and the hands were thrown about by it, up to an arm's length at speed (passengers only: the driver's own copy
+        /// is moved by physics). Drawn the same, through the body's interpolation. No effect while this player owns it.
+        /// </summary>
+        internal static void MoveEachPhysicsStep(LocalNetworkObject netObj, bool on)
+        {
+            if (netObj == null || !netObj.TryGetComponent(out LocalSyncedTransform sync)) return;
+            // Only where a body moves per step (its interpolation draws it between steps). A Transform-bound object with
+            // no kinematic body of its own would just be placed at 50 Hz on a 72-90 Hz display: judder, for nothing.
+            bool movesABody = sync.PoseBinding == TransformPoseBinding.Rigidbody
+                || (sync.TryGetComponent(out Rigidbody body) && body.isKinematic);
+            sync.PresentationClock = on && movesABody ? TransformPresentationClock.Fixed : TransformPresentationClock.Render;
         }
 
         // DoIOwn(): does the local player currently hold this object's authority? Synchronous, from the mirror.
@@ -604,7 +625,7 @@ namespace BS.LocalMultiplayer.Objects
             }
         }
 
-        static bool HasOtherRider(LocalNetworkObject netObj)
+        internal static bool HasOtherRider(LocalNetworkObject netObj)
         {
             foreach (var seat in netObj.GetComponentsInChildren<BSSeat>())
                 if (seat.IsOccupiedByOther) return true;
@@ -685,7 +706,7 @@ namespace BS.LocalMultiplayer.Objects
         }
 
         // The proximity trigger lives on Ignore Raycast; if the project's collision matrix keeps that layer away from
-        // the desktop player's body, collision claims can never fire.
+        // the local player's body, collision claims can never fire.
         void CheckProximityLayer()
         {
             if (!Physics.GetIgnoreLayerCollision(SyncedObjectPhysicsHandoff.ProximityLayer, PhysicsPlayerLayer)) return;

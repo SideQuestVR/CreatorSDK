@@ -191,10 +191,10 @@ await scene.SetCanMove(false);   // pass true to allow it again
 |---|---|---|
 | `SetCanMove` | Move with the stick (WASD on desktop) | Yes |
 | `SetCanRotate` | Turn with the stick, or with the mouse on desktop. Desktop players can still look up to 80° either side, as a VR player can turn their head | Yes |
-| `SetCanCrouch` | Crouch with the stick (Ctrl or Shift on desktop) | No |
-| `SetCanTeleport` | Teleport | No |
-| `SetCanGrapple` | Use the grapple | No |
-| `SetCanJump` | Jump | No |
+| `SetCanCrouch` | Crouch with the stick (C or X on desktop) | Yes |
+| `SetCanTeleport` | Teleport | Yes |
+| `SetCanGrapple` | Use the grapple | Yes |
+| `SetCanJump` | Jump | Yes |
 | `SetCanGrab` | Grab things | Yes |
 
 They stay as you set them, so switch them back on when your space no longer needs them.

@@ -46,8 +46,8 @@ namespace BS
             host != null && _entries.TryGetValue(host, out var e) && e.Installed;
 
         /// <summary>
-        /// The surface hit for a ray this frame, raycasting if it has not been resolved yet. Lets the
-        /// desktop controller give an otherwise depth-less panel hit a real distance.
+        /// The surface hit for a ray this frame, raycasting if it has not been resolved yet. Gives an
+        /// otherwise depth-less panel hit a real distance.
         /// </summary>
         public static bool TryResolveHit(GameObject host, Ray ray, out RaycastHit hit)
         {
@@ -182,7 +182,7 @@ namespace BS
                 var texture = _panel != null ? _panel.renderTexture : null;
                 if (meshCollider == null || texture == null) return Invalid;
 
-                // A locked cursor (the desktop controller flying) points at nothing.
+                // A locked cursor (mouse look) points at nothing.
                 var camera = Camera.main;
                 if (camera == null || UnityEngine.Cursor.lockState == CursorLockMode.Locked) return Invalid;
 

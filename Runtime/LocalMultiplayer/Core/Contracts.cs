@@ -257,7 +257,8 @@ namespace BS.LocalMultiplayer
 
         /// <summary>
         /// EditableOwnUserState: this player's engine root keys (attachment_&lt;Id&gt;, pilot), diff-synced every
-        /// 50 ms and pushed again on every join. "" is a value (cleared), not a delete.
+        /// 50 ms and pushed again on every join. "" is a value (cleared), not a delete; null removes the key, which the
+        /// next sync deletes for everyone.
         /// </summary>
         void SetEngineUserState(string key, string value);
         /// <summary>Engine (non-"props.") user-state paths of every player, own echo included:
@@ -398,7 +399,7 @@ namespace BS.LocalMultiplayer
         bool SetPilotSeat(string roomSessionId, Transform seat, Vector3 hipLocalPosition, Quaternion hipLocalRotation);
     }
 
-    /// <summary>The local desktop player's body parts, standing in for FlexaBody's physics hands, torso ball and camera.</summary>
+    /// <summary>The local player's body parts: FlexaBody's physics hands, loco ball and camera, on the Play-mode player.</summary>
     public interface ILocalRig
     {
         Transform Head { get; }
@@ -408,7 +409,6 @@ namespace BS.LocalMultiplayer
         Rigidbody TorsoBody { get; }
         Rigidbody LeftHandBody { get; }
         Rigidbody RightHandBody { get; }
-        IReadOnlyList<Collider> LocalPlayerColliders { get; }
         Vector3 HipPosition { get; }
         Quaternion HipRotation { get; }
     }

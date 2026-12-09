@@ -13,14 +13,14 @@ using UnityEngine;
 namespace BS.LocalMultiplayer.Avatars
 {
     /// <summary>
-    /// Players as orbs. Builds the local desktop player's rig (<see cref="ILocalRig"/>) and its own orb, publishes
-    /// this player's pose while publishing is live, and builds and drives an orb for each remote player
-    /// (<see cref="IRemoteAvatarFactory"/>), whose bones it serves to attachments, held objects and seats
+    /// Players as orbs. Builds the local player's rig (<see cref="ILocalRig"/>; no orb: the player sees their own
+    /// avatar), publishes this player's pose while publishing is live, and builds and drives an orb for each remote
+    /// player (<see cref="IRemoteAvatarFactory"/>), whose bones it serves to attachments, held objects and seats
     /// (<see cref="IRemoteBoneSource"/>). Also sends the page its pose-update event.
     /// </summary>
     [LocalModule(ModuleOrder.Avatars)]
-    // Publishes in LateUpdate after the rig (-80) has placed the hip and hands; sends pose-update in Update after
-    // the desktop player has moved, as the client's BanterSceneEventHandler (order 100) does.
+    // Publishes in LateUpdate after the rig (-80) has placed its torso anchor; sends pose-update in Update after the
+    // player has moved, as the client's BanterSceneEventHandler (order 100) does.
     [DefaultExecutionOrder(100)]
     [AddComponentMenu("")]
     [DisallowMultipleComponent]
@@ -35,7 +35,7 @@ namespace BS.LocalMultiplayer.Avatars
 
         ILocalHost _host;
         ILocalSession _session;
-        DesktopRig _rig;
+        FlexaRig _rig;
 
         // Orbs by room session id (RemoteAvatarService._byRoomSession).
         readonly Dictionary<string, RemoteOrbAvatar> _avatars = new Dictionary<string, RemoteOrbAvatar>(StringComparer.Ordinal);
@@ -44,8 +44,8 @@ namespace BS.LocalMultiplayer.Avatars
         readonly RootPoseSampler _sampler = new RootPoseSampler();
         readonly PagePoseEmitter _pageEmitter = new PagePoseEmitter();
 
-        /// <summary>The local player's rig, or null when there is no desktop player.</summary>
-        public DesktopRig Rig => _rig;
+        /// <summary>The local player's rig, or null when there is no Play-mode player.</summary>
+        public FlexaRig Rig => _rig;
 
         /// <summary>Pose frames that arrived for a player with no orb (dropped).</summary>
         public int UnroutedFrames { get; private set; }
@@ -57,11 +57,10 @@ namespace BS.LocalMultiplayer.Avatars
             host.Provide<IRemoteAvatarFactory>(this);
             host.Provide<IRemoteBoneSource>(this);
 
-            var controller = BSDesktopController.Instance;
-            if (controller != null)
+            var player = BSFlexaPlayer.Instance;
+            if (player != null)
             {
-                var tint = host.Identity != null ? host.Identity.Tint : Color.white;
-                _rig = DesktopRig.Create(controller, tint);
+                _rig = FlexaRig.Create(player);
                 if (_rig != null)
                 {
                     host.Provide<ILocalRig>(_rig);
@@ -69,9 +68,9 @@ namespace BS.LocalMultiplayer.Avatars
             }
             else
             {
-                const string message = "No desktop player in this Play, so the others see no avatar for this player and attachments and seats have no local rig.";
+                const string message = "No Play-mode player in this Play, so the others see no avatar for this player and attachments and seats have no local rig.";
                 Debug.LogWarning("[LocalMP][Avatars] " + message);
-                host.Diagnostics?.Set("avatars.noDesktopPlayer", DiagnosticLevel.Warning, message);
+                host.Diagnostics?.Set("avatars.noPlayer", DiagnosticLevel.Warning, message);
             }
 
             if (_session != null)
@@ -102,7 +101,7 @@ namespace BS.LocalMultiplayer.Avatars
             }
             // The roots belong to presence, which destroys them; the orbs just stop following.
             ForgetAllAvatars();
-            // Even when the desktop player is already destroyed: the head camera may still need its layer back.
+            // Even when the player is already destroyed (the rig went with it): Teardown checks for that.
             if (!ReferenceEquals(_rig, null))
             {
                 try
@@ -309,7 +308,7 @@ namespace BS.LocalMultiplayer.Avatars
             double now = MachineClock.NowMs;
             if (!_policy.IsDue(now)) return;
             PoseSample sample = _sampler.Sample(root.position, root.rotation, now);
-            // The desktop rig always has the extension; like an avatar's bone stream, it makes every due frame go out.
+            // The rig always has the extension; like an avatar's bone stream, it makes every due frame go out.
             bool hasExt = _rig.TryCaptureExt(out PoseExt ext);
             if (!_policy.TryCommit(now, sample, hasExt, out ushort sequence, out bool discontinuity)) return;
             _session.SendParticipantFrame(new ParticipantFrame

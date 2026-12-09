@@ -33,9 +33,9 @@ namespace BS.LocalMultiplayer.Attachments
         public bool isDestroyed;
         public bool isAttached;
         /// <summary>A local attachment to a body point (torso, hips, limbs) that LocalAttachmentsSystem poses itself each
-        /// frame after the desktop rig has posed the player's orb, instead of through a ParentConstraint.</summary>
+        /// frame after FlexaBody has posed the avatar, instead of through a ParentConstraint.</summary>
         public bool bodyDriven;
-        /// <summary>What a body-driven attachment follows: the orb's bone, or the rig's torso. Null = re-resolve.</summary>
+        /// <summary>What a body-driven attachment follows: the avatar's bone, or the rig's torso. Null = re-resolve.</summary>
         public Transform bodyTarget;
         // Remote reproduction rigid-parents the object to the peer's bone (no ParentConstraint) so it
         // moves in lockstep with the bone every frame — eliminates the 1-frame constraint-vs-LateUpdate

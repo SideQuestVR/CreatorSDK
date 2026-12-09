@@ -7,70 +7,70 @@ using BS.Utilities.Async;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem;
-using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.Rendering;
 using UnityEngine.TestTools;
 
 namespace BS.SDKEditor.Tests
 {
-    public class DesktopTeleporterPlayModeTests
+    /// <summary>
+    /// A Local Space Teleporter in Play mode: a body tagged as the local player crossing its trigger sends the queued
+    /// teleport with the destination's landing and facing, an untagged body doesn't, and the portal photographs its
+    /// destination when it starts and again when the destination moves. The body is a kinematic stand-in, so this needs
+    /// no player; the player's own handling of the teleport is BSFlexaPlayer.Scene.cs.
+    /// </summary>
+    public class TeleporterTriggerPlayModeTests
     {
+        /// <summary>SessionState key: set it before entering Play mode to keep the SDK's bootstrap (Ora, the page, the
+        /// Play-mode player) from starting, so a test owns the scene. Read once, at subsystem registration.</summary>
+        internal const string SuppressBrowserKey = "BS_PLAY_TEST_SUPPRESS_BROWSER";
+
         readonly List<Object> owned = new List<Object>();
-        readonly List<InputDevice> paused = new List<InputDevice>();
-        InputSettings originalSettings;
-        InputSettings.EditorInputBehaviorInPlayMode originalEditorInputBehavior;
-        InputSettings.BackgroundBehavior originalBackgroundBehavior;
-        Mouse mouse;
-        Keyboard keyboard;
-        BSDesktopController controller;
         BSScene scene;
         UnityAction<Vector3, Vector3, bool, bool> onTeleport;
-        Vector2 cursor;
         int teleports;
         Vector3 landed, facing;
         bool stopped, spawned, schedulerStarted, originalRunInBackground;
 
-        [UnityTest]
-        public IEnumerator WalkingIntoPortal_UsesQueuedTeleport_AndRefreshesTheDestinationPhoto()
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void SuppressBrowserBootstrap()
         {
-            // The shared seat fixture's SubsystemRegistration hook suppresses the unrelated Ora browser.
-            UnityEditor.SessionState.SetBool("BS_SEAT_PLAY_TEST_SUPPRESS_BROWSER", true);
+            // This runs before the SDK's BeforeSceneLoad bootstrap, including after the domain reload.
+            if (UnityEditor.SessionState.GetBool(SuppressBrowserKey, false))
+            {
+                BSStarterUpper.SpawnOnPlay = false;
+                Debug.Log("SDK_PLAY_TEST_BOOTSTRAP: suppressed Ora startup for an isolated Play-mode test.");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TaggedBodyCrossingPortal_UsesQueuedTeleport_AndRefreshesTheDestinationPhoto()
+        {
+            UnityEditor.SessionState.SetBool(SuppressBrowserKey, true);
             yield return new EnterPlayMode();
-            UnityEditor.SessionState.SetBool("BS_SEAT_PLAY_TEST_SUPPRESS_BROWSER", false);
+            UnityEditor.SessionState.SetBool(SuppressBrowserKey, false);
             originalRunInBackground = Application.runInBackground;
             Application.runInBackground = true;
-            originalSettings = InputSystem.settings;
-            // Replacing temporary InputSettings destroys the original inside InputManager.settings.
-            // Keep that editor-owned object alive and restore only the two values this test changes.
-            originalEditorInputBehavior = originalSettings.editorInputBehaviorInPlayMode;
-            originalBackgroundBehavior = originalSettings.backgroundBehavior;
-            originalSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            originalSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            foreach (var device in InputSystem.devices)
-                if ((device is Mouse || device is Keyboard) && device.enabled) { paused.Add(device); InputSystem.DisableDevice(device); }
-            mouse = InputSystem.AddDevice<Mouse>();
-            keyboard = InputSystem.AddDevice<Keyboard>();
             UnityGame.SetMainThread();
             scene = BSScene.Instance();
             scene.state = SceneState.UNITY_READY;
             scene.settings = new BSSceneSettings(scene.InstanceID.ToString());
             scene.link = New("Teleporter test scene link").AddComponent<BSLink>();
             scene.link.scene = scene;
-            controller = BSDesktopController.Spawn(scene);
-            SetController("_flySpeed", 1f);
-            cursor = controller.GetComponentInChildren<Camera>().pixelRect.center;
-            UnityMainThreadTaskScheduler.Default.SetMonoBehaviour(controller);
-            controller.StartCoroutine(UnityMainThreadTaskScheduler.Default.Coroutine());
+            UnityMainThreadTaskScheduler.Default.SetMonoBehaviour(scene.link);
+            scene.link.StartCoroutine(UnityMainThreadTaskScheduler.Default.Coroutine());
             schedulerStarted = true;
             onTeleport = (position, rotation, stop, spawn) =>
             {
                 teleports++;
                 landed = position; facing = rotation; stopped = stop; spawned = spawn;
-                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
-                InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor });
             };
             scene.events.OnTeleport.AddListener(onTeleport);
+
+            // The viewer the portal photographs for: a main camera at the origin, looking down +Z.
+            var viewer = New("Viewer");
+            viewer.tag = "MainCamera";
+            viewer.AddComponent<Camera>();
+
             var portalObject = Object.Instantiate(Resources.Load<GameObject>("CreatorConveniences/Prefabs/LocalSpaceTeleporter"));
             owned.Add(portalObject);
             portalObject.transform.position = new Vector3(0f, 0f, 2f);
@@ -79,22 +79,18 @@ namespace BS.SDKEditor.Tests
             portal.Destination.SetPositionAndRotation(new Vector3(4f, 0f, 6f), Quaternion.Euler(0f, 90f, 0f));
             Backdrop(new Vector3(7f, 1.6f, 6f), new Color(.8f, .05f, .02f));
             Backdrop(new Vector3(-7f, 1.6f, 6f), new Color(.02f, .1f, .8f));
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor });
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             yield return WaitForPhoto(portal, portal.DestinationPose.position);
             var firstPhoto = PhotoCenter(portal);
-            Assert.That(firstPhoto.r, Is.GreaterThan(firstPhoto.b + .1f));
+            Assert.That(firstPhoto.r, Is.GreaterThan(firstPhoto.b + .1f), $"the photo of the red backdrop is {firstPhoto}");
 
-            var ordinary = New("Untagged object crossing the portal");
-            ordinary.layer = 23;
-            ordinary.AddComponent<SphereCollider>().radius = .1f;
-            var ordinaryBody = ordinary.AddComponent<Rigidbody>();
-            ordinaryBody.isKinematic = true;
-            ordinaryBody.position = new Vector3(0f, 1f, 2f);
-            yield return new WaitForSecondsRealtime(.1f);
+            var ordinary = Body("Untagged object crossing the portal", "Untagged");
+            yield return Cross(ordinary);
             Assert.That(teleports, Is.Zero, "An ordinary collider cannot activate the local-player trigger.");
-            Object.Destroy(ordinary);
-            yield return WalkThrough(1);
+            Object.Destroy(ordinary.gameObject);
+
+            var player = Body("Local player stand-in", BSTeleporter.LocalPlayerTag);
+            yield return Cross(player);
+            yield return WaitForTeleports(1);
             AssertLanding(new Vector3(4f, 0f, 6f), 90f);
             Assert.That(stopped, Is.True);
             Assert.That(spawned, Is.False);
@@ -105,37 +101,66 @@ namespace BS.SDKEditor.Tests
             portal.DestinationYaw = 270f;
             yield return WaitForPhoto(portal, secondPosition);
             var secondPhoto = PhotoCenter(portal);
-            Assert.That(secondPhoto.b, Is.GreaterThan(secondPhoto.r + .1f));
+            Assert.That(secondPhoto.b, Is.GreaterThan(secondPhoto.r + .1f), $"the photo of the blue backdrop is {secondPhoto}");
             Assert.That(Vector3.Distance(new Vector3(firstPhoto.r, firstPhoto.g, firstPhoto.b), new Vector3(secondPhoto.r, secondPhoto.g, secondPhoto.b)), Is.GreaterThan(.1f));
-            controller.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-            controller.GetComponentInChildren<Camera>().transform.localRotation = Quaternion.identity;
-            SetController("_yaw", 0f);
-            SetController("_pitch", 0f);
-            Physics.SyncTransforms();
-            yield return new WaitForFixedUpdate();
-            yield return null;
-            yield return WalkThrough(2);
+            // Past the portal's cooldown (0.5 s of game time) before crossing again.
+            var ready = Time.time + .6f;
+            while (Time.time < ready) yield return null;
+            yield return Cross(player);
+            yield return WaitForTeleports(2);
             AssertLanding(secondPosition, 270f);
-            Debug.Log("SDK_TELEPORT_PLAY_PASS: actual RMB+W trigger entries dispatch queued teleport, reject untagged object, resolve override/local landing and facing, auto-capture and refresh cached destination image.");
+            Debug.Log("SDK_TELEPORT_PLAY_PASS: a tagged body crossing the trigger dispatches the queued teleport, an untagged one doesn't; override/local landing and facing resolve; the destination image is captured and refreshed.");
         }
 
-        IEnumerator WalkThrough(int expectedCount)
+        // A kinematic body with the local player torso's layer, standing in front of the portal.
+        Rigidbody Body(string name, string tag)
         {
-            InputSystem.QueueStateEvent(mouse, new MouseState { position = cursor }.WithButton(MouseButton.Right));
-            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+            var go = New(name);
+            go.tag = tag;
+            go.layer = 23;
+            var capsule = go.AddComponent<CapsuleCollider>();
+            capsule.radius = .2f;
+            capsule.height = 1f;
+            var body = go.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.position = new Vector3(0f, 1f, 0f);
+            go.transform.position = body.position;
+            return body;
+        }
+
+        // Moves the body through the portal and out the far side, a physics step at a time, then back to the start.
+        IEnumerator Cross(Rigidbody body)
+        {
+            for (var z = 0f; z <= 4f; z += .25f)
+            {
+                body.MovePosition(new Vector3(0f, 1f, z));
+                yield return PhysicsStep();
+            }
+            body.position = new Vector3(0f, 1f, 0f);
+            yield return PhysicsStep();
+        }
+
+        // Until a physics step has run. An Edit-mode test's WaitForFixedUpdate (and WaitForSeconds) is one editor tick,
+        // and batch mode ticks many times a step: the body went through the trigger between two steps, never inside it.
+        static IEnumerator PhysicsStep()
+        {
+            var stepped = Time.fixedTime;
+            var deadline = Time.realtimeSinceStartup + 1f;
+            while (Time.fixedTime == stepped && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(Time.fixedTime, Is.Not.EqualTo(stepped), "No physics step ran.");
+        }
+
+        IEnumerator WaitForTeleports(int expectedCount)
+        {
             var deadline = Time.realtimeSinceStartup + 4f;
             while (teleports < expectedCount && Time.realtimeSinceStartup < deadline) yield return null;
-            yield return null;
-            yield return null;
-            Assert.That(teleports, Is.EqualTo(expectedCount), "Real fly input must cross the prefab trigger and dispatch its queued event.");
+            Assert.That(teleports, Is.EqualTo(expectedCount), "Crossing the prefab's trigger must dispatch its queued event.");
         }
 
         void AssertLanding(Vector3 position, float yaw)
         {
             Assert.That(Vector3.Distance(landed, position), Is.LessThan(.001f));
             Assert.That(Mathf.Abs(Mathf.DeltaAngle(facing.y, yaw)), Is.LessThan(.01f));
-            Assert.That(Vector3.Distance(controller.transform.position, position), Is.LessThan(.05f));
-            Assert.That(Mathf.Abs(Mathf.DeltaAngle(controller.transform.eulerAngles.y, yaw)), Is.LessThan(.01f));
         }
 
         IEnumerator WaitForPhoto(BSTeleporter portal, Vector3 destination)
@@ -177,17 +202,21 @@ namespace BS.SDKEditor.Tests
             owned.Add(go);
             go.transform.position = position;
             go.transform.localScale = new Vector3(.1f, 8f, 8f);
-            var material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = color };
+            // An unlit colour in the pipeline the project renders with: without URP its shader draws in the error magenta,
+            // which is as red as it is blue.
+            var shader = Shader.Find(GraphicsSettings.currentRenderPipeline != null
+                ? "Universal Render Pipeline/Unlit" : "Unlit/Color");
+            Assert.That(shader, Is.Not.Null, "an unlit shader");
+            var material = new Material(shader) { color = color };
             owned.Add(material);
             go.GetComponent<Renderer>().sharedMaterial = material;
         }
         GameObject New(string name) { var go = new GameObject(name); owned.Add(go); return go; }
-        void SetController(string field, object value) => typeof(BSDesktopController).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, value);
 
         [UnityTearDown]
         public IEnumerator CleanUp()
         {
-            UnityEditor.SessionState.SetBool("BS_SEAT_PLAY_TEST_SUPPRESS_BROWSER", false);
+            UnityEditor.SessionState.SetBool(SuppressBrowserKey, false);
             if (scene != null && onTeleport != null) scene.events.OnTeleport.RemoveListener(onTeleport);
             if (schedulerStarted && UnityMainThreadTaskScheduler.Default.IsRunning)
             {
@@ -196,23 +225,11 @@ namespace BS.SDKEditor.Tests
                 yield return null;
                 yield return null;
             }
-            if (controller != null) Object.Destroy(controller.gameObject);
             for (var i = owned.Count - 1; i >= 0; i--) if (owned[i] != null) Object.Destroy(owned[i]);
             owned.Clear();
-            if (EventSystem.current != null) Object.Destroy(EventSystem.current.gameObject);
-            if (mouse != null && mouse.added) InputSystem.RemoveDevice(mouse);
-            if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
-            foreach (var device in paused) if (device.added) InputSystem.EnableDevice(device);
-            paused.Clear();
-            if (originalSettings != null)
-            {
-                originalSettings.editorInputBehaviorInPlayMode = originalEditorInputBehavior;
-                originalSettings.backgroundBehavior = originalBackgroundBehavior;
-            }
             Application.runInBackground = originalRunInBackground;
             yield return null;
             if (Application.isPlaying) yield return new ExitPlayMode();
-            Assert.That(InputSystem.settings != null, Is.True, "The editor must retain live input settings after leaving Play Mode.");
         }
     }
 }

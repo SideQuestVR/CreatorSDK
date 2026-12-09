@@ -5,13 +5,13 @@ using NUnit.Framework;
 namespace BS.LocalMultiplayer.Tests
 {
     /// <summary>
-    /// Which part of the local desktop rig an attachment goes to (Greenfield AttachmentsSystem.GetAttachmentTransform):
+    /// Which part of the local player's rig an attachment goes to (Greenfield AttachmentsSystem.GetAttachmentTransform):
     /// hand bones, lower arms and fingers to the hands, head and neck to the camera, everything else to the torso. Objects
     /// attach to a player without physics, so an old Physics request first becomes a bone (BSAttachment.WithoutPhysicsOnPlayer).
     /// </summary>
-    public class DesktopAttachmentTargetsTests
+    public class LocalAttachmentTargetsTests
     {
-        static DesktopAnchor NonPhysics(AvatarBoneName bone) => DesktopAttachmentTargets.Resolve(bone);
+        static LocalAnchor NonPhysics(AvatarBoneName bone) => LocalAttachmentTargets.Resolve(bone);
 
         static BSAttachment OnPlayer(AttachmentType type, AvatarBoneName bone, PhysicsAttachmentPoint point) => new BSAttachment
         {
@@ -21,8 +21,8 @@ namespace BS.LocalMultiplayer.Tests
             physicsAttachmentPoint = point,
         };
 
-        static DesktopAnchor Physics(PhysicsAttachmentPoint point, AvatarBoneName bone = AvatarBoneName.HEAD) =>
-            DesktopAttachmentTargets.Resolve(OnPlayer(AttachmentType.Physics, bone, point).WithoutPhysicsOnPlayer().avatarAttachmentPoint);
+        static LocalAnchor Physics(PhysicsAttachmentPoint point, AvatarBoneName bone = AvatarBoneName.HEAD) =>
+            LocalAttachmentTargets.Resolve(OnPlayer(AttachmentType.Physics, bone, point).WithoutPhysicsOnPlayer().avatarAttachmentPoint);
 
         [Test]
         public void NonPhysics_EveryBone()
@@ -32,25 +32,25 @@ namespace BS.LocalMultiplayer.Tests
             {
                 var name = bone.ToString();
                 var anchor = NonPhysics(bone);
-                DesktopAnchor expected;
+                LocalAnchor expected;
                 if (name.StartsWith("LEFTARM_HAND", StringComparison.Ordinal) || bone == AvatarBoneName.LEFTARM_LOWER)
                 {
-                    expected = DesktopAnchor.LeftHand;
+                    expected = LocalAnchor.LeftHand;
                     left++;
                 }
                 else if (name.StartsWith("RIGHTARM_HAND", StringComparison.Ordinal) || bone == AvatarBoneName.RIGHTARM_LOWER)
                 {
-                    expected = DesktopAnchor.RightHand;
+                    expected = LocalAnchor.RightHand;
                     right++;
                 }
                 else if (bone == AvatarBoneName.HEAD || bone == AvatarBoneName.NECK)
                 {
-                    expected = DesktopAnchor.Head;
+                    expected = LocalAnchor.Head;
                     head++;
                 }
                 else
                 {
-                    expected = DesktopAnchor.Torso;
+                    expected = LocalAnchor.Torso;
                     torso++;
                 }
                 Assert.AreEqual(expected, anchor, name);
@@ -70,24 +70,24 @@ namespace BS.LocalMultiplayer.Tests
         [TestCase(AvatarBoneName.RIGHTLEG_TOES)]
         public void NonPhysics_BodyBones_GoToTheTorso(AvatarBoneName bone)
         {
-            Assert.AreEqual(DesktopAnchor.Torso, NonPhysics(bone));
+            Assert.AreEqual(LocalAnchor.Torso, NonPhysics(bone));
         }
 
         [Test]
         public void OldPhysicsRequest_GoesWhereItsPhysicsPointWas()
         {
-            Assert.AreEqual(DesktopAnchor.Head, Physics(PhysicsAttachmentPoint.Head));
-            Assert.AreEqual(DesktopAnchor.LeftHand, Physics(PhysicsAttachmentPoint.LeftHand));
-            Assert.AreEqual(DesktopAnchor.RightHand, Physics(PhysicsAttachmentPoint.RightHand));
-            Assert.AreEqual(DesktopAnchor.Torso, Physics(PhysicsAttachmentPoint.Torso));
+            Assert.AreEqual(LocalAnchor.Head, Physics(PhysicsAttachmentPoint.Head));
+            Assert.AreEqual(LocalAnchor.LeftHand, Physics(PhysicsAttachmentPoint.LeftHand));
+            Assert.AreEqual(LocalAnchor.RightHand, Physics(PhysicsAttachmentPoint.RightHand));
+            Assert.AreEqual(LocalAnchor.Torso, Physics(PhysicsAttachmentPoint.Torso));
         }
 
         [Test]
         public void OldPhysicsRequest_KeepsABoneThatWasSet()
         {
             // HEAD is avatarAttachmentPoint's default, so only another bone counts as set.
-            Assert.AreEqual(DesktopAnchor.LeftHand, Physics(PhysicsAttachmentPoint.Head, AvatarBoneName.LEFTARM_HAND));
-            Assert.AreEqual(DesktopAnchor.Torso, Physics(PhysicsAttachmentPoint.RightHand, AvatarBoneName.CHEST));
+            Assert.AreEqual(LocalAnchor.LeftHand, Physics(PhysicsAttachmentPoint.Head, AvatarBoneName.LEFTARM_HAND));
+            Assert.AreEqual(LocalAnchor.Torso, Physics(PhysicsAttachmentPoint.RightHand, AvatarBoneName.CHEST));
         }
 
         [Test]

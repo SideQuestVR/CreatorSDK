@@ -4,10 +4,10 @@ using UnityEngine;
 namespace BS
 {
     /// <summary>
-    /// <see cref="DataBridge.ReleaseGrab"/> for the SDK. The client lets go through the local player's hands; in SDK
-    /// Play Mode the only hand that holds anything is the desktop player's mouse hand, which is the right hand. Its
-    /// release raises the same held events and page release event as a mouse release, and the local multiplayer host
-    /// drops a synced object from there as for any release.
+    /// <see cref="DataBridge.ReleaseGrab"/> for the SDK: a script lets go through the SDK player's FlexaBody hands
+    /// (<see cref="BSFlexaPlayer.Release"/>), as the app's grab bridge does through its player's. The release raises the
+    /// same held events and page release event as letting go by hand, and the local multiplayer host drops a synced
+    /// object from there as for any release.
     /// </summary>
     static class SdkGrabRelease
     {
@@ -18,11 +18,8 @@ namespace BS
 
         static bool Release(GameObject target, int side)
         {
-            if (side == (int)HandSide.LEFT)
-                return false;
-            var controller = BSDesktopController.Instance;
-            var hand = controller != null ? controller.MouseHand : null;
-            return hand != null && hand.ReleaseFromScript(target);
+            var player = BSFlexaPlayer.Instance;
+            return player != null && player.Release(target, side);
         }
     }
 }

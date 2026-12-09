@@ -1,12 +1,13 @@
 // <mirror source="Assets/Systems/Attachments/AvatarBoneMapping.cs" sha256="e6c1212ecbea364cdf6ccc0a1519a5a33843653fc27ad4ab703772b51c4c5cf9" mode="verbatim" />
-// Verbatim apart from the namespace and the HAS_CREATOR_SDK guard (this assembly always has the SDK). The orb rig
-// names its bones after HumanBodyBones, so this table resolves every AvatarBoneName / PhysicsAttachmentPoint on a
-// remote orb exactly as production resolves it on a remote humanoid avatar.
+// Verbatim apart from the namespace and the guard: the SDK's Play-mode player only. It resolves an attachment point on the
+// ghost robot (SdkAttachments), and on a player's orb in local multiplayer, the orb naming its bones after HumanBodyBones,
+// exactly as the app resolves it on a humanoid avatar.
+#if !GREENFIELD_PROJECT
 using System.Collections.Generic;
 using BS;
 using UnityEngine;
 
-namespace BS.LocalMultiplayer.Attachments
+namespace BS
 {
     /// <summary>
     /// Maps the SDK's <see cref="AvatarBoneName"/> (used by BSAttachedObject's avatarAttachmentPoint) to
@@ -90,3 +91,4 @@ namespace BS.LocalMultiplayer.Attachments
         };
     }
 }
+#endif
