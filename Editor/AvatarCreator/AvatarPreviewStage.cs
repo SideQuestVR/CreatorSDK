@@ -82,7 +82,9 @@ namespace BS.AvatarCreator
         HandGesturePoses handPoses;
         GameObject others, eyeMarker;
         Material eyeMaterial, chainMaterial, groundMaterial;
-        Texture2D groundTexture;
+        Texture2D groundTexture, gridTexture;
+        /// <summary>Metres between the floor's grid lines: they stay put as the avatar walks, so walking shows.</summary>
+        const float GridCell = 0.5f;
         GameObject ground;
         static readonly Color Backdrop = new Color(0.25f, 0.26f, 0.29f);
 
@@ -128,7 +130,6 @@ namespace BS.AvatarCreator
         readonly Quaternion[] footFrames = new Quaternion[2];
         readonly Vector3[] legAnkles = new Vector3[2], legKnees = new Vector3[2];
         readonly Quaternion[] legFeet = new Quaternion[2];
-        const float WalkLoop = 4f;
         float walkAlong;
 
         /// <summary>Fingers that bend backwards or don't close in a fist (FingerCheck).</summary>
@@ -286,6 +287,18 @@ namespace BS.AvatarCreator
             groundTexture.Apply();
             groundMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { hideFlags = HideFlags.HideAndDontSave };
             groundMaterial.SetTexture("_BaseMap", groundTexture);
+            // The grid, as a detail map (albedo x2: 0.5 is no change), so it can slide under the fade.
+            const int cell = 32;
+            gridTexture = new Texture2D(cell, cell, TextureFormat.RGBA32, true) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+            var grid = new Color32[cell * cell];
+            for (int y = 0; y < cell; y++)
+            for (int x = 0; x < cell; x++)
+                grid[y * cell + x] = x == 0 || y == 0 ? new Color32(96, 96, 96, 255) : new Color32(128, 128, 128, 255);
+            gridTexture.SetPixels32(grid);
+            gridTexture.Apply(true);
+            groundMaterial.SetTexture("_DetailAlbedoMap", gridTexture);
+            groundMaterial.SetFloat("_DetailAlbedoMapScale", 1f);
+            groundMaterial.EnableKeyword("_DETAIL_MULX2");
             groundMaterial.SetColor("_BaseColor", new Color(0.5f, 0.51f, 0.54f));
             groundMaterial.SetFloat("_Smoothness", 0.15f);
             groundMaterial.SetFloat("_Surface", 1f);
@@ -463,7 +476,12 @@ namespace BS.AvatarCreator
                 var floor = new Vector3(ground0.x, rootStart.y + 0.001f, ground0.z);
                 if (FocusHands) floor = new Vector3(instance.transform.position.x, rootStart.y + 0.001f, instance.transform.position.z);
                 ground.transform.SetPositionAndRotation(floor, Quaternion.Euler(90f, 0f, 0f));
-                ground.transform.localScale = Vector3.one * (height * 2.6f + span);
+                var across = height * 2.6f + span;
+                ground.transform.localScale = Vector3.one * across;
+                // The grid stays where it is in the world while the disc follows the avatar.
+                var tiles = across / GridCell;
+                groundMaterial.SetTextureScale("_DetailAlbedoMap", new Vector2(tiles, tiles));
+                groundMaterial.SetTextureOffset("_DetailAlbedoMap", new Vector2((floor.x - rootStart.x) / GridCell - tiles * 0.5f, (floor.z - rootStart.z) / GridCell - tiles * 0.5f));
             }
         }
 
@@ -812,7 +830,7 @@ namespace BS.AvatarCreator
                 // Standing: the clip's legs under the feet FlexaBody last stepped to.
                 if (walkAlong > 0f)
                 {
-                    // Back from a walk: the feet stood up to 4 m ahead, and jiggle would read the jump as a swing.
+                    // Back from a walk: the feet stood ahead, and jiggle would read the jump as a swing.
                     walkAlong = 0f;
                     flexa.RigPosition = rootStart;
                     flexa.ResetFeet();
@@ -830,13 +848,8 @@ namespace BS.AvatarCreator
             float speed = WalkClip.averageSpeed.magnitude * (WalkClip.humanMotion ? animator.humanScale * instance.transform.lossyScale.y : 1f);
             if (speed < 0.2f) speed = 1.3f;
             var forward = SpinTurn * Vector3.forward;
-            float along = Mathf.Repeat(TrackTime * speed, WalkLoop);
-            if (along < walkAlong)
-            {
-                // Back to the start: jiggle would read the jump as a 4 m swing.
-                StopJiggle();
-                StartJiggle();
-            }
+            // Straight on, never back to the start: the camera and the floor's disc follow, the grid shows the walk.
+            float along = TrackTime * speed;
             walkAlong = along;
             flexa.RigPosition = rootStart + forward * along;
             instance.transform.position = flexa.RigPosition;
@@ -1149,6 +1162,7 @@ namespace BS.AvatarCreator
             if (chainMaterial != null) Object.DestroyImmediate(chainMaterial);
             if (groundMaterial != null) Object.DestroyImmediate(groundMaterial);
             if (groundTexture != null) Object.DestroyImmediate(groundTexture);
+            if (gridTexture != null) Object.DestroyImmediate(gridTexture);
             utility.Cleanup();
         }
     }

@@ -134,18 +134,13 @@ namespace BS.AvatarCreator
                 stage.Frame();
                 e.Use();
             }
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Space && JumpClip() is AnimationClip jumpNow && stage.Mode == AvatarPreviewStage.PreviewMode.Animation)
-            {
-                Jump(jumpNow);
-                e.Use();
-            }
             if (e.type == EventType.Repaint)
             {
                 stage.ViewShift = visible.center.x - rect.center.x;
                 stage.Draw(rect);
             }
             var hint = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.LowerCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } };
-            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), "Drag to turn the avatar · right-drag to pan · scroll to zoom · F to frame · Space to jump", hint);
+            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), "Drag to turn the avatar · right-drag to pan · scroll to zoom · F to frame", hint);
         }
 
         /// <summary>The part of the view the floating panels leave free.</summary>
@@ -212,6 +207,13 @@ namespace BS.AvatarCreator
         void AnimationControls()
         {
             var clips = BuiltInClips();
+            // Back from the Jiggle step's idle, or a fresh preview (after a recompile or Play mode): the chosen clip plays again.
+            if ((stage.Clip == null || jiggleIdle) && !moveStopped)
+            {
+                if (ownClip != null) stage.Play(ownClip, true);
+                else PlayBuiltIn(true);
+            }
+            jiggleIdle = false;
             var style = new PopupField<string>("Walk style", Styles.ToList(), Mathf.Clamp(styleIndex, 0, Styles.Length - 1));
             style.RegisterValueChangedCallback(e =>
             {
@@ -247,6 +249,7 @@ namespace BS.AvatarCreator
                     ownClip = null;
                 }
                 if (ownClip != null && !ownClip.humanMotion) Debug.LogWarning($"[Avatar Creator] {ownClip.name} isn't a humanoid clip: it only plays on the rig it was made for.");
+                moveStopped = false;
                 if (ownClip != null) stage.Play(ownClip, true);
                 else PlayBuiltIn(true);
                 Refresh();
@@ -254,7 +257,7 @@ namespace BS.AvatarCreator
             page.Add(own);
 
             var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 6 } };
-            buttons.Add(new Button(() => { stage.Stop(); Refresh(); }) { text = "Stop (relaxed pose)" });
+            buttons.Add(new Button(() => { moveStopped = true; stage.Stop(); Refresh(); }) { text = "Stop (relaxed pose)" });
             page.Add(buttons);
 
             var speed = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
@@ -552,6 +555,7 @@ namespace BS.AvatarCreator
 
         void PlayBuiltIn(bool play)
         {
+            if (play) moveStopped = false;
             var clips = BuiltInClips();
             if (clips.Count == 0) return;
             stage.Play(ClipIn(clips[Mathf.Clamp(clipIndex, 0, clips.Count - 1)].path), play);
@@ -714,6 +718,8 @@ namespace BS.AvatarCreator
         }
 
         bool jiggleStopped;
+        /// <summary>The Move step's preview was stopped on purpose; the Jiggle step's idle is playing in place of its clip.</summary>
+        bool moveStopped, jiggleIdle;
 
         /// <summary>The Jiggle step's idle: the avatar stands in place (dragging the view turns it, so the jiggle swings).</summary>
         void PlayJiggleMove(bool play)
@@ -726,15 +732,7 @@ namespace BS.AvatarCreator
             stage.MoveWithClip = false;
             stage.Loop = true;
             stage.Play(idle, play);
-        }
-
-        AnimationClip JumpClip() => ClipIn($"{Packs}/{Styles[Mathf.Clamp(styleIndex, 0, Styles.Length - 1)]}/Jump.fbx");
-
-        void Jump(AnimationClip jump)
-        {
-            stage.PlayOnce(jump);
-            stage.Ended = BuildTransport;
-            BuildTransport();
+            jiggleIdle = true;
         }
 
         /// <summary>The play / pause icon under the avatar: shown when there is something to animate.</summary>
@@ -745,7 +743,7 @@ namespace BS.AvatarCreator
             play.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
             if (!shown) return;
             play.style.backgroundImage = new StyleBackground((Texture2D)EditorGUIUtility.IconContent(stage.Playing ? "PauseButton" : "PlayButton").image);
-            play.tooltip = (stage.Playing ? "Pause" : "Animate") + " (Space jumps)";
+            play.tooltip = stage.Playing ? "Pause" : "Animate";
         }
 
         void TogglePlay()
@@ -758,6 +756,7 @@ namespace BS.AvatarCreator
             }
             else if (stage.Mode == AvatarPreviewStage.PreviewMode.Animation && stage.Clip == null)
             {
+                moveStopped = false;
                 if (ownClip != null) stage.Play(ownClip, true);
                 else PlayBuiltIn(true);
             }
