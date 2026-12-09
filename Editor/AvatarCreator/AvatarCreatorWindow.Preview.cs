@@ -170,7 +170,7 @@ namespace BS.AvatarCreator
         /// <summary>The Move step's FlexaBody preview walks with the keyboard, as a player does.</summary>
         void DriveKeys(Event e)
         {
-            if (step != Step.Move || stage.Mode != AvatarPreviewStage.PreviewMode.VR || stage.Handles) return;
+            if (step != Step.Move || stage.Mode != AvatarPreviewStage.PreviewMode.VR || (stage.Handles && !stage.Desktop)) return;
             if (e.type != EventType.KeyDown && e.type != EventType.KeyUp) return;
             stage.Run = e.shift;
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Home)
@@ -341,6 +341,21 @@ namespace BS.AvatarCreator
             if (stage.VrError != null)
             {
                 Text("FlexaBody can't drive this avatar: " + stage.VrError);
+                return;
+            }
+            const string headsetPlayer = "VR headset", desktopPlayer = "Desktop (2D)";
+            var who = new PopupField<string>("Player", new List<string> { headsetPlayer, desktopPlayer }, stage.Desktop ? 1 : 0)
+            {
+                tooltip = "Players in a headset get FlexaBody's tracked body; players on a desktop get the locomotion clips on the whole body.",
+            };
+            who.RegisterValueChangedCallback(e => { stage.Desktop = e.newValue == desktopPlayer; Refresh(); });
+            page.Add(who);
+            if (stage.Desktop)
+            {
+                Text("A player without a headset: the locomotion clips below pose the whole body, as the app does in 2D. Click the view, then W A S D walk (Shift runs), Q and E turn, C crouches, Space jumps.");
+                var pace = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
+                pace.RegisterValueChangedCallback(e => stage.Speed = e.newValue);
+                page.Add(pace);
                 return;
             }
             Text("Head and controllers move as a player's would; FlexaBody solves the body as in the app. The orange dot is the eye point: where the player's view sits.");

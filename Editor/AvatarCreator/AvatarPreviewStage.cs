@@ -727,6 +727,15 @@ namespace BS.AvatarCreator
                     }
                 }
             }
+            if (mode == PreviewMode.VR && Desktop && DriveDesktop(dt))
+            {
+                if (eyeMarker != null) eyeMarker.SetActive(false);
+                if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
+                Network(now);
+                TickJiggle(now);
+                Changed?.Invoke();
+                return;
+            }
             if (mode == PreviewMode.VR)
             {
                 if (flexa != null)

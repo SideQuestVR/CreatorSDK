@@ -192,10 +192,48 @@ namespace BS.AvatarCreator
             right.position += down * 0.8f;
         }
 
+        /// <summary>A desktop (2D) player: no headset, the slot clips pose the whole body as the app's locomotion does in 2D.</summary>
+        internal bool Desktop
+        {
+            get => desktop;
+            set
+            {
+                if (desktop == value) return;
+                desktop = value;
+                ResetDrive();
+            }
+        }
+
+        bool desktop;
+
+        /// <summary>One desktop frame: the slot clip on the whole body, moved by the keys. False: no humanoid to play it on.</summary>
+        bool DriveDesktop(float dt)
+        {
+            if (SlotClip == null || animator == null || animator.avatar == null || !animator.avatar.isHuman) return false;
+            driving = true;
+            if (!Step(dt, out var clip, out var time)) return false;
+            instance.transform.SetPositionAndRotation(rootStart + driveAt + Vector3.up * airHeight, SpinTurn);
+            if (!walkGraph.IsValid() || walkPlayable.GetAnimationClip() != clip) SampleLegsWith(clip, time, () => { });
+            walkPlayable.SetTime(time);
+            walkGraph.Evaluate();
+            return true;
+        }
+
         /// <summary>One frame of driving: picks the slot, moves the play space, hands FlexaBody the slot clip's legs. False: not driving.</summary>
         bool Drive(float dt)
         {
             if (!driving || SlotClip == null || animator == null || animator.avatar == null || !animator.avatar.isHuman) return false;
+            if (!Step(dt, out var clip, out var time)) return false;
+            flexa.RigPosition = rootStart + driveAt + Vector3.up * airHeight;
+            instance.transform.SetPositionAndRotation(flexa.RigPosition, SpinTurn);
+            SampleLegsWith(clip, time, () => Legs(p => p, r => r, SpinTurn * Vector3.forward));
+            return true;
+        }
+
+        /// <summary>Picks the slot from the keys, moves the play space; the slot's clip and where in it.</summary>
+        bool Step(float dt, out AnimationClip clip, out float time)
+        {
+            time = 0f;
             float x = (keys.Contains(KeyCode.D) ? 1f : 0f) - (keys.Contains(KeyCode.A) ? 1f : 0f);
             float z = (keys.Contains(KeyCode.W) ? 1f : 0f) - (keys.Contains(KeyCode.S) ? 1f : 0f);
             float turn = (keys.Contains(KeyCode.E) ? 1f : 0f) - (keys.Contains(KeyCode.Q) ? 1f : 0f);
@@ -218,7 +256,7 @@ namespace BS.AvatarCreator
                 slotTime = cycle && before != null && after != null ? slotTime / Mathf.Max(0.01f, before.length) * after.length : 0f;
                 driveSlot = slot;
             }
-            var clip = SlotClip(slot) ?? SlotClip(Slot.Idle);
+            clip = SlotClip(slot) ?? SlotClip(Slot.Idle);
             if (clip == null) return false;
             slotTime += dt * Speed;
 
@@ -236,12 +274,8 @@ namespace BS.AvatarCreator
             }
             driveAt += driveVelocity * dt;
             Fly(clip, dt);
-
-            flexa.RigPosition = rootStart + driveAt + Vector3.up * airHeight;
-            instance.transform.SetPositionAndRotation(flexa.RigPosition, facing);
             bool once = slot == Slot.JumpStart || slot == Slot.Land;
-            float time = once ? Mathf.Min(slotTime, clip.length) : Mathf.Repeat(slotTime, Mathf.Max(0.01f, clip.length));
-            SampleLegsWith(clip, time, () => Legs(p => p, r => r, facing * Vector3.forward));
+            time = once ? Mathf.Min(slotTime, clip.length) : Mathf.Repeat(slotTime, Mathf.Max(0.01f, clip.length));
             return true;
         }
 
