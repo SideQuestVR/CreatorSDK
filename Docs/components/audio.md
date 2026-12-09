@@ -17,8 +17,20 @@ Plays sound from the object. It adds a Unity Audio Source if the object doesn't 
 | `bypassEffects` | boolean | false | Skip effects on this source |
 | `bypassListenerEffects` | boolean | false | Skip the listener's global effects |
 | `bypassReverbZones` | boolean | false | Skip reverb zones |
+| `url` | string | "" | A sound to load into the source (an mp3, ogg or wav address, or an `asset_` reference). Once loaded it starts if `playOnAwake` is on, and repeats if `loop` is on. Empty leaves a clip set in Unity alone |
 
 The default `spatialBlend` is 0, so a sound plays at full volume wherever the player stands. Set it to 1 for a sound that comes from the object.
+
+A looping background sound needs no script: set `url`, `loop` and `playOnAwake`.
+
+```js
+const ambience = await obj.AddComponent(new BS.AudioSource({
+    url: "https://example.com/sounds/stream.mp3",
+    loop: true,
+    playOnAwake: true,
+    spatialBlend: 1
+}));
+```
 
 <div class="docs-tabs">
 

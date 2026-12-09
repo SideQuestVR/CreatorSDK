@@ -60,6 +60,13 @@ namespace BS
         public const string RefreshRate = "RefreshRate";
         public const string ClippingPlane = "ClippingPlane";
         public const string SpawnPoint = "SpawnPoint";
+        /// <summary>The sky: the address of an equirectangular image, URI-encoded; empty for the client's own (BSSkybox).</summary>
+        public const string Skybox = "Skybox";
+        /// <summary>
+        /// "1" while the page is still building the world it shows, "0" when it has finished (BSScene.PageBuilding):
+        /// the loading cage stays shut in between, so nobody drops in before the floor is there.
+        /// </summary>
+        public const string WorldBuilding = "WorldBuilding";
         public const string VisualScriptingAcceleration = "VisualScriptingAcceleration";
 
         public const string PhysicsMoveSpeed = "PhysicsMoveSpeed";
@@ -3737,17 +3744,52 @@ namespace BS
         /// holder can raise it (e.g. networking, whose join + retries can outlast the default).</summary>
         public float LoadingCageGateTimeoutSeconds = 20f;
 
-        // Hold the cage until CanOpenLoadingCage() is true, a newer load supersedes this one, or the
-        // safety timeout elapses. No-op when no gate is set.
+        /// <summary>
+        /// True while the page says it is still building its world (<see cref="SettingsMap.WorldBuilding"/>), which
+        /// holds the loading cage like <see cref="CanOpenLoadingCage"/> does. Cleared when a new document starts
+        /// (<see cref="OnLoad"/>), so a page that left mid-build cannot hold the next one's cage.
+        /// </summary>
+        public bool PageBuilding { get; private set; }
+
+        /// <summary>The bridge epoch of the document that set <see cref="PageBuilding"/>, or 0 when it came without one.</summary>
+        uint pageBuildingEpoch;
+
+        /// <summary>
+        /// <see cref="PageBuilding"/>, but only while the document that said so is still the live one: a page left
+        /// mid-build whose "1" landed after the next page's clear would otherwise hold that page's cage until the cap.
+        /// Without a bridge session to tell documents apart, the clears in <see cref="OnLoad"/> are all there is.
+        /// </summary>
+        bool PageHoldsCage
+        {
+            get
+            {
+                if (!PageBuilding) return false;
+                var bridge = link?.bridge;
+                return pageBuildingEpoch == 0 || bridge == null || bridge.IsCurrentDocument(pageBuildingEpoch);
+            }
+        }
+
+        /// <summary>
+        /// The most <see cref="PageBuilding"/> may hold the cage once the world has loaded: its own cap, shorter than
+        /// <see cref="LoadingCageGateTimeoutSeconds"/> (which networking raises a long way), so a page that never
+        /// finishes cannot keep anyone out for long.
+        /// </summary>
+        public float PageBuildingTimeoutSeconds = 30f;
+
+        // Hold the cage until CanOpenLoadingCage() is true and the page has finished building its world (or its own
+        // cap is up), a newer load supersedes this one, or the safety timeout elapses. No-op when neither holds it.
         private async Task WaitForCageGate(TaskCompletionSource<bool> owningLoad)
         {
             var gate = CanOpenLoadingCage;
-            if (gate == null) return;
-            float deadline = Time.realtimeSinceStartup + LoadingCageGateTimeoutSeconds;
+            if (gate == null && !PageHoldsCage) return;
+            float now = Time.realtimeSinceStartup;
+            float deadline = now + LoadingCageGateTimeoutSeconds;
+            float buildDeadline = now + PageBuildingTimeoutSeconds;
             await new WaitUntil(() =>
                 !ReferenceEquals(loadUrlTaskCompletionSource, owningLoad)
                 || Time.realtimeSinceStartup >= deadline
-                || SafeGate(gate));
+                || ((gate == null || SafeGate(gate))
+                    && (!PageHoldsCage || Time.realtimeSinceStartup >= buildDeadline)));
         }
 
         private static bool SafeGate(System.Func<bool> gate)
@@ -3775,6 +3817,9 @@ namespace BS
             // we have explicitly naviagted the page, but also becuase someone hut f5 in the debugger. 
             state = SceneState.NONE;
             RestartEmptySceneGrace();
+            // Synchronously, before the new page's first message (its own WorldBuilding) can arrive.
+            PageBuilding = false;
+            pageBuildingEpoch = 0;
             // Here, not in OnLoad's queued listeners: the new page's first messages (it may say it listens straight
             // away) must not arrive before the old page's listening is forgotten.
             BSPreLeave.PageLoadStarted();
@@ -3789,6 +3834,10 @@ namespace BS
                      settings.Destroy();
                  }
                  settings = new BSSceneSettings(instanceId);
+                 // Again here: an old page's "1" queued just before OnLoad runs after the clear above, and this
+                 // step is ahead of everything the new page sends.
+                 PageBuilding = false;
+                 pageBuildingEpoch = 0;
                  RestoreWorldBrowserSize();
                  events.OnLoad.Invoke();
              }, $"{nameof(BSScene)}.{nameof(OnLoad)}"));
@@ -4225,7 +4274,8 @@ namespace BS
 
         public void SetSettings(string msg, int reqId)
         {
-
+            // Taken here, while the sending document's dispatch is running: which page a WorldBuilding came from.
+            uint senderEpoch = global::BS.Bridge.BridgeContext.CurrentEpoch;
             var settingsParts = msg.Split(MessageDelimiters.PRIMARY);
             // SetSettings sends every setting, the settings lock among them; SetSomeSettings (and SetSpawnPoint) only the
             // ones the page named, and each of those is meant.
@@ -4247,9 +4297,22 @@ namespace BS
                      {
                          continue;
                      }
-                     // Not under SettingsLocked: it is a request to the app, not a rule of the space, and a snippet
-                     // must be able to make it in a world that locked its settings. A value that doesn't parse
-                     // leaves the request as it was.
+                     // Not under SettingsLocked: the page saying how far its own build has got, not a rule for players.
+                     if (setting[0] == SettingsMap.WorldBuilding)
+                     {
+                         PageBuilding = setting[1] == "1";
+                         pageBuildingEpoch = PageBuilding ? senderEpoch : 0;
+                         continue;
+                     }
+                     // Not under SettingsLocked: how the world looks, set by its own page, not a rule for players.
+                     if (setting[0] == SettingsMap.Skybox)
+                     {
+                         string address;
+                         try { address = Uri.UnescapeDataString(setting[1]); }
+                         catch (UriFormatException) { continue; }
+                         BSSkybox.Set(address);
+                         continue;
+                     }
                      if (setting[0] == SettingsMap.VisualScriptingAcceleration)
                      {
                          if (BSSceneSettings.TryParseVisualScriptingAcceleration(setting[1], out var acceleration))
