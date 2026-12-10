@@ -56,6 +56,7 @@
   - [Matches](/javascript-api/matches.md)
   - [Recording](/javascript-api/recording.md)
   - [Photos](/javascript-api/photos.md)
+  - [XP](/javascript-api/xp.md)
 - Multiplayer
   - [Overview](/multiplayer/overview.md)
   - [Testing Multiplayer Locally](/multiplayer/local-testing.md)

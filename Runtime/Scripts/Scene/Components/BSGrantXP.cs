@@ -17,6 +17,11 @@ namespace BS
     /// <para><b>Who earns:</b> the player on the client where <see cref="Grant"/> runs. Call it only on the
     /// client of the player who did it; calling it on every client pays everyone present, which is right for
     /// a shared moment and wrong for a personal one.</para>
+    ///
+    /// <para><b>What can still be earned:</b> <see cref="CanEarn"/> / <see cref="CanEarnKey"/> say whether the next
+    /// grant would pay the local player: false once a key's limit is used up (a weekly reward claimed this week, a
+    /// once-only reward claimed before) and while the player is at their weekly XP limit
+    /// (<see cref="XpLimitReached"/>). <see cref="onStatusChanged"/> fires when that changes. See <see cref="WorldXp"/>.</para>
     /// </summary>
     [AddComponentMenu("BS/Grant XP")]
     public class BSGrantXP : MonoBehaviour
@@ -38,7 +43,47 @@ namespace BS
         [Tooltip("Raised locally after a grant is handed to the app. Not a confirmation of XP: the rule decides that.")]
         public UnityEvent onGranted = new UnityEvent();
 
+        [Tooltip("Raised when what the local player can still earn in this world changes: a reward claimed, a limit " +
+                 "refilled, the weekly XP limit reached. Read Can Earn or Can Earn Key then.")]
+        public UnityEvent onStatusChanged = new UnityEvent();
+
         float _lastSentAt = float.NegativeInfinity;
+
+        /// <summary>
+        /// True when the next <see cref="Grant"/> would pay the local player XP: a rule pays for <see cref="EventKey"/>,
+        /// its limit isn't used up, and the player isn't at their weekly XP limit. False until the app knows, and
+        /// always outside the Altspace app.
+        /// </summary>
+        public bool CanEarn => WorldXp.CanEarn(eventKey);
+
+        /// <summary><see cref="CanEarn"/> for any key.</summary>
+        public bool CanEarnKey(string key) => WorldXp.CanEarn(key);
+
+        /// <summary>
+        /// "available", "claimed" (used up: until it refills, or for good), "not_yet" (needs more tries, or another hour
+        /// or day), "unknown", or "none" when no rule in this world pays for <paramref name="key"/>.
+        /// </summary>
+        public string GetKeyState(string key) => WorldXp.GetKey(key)?.state ?? WorldXp.StateNone;
+
+        /// <summary>Times <paramref name="key"/> has paid this period (or ever, for a once-only reward); 0 when unknown.</summary>
+        public int GetClaimCount(string key) => WorldXp.GetKey(key)?.claimed ?? 0;
+
+        /// <summary>The limit <see cref="GetClaimCount"/> counts against; 0 for none or unknown.</summary>
+        public int GetClaimLimit(string key) => WorldXp.GetKey(key)?.limit ?? 0;
+
+        /// <summary>True while the local player is at their weekly XP limit: no grant pays anything until it refills.</summary>
+        public bool XpLimitReached => WorldXp.XpLimitReached;
+
+        void OnEnable()
+        {
+            WorldXp.Changed += OnXpStatus;
+            // The status lists only keys the world names: name this one, so CanEarn and onStatusChanged cover it.
+            if (KeyIsValid) WorldXp.Watch(eventKey);
+        }
+
+        void OnDisable() => WorldXp.Changed -= OnXpStatus;
+
+        void OnXpStatus(XpStatusInfo _) => onStatusChanged.Invoke();
 
         /// <summary>The key this component grants. Settable from a page script or a Visual Scripting unit.</summary>
         public string EventKey
