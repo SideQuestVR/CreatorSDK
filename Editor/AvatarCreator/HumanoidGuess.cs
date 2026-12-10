@@ -33,7 +33,22 @@ namespace BS.AvatarCreator
         internal static Dictionary<string, string> Map(GameObject model) => Map(model, out _);
 
         /// <summary>As <see cref="Map(GameObject)"/>; <paramref name="why"/> says what's missing when it fails, and the partial mapping found.</summary>
-        internal static Dictionary<string, string> Map(GameObject model, out string why)
+        internal static Dictionary<string, string> Map(GameObject model, out string why) => Map(model, out why, out _);
+
+        /// <summary>As <see cref="Map(GameObject, out string)"/>; <paramref name="byShape"/> is true when the bone names gave nothing and the skeleton's shape did.</summary>
+        internal static Dictionary<string, string> Map(GameObject model, out string why, out bool byShape)
+        {
+            byShape = false;
+            var named = ByName(model, out why);
+            if (named != null) return named;
+            var shaped = ByShape(model, out var shapeWhy);
+            if (shaped == null) return null;
+            byShape = true;
+            why = shapeWhy;
+            return shaped;
+        }
+
+        static Dictionary<string, string> ByName(GameObject model, out string why)
         {
             why = null;
             var all = model.GetComponentsInChildren<Transform>(true).Where(t => t != model.transform && t.GetComponent<Renderer>() == null).ToList();
@@ -116,6 +131,111 @@ namespace BS.AvatarCreator
             if (!required.All(map.ContainsKey)) { why = "missing " + string.Join(", ", required.Where(r => !map.ContainsKey(r))) + " | " + partial; return null; }
             if (AvatarRigCheck.WrongMapping(map) is string wrong) { why = wrong + " | " + partial; return null; }
             why = partial;
+            return map.ToDictionary(p => p.Key, p => p.Value.name);
+        }
+
+        /// <summary>
+        /// For bones with no usable names ("joint_3", "Bone.012"): the hips are where two chains go down and one goes up, the
+        /// legs follow those down, the spine goes up to where two chains go out sideways (the arms), the rest above is neck and head.
+        /// An arm of three bones is upper arm, forearm and hand; one of four or more starts with a shoulder.
+        /// </summary>
+        static Dictionary<string, string> ByShape(GameObject model, out string why)
+        {
+            why = null;
+            var all = model.GetComponentsInChildren<Transform>(true).Where(t => t != model.transform && t.GetComponent<Renderer>() == null && !Read(t).helper).ToList();
+            var set = new HashSet<Transform>(all);
+            List<Transform> Kids(Transform t) => t.Cast<Transform>().Where(set.Contains).ToList();
+            // A chain from a bone down its longest branch, as far as it goes.
+            List<Transform> Chain(Transform from)
+            {
+                var chain = new List<Transform>();
+                for (var t = from; t != null; t = Kids(t).OrderByDescending(c => c.GetComponentsInChildren<Transform>(true).Length).FirstOrDefault()) chain.Add(t);
+                return chain;
+            }
+            Vector3 Tip(Transform t) => Chain(t).Last().position;
+            // How high and how low anything under a bone reaches (a spine's longest branch can be an arm hanging down).
+            float Top(Transform t) => t.GetComponentsInChildren<Transform>(true).Where(set.Contains).Max(b => b.position.y);
+            float Bottom(Transform t) => t.GetComponentsInChildren<Transform>(true).Where(set.Contains).Min(b => b.position.y);
+            float height = all.Count > 0 ? all.Max(t => t.position.y) - all.Min(t => t.position.y) : 0f;
+            if (height < 1e-4f) { why = "no skeleton"; return null; }
+            float drop = height * 0.2f;
+
+            Transform hips = null;
+            List<Transform> down = null;
+            Transform up = null;
+            foreach (var t in all.OrderBy(Depth))
+            {
+                var kids = Kids(t);
+                var legs = kids.Where(k => t.position.y - Top(k) > -drop * 0.5f && t.position.y - Bottom(k) > drop).OrderBy(k => Bottom(k)).Take(2).ToList();
+                var spine = kids.Where(k => !legs.Contains(k) && Top(k) - t.position.y > drop).OrderByDescending(k => k.GetComponentsInChildren<Transform>(true).Length).FirstOrDefault();
+                if (legs.Count == 2 && spine != null) { hips = t; down = legs; up = spine; break; }
+            }
+            if (hips == null) { why = "no bone where two legs and a spine part"; return null; }
+
+            int SideOf(Transform t, Transform centre)
+            {
+                for (var b = t; b != null && b != centre; b = b.parent)
+                    if (Read(b).side != 0) return Read(b).side;
+                // No L/R in the names: Unity's left is -X on a model facing +Z.
+                return t.position.x - centre.position.x < 0f ? 1 : 2;
+            }
+
+            var map = new Dictionary<string, Transform> { ["Hips"] = hips };
+            if (SideOf(down[0], hips) == SideOf(down[1], hips)) { why = "the legs aren't one left, one right"; return null; }
+            foreach (var leg in down)
+            {
+                var s = SideOf(leg, hips) == 1 ? "Left" : "Right";
+                var chain = Chain(leg);
+                if (chain.Count < 3) { why = $"{s.ToLowerInvariant()} leg has {chain.Count} bones"; return null; }
+                Put(map, s + "UpperLeg", chain[0]);
+                Put(map, s + "LowerLeg", chain[1]);
+                Put(map, s + "Foot", chain[2]);
+                if (chain.Count > 3) Put(map, s + "Toes", chain[3]);
+            }
+
+            // Up the spine to the first bone two chains leave sideways from: the arms.
+            var spineBones = new List<Transform>();
+            Transform split = null;
+            List<Transform> armRoots = null;
+            for (var t = up; t != null;)
+            {
+                spineBones.Add(t);
+                var kids = Kids(t);
+                // Off to one side on average (the spine going on carries both arms, so it averages out to the middle).
+                var side = kids.Where(k => Mathf.Abs(k.GetComponentsInChildren<Transform>(true).Where(set.Contains).Average(b => b.position.x) - t.position.x) > height * 0.07f).ToList();
+                if (side.Count >= 2)
+                {
+                    var l = side.Where(k => SideOf(k, t) == 1).OrderByDescending(k => k.GetComponentsInChildren<Transform>(true).Length).FirstOrDefault();
+                    var r = side.Where(k => SideOf(k, t) == 2).OrderByDescending(k => k.GetComponentsInChildren<Transform>(true).Length).FirstOrDefault();
+                    if (l != null && r != null) { split = t; armRoots = new List<Transform> { l, r }; break; }
+                }
+                t = kids.Where(k => !side.Contains(k)).OrderByDescending(Top).FirstOrDefault();
+            }
+            if (split == null) { why = "no arms off the spine"; return null; }
+            var neckChain = Kids(split).Where(k => !armRoots.Contains(k)).OrderByDescending(Top).Select(Chain).FirstOrDefault();
+            if (neckChain == null || neckChain.Count == 0) { why = "nothing above the arms for a head"; return null; }
+            // Spine: up to three bones from the hips to the arms (the top one carries the arms).
+            map["Spine"] = spineBones[0];
+            if (spineBones.Count >= 3) { map["Chest"] = spineBones[1]; map["UpperChest"] = spineBones[spineBones.Count - 1]; }
+            else if (spineBones.Count == 2) map["Chest"] = spineBones[1];
+            if (neckChain.Count >= 2) { map["Neck"] = neckChain[0]; map["Head"] = neckChain[1]; }
+            else map["Head"] = neckChain[0];
+
+            foreach (var root in armRoots)
+            {
+                var s = SideOf(root, split) == 1 ? "Left" : "Right";
+                var chain = Chain(root);
+                if (chain.Count < 3) { why = $"{s.ToLowerInvariant()} arm has {chain.Count} bones"; return null; }
+                var i = 0;
+                // A short first bone ahead of a long one is a shoulder.
+                if (chain.Count >= 4 && (chain[1].position - chain[0].position).magnitude < 0.6f * (chain[2].position - chain[1].position).magnitude)
+                    Put(map, s + "Shoulder", chain[i++]);
+                Put(map, s + "UpperArm", chain[i]);
+                Put(map, s + "LowerArm", chain[i + 1]);
+                Put(map, s + "Hand", chain[i + 2]);
+            }
+            if (AvatarRigCheck.WrongMapping(map) is string wrong) { why = wrong; return null; }
+            why = string.Join(", ", map.Select(p => p.Key + "=" + p.Value.name));
             return map.ToDictionary(p => p.Key, p => p.Value.name);
         }
 

@@ -185,7 +185,8 @@ namespace BS.AvatarCreator
                     return rows;
                 }
             }
-            var ours = importer != null ? HumanoidGuess.Map(target) : null;
+            var byShape = false;
+            var ours = importer != null ? HumanoidGuess.Map(target, out _, out byShape) : null;
             // Unity sometimes takes a helper bone (Unreal's "hand_retarget_rt") for a body bone; ours may know better.
             if (wrong == null && ours != null
                 && mapping.FirstOrDefault(p => !FingerWords.Any(p.Key.Contains) && HumanoidGuess.IsHelper(p.Value) && (!ours.TryGetValue(p.Key, out var o) || o != p.Value)) is var helper
@@ -197,9 +198,9 @@ namespace BS.AvatarCreator
             if (guess != null && !SameMap(mapping, guess))
             {
                 rows.Add(new CheckRow(Severity.Blocks, (wrong != null ? $"Unity mapped the skeleton wrongly ({wrong})." : "Unity couldn't find a humanoid skeleton in this model.")
-                    + $" Its bone names give one: hips \"{guess["Hips"]}\", hands \"{guess["LeftHand"]}\" and \"{guess["RightHand"]}\", feet \"{guess["LeftFoot"]}\" and \"{guess["RightFoot"]}\".")
+                    + (byShape ? " Its skeleton's shape gives one" : " Its bone names give one") + $": hips \"{guess["Hips"]}\", hands \"{guess["LeftHand"]}\" and \"{guess["RightHand"]}\", feet \"{guess["LeftFoot"]}\" and \"{guess["RightFoot"]}\".")
                 {
-                    Ping = target, FixLabel = "Map it by the bone names",
+                    Ping = target, FixLabel = byShape ? "Map it by its shape" : "Map it by the bone names",
                     Fix = () => { SetMap(importer, guess); changed(); },
                 });
                 return rows;
@@ -251,6 +252,7 @@ namespace BS.AvatarCreator
             HeightRow(rows, target, importer, changed);
             FacingAndPoseRows(rows, bones, importer);
             FingerRows(rows, mapping);
+            FaceBoneRows(rows, importer, mapping, changed);
             FingerFixRow(rows, importer, mapping, ours, changed);
             ExtraBoneRows(rows, target, bones, changed);
             SkinFollowRows(rows, target, changed);
@@ -453,6 +455,35 @@ namespace BS.AvatarCreator
                 rows.Add(new CheckRow(Severity.Tip, $"{fingers} of 30 finger bones are mapped. Unmapped fingers stay still."));
             if (mapping.ContainsKey("LeftEye") || mapping.ContainsKey("RightEye") || mapping.ContainsKey("Jaw"))
                 rows.Add(new CheckRow(Severity.Tip, "Eyes and jaw move only on your own screen; other players don't get them."));
+        }
+
+        /// <summary>
+        /// Unity maps eyes and a jaw from any bone under the head that sits where they would (Seed-san's front hair as the jaw):
+        /// the mouth and the eye look would then swing that bone. Offers to unmap the ones whose names say something else.
+        /// </summary>
+        static void FaceBoneRows(List<CheckRow> rows, ModelImporter importer, Dictionary<string, string> mapping, Action changed)
+        {
+            var words = new Dictionary<string, string[]>
+            {
+                ["Jaw"] = new[] { "jaw", "chin", "mouth", "mandible" },
+                ["LeftEye"] = new[] { "eye" }, ["RightEye"] = new[] { "eye" },
+            };
+            var off = words.Where(w => mapping.TryGetValue(w.Key, out var bone) && !w.Value.Any(bone.ToLowerInvariant().Contains))
+                .Select(w => (human: w.Key, bone: mapping[w.Key])).ToList();
+            if (off.Count == 0) return;
+            var list = string.Join(", ", off.Select(o => $"\"{o.bone}\" as the {ObjectNames.NicifyVariableName(o.human).ToLowerInvariant()}"));
+            rows.Add(new CheckRow(Severity.Differs, $"Unity took {list}: talking and looking around would swing {(off.Count == 1 ? "it" : "them")}.")
+            {
+                FixLabel = importer != null ? "Unmap " + (off.Count == 1 ? "it" : "them") : null,
+                Fix = importer != null ? () =>
+                {
+                    var description = importer.humanDescription;
+                    description.human = description.human.Where(h => !off.Any(o => o.human == h.humanName)).ToArray();
+                    importer.humanDescription = description;
+                    importer.SaveAndReimport();
+                    changed();
+                } : null,
+            });
         }
 
         /// <summary>
