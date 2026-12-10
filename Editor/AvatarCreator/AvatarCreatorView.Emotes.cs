@@ -41,7 +41,7 @@ namespace BS.AvatarCreator
             if (prefab == null)
             {
                 Heading("Emotes and toggles");
-                Text("Emotes and toggles are stored in your avatar prefab: save it first (Save prefab step).");
+                Text("Save the avatar first (end of Setup).");
                 return;
             }
             var (emotes, toggles) = ReadMenu(prefab);
@@ -50,7 +50,7 @@ namespace BS.AvatarCreator
             void Save() => SaveMenu(prefab, emotes, toggles);
 
             Heading("Emotes");
-            Text("Humanoid clips players pick from their avatar's row in the emoji menu, in VR and 2D. An effect (particles, a light, a sound) can show while one plays.");
+            Help("Humanoid clips players pick from their avatar's row in the emoji menu, in VR and 2D. An effect (particles, a light, a sound) can show while one plays.");
             for (int i = 0; i < emotes.Count; i++)
             {
                 int index = i;
@@ -98,7 +98,7 @@ namespace BS.AvatarCreator
                 }) { text = "Add an emote", tooltip = "Up to " + BSAvatarMenu.MaxEmotes + ", each up to " + BSAvatarMenu.MaxSeconds.ToString("0") + " s." });
 
             Heading("Toggles");
-            Text("Parts players show and hide from the same row: a hat, wings, a prop. Everyone in the room sees the change.");
+            Help("Parts players show and hide from the same row: a hat, wings, a prop. Everyone in the room sees the change.");
             int bits = stage.MenuToggles >= 0 ? stage.MenuToggles : toggles.Select((t, i) => t.On ? 1 << i : 0).Sum();
             for (int i = 0; i < toggles.Count; i++)
             {

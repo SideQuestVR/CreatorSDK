@@ -102,11 +102,8 @@ namespace BS.AvatarCreator
                         else if (pan) stage.PanBy(e.delta, rect.height);
                         else
                         {
-                            // Move: the camera goes round (the avatar turns with Q/E, as a player). Elsewhere it turns the avatar, so jiggle swings.
-                            // A desktop player turns with the mouse; the camera stays behind.
-                            if (step == Step.Move && stage.Desktop) stage.Spin += e.delta.x * 0.3f;
-                            else if (step == Step.Move) stage.Yaw += e.delta.x * 0.5f;
-                            else stage.Spin -= e.delta.x * 0.5f;
+                            // The camera goes round the avatar (it turns with Q/E, as a player).
+                            stage.Yaw += e.delta.x * 0.5f;
                             stage.Pitch = Mathf.Clamp(stage.Pitch + e.delta.y * 0.3f, -30f, 60f);
                         }
                         e.Use();
@@ -161,11 +158,9 @@ namespace BS.AvatarCreator
                 stage.Draw(rect);
             }
             var hint = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.LowerCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } };
-            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), stage.Mode == AvatarPreviewStage.PreviewMode.VR && step == Step.Move
-                ? stage.Desktop
-                    ? "WASD walk · Shift runs · drag turns · C crouch · Space jump · Home back · scroll zooms"
-                    : "WASD walk · Shift runs · Q/E turn · C crouch · Space jump · Home back · drag orbits · F frames"
-                : "Drag to turn the avatar · right-drag to pan · scroll to zoom · F to frame", hint);
+            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), Showing == PreviewShows.Locomotion
+                ? "Click, then WASD walk · Shift runs · Q/E turn · C crouch · Space jump · drag orbits"
+                : "Drag to orbit · right-drag to pan · scroll to zoom · F to frame", hint);
         }
 
         static readonly KeyCode[] DriveKeyCodes = { KeyCode.W, KeyCode.A, KeyCode.S, KeyCode.D, KeyCode.Q, KeyCode.E, KeyCode.C, KeyCode.Space };
@@ -173,7 +168,7 @@ namespace BS.AvatarCreator
         /// <summary>The Move step's FlexaBody preview walks with the keyboard, as a player does.</summary>
         void DriveKeys(Event e)
         {
-            if (step != Step.Move || stage.Mode != AvatarPreviewStage.PreviewMode.VR || (stage.Handles && !stage.Desktop)) return;
+            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR || (stage.Handles && !stage.Desktop)) return;
             if (e.type != EventType.KeyDown && e.type != EventType.KeyUp) return;
             stage.Run = e.shift;
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Home)
@@ -234,21 +229,29 @@ namespace BS.AvatarCreator
         {
             if (RigBlocked)
             {
-                Text("Fix the skeleton in the Check step first.");
+                Text("Fix the skeleton in Setup first.");
                 return;
             }
-            // The Move step is the app's body: FlexaBody for a headset, the locomotion clips for a desktop player.
-            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR)
-            {
-                stage.Mode = AvatarPreviewStage.PreviewMode.VR;
-                stage.Playing = true;
-            }
             VrControls();
-            LocomotionControls();
-            HandControls();
-            MenuControls();
-            BodyControls();
-            ViewControls();
+            var prefab = SavedPrefab;
+            Group("Locomotion", LocomotionStyle.ToString(), LocomotionControls);
+            Group("Hands", stage.HasGestures ? null : "needs all fingers", HandControls);
+            string menu = null;
+            if (prefab == null) menu = "save first";
+            else
+            {
+                var (emotes, toggles) = ReadMenu(prefab);
+                menu = $"{emotes.Count} emotes, {toggles.Count} toggles";
+            }
+            Group("Emotes and toggles", menu, MenuControls);
+            string space = "save first";
+            if (prefab != null)
+            {
+                var (arm, leg) = BodyVolumes.SpaceOf(prefab);
+                space = arm + leg == 0 ? "off" : $"arm {arm}, leg {leg}";
+            }
+            Group("Arm and leg space", space, BodyControls);
+            Group("As others see it", stage.ShowOthers ? ObjectNames.NicifyVariableName(stage.OthersLevel.ToString()) : "off", ViewControls);
         }
 
         void VrControls()
@@ -263,17 +266,17 @@ namespace BS.AvatarCreator
             {
                 tooltip = "Players in a headset get FlexaBody's tracked body; players on a desktop get the locomotion clips on the whole body.",
             };
-            who.RegisterValueChangedCallback(e => { stage.Desktop = e.newValue == desktopPlayer; Refresh(); });
+            who.RegisterValueChangedCallback(e => { ShowPreview(PreviewShows.Locomotion); stage.Desktop = e.newValue == desktopPlayer; Refresh(); });
             page.Add(who);
             if (stage.Desktop)
             {
-                Text("A player without a headset: the locomotion clips below pose the whole body, as the app does in 2D. Click the view, then W A S D walk (Shift runs), Q and E turn, C crouches, Space jumps.");
+                Help("A player without a headset: the locomotion clips pose the whole body, as the app does in 2D. Click the view, then W A S D walk (Shift runs), Q and E turn, C crouches, Space jumps.");
                 var pace = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
                 pace.RegisterValueChangedCallback(e => stage.Speed = e.newValue);
                 page.Add(pace);
                 return;
             }
-            Text("Head and controllers move as a player's would; FlexaBody solves the body as in the app. The orange dot is the eye point: where the player's view sits.");
+            Help("Head and controllers move as a player's would; FlexaBody solves the body as in the app. The orange dot is the eye point: where the player's view sits.");
             var style = Styles[Mathf.Clamp(styleIndex, 0, Styles.Length - 1)];
             stage.WalkClip = ClipIn($"{Packs}/{style}/Walk.fbx");
             stage.IdleClip = ClipIn($"{Packs}/{style}/Idle.fbx");
@@ -291,6 +294,8 @@ namespace BS.AvatarCreator
             var motion = new PopupField<string>("Motion", options, current);
             motion.RegisterValueChangedCallback(e =>
             {
+                ShowPreview(PreviewShows.Locomotion);
+                stage.Desktop = false;
                 stage.TrackTime = 0f;
                 stage.Playing = true;
                 stage.Handles = false;
@@ -324,9 +329,9 @@ namespace BS.AvatarCreator
             {
                 if (stage.Recording != null)
                 {
-                    Text($"{stage.Recording.Name}: {stage.Recording.Length:0} s of a player in VR. Walking and turning with the stick are left out; the moves in the room play.");
+                    Help($"{stage.Recording.Name}: {stage.Recording.Length:0} s of a player in VR. Walking and turning with the stick are left out; the moves in the room play.");
                     if (string.Equals(recordingPath, Path.GetFullPath(FloorRecording), System.StringComparison.OrdinalIgnoreCase))
-                        Text(stage.BodyEstimation
+                        Help(stage.BodyEstimation
                             ? "Body estimation reads the floor poses from the head and hands, as in the app: crawling, sitting, lying on the belly and the back."
                             : "Body estimation is off: players with it off keep standing legs. Turn it on below to see the floor poses.");
                     if (stage.Recording.HeadTravel < 0.05f)
@@ -336,6 +341,12 @@ namespace BS.AvatarCreator
             var speed = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
             speed.RegisterValueChangedCallback(e => stage.Speed = e.newValue);
             page.Add(speed);
+            Group("Preview options", null, () => PreviewOptions());
+        }
+
+        /// <summary>The Moves preview's switches: body estimation, fly, sit, the eye point.</summary>
+        void PreviewOptions()
+        {
             var estimation = new Toggle("Body estimation")
             {
                 value = stage.BodyEstimation,
@@ -367,7 +378,7 @@ namespace BS.AvatarCreator
         /// <summary>Test posing, like the app's seat pose editor: help, Undo, Reset, Mirror, and poses kept on this computer.</summary>
         void PoseControls()
         {
-            Text("Drag the dots: the head (mint), controllers, feet and knees (left blue, right pink). Click one to turn it: "
+            Help("Drag the dots: the head (mint), controllers, feet and knees (left blue, right pink). Click one to turn it: "
                 + "the far yellow dot aims it, the near orange one rolls it; scroll over a dot to turn it round. A foot or knee you drag "
                 + "stays put (white band); the others step with FlexaBody. FlexaBody solves the body as you go.");
             var row = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginTop = 2, marginBottom = 4 } };
@@ -427,7 +438,7 @@ namespace BS.AvatarCreator
             var names = AppOnlyPreview.GestureNames;
             if (!stage.HasGestures || names.Length == 0)
             {
-                Text("Hand gestures need all five fingers mapped on both hands (Check step).");
+                Text("Needs all five fingers mapped on both hands.");
                 return;
             }
             var sides = new[] { "Both", "Left", "Right" };
@@ -446,6 +457,7 @@ namespace BS.AvatarCreator
                 bool drawn = icon != null && emoji != null && emoji.HasCharacters(icon, out _, false, true);
                 var button = new Button(() =>
                 {
+                    cycleGestures = false;
                     if (handSide != 2) stage.Gesture[0] = gesture;
                     if (handSide != 1) stage.Gesture[1] = gesture;
                     PoseArmsFor(gesture);
@@ -467,7 +479,6 @@ namespace BS.AvatarCreator
                 arms.RegisterValueChangedCallback(e => { poseArms = e.newValue; stage.ShowGestureArms = e.newValue; });
                 page.Add(arms);
             }
-            if (stage.FingerProblems.Count == 0) Text("Fingers: all close into a fist the right way.");
             foreach (var problem in stage.FingerProblems)
                 page.Add(RowElement(new CheckRow(Severity.Differs, problem + " Check that finger's bone roll in your 3D app.")));
             var close = new Toggle("Close-up on hands") { value = stage.FocusHands };
@@ -481,7 +492,7 @@ namespace BS.AvatarCreator
             var prefab = SavedPrefab;
             if (prefab == null)
             {
-                Text("Arm and leg space are stored in your avatar prefab: save it first (Save prefab step).");
+                Text("Save the avatar first (end of Setup).");
                 return;
             }
             var (arm, leg) = BodyVolumes.SpaceOf(prefab);
@@ -522,7 +533,7 @@ namespace BS.AvatarCreator
                 page.Add(show);
                 page.Add(new Button(() => SaveBodySpace(prefab, arm, leg, true)) { text = "Fit the body shape again", tooltip = "After changing the mesh." });
             }
-            Text("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody for a headset player (the preview switches to one; in 2D the clips pose the body): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
+            Help("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody for a headset player (the preview switches to one; in 2D the clips pose the body): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
         }
 
         (int arm, int leg)? pendingSpace;
@@ -569,7 +580,7 @@ namespace BS.AvatarCreator
                 if (stage.OthersNotes.Count == 0) Text($"At {labels[levels.IndexOf(stage.OthersLevel)]} they get all of it.");
                 foreach (var note in stage.OthersNotes) Text("• " + note);
             }
-            Text($"The right copy gets only what is sent: {AppOnlyPreview.SyncedBones.Length} body and finger bones, 30 times a second, {AppOnlyPreview.RemoteDelay * 1000f:0} ms late. Eyes, jaw, twist and extra bones stay at rest unless jiggle moves them, and your avatar's own Animator doesn't run for them.");
+            Help($"The right copy gets only what is sent: {AppOnlyPreview.SyncedBones.Length} body and finger bones, 30 times a second, {AppOnlyPreview.RemoteDelay * 1000f:0} ms late. Eyes, jaw, twist and extra bones stay at rest unless jiggle moves them, and your avatar's own Animator doesn't run for them.");
         }
 
         void PlayBuiltIn(bool play)
@@ -592,14 +603,14 @@ namespace BS.AvatarCreator
         {
             if (RigBlocked)
             {
-                Text("Fix the skeleton in the Check step first.");
+                Text("Fix the skeleton in Setup first.");
                 return;
             }
             var prefab = SavedPrefab;
             if (prefab == null)
             {
-                Text("Jiggle rigs are stored in your avatar prefab, so it's saved first.");
-                if (NameTaken) Text("Another avatar already uses this name: pick another one in the Save prefab step.");
+                Text("Jiggle is stored in the avatar prefab: save it first.");
+                if (NameTaken) Text("That name is taken: change it at the end of Setup.");
                 else page.Add(new Button(SavePrefab) { text = $"Save prefab as {avatarName}", style = { height = 28 } });
                 return;
             }
@@ -612,9 +623,9 @@ namespace BS.AvatarCreator
             var bar = new VisualElement { style = { height = 8, backgroundColor = new Color(0.25f, 0.26f, 0.28f), marginBottom = 4 } };
             bar.Add(new VisualElement { style = { height = 8, width = Length.Percent(Mathf.Min(100f, 100f * used / Mathf.Max(1, most))), backgroundColor = used > most ? Red : used > SdkBridge.LimitsFor(SafetyLevel.Safe).JiggleBones ? Yellow : Green } });
             page.Add(bar);
-            Text("Past a level's count, players at that level see those bones still. Jiggle runs on each viewer's device; it isn't sent.");
+            Help("Past a level's count, players at that level see those bones still. Jiggle runs on each viewer's device; it isn't sent.");
 
-            // The avatar idles in place; dragging in the view turns it, so the jiggle swings.
+            // The avatar idles in place; Q and E turn it, so the jiggle swings.
             if (!jiggleStopped) PlayJiggleMove(true);
 
             var rigs = prefab.GetComponentsInChildren<JiggleRig>(true);
@@ -622,7 +633,7 @@ namespace BS.AvatarCreator
             stage.SelectedBonePath = jiggleEdit;
             Heading("Jiggling now");
             if (rigs.Length == 0) Text("Nothing jiggles yet: add a chain below.");
-            else Text("Each chain's slider sets all its bones; open it to set each bone. Click a green bone on the avatar to jump to it.");
+            else Help("Each chain's slider sets all its bones; open it to set each bone. Click a green bone on the avatar to jump to it.");
             foreach (var rig in rigs) page.Add(RigCard(prefab, rig));
 
             Heading("Add jiggle");
@@ -737,7 +748,92 @@ namespace BS.AvatarCreator
 
         bool jiggleStopped;
 
-        /// <summary>The Jiggle step's idle: the avatar stands in place (dragging the view turns it, so the jiggle swings).</summary>
+        internal enum PreviewShows { Idle, Locomotion, Hands }
+
+        /// <summary>What the preview shows now, read from the stage (a section may have changed it).</summary>
+        PreviewShows Showing => stage == null || stage.Mode != AvatarPreviewStage.PreviewMode.VR ? PreviewShows.Idle
+            : stage.FocusHands ? PreviewShows.Hands : PreviewShows.Locomotion;
+
+        bool cycleGestures;
+        int cycledGesture = -1;
+
+        /// <summary>The preview's switch and its Idle / Locomotion / Hands choice, above the 3D view.</summary>
+        void BuildPreviewBar()
+        {
+            if (previewBar == null) return;
+            previewBar.Clear();
+            var toggle = new Toggle("Preview") { value = !previewOff, style = { marginRight = 12 } };
+            toggle.labelElement.style.minWidth = 0;
+            toggle.labelElement.style.unityFontStyleAndWeight = FontStyle.Bold;
+            toggle.RegisterValueChangedCallback(e =>
+            {
+                previewOff = !e.newValue;
+                EmbedPreview();
+            });
+            previewBar.Add(toggle);
+            if (previewOff || source == null) return;
+            var shows = Showing;
+            foreach (PreviewShows option in System.Enum.GetValues(typeof(PreviewShows)))
+            {
+                var label = option == PreviewShows.Hands ? "Hand gestures" : option.ToString();
+                var b = new Button(() => { ShowPreview(option); Refresh(); }) { text = label, style = { marginLeft = 0, marginRight = 2 } };
+                if (option == shows) Primary(b);
+                b.style.height = StyleKeyword.Null;
+                previewBar.Add(b);
+            }
+        }
+
+        /// <summary>Sets what the preview shows: the idle, the locomotion (W A S D), or a close-up of the hands going through the gestures.</summary>
+        void ShowPreview(PreviewShows shows)
+        {
+            if (stage == null) return;
+            cycleGestures = shows == PreviewShows.Hands;
+            if (shows != PreviewShows.Hands && stage.FocusHands)
+            {
+                stage.FocusHands = false;
+                stage.ShowGestureArms = false;
+                stage.Gesture[0] = stage.Gesture[1] = -1;
+                stage.Show(null);
+            }
+            switch (shows)
+            {
+                case PreviewShows.Idle:
+                    jiggleStopped = false;
+                    PlayJiggleMove(true);
+                    break;
+                case PreviewShows.Locomotion:
+                    if (stage.Mode != AvatarPreviewStage.PreviewMode.VR)
+                    {
+                        stage.Mode = AvatarPreviewStage.PreviewMode.VR;
+                        stage.Desktop = true;
+                    }
+                    stage.Playing = true;
+                    break;
+                case PreviewShows.Hands:
+                    stage.Mode = AvatarPreviewStage.PreviewMode.VR;
+                    stage.Desktop = true;
+                    stage.Playing = true;
+                    stage.FocusHands = true;
+                    stage.ShowGestureArms = true;
+                    stage.Yaw = stage.Spin + 180f;
+                    cycledGesture = -1;
+                    NextGesture();
+                    break;
+            }
+        }
+
+        /// <summary>In the hand gestures preview: the next gesture on both hands.</summary>
+        void NextGesture()
+        {
+            if (!cycleGestures || stage == null || !stage.HasGestures || Showing != PreviewShows.Hands) return;
+            var names = AppOnlyPreview.GestureNames;
+            if (names.Length == 0) return;
+            cycledGesture = (cycledGesture + 1) % names.Length;
+            stage.Gesture[0] = stage.Gesture[1] = cycledGesture;
+            view?.MarkDirtyRepaint();
+        }
+
+        /// <summary>The Jiggle step's idle: the avatar stands in place (the camera orbits it).</summary>
         void PlayJiggleMove(bool play)
         {
             var idle = ClipIn($"{Packs}/{Styles[Mathf.Clamp(styleIndex, 0, Styles.Length - 1)]}/Idle.fbx");
@@ -890,7 +986,7 @@ namespace BS.AvatarCreator
                 addStiffness = JiggleSetup.PresetFor(entry.Bone).Stiffness;
             }
 
-            Text("Pick the first bone that should move, on the avatar or in the list: it and every bone below it jiggle. ★ looks like hair, a tail, ears or cloth.");
+            Help("Pick the first bone that should move, on the avatar or in the list: it and every bone below it jiggle. ★ looks like hair, a tail, ears or cloth.");
             var list = new ScrollView { style = { maxHeight = 260, marginBottom = 8, backgroundColor = ListBack, paddingTop = 4, paddingBottom = 4, paddingRight = 2 } };
             Round(list, 6);
             Transform group = null;

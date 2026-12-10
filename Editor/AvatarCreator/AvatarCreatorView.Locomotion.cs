@@ -101,7 +101,7 @@ namespace BS.AvatarCreator
             stage.SlotClip = SlotClip;
 
             Heading("Locomotion");
-            Text("How it walks, runs, turns, crouches and jumps. Pick a style; any slot can take your own humanoid clip instead. " +
+            Help("How it walks, runs, turns, crouches and jumps. Pick a style; any slot can take your own humanoid clip instead. " +
                  "In VR (FlexaBody): click the view, then W A S D walk (Shift runs), Q and E turn, C crouches, Space jumps, Home goes back.");
             var styles = Enum.GetNames(typeof(Style)).ToList();
             var style = new PopupField<string>("Style", styles, (int)LocomotionStyle)
@@ -115,7 +115,7 @@ namespace BS.AvatarCreator
             });
             style.SetEnabled(prefab != null);
             page.Add(style);
-            if (prefab == null) Text("Your own clips are stored in your avatar prefab: save it first (Save prefab step).");
+            if (prefab == null) Text("Save the avatar to pick a style or your own clips.");
 
             var card = MenuCard();
             foreach (var slot in AllSlots)

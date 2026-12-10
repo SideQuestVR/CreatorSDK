@@ -14,8 +14,9 @@ namespace BS.AvatarCreator
 {
     /// <summary>
     /// Test drive: Play mode with a saved avatar on the real FlexaBody player, in 2D or in a headset, bound by the player's
-    /// own loader as the app binds a worn avatar. Beside it, another player's copy: what others get over the network (the
-    /// synced bones, late, with the network's jitter and loss) and what their safety level lets it run.
+    /// own loader as the app binds a worn avatar. Beside it, a remote copy: what others get over the network (the synced
+    /// bones, late) and what their safety level lets it run. It plays every move but stays where it was made, so the
+    /// player can walk round it.
     /// <para>It plays the open scene. A scene with its own FlexaBody player (or the SDK's, made at Play) keeps it; else the
     /// whole player is dropped in where the Scene view looks, with a floor under it when there is none. Nothing is saved:
     /// all of it, and the player settings it changed, end with Play mode.</para>
@@ -54,6 +55,9 @@ namespace BS.AvatarCreator
         static int waitFrames;
         static GameObject others;
         static Transform[] youBones = Array.Empty<Transform>(), othersBones = Array.Empty<Transform>();
+        static Transform youLeftFoot, youRightFoot;
+        /// <summary>How far the feet bones sit above the floor at rest (the ankle height): the lowest bone stays that far up.</summary>
+        static float soleLift;
         static readonly List<Packet> packets = new List<Packet>();
         static double lastSent;
         static bool startedXR;
@@ -65,12 +69,13 @@ namespace BS.AvatarCreator
             public Quaternion[] Rotations;
         }
 
+        /// <summary>Only the switch is kept; the network itself is the app's usual one.</summary>
         static Network Load()
         {
             var json = EditorPrefs.GetString(Key + ".Net", "");
-            var net = new Network();
-            if (!string.IsNullOrEmpty(json)) JsonUtility.FromJsonOverwrite(json, net);
-            return net;
+            var stored = new Network();
+            if (!string.IsNullOrEmpty(json)) JsonUtility.FromJsonOverwrite(json, stored);
+            return new Network { Others = stored.Others };
         }
 
         /// <summary>The network options changed: kept for the next test drive, and the copy remade with its level.</summary>
@@ -79,6 +84,9 @@ namespace BS.AvatarCreator
             EditorPrefs.SetString(Key + ".Net", JsonUtility.ToJson(Net));
             if (EditorApplication.isPlaying && Worn != null) MakeOthers();
         }
+
+        /// <summary>Starts a test drive of <paramref name="prefab"/>: in VR when a headset answers, else in 2D.</summary>
+        internal static void Start(GameObject prefab) => Start(prefab, vr: true);
 
         /// <summary>Starts a test drive of <paramref name="prefab"/> (in Play mode already: wears it now).</summary>
         internal static void Start(GameObject prefab, bool vr)
@@ -367,6 +375,12 @@ namespace BS.AvatarCreator
             youBones = new Transform[synced.Length];
             othersBones = new Transform[synced.Length];
             if (animator == null) return;
+            youLeftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            youRightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            // Measured on the copy at rest, which stands with its root on the floor.
+            var restAnimator = others.GetComponentsInChildren<Animator>(true).FirstOrDefault(a => a.avatar != null && a.avatar.isHuman);
+            var restFeet = restAnimator != null ? new[] { restAnimator.GetBoneTransform(HumanBodyBones.LeftFoot), restAnimator.GetBoneTransform(HumanBodyBones.RightFoot) }.Where(f => f != null).ToArray() : Array.Empty<Transform>();
+            soleLift = restFeet.Length > 0 ? Mathf.Clamp(restFeet.Min(f => f.position.y) - others.transform.position.y, 0f, 0.3f) : 0.08f;
             for (int i = 0; i < synced.Length; i++)
             {
                 var bone = animator.GetBoneTransform(synced[i]);
@@ -388,14 +402,23 @@ namespace BS.AvatarCreator
                 lastSent = now;
                 if (Random.value * 100f >= Net.LossPercent)
                 {
+                    // In the player's own frame (between the feet, facing its way), so the copy moves on the spot;
+                    // its lowest bone (feet standing, knees and hands crawling) stays on the floor.
+                    var hip = youBones[0];
+                    float lowest = float.MaxValue;
+                    foreach (var bone in youBones)
+                        if (bone != null) lowest = Mathf.Min(lowest, bone.position.y);
+                    var feet = youLeftFoot != null && youRightFoot != null ? (youLeftFoot.position + youRightFoot.position) * 0.5f : hip.position;
+                    var forward = Vector3.ProjectOnPlane(Worn.transform.forward, Vector3.up);
+                    var frame = Quaternion.Inverse(forward.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(forward) : Quaternion.identity);
                     var rotations = new Quaternion[youBones.Length];
                     for (int i = 0; i < youBones.Length; i++)
-                        if (youBones[i] != null) rotations[i] = i == 0 ? youBones[i].rotation : youBones[i].localRotation;
+                        if (youBones[i] != null) rotations[i] = i == 0 ? frame * hip.rotation : youBones[i].localRotation;
                     packets.Add(new Packet
                     {
                         Sent = now,
                         Arrives = now + (Net.LatencyMs + Random.value * Net.JitterMs) / 1000.0,
-                        Hip = youBones[0].position,
+                        Hip = frame * new Vector3(hip.position.x - feet.x, 0f, hip.position.z - feet.z) + Vector3.up * (hip.position.y - lowest + soleLift),
                         Rotations = rotations,
                     });
                 }
@@ -420,7 +443,7 @@ namespace BS.AvatarCreator
             {
                 if (othersBones[i] == null || a.Rotations == null) continue;
                 var rotation = Quaternion.Slerp(a.Rotations[i], b.Rotations[i], t);
-                if (i == 0) othersBones[i].SetPositionAndRotation(Vector3.Lerp(a.Hip, b.Hip, t) + OthersOffset, rotation);
+                if (i == 0) othersBones[i].SetPositionAndRotation(others.transform.TransformPoint(Vector3.Lerp(a.Hip, b.Hip, t) / Mathf.Max(1e-4f, others.transform.lossyScale.y)), others.transform.rotation * rotation);
                 else othersBones[i].localRotation = rotation;
             }
         }
@@ -449,7 +472,10 @@ namespace BS.AvatarCreator
                 type.GetMethod("InitializeLoaderSync")?.Invoke(manager, null);
                 if (type.GetProperty("activeLoader")?.GetValue(manager) == null)
                 {
-                    Problem = "No headset answered: start it (SteamVR, Link), then press VR again.";
+                    // No headset: the same drive in 2D.
+                    VR = false;
+                    SessionState.SetBool(Key + ".VR", false);
+                    Problem = "No headset found: playing in 2D.";
                     return;
                 }
                 type.GetMethod("StartSubsystems")?.Invoke(manager, null);

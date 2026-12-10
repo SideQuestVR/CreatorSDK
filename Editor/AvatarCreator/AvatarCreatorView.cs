@@ -37,6 +37,9 @@ namespace BS.AvatarCreator
         List<string> problems = new List<string>(), warnings = new List<string>();
         /// <summary>The Make page: the avatar card (<see cref="rail"/>), then the sections (<see cref="list"/>); <see cref="page"/> is the open section's body.</summary>
         VisualElement panel, rail, page;
+        /// <summary>Where the Make page shows the 3D view (it moves to <see cref="AvatarPreviewWindow"/> when that is open).</summary>
+        VisualElement previewSlot, previewBar;
+        [SerializeField] bool previewOff;
         ScrollView list;
         Button play;
 
@@ -91,7 +94,7 @@ namespace BS.AvatarCreator
         void EnsureStage()
         {
             if (stage != null) return;
-            stage = new AvatarPreviewStage();
+            stage = new AvatarPreviewStage { FreeOrbit = true };
             stage.GestureArm = (side, gesture) => gesture < AppOnlyPreview.GestureNames.Length ? GesturePose(AppOnlyPreview.GestureNames[gesture], side, 0f) : null;
             stage.Changed += () => { view?.MarkDirtyRepaint(); UpdateTimeSlider(); };
             stage.EmoteEnded = () => Later(Refresh);
@@ -113,18 +116,57 @@ namespace BS.AvatarCreator
             rail = new VisualElement { style = { flexShrink = 0, marginTop = 10, marginLeft = 12, marginRight = 12, marginBottom = 6, paddingTop = 10, paddingBottom = 10, paddingLeft = 12, paddingRight = 12, backgroundColor = Card } };
             Round(rail, 8);
             panel.Add(rail);
-            list = new ScrollView { style = { flexGrow = 1, paddingLeft = 12, paddingRight = 12, paddingBottom = 12 } };
+            list = new ScrollView { style = { flexGrow = 1, flexShrink = 1, paddingLeft = 12, paddingRight = 12, paddingBottom = 12 } };
             panel.Add(list);
+            // At the bottom: the preview switch and what it shows, then the 3D view.
+            previewBar = new VisualElement { style = { flexShrink = 0, flexDirection = FlexDirection.Row, alignItems = Align.Center, marginLeft = 12, marginRight = 12, marginTop = 4, marginBottom = 4 } };
+            panel.Add(previewBar);
+            // No rounded mask: an IMGUI preview inside one draws nothing.
+            previewSlot = new VisualElement { style = { flexShrink = 0, height = 380, marginLeft = 12, marginRight = 12, marginBottom = 12 } };
+            panel.Add(previewSlot);
+            previewSlot.schedule.Execute(NextGesture).Every(1600);
             AcceptDrops(panel);
+            EmbedPreview();
             Refresh();
             return panel;
         }
 
-        /// <summary>The 3D view in <paramref name="root"/> (the preview window's), with play / pause under the avatar.</summary>
+        /// <summary>The 3D view in the Make page, unless it is in its own window.</summary>
+        void EmbedPreview()
+        {
+            if (previewSlot == null) return;
+            previewSlot.Clear();
+            BuildPreviewBar();
+            previewSlot.style.display = previewOff ? DisplayStyle.None : DisplayStyle.Flex;
+            if (EditorWindow.HasOpenInstances<AvatarPreviewWindow>())
+            {
+                var away = new VisualElement { style = { flexGrow = 1, alignItems = Align.Center, justifyContent = Justify.Center, backgroundColor = new Color(0.25f, 0.26f, 0.29f) } };
+                away.Add(new Label("The 3D view is in its own window.") { style = { color = Grey, marginBottom = 6 } });
+                away.Add(new Button(() => EditorWindow.GetWindow<AvatarPreviewWindow>().Close()) { text = "Bring it back" });
+                previewSlot.Add(away);
+                return;
+            }
+            BuildPreview(previewSlot);
+            var popOut = new Button(AvatarPreviewWindow.Open) { text = "Pop out", tooltip = "Open the 3D view in its own window", style = { position = Position.Absolute, top = 6, right = 6 } };
+            previewSlot.Add(popOut);
+        }
+
+        /// <summary>The 3D view in <paramref name="root"/> (the Make page's or the preview window's), with play / pause under the avatar.</summary>
         internal void BuildPreview(VisualElement root)
         {
             EnsureStage();
-            view = new IMGUIContainer(DrawPreview) { focusable = true, style = { position = Position.Absolute, left = 0, top = 0, right = 0, bottom = 0 } };
+            // One 3D view at a time: opening the window takes it from the Make page.
+            if (root != previewSlot && previewSlot != null)
+            {
+                view = null;
+                EmbedPreview();
+            }
+            IMGUIContainer host = null;
+            host = new IMGUIContainer(() =>
+            {
+                if (host == view) DrawPreview();
+            }) { focusable = true, style = { position = Position.Absolute, left = 0, top = 0, right = 0, bottom = 0 } };
+            view = host;
             view.RegisterCallback<FocusOutEvent>(_ => { heldKeys.Clear(); stage?.ReleaseKeys(); });
             root.Add(view);
             var playRow = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, left = 0, right = 0, bottom = 34, flexDirection = FlexDirection.Row, justifyContent = Justify.Center } };
@@ -142,18 +184,17 @@ namespace BS.AvatarCreator
             }
         }
 
+        /// <summary>The preview window closed: the 3D view goes back into the Make page.</summary>
         internal void PreviewClosed()
         {
             view = null;
             play = null;
             heldKeys.Clear();
             stage?.ReleaseKeys();
-        }
-
-        /// <summary>Opens the 3D view beside the Builder, without taking the focus from it.</summary>
-        static void ShowPreview()
-        {
-            if (!EditorWindow.HasOpenInstances<AvatarPreviewWindow>()) AvatarPreviewWindow.Open();
+            Later(() =>
+            {
+                if (!EditorWindow.HasOpenInstances<AvatarPreviewWindow>()) EmbedPreview();
+            });
         }
 
         void Refresh()
@@ -175,6 +216,7 @@ namespace BS.AvatarCreator
             {
                 BuildRail();
                 BuildPage();
+                BuildPreviewBar();
             }
             BuildTransport();
             view?.MarkDirtyRepaint();
@@ -187,25 +229,28 @@ namespace BS.AvatarCreator
             var title = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexEnd, marginBottom = 8 } };
             title.Add(new Label("Avatar Creator") { style = { unityFontStyleAndWeight = FontStyle.Bold, fontSize = 14, marginRight = 8 } });
             if (SavedPrefab != null)
-                title.Add(new Label(AssetDatabase.GetAssetPath(SavedPrefab)) { style = { color = Grey, fontSize = 11, flexShrink = 1, overflow = Overflow.Hidden, textOverflow = TextOverflow.Ellipsis } });
+            {
+                var path = new Label(AssetDatabase.GetAssetPath(SavedPrefab)) { tooltip = "Click to show the prefab", style = { color = Grey, fontSize = 11, flexShrink = 1, overflow = Overflow.Hidden, textOverflow = TextOverflow.Ellipsis } };
+                path.RegisterCallback<ClickEvent>(_ => EditorGUIUtility.PingObject(SavedPrefab));
+                title.Add(path);
+            }
             rail.Add(title);
             var field = new ObjectField("Avatar") { objectType = typeof(GameObject), allowSceneObjects = false, value = source };
             field.RegisterValueChangedCallback(e => SetSource(e.newValue as GameObject));
             rail.Add(field);
             if (source == null)
             {
-                rail.Add(new Label("Drag an avatar FBX, VRM, VRChat prefab or a prefab made from one onto this page, or pick it above. Its rig is made Humanoid for you.") { style = { whiteSpace = WhiteSpace.Normal, color = Grey, marginTop = 6 } });
+                rail.Add(new Label("Drop an FBX, VRM or VRChat avatar here.") { tooltip = "Or a prefab made from one. Its rig is made Humanoid for you.", style = { whiteSpace = WhiteSpace.Normal, color = Grey, marginTop = 6 } });
                 return;
             }
             var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginTop = 8 } };
-            var preview = new Button(() => AvatarPreviewWindow.Open()) { text = "Preview", tooltip = "The Avatar Preview window: the avatar in 3D, as players see it." };
             var edit = new Button(() => AssetDatabase.OpenAsset(SavedPrefab)) { text = "Edit in Unity", tooltip = "Opens the saved prefab in Unity's prefab mode." };
             edit.SetEnabled(SavedPrefab != null);
             var upload = new Button(OpenInBuilder) { text = "Upload it", tooltip = "The Avatars tab's Upload page, with this prefab in every slot it fits." };
             upload.SetEnabled(SavedPrefab != null);
             Primary(upload);
             upload.style.height = StyleKeyword.Null;
-            foreach (var b in new[] { preview, edit, upload })
+            foreach (var b in new[] { edit, upload })
             {
                 b.style.marginLeft = 0;
                 b.style.marginRight = 6;
@@ -213,7 +258,7 @@ namespace BS.AvatarCreator
             }
             rail.Add(buttons);
             if (SavedPrefab == null)
-                rail.Add(new Label("Save it in Setup first: Jiggle, Edit in Unity and Upload work on the saved prefab.") { style = { whiteSpace = WhiteSpace.Normal, color = Grey, fontSize = 11, marginTop = 6 } });
+                rail.Add(new Label("Not saved yet: save it at the end of Setup.") { style = { whiteSpace = WhiteSpace.Normal, color = Grey, fontSize = 11, marginTop = 6 } });
         }
 
         /// <summary>A section's name and its state: blocked (red), needs a look (yellow), done (green) or optional (grey).</summary>
@@ -272,7 +317,7 @@ namespace BS.AvatarCreator
                 header.Add(Chip(chip, color));
                 if (!open)
                 {
-                    header.RegisterCallback<ClickEvent>(_ => { step = s; ShowPreview(); Refresh(); });
+                    header.RegisterCallback<ClickEvent>(_ => { step = s; Refresh(); });
                     header.RegisterCallback<PointerEnterEvent>(_ => header.style.backgroundColor = new Color(Card.r, Card.g, Card.b, 0.5f));
                     header.RegisterCallback<PointerLeaveEvent>(_ => header.style.backgroundColor = Color.clear);
                 }
@@ -280,11 +325,11 @@ namespace BS.AvatarCreator
                 if (!open) continue;
                 page = new VisualElement { style = { paddingLeft = 6, paddingTop = 8, paddingBottom = 6 } };
                 list.Add(page);
+                helpTarget = null;
                 switch (s)
                 {
                     case Step.Check:
                         CheckPage();
-                        Heading("Save");
                         SavePage();
                         break;
                     case Step.Jiggle: JigglePage(); break;
@@ -330,63 +375,95 @@ namespace BS.AvatarCreator
             unpackedTo = Prepare(source);
             // A VRChat avatar is converted straight away: every check judges the copy, not the prefab with missing scripts.
             if (SourceIsVrc && AtPrefabPath == null) SavePrefab();
-            if (source != null) ShowPreview();
             if (stage != null) stage.Frame();
             step = Step.Check;
             Refresh();
+            ShowPreview(PreviewShows.Idle);
         }
 
-        /// <summary>Rig and look together: meters against each level, then what the skeleton and materials need.</summary>
+        /// <summary>
+        /// Rig and look together: one line for the size (the meters folded away), what needs fixing, the eye point, and the
+        /// checks that passed folded into one line.
+        /// </summary>
         void CheckPage()
         {
             var target = Target;
-            if (!RigBlocked)
+            if (!RigBlocked) SizeLine(target);
+
+            passed = new List<CheckRow>();
+            try
             {
-                var have = SdkBridge.MeasureOf(target);
-                var limits = new[] { SafetyLevel.Safe, SafetyLevel.Balanced, SafetyLevel.FullTrust }.Select(SdkBridge.LimitsFor).ToArray();
+                var importer = AvatarRigCheck.ImporterOf(source);
+                foreach (var row in rigRows.OrderByDescending(r => r.Severity))
+                {
+                    Row(row);
+                    if (row.MissingHumanBone == null || importer == null) continue;
+                    var names = new List<string> { "(pick a bone)" };
+                    names.AddRange(AvatarRigCheck.BoneNames(AssetDatabase.LoadAssetAtPath<GameObject>(importer.assetPath)));
+                    var pick = new PopupField<string>(names, 0) { style = { marginLeft = 18, marginBottom = 6 } };
+                    var human = row.MissingHumanBone;
+                    pick.RegisterValueChangedCallback(e =>
+                    {
+                        if (e.newValue == names[0]) return;
+                        AvatarRigCheck.AssignBone(importer, human, e.newValue);
+                        Refresh();
+                    });
+                    page.Add(pick);
+                }
+                if (RigBlocked) return;
+
+                foreach (var problem in problems) Row(new CheckRow(Severity.Blocks, problem) { Ping = target });
+                foreach (var row in materialRows.OrderByDescending(r => r.Severity)) Row(row);
+                if (materialRows.Count == 0) Row(new CheckRow(Severity.Ok, "Every material is drawn by our renderer with its textures."));
+                if (!string.IsNullOrEmpty(unpackedTo))
+                    Row(new CheckRow(Severity.Ok, $"Unpacked the textures packed in the file to {unpackedTo}, so its materials use them.") { Ping = AssetDatabase.LoadAssetAtPath<Object>(unpackedTo) });
+                SoleControls();
+                Row(FirstPersonHeadRow(target));
+                foreach (var warning in warnings) Row(new CheckRow(Severity.Tip, warning) { Ping = target });
+
+                Group("Eye point", EyeState(), EyeControls, open: stage.EyeEdit || EyeNeedsLook());
+
+                var ok = passed;
+                passed = null;
+                if (ok.Count > 0)
+                    Group("Checks passed", $"✓ {ok.Count}", () =>
+                    {
+                        foreach (var row in ok) page.Add(RowElement(row));
+                    });
+            }
+            finally
+            {
+                passed = null;
+            }
+        }
+
+        /// <summary>The avatar's size in one line, coloured by the safest level it fits; the meters per level fold out below it.</summary>
+        void SizeLine(GameObject target)
+        {
+            var have = SdkBridge.MeasureOf(target);
+            var levels = new[] { SafetyLevel.Safe, SafetyLevel.Balanced, SafetyLevel.FullTrust };
+            var limits = levels.Select(SdkBridge.LimitsFor).ToArray();
+            bool Fits(SdkBridge.Measure l) => have.Triangles <= l.Triangles && have.Materials <= l.Materials && have.JiggleBones <= l.JiggleBones && have.DataBytes <= l.DataBytes;
+            var fit = System.Array.FindIndex(limits, Fits);
+            var (text, color) = fit switch
+            {
+                0 => ("Fits every level", Green),
+                1 => ("Fits Balanced and Full Trust", Yellow),
+                2 => ("Fits Full Trust only", Yellow),
+                _ => ("Too big for every level", Red),
+            };
+            var line = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, alignItems = Align.Center, marginBottom = 4 } };
+            line.Add(new Label(text) { style = { unityFontStyleAndWeight = FontStyle.Bold, color = color, marginRight = 8 } });
+            line.Add(new Label($"{have.Triangles:N0} triangles · {have.Materials} material{(have.Materials == 1 ? "" : "s")} · {have.DataBytes / (1024f * 1024f):0.#} MB") { style = { color = Grey } });
+            page.Add(line);
+            Group("Limits per level", null, () =>
+            {
                 page.Add(Meter("Triangles", have.Triangles, limits.Select(l => (float)l.Triangles).ToArray(), v => $"{v:N0}"));
                 page.Add(Meter("Materials", have.Materials, limits.Select(l => (float)l.Materials).ToArray(), v => $"{v:0}"));
                 page.Add(Meter("Jiggle bones", have.JiggleBones, limits.Select(l => (float)l.JiggleBones).ToArray(), v => $"{v:0}"));
                 page.Add(Meter("Meshes + textures", have.DataBytes / (1024f * 1024f), limits.Select(l => l.DataBytes / (1024f * 1024f)).ToArray(), v => $"{v:0.#} MB"));
-                var legend = new Label("Marks: Safe · Balanced · Full Trust. Past a mark, players at that level see a safer version you make, or your usual look.") { style = { whiteSpace = WhiteSpace.Normal, fontSize = 10, color = Grey, marginBottom = 4 } };
-                page.Add(legend);
-            }
-
-            Heading("Skeleton");
-            var importer = AvatarRigCheck.ImporterOf(source);
-            foreach (var row in rigRows.OrderByDescending(r => r.Severity))
-            {
-                page.Add(RowElement(row));
-                if (row.MissingHumanBone == null || importer == null) continue;
-                var names = new List<string> { "(pick a bone)" };
-                names.AddRange(AvatarRigCheck.BoneNames(AssetDatabase.LoadAssetAtPath<GameObject>(importer.assetPath)));
-                var pick = new PopupField<string>(names, 0) { style = { marginLeft = 18, marginBottom = 6 } };
-                var human = row.MissingHumanBone;
-                pick.RegisterValueChangedCallback(e =>
-                {
-                    if (e.newValue == names[0]) return;
-                    AvatarRigCheck.AssignBone(importer, human, e.newValue);
-                    Refresh();
-                });
-                page.Add(pick);
-            }
-            if (RigBlocked) return;
-
-            EyeControls();
-            SoleControls();
-
-            Heading("First-person view");
-            page.Add(RowElement(FirstPersonHeadRow(target)));
-
-            Heading("Materials");
-            if (!string.IsNullOrEmpty(unpackedTo))
-                page.Add(RowElement(new CheckRow(Severity.Ok, $"Unpacked the textures packed in the file to {unpackedTo}, so its materials use them.") { Ping = AssetDatabase.LoadAssetAtPath<Object>(unpackedTo) }));
-            if (materialRows.Count == 0) page.Add(RowElement(new CheckRow(Severity.Ok, "Every material is drawn by our renderer with its textures.")));
-            foreach (var row in materialRows.OrderByDescending(r => r.Severity)) page.Add(RowElement(row));
-            if (problems.Count + warnings.Count == 0) return;
-            Heading("For the Builder");
-            foreach (var problem in problems) page.Add(RowElement(new CheckRow(Severity.Blocks, problem) { Ping = target }));
-            foreach (var warning in warnings) page.Add(RowElement(new CheckRow(Severity.Tip, warning) { Ping = target }));
+                Help("The marks are Safe, Balanced and Full Trust. Past a mark, players at that level see a safer version you make, or your usual look.");
+            }, open: fit != 0);
         }
 
         /// <summary>A value against the three levels' limits: a bar with a mark per level, green inside Safe, yellow inside Full Trust, red past it.</summary>
@@ -415,14 +492,12 @@ namespace BS.AvatarCreator
             return box;
         }
 
+        /// <summary>Saving, while the avatar has no prefab yet; then the test drive.</summary>
         void SavePage()
         {
-            if (!SourceNeedsCopy)
+            if (SourceNeedsCopy && SavedPrefab == null)
             {
-                Text("This prefab is what the Builder takes.");
-            }
-            else
-            {
+                Heading("Save");
                 var nameField = new TextField("Name") { value = avatarName };
                 page.Add(nameField);
                 var path = new Label(PrefabPath) { style = { whiteSpace = WhiteSpace.Normal, marginBottom = 6, color = Grey } };
@@ -431,7 +506,7 @@ namespace BS.AvatarCreator
                 {
                     var save = new Button(SavePrefab) { text = "Save prefab" };
                     Primary(save);
-                    var taken = new Label("Another avatar already uses this name. Pick another one.") { style = { color = Yellow, whiteSpace = WhiteSpace.Normal } };
+                    var taken = new Label("That name is taken. Pick another one.") { style = { color = Yellow, whiteSpace = WhiteSpace.Normal } };
                     void Sync()
                     {
                         path.text = PrefabPath;
@@ -447,15 +522,11 @@ namespace BS.AvatarCreator
                     Sync();
                     page.Add(save);
                     page.Add(taken);
-                    if (RigBlocked) Text("Fix the skeleton in the Check step first.");
+                    if (RigBlocked) Text("Fix the skeleton first.");
                     return;
                 }
-                nameField.SetEnabled(false);
-                Text("Saved. Changes you make to it (jiggle, extra parts) stay; saving again won't overwrite it.");
             }
-            page.Add(new Button(() => EditorGUIUtility.PingObject(SavedPrefab)) { text = "Show prefab" });
-            if (problems.Count > 0) Text($"{problems.Count} blocking problem(s) left: the Builder will refuse it until they are fixed (see Check).");
-            TestDriveControls();
+            if (SavedPrefab != null) TestDriveControls();
         }
 
         void SavePrefab()
@@ -588,7 +659,7 @@ namespace BS.AvatarCreator
             var animator = target != null ? target.GetComponentInChildren<Animator>(true) : null;
             var head = animator != null ? FirstPersonHeadMesh.HeadOf(animator) : null;
             if (head == null)
-                return new CheckRow(Severity.Differs, "No head bone found: your own view would show the inside of your head. Map the Head bone in the rig.");
+                return new CheckRow(Severity.Differs, "No head bone: you'd see inside your own head. Map the Head bone.");
             int split = 0, whole = 0;
             foreach (var skin in animator.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
@@ -597,11 +668,13 @@ namespace BS.AvatarCreator
                 else split++;
             }
             var parts = new List<string>();
-            if (split > 0) parts.Add(split == 1 ? "1 mesh is split at the neck" : $"{split} meshes are split at the neck");
-            if (whole > 0) parts.Add(whole == 1 ? "1 head-only mesh is hidden" : $"{whole} head-only meshes are hidden");
-            if (parts.Count == 0)
-                return new CheckRow(Severity.Tip, "Nothing is skinned to the head bone, so nothing is hidden from your own view.");
-            return new CheckRow(Severity.Ok, $"Your own view leaves your head out: {string.Join(", ", parts)} when it builds{(split > 0 ? ", with the neck tucked in" : "")}. Others, mirrors and selfies see all of it.");
+            if (split + whole == 0)
+                return new CheckRow(Severity.Tip, "First-person view: nothing is on the head bone, so nothing is hidden.");
+            return new CheckRow(Severity.Ok, "First-person view: your head is hidden from your own camera; others and mirrors see it.")
+            {
+                // The details for whoever wonders how: the Builder does it while building.
+                Details = $"{split} mesh(es) split at the neck (tucked in), {whole} head-only mesh(es) hidden, when the Builder builds it.",
+            };
         }
 
         // ------------------------------------------------------------------ UI bits
@@ -609,8 +682,92 @@ namespace BS.AvatarCreator
         /// <summary>The page's title when the page is empty, else a section heading with a rule above it.</summary>
         void Heading(string text)
         {
+            // A group's own heading is its header: the help that follows goes on it.
+            if (groupTitle == text)
+            {
+                groupTitle = null;
+                return;
+            }
             if (page.childCount > 0) page.Add(new VisualElement { style = { height = 1, backgroundColor = new Color(0.32f, 0.33f, 0.35f), marginTop = 10, marginBottom = 8 } });
-            page.Add(new Label(text) { style = { unityFontStyleAndWeight = FontStyle.Bold, fontSize = 13, marginBottom = 6 } });
+            var label = new Label(text) { style = { unityFontStyleAndWeight = FontStyle.Bold, fontSize = 13, marginBottom = 6 } };
+            page.Add(label);
+            helpTarget = label;
+        }
+
+        /// <summary>The header the next <see cref="Help"/> goes on: the last heading or group.</summary>
+        VisualElement helpTarget;
+        string groupTitle;
+
+        /// <summary>
+        /// An explanation, kept off the page: a small ⓘ on the last heading or group shows it on hover. With neither, an
+        /// "ⓘ How it works" line does.
+        /// </summary>
+        void Help(string text)
+        {
+            if (helpTarget == null)
+            {
+                helpTarget = new Label("ⓘ How it works") { style = { color = Grey, fontSize = 11, marginBottom = 6, alignSelf = Align.FlexStart } };
+                page.Add(helpTarget);
+            }
+            helpTarget.tooltip = string.IsNullOrEmpty(helpTarget.tooltip) ? text : helpTarget.tooltip + "\n\n" + text;
+            if (helpTarget.userData is Label icon)
+            {
+                icon.tooltip = helpTarget.tooltip;
+                return;
+            }
+            if (helpTarget is Label line && line.text.StartsWith("ⓘ")) return;
+            icon = new Label("ⓘ") { tooltip = helpTarget.tooltip, style = { color = Grey, fontSize = 12, marginLeft = 6, unityFontStyleAndWeight = FontStyle.Normal } };
+            helpTarget.userData = icon;
+            if (helpTarget is Label heading)
+            {
+                // A heading becomes a row so the ⓘ sits beside it.
+                var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginBottom = heading.style.marginBottom } };
+                heading.style.marginBottom = 0;
+                heading.parent.Insert(heading.parent.IndexOf(heading), row);
+                row.Add(heading);
+                row.Add(icon);
+            }
+            else helpTarget.Add(icon);
+        }
+
+        /// <summary>
+        /// A part of the section folded away, open or closed as it was left: its title, a short state beside it, and
+        /// <paramref name="body"/>'s controls inside. The body's own heading of the same name becomes the header.
+        /// </summary>
+        void Group(string title, string state, System.Action body, bool open = false)
+        {
+            var key = "BS.AvatarCreator.Group." + title;
+            var fold = new Foldout { text = state == null ? title : $"{title}  <color=#9AA0A6>· {state}</color>", value = SessionState.GetBool(key, open) };
+            fold.style.marginTop = 2;
+            fold.RegisterValueChangedCallback(e =>
+            {
+                if (e.target == fold) SessionState.SetBool(key, e.newValue);
+            });
+            var header = fold.Q<Toggle>();
+            header.style.unityFontStyleAndWeight = FontStyle.Bold;
+            page.Add(fold);
+            var outer = page;
+            page = fold.contentContainer;
+            page.style.marginBottom = 6;
+            helpTarget = header;
+            groupTitle = title;
+            try { body(); }
+            finally
+            {
+                page = outer;
+                helpTarget = null;
+                groupTitle = null;
+            }
+        }
+
+        /// <summary>While Setup is built: rows that need nothing, listed together under "checks passed" instead of one by one.</summary>
+        List<CheckRow> passed;
+
+        /// <summary>A check row on the page, or with the passed ones when it needs nothing.</summary>
+        void Row(CheckRow row)
+        {
+            if (passed != null && row.Severity <= Severity.Tip && row.Fix == null) passed.Add(row);
+            else page.Add(RowElement(row));
         }
 
         static void Round(VisualElement e, float r)
@@ -651,9 +808,10 @@ namespace BS.AvatarCreator
             var element = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginBottom = 5, paddingTop = 6, paddingBottom = 6, paddingLeft = 8, paddingRight = 6, backgroundColor = Card, borderLeftWidth = 3, borderLeftColor = color } };
             Round(element, 5);
             var text = new Label(row.Text) { style = { whiteSpace = WhiteSpace.Normal, flexGrow = 1, flexShrink = 1 } };
+            if (row.Details != null) text.tooltip = row.Details;
             if (row.Ping != null)
             {
-                text.tooltip = "Click to show it";
+                text.tooltip = row.Details != null ? row.Details + "\n\nClick to show it." : "Click to show it";
                 text.RegisterCallback<ClickEvent>(_ => EditorGUIUtility.PingObject(row.Ping));
             }
             element.Add(text);

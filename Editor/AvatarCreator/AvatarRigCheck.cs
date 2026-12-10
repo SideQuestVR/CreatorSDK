@@ -18,6 +18,8 @@ namespace BS.AvatarCreator
         internal Action Fix;
         /// <summary>A required humanoid bone with nothing mapped to it: the window offers the model's bones to pick from.</summary>
         internal string MissingHumanBone;
+        /// <summary>More about the row, shown on hover.</summary>
+        internal string Details;
 
         internal CheckRow(Severity severity, string text) { Severity = severity; Text = text; }
     }

@@ -4,8 +4,8 @@ using UnityEngine;
 namespace BS.AvatarCreator
 {
     /// <summary>
-    /// The Avatar Creator's 3D view, in a window of its own beside the Builder: the avatar as players see it, with the eye,
-    /// sole and hand handles, jiggle picking and the Move step's playback. Its steps are the Builder's Avatars tab.
+    /// The Avatar Creator's 3D view popped out of the Builder's Avatars tab into a window of its own: the avatar as players
+    /// see it, with the eye, sole and hand handles, jiggle picking and the Moves playback. Closing it puts the view back.
     /// </summary>
     public sealed class AvatarPreviewWindow : EditorWindow
     {

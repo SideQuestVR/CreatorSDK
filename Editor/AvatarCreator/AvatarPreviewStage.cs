@@ -67,6 +67,8 @@ namespace BS.AvatarCreator
         internal float Yaw = 160f, Pitch = 8f, Zoom = 1f;
         /// <summary>How far the avatar is turned about the vertical (degrees): dragging in the view turns it, so jiggle swings.</summary>
         internal float Spin;
+        /// <summary>The camera is only turned by hand: the 2D follow camera and the hands close-up keep the angle it was left at.</summary>
+        internal bool FreeOrbit;
         Quaternion SpinTurn => Quaternion.Euler(0f, Spin, 0f);
         internal GameObject Source { get; private set; }
         internal AnimationClip Clip => clip;
@@ -473,7 +475,7 @@ namespace BS.AvatarCreator
                 // Follows like a game camera: it eases after the avatar's turns and steps instead of being bolted on.
                 float ease = 1f - Mathf.Exp(-6f * aimDt);
                 // Standing and showing a gesture: round to the front, where the hands can be seen.
-                Yaw = Mathf.LerpAngle(Yaw, ShowsGestureFront ? Spin + 180f : Spin, ease);
+                if (!FreeOrbit) Yaw = Mathf.LerpAngle(Yaw, ShowsGestureFront ? Spin + 180f : Spin, ease);
                 Pitch = Mathf.Clamp(Pitch, 5f, 40f);
                 Pan = Vector2.zero;
                 var target = instance.transform.position + Vector3.up * height * 0.65f;
@@ -509,7 +511,7 @@ namespace BS.AvatarCreator
                 distance = (together ? 0.75f : 0.5f) * Zoom;
                 handReach = (together ? 0.2f : 0.12f) * Zoom;
                 // 2D: the camera isn't orbited by hand there; the hands are seen from the front.
-                if (desktop) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f + HandYaw, 1f - Mathf.Exp(-6f * aimDt));
+                if (desktop && !FreeOrbit) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f + HandYaw, 1f - Mathf.Exp(-6f * aimDt));
             }
             var rotation = Quaternion.Euler(Pitch, Yaw, 0f);
             var camera = utility.camera;

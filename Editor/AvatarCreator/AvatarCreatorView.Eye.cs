@@ -15,14 +15,11 @@ namespace BS.AvatarCreator
             var bones = AvatarRigCheck.HumanBones(Target);
             bool eyeBones = bones.ContainsKey("LeftEye") || bones.ContainsKey("RightEye");
             var share = stage.EyeHeightShare;
-            if (stage.EyeAuthored) page.Add(RowElement(new CheckRow(Severity.Ok, "Set by you.")));
-            else if (eyeBones) page.Add(RowElement(new CheckRow(Severity.Ok, "Found between the eye bones. Check it sits where the eyes look out.")));
-            else if (stage.EyeSource != EyeFinder.Source.None) page.Add(RowElement(new CheckRow(stage.EyeSource == EyeFinder.Source.HeadMesh ? Severity.Tip : Severity.Ok,
-                EyeFinder.Describe(stage.EyeSource) + " Save stores it; check it sits between the eyes.")));
-            else page.Add(RowElement(new CheckRow(Severity.Differs, "Guessed from the head (it has no eye bones). Place it between the eyes.")));
+            if (!stage.EyeAuthored && !eyeBones && stage.EyeSource == EyeFinder.Source.None)
+                page.Add(RowElement(new CheckRow(Severity.Differs, "Guessed from the head (no eye bones). Place it between the eyes.")));
             if (share > 0f && (share < 0.82f || share > 0.97f))
-                page.Add(RowElement(new CheckRow(Severity.Tip, $"It sits at {share:P0} of the avatar's height; people's eyes are at about 93%. Fine for a creature with a big head or long ears; else move it.")));
-            Text("Where the player's view sits: players see from here, and the app sizes the avatar so this point is at their eye height. "
+                page.Add(RowElement(new CheckRow(Severity.Tip, $"At {share:P0} of the height (people: about 93%). Fine for a big head or long ears.")));
+            Help("Where the player's view sits: players see from here, and the app sizes the avatar so this point is at their eye height. "
                 + "Between the eyes, at the front of the face, works best.");
 
             var prefab = SavedPrefab;
@@ -56,12 +53,27 @@ namespace BS.AvatarCreator
             page.Add(row);
             if (stage.EyeEdit)
                 Text(prefab != null
-                    ? "Drag the googly eyes onto the avatar's eyes: up and down, and forward and back in the side view. They stay centred between the eyes. The small dots show where the view looks. It saves when you let go."
-                    : "Drag the googly eyes to try it. It is stored in your avatar prefab: save it in the Save step to keep it.");
+                    ? "Drag the googly eyes onto the avatar's eyes (Side: forward and back). It saves when you let go."
+                    : "Drag the googly eyes to try it. Save the avatar to keep it.");
             if (!string.IsNullOrEmpty(eyeError)) page.Add(RowElement(new CheckRow(Severity.Blocks, eyeError)));
         }
 
         string eyeError;
+
+        /// <summary>The eye point's state for its group's header.</summary>
+        string EyeState()
+        {
+            var bones = AvatarRigCheck.HumanBones(Target);
+            if (stage.EyeAuthored) return "set by you";
+            if (bones.ContainsKey("LeftEye") || bones.ContainsKey("RightEye")) return "from the eye bones";
+            return stage.EyeSource != EyeFinder.Source.None ? "found on the face: check it" : "guessed: place it";
+        }
+
+        bool EyeNeedsLook()
+        {
+            var bones = AvatarRigCheck.HumanBones(Target);
+            return !stage.EyeAuthored && !bones.ContainsKey("LeftEye") && !bones.ContainsKey("RightEye") && stage.EyeSource == EyeFinder.Source.None;
+        }
 
         /// <summary>Whether the prefab carries its measured sole points (FlexaBody can't measure them in the app).</summary>
         void SoleControls()
@@ -70,13 +82,13 @@ namespace BS.AvatarCreator
             if (prefab == null) return;
             if (SolePoints.Stored(prefab))
             {
-                page.Add(RowElement(new CheckRow(Severity.Ok, "Feet: the soles are measured and stored, so it stands on the floor.")));
+                Row(new CheckRow(Severity.Ok, "Feet: the soles are measured and stored, so it stands on the floor."));
                 return;
             }
             var misplaced = SolePoints.Misplaced(prefab);
-            page.Add(RowElement(new CheckRow(misplaced != null ? Severity.Blocks : Severity.Differs, misplaced != null
-                ? $"Feet: the stored soles are {misplaced:0.##} m from the feet (measured on a broken skeleton), so the app would size the avatar wrong. Measure them again."
-                : "Feet: the soles aren't stored. The app can't measure this model's mesh, so it guesses and the avatar floats or sinks a few centimetres.")
+            Row(new CheckRow(misplaced != null ? Severity.Blocks : Severity.Differs, misplaced != null
+                ? $"Feet: the stored soles are {misplaced:0.##} m off. Measure them again."
+                : "Feet: soles not measured, so it may float or sink a little.")
             {
                 FixLabel = "Measure the soles",
                 Fix = () =>
@@ -87,7 +99,7 @@ namespace BS.AvatarCreator
                     stage.Show(null);
                     Refresh();
                 },
-            }));
+            });
         }
 
         /// <summary>Stores the dragged eye point in the prefab as a FlexaBodyEye transform under the head (or removes it).</summary>
