@@ -48,9 +48,15 @@ namespace BS.AvatarCreator
                 float reach = Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position);
                 float k = reach / PlayerArmReach;
                 var pose = gestureAt[side];
+                float sign = side == 0 ? -1f : 1f;
+                if (heartFit != null && gesture == heartFit.Value)
+                {
+                    // This avatar's heart: the hands apart and tipped in as far as its fingers need to meet.
+                    pose.position.x += sign * heartSpread;
+                    pose.rotation = Quaternion.AngleAxis(sign * heartTilt, Vector3.forward) * pose.rotation;
+                }
                 var wrist = head.position + turn * (pose.position * k);
                 var rotation = turn * pose.rotation;
-                float sign = side == 0 ? -1f : 1f;
                 var pole = upper.position + turn * (new Vector3(sign * 0.35f, -0.6f, -0.25f) * k);
 
                 var fromUpper = upper.rotation;
@@ -64,6 +70,54 @@ namespace BS.AvatarCreator
                 hand.rotation = Quaternion.Slerp(fromHand, handTo, w);
                 ShareWristRoll(lower, hand, Quaternion.Inverse(fromLower) * fromHand);
             }
+        }
+
+        // The heart fitted to this avatar's hands: how much wider apart (in the player's metres) and further tipped in (degrees)
+        // the hands are than the heart's arm pose, learnt while both hands show it.
+        float heartSpread, heartTilt;
+        GameObject heartOf;
+        int? heartFit;
+
+        /// <summary>
+        /// While both hands show the heart, moves them apart or together until the index tips meet, and tips them in or out
+        /// until the thumb tips meet too: one arm pose can't fit every hand's proportions. Runs after the fingers are posed.
+        /// </summary>
+        void FitHeart(float dt)
+        {
+            if (heartOf != instance) { heartOf = instance; heartSpread = heartTilt = 0f; }
+            int heart = Array.IndexOf(AppOnlyPreview.GestureNames, "Heart");
+            heartFit = heart >= 0 ? heart : (int?)null;
+            if (heartFit == null || Gesture[0] != heart || Gesture[1] != heart || gestureLift[0] < 1f || gestureLift[1] < 1f) return;
+            var right = instance.transform.right;
+            float? Gap(HumanBodyBones leftEnd, HumanBodyBones leftBefore, HumanBodyBones rightEnd, HumanBodyBones rightBefore)
+            {
+                var l = FingerTip(leftEnd, leftBefore);
+                var r = FingerTip(rightEnd, rightBefore);
+                return l != null && r != null ? Vector3.Dot(r.Value - l.Value, right) : (float?)null;
+            }
+            var index = Gap(HumanBodyBones.LeftIndexDistal, HumanBodyBones.LeftIndexIntermediate, HumanBodyBones.RightIndexDistal, HumanBodyBones.RightIndexIntermediate);
+            var thumb = Gap(HumanBodyBones.LeftThumbDistal, HumanBodyBones.LeftThumbIntermediate, HumanBodyBones.RightThumbDistal, HumanBodyBones.RightThumbIntermediate);
+            if (index == null) return;
+            // In the player's metres: the arm poses are scaled to the avatar's reach.
+            var upper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            var lower = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            var hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            float k = (Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position)) / PlayerArmReach;
+            if (k < 1e-4f) return;
+            float rate = Mathf.Min(1f, 3f * dt);
+            // Each hand moves half the gap; tipping in 10° opens the thumbs about 3.5 cm against the index tips.
+            heartSpread = Mathf.Clamp(heartSpread - 0.5f * index.Value / k * rate, -0.15f, 0.15f);
+            if (thumb != null) heartTilt = Mathf.Clamp(heartTilt + (index.Value - thumb.Value) / k * 280f * rate, -30f, 30f);
+        }
+
+        /// <summary>A finger's tip: the end bone's child, or a bit beyond the end bone along the finger.</summary>
+        Vector3? FingerTip(HumanBodyBones end, HumanBodyBones before)
+        {
+            var e = animator.GetBoneTransform(end);
+            var b = animator.GetBoneTransform(before);
+            if (e == null || b == null) return null;
+            if (e.childCount > 0) return e.GetChild(0).position;
+            return e.position + (e.position - b.position) * 0.8f;
         }
 
         // Each thigh's radius (its skin's distance from the thigh bone, up its top half), measured once per avatar.

@@ -864,6 +864,7 @@ namespace BS.AvatarCreator
                 {
                     ShowGestures(dt);
                     PoseHands();
+                    FitHeart(dt);
                 }
                 Network(now);
                 FollowLimbs();
