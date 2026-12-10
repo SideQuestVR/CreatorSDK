@@ -5,7 +5,7 @@ namespace BS
 {
     /// <summary>
     /// The head of a custom avatar, for hiding it from its wearer's own camera. Head = what the humanoid Head bone carries:
-    /// a triangle with a vertex whose dominant bone is the Head bone or under it (the built-in human's live-head rule).
+    /// a triangle with a vertex weighted at least <see cref="MinHeadWeight"/> to the Head bone or bones under it.
     /// <para>The Builder moves each skin's head triangles into sub-meshes of their own on the copy it builds, and names the
     /// mesh "&lt;name&gt; [fp-head k]": sub-meshes k and up are head, the material of sub-mesh k + i is that of sub-mesh i, and
     /// k 0 means the whole mesh is head. The app then only swaps materials for the own camera; it never needs to read the
@@ -14,6 +14,15 @@ namespace BS
     internal static class FirstPersonHeadMesh
     {
         const string Open = " [fp-head ";
+
+        /// <summary>
+        /// A vertex this much on the head bones counts as head, also when another bone leads: the hair and collar that hang
+        /// from the head would otherwise stand round the wearer's view.
+        /// </summary>
+        const float MinHeadWeight = 0.05f;
+
+        /// <summary>A separate piece goes whole only if it has at most 1 / this of the mesh's triangles.</summary>
+        const int MaxPieceShare = 10;
 
         /// <summary>The mesh name carrying where its head sub-meshes start.</summary>
         internal static string Tag(string name, int firstHead) => name + Open + firstHead + "]";
@@ -89,28 +98,68 @@ namespace BS
                 var offset = 0;
                 for (var v = 0; v < headVertices.Length && v < counts.Length; v++)
                 {
-                    if (counts[v] > 0)
+                    var onHead = 0f;
+                    for (var k = 0; k < counts[v]; k++)
                     {
-                        // Unity sorts influences by weight: the first is the dominant bone.
-                        var index = weights[offset].boneIndex;
-                        var bone = index < bones.Length ? bones[index] : null;
-                        headVertices[v] = bone != null && bone.IsChildOf(head);
+                        var influence = weights[offset + k];
+                        var bone = influence.boneIndex < bones.Length ? bones[influence.boneIndex] : null;
+                        if (bone != null && bone.IsChildOf(head)) onHead += influence.weight;
                     }
+                    headVertices[v] = onHead >= MinHeadWeight;
                     offset += counts[v];
                 }
             }
-            var triangles = new List<bool>();
-            for (var s = 0; s < mesh.subMeshCount; s++)
+            var corners = new List<int>();
+            for (var s = 0; s < mesh.subMeshCount; s++) corners.AddRange(mesh.GetIndices(s));
+            var triangles = new bool[corners.Count / 3];
+            for (var t = 0; t < triangles.Length; t++)
+                triangles[t] = headVertices[corners[t * 3]] || headVertices[corners[t * 3 + 1]] || headVertices[corners[t * 3 + 2]];
+            HideHeadPieces(mesh.vertices, corners, triangles);
+            foreach (var isHead in triangles) if (isHead) headCount++;
+            return triangles;
+        }
+
+        /// <summary>
+        /// A small separate piece (a strand, a braid, a clump of hair) that is partly head goes whole: what hangs below its
+        /// head weights would float round the wearer's view. Pieces are joined by shared positions, so UV seams don't split them.
+        /// </summary>
+        static void HideHeadPieces(Vector3[] positions, List<int> corners, bool[] triangles)
+        {
+            // Same position, same vertex.
+            var weld = new Dictionary<Vector3, int>();
+            var root = new int[positions.Length];
+            for (var v = 0; v < positions.Length; v++)
             {
-                var indices = mesh.GetIndices(s);
-                for (var i = 0; i + 2 < indices.Length; i += 3)
-                {
-                    var isHead = headVertices[indices[i]] || headVertices[indices[i + 1]] || headVertices[indices[i + 2]];
-                    triangles.Add(isHead);
-                    if (isHead) headCount++;
-                }
+                if (!weld.TryGetValue(positions[v], out var first)) weld[positions[v]] = first = v;
+                root[v] = first;
             }
-            return triangles.ToArray();
+            int Find(int v)
+            {
+                while (root[v] != v) v = root[v] = root[root[v]];
+                return v;
+            }
+            for (var c = 0; c + 2 < corners.Count; c += 3)
+            {
+                var a = Find(corners[c]);
+                root[Find(corners[c + 1])] = a;
+                root[Find(corners[c + 2])] = a;
+            }
+            var size = new Dictionary<int, int>();
+            var onHead = new Dictionary<int, int>();
+            for (var t = 0; t < triangles.Length; t++)
+            {
+                var piece = Find(corners[t * 3]);
+                size[piece] = size.TryGetValue(piece, out var n) ? n + 1 : 1;
+                if (triangles[t]) onHead[piece] = onHead.TryGetValue(piece, out var h) ? h + 1 : 1;
+            }
+            for (var t = 0; t < triangles.Length; t++)
+            {
+                if (triangles[t]) continue;
+                var piece = Find(corners[t * 3]);
+                // A quarter of it head, and small next to the whole mesh (never the body the head grows from).
+                if (onHead.TryGetValue(piece, out var h) && h * 4 >= size[piece] && size[piece] * MaxPieceShare <= triangles.Length)
+                    triangles[t] = true;
+            }
         }
 
         /// <summary>
