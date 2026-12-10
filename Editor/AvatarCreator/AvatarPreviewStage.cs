@@ -1050,11 +1050,13 @@ namespace BS.AvatarCreator
             return arms;
         }
 
+        /// <summary>The picked gestures; in VR a hand without one relaxes as the app's controller hands do.</summary>
         void PoseHands()
         {
             if (handPoses == null) return;
             for (int side = 0; side < 2; side++)
                 if (Gesture[side] >= 0 && Gesture[side] < handPoses.Poses.GetLength(1)) handPoses.Apply(side, Gesture[side]);
+                else if (mode == PreviewMode.VR) handPoses.Apply(side, HandGesture.Neutral);
         }
 
         /// <summary>Extra limbs copying their humanoid limb (<see cref="BS.BSLimbFollow"/>): in edit mode nothing runs them.</summary>
