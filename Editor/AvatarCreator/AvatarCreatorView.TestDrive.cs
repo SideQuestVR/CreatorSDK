@@ -11,20 +11,28 @@ namespace BS.AvatarCreator
     {
         void DriveChanged() => Later(Refresh);
 
+        /// <summary>Test drives play in 2D unless this is on.</summary>
+        [SerializeField] bool playInVr;
+
         /// <summary>The Save step's test drive: the saved avatar on the real player in Play mode, and the network it is seen over.</summary>
         void TestDriveControls()
         {
             Heading("Test drive");
             Help("Play mode with this avatar on the real player: walk, run, jump, sit, grab, and in a headset your own hands. " +
                  "Beside you stands another player's copy, as they get it over the network.");
-            var play = new Button(() => AvatarTestDrive.Start(SavedPrefab))
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginBottom = 6 } };
+            var play = new Button(() => AvatarTestDrive.Start(SavedPrefab, playInVr))
             {
-                text = "▶ Play",
-                tooltip = "In VR when a headset is connected (SteamVR, Link), else in 2D.",
-                style = { height = 28, marginBottom = 6 },
+                text = playInVr ? "▶ Play in VR" : "▶ Play in 2D",
+                style = { height = 28, flexGrow = 1, marginLeft = 0 },
             };
             Primary(play);
-            page.Add(play);
+            row.Add(play);
+            var vr = new Toggle("VR") { value = playInVr, tooltip = "Plays in a headset (SteamVR, Link); without one it plays in 2D.", style = { marginLeft = 8 } };
+            vr.labelElement.style.minWidth = 0;
+            vr.RegisterValueChangedCallback(e => { playInVr = e.newValue; Refresh(); });
+            row.Add(vr);
+            page.Add(row);
             if (AvatarTestDrive.Driving)
                 page.Add(new Button(AvatarTestDrive.Stop) { text = "■ Stop the test drive" });
             if (AvatarTestDrive.Problem != null)
