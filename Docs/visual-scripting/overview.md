@@ -223,7 +223,7 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Attach To Player | Attach `Object` to the local player using its BS Attached Object's settings: the bone and offsets, or a seat for the player to sit on. `Object` defaults to this object. `Attached` is false if it has no BS Attached Object. Play mode only does head attachments and seats |
 | Detach From Player | Undo Attach To Player: `Object` comes off the local player, or the local player gets up from it. `Detached` is false if it has no BS Attached Object |
 | Get the voice volume of the Local User | `Volume` is the local player's voice as the room hears it: a peak level from 0 to 1, and 0 while muted. App only |
-| Add Toast Message | Show a notification with your `Message`, after `Delay` seconds, for `Timeout` seconds (default 5). App only |
+| Add Toast Message | Show a notification with your `Message`, after `Delay` seconds, for `Timeout` seconds (default 5). App only. The JavaScript twin is [`scene.ShowToast`](../javascript-api/scene-api.md#showing-a-toast) |
 
 **Utils** (`BS > Utils`, `BS > Browser`, `BS > Networking`) — helpers and content loading.
 
