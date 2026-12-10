@@ -963,8 +963,9 @@ namespace BS.AvatarCreator
             ["Thumbs Up"] = (new Vector3(0.15f, -0.45f, 0.35f), Vector3.zero),
             ["Clench"] = (new Vector3(0.25f, -0.1f, 0.25f), new Vector3(-80f, 0f, -90f)),
             // Both hands together in front of the chest.
-            // Knuckles up, palms facing each other: the gesture's fingers curl over to meet at the top, the thumbs below.
-            ["Heart"] = (new Vector3(0.06f, -0.35f, 0.3f), new Vector3(-75f, 0f, 0f)),
+            // At face height, knuckles up and tipped 15° out, palms facing each other: the gesture's curled fingers meet in a
+            // dip at the top and the thumbs at the point below.
+            ["Heart"] = (new Vector3(0.045f, 0.04f, 0.48f), new Vector3(-68.9f, 44f, -46f)),
         };
 
         /// <summary>
