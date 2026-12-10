@@ -5,7 +5,8 @@
         "BS.SDK",
         "BS.SDKEditor",
         "com.gator-dragon-games.jigglephysics",
-        "SideQuest.FlexaBody"
+        "SideQuest.FlexaBody",
+        "glTFast"
     ],
     "includePlatforms": [
         "Editor"

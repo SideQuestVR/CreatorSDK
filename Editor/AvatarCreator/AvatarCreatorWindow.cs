@@ -412,6 +412,11 @@ namespace BS.AvatarCreator
                 SolePoints.Write(instance);
                 PrefabUtility.SaveAsPrefabAsset(instance, path, out var ok);
                 if (!ok) Debug.LogError($"[Avatar Creator] Couldn't save {path}.");
+                else if (VrmSetup.InfoOf(source) is VrmInfo vrm && vrm.Springs.Count > 0)
+                {
+                    var left = VrmSetup.AddSprings(AssetDatabase.LoadAssetAtPath<GameObject>(path), vrm);
+                    if (left.Count > 0) Debug.Log($"[Avatar Creator] Its VRM spring chains became jiggle rigs, all but {string.Join(", ", left)}: those would pass Full Trust's jiggle bones.");
+                }
                 return ok;
             }
             finally
