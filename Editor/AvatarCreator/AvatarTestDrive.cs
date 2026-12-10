@@ -313,8 +313,10 @@ namespace BS.AvatarCreator
             Changed?.Invoke();
         }
 
+        /// <summary>A test drive lasts one Play session: the next Play is the scene's own again (its XR, its avatar).</summary>
         static void End()
         {
+            SessionState.EraseString(Key);
             OwnHead.Clear();
             EditorApplication.update -= WaitForPlayer;
             RenderPipelineManager.beginContextRendering -= BeforeRender;
