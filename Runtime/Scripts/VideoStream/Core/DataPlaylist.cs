@@ -29,12 +29,21 @@ namespace BS.VideoStream
         /// <summary>The most documents one top-level URL can hold, itself included.</summary>
         internal const int MaxDocuments = 64;
 
+        /// <summary>
+        /// The longest data: URL decoded at all: <see cref="MaxTotalBytes"/> as base64, and a little over. A longer one is
+        /// refused before any work, so an oversized url costs the main thread nothing.
+        /// </summary>
+        internal const int MaxUrlChars = MaxTotalBytes / 3 * 4 + 4096;
+
         const string WhatItMustBe = "a data: URL here must hold an HLS playlist (text starting with #EXTM3U)";
+
+        static readonly string TooBig = "data: playlists are over " + (MaxTotalBytes >> 20) + " MB in all";
 
         // A data: playlist has no address of its own, so there is nothing a relative address could be relative to.
         const string MustBeAbsolute = "a data: playlist's addresses must be data: URLs or full http or https URLs, not relative ones";
 
-        static readonly Regex QuotedUri = new Regex("URI=\"([^\"]*)\"", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        // A URI attribute: right after the tag's colon or a comma, so NAME="URI=" or a KEYFORMAT-URI-like name isn't one.
+        static readonly Regex QuotedUri = new Regex("(?<=[:,]\\s*)URI=\"([^\"]*)\"", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         sealed class Document
         {
@@ -84,10 +93,19 @@ namespace BS.VideoStream
             {
                 return "a data: playlist names more than " + MaxDocuments + " data: URLs";
             }
+            if (url.Length > MaxUrlChars)
+            {
+                return TooBig;
+            }
             var problem = Decode(url, out var mediaType, out var bytes);
             if (problem != null)
             {
                 return problem;
+            }
+            // Before a playlist's own data: URLs come out of it, all of them are still inside it.
+            if (bytes.Length > MaxTotalBytes)
+            {
+                return TooBig;
             }
             var isPlaylist = StartsAsPlaylist(bytes);
             if (topLevel && !isPlaylist)
@@ -96,10 +114,6 @@ namespace BS.VideoStream
             }
             if (isPlaylist)
             {
-                if (bytes.Length > StreamLimits.MaxPlaylistBytes)
-                {
-                    return "a data: playlist is over " + (StreamLimits.MaxPlaylistBytes >> 20) + " MB";
-                }
                 var text = Encoding.UTF8.GetString(bytes);
                 // A byte-order mark would otherwise read as a line that isn't an address.
                 text = text.TrimStart('﻿');
@@ -109,6 +123,11 @@ namespace BS.VideoStream
                     return problem;
                 }
                 bytes = Encoding.UTF8.GetBytes(text);
+                // The engine's limit, on the playlist as the engine will read it: its data: URLs are short addresses now.
+                if (bytes.Length > StreamLimits.MaxPlaylistBytes)
+                {
+                    return "a data: playlist is over " + (StreamLimits.MaxPlaylistBytes >> 20) + " MB";
+                }
                 mediaType = "application/vnd.apple.mpegurl";
             }
             // Again here: a playlist's own data: URLs were added while it was decoded.
@@ -118,7 +137,7 @@ namespace BS.VideoStream
             }
             if (_totalBytes + (long)bytes.Length > MaxTotalBytes)
             {
-                return "data: playlists are over " + (MaxTotalBytes >> 20) + " MB in all";
+                return TooBig;
             }
             _totalBytes += bytes.Length;
             _documents.Add(new Document { Bytes = bytes, ContentType = mediaType });
@@ -131,7 +150,8 @@ namespace BS.VideoStream
         // short addresses of their own. Any other address must be absolute.
         string Rewrite(ref string text, int depth)
         {
-            var lines = text.Split('\n');
+            // Lines end as the engine's parser takes them (CRLF, LF or a bare CR); the rewritten text uses LF.
+            var lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
             string problem = null;
             for (var i = 0; i < lines.Length && problem == null; i++)
             {
@@ -168,7 +188,7 @@ namespace BS.VideoStream
                     problem = Add(trimmed, depth + 1, out var inner);
                     if (problem == null)
                     {
-                        lines[i] = line.EndsWith("\r", StringComparison.Ordinal) ? inner + "\r" : inner;
+                        lines[i] = inner;
                     }
                 }
                 else if (StreamUrl.Parse(trimmed) == null)

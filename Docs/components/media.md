@@ -138,14 +138,14 @@ video.url = asDataUrl(master);
 ```
 
 - Base64 and plain percent-encoded text (`"data:," + encodeURIComponent(text)`) both work. `btoa` only takes Latin-1 text, which is fine for playlists of ordinary URLs.
-- Every other address in the playlist must be a full `http` or `https` URL. A `data:` playlist has no address of its own, so a relative one such as `seg1.ts` is refused, and `failure` says so.
+- Every other address in the playlist must be a full `http` or `https` URL. A `data:` playlist has no address of its own, so a relative one such as `seg1.ts` is refused, and `failure` says so. As with `url` itself, addresses on the player's own machine or network (such as `192.168.1.1` or `localhost`) don't load unless your world's page is served from there too; this holds for every address a video fetches, redirects included.
 - The `data:` URL you give `url` must hold a playlist (text starting with `#EXTM3U`), not the video itself.
-- Each playlist can be up to 4 MB, and up to 8 MB all together, in up to 64 `data:` URLs, nested at most 4 deep.
-- Each video player keeps its playlists to itself, and they last until its `url` changes.
+- Each playlist can be up to 4 MB once its own `data:` URLs are taken out, and all of them together up to 8 MB (the `url` itself counts, nested playlists included), in up to 64 `data:` URLs, nested at most 4 deep.
+- Each video player keeps its playlists to itself, and lets them go when the video stops or its `url` changes. In a `failure`, a playlist of yours is named `data-url.invalid`.
 
 ### When a video fails
 
-When a `url` video stops for good, `failure` says why in one short sentence, such as `this stream can't be played: ...`, `the connection to media.example.com keeps dropping` or `the video decoder failed`. It names a website at most, never a full address. It goes back to "" when the `url` changes. The same reason is in the log as a line starting `[BSVideoPlayer]`.
+When a `url` video stops for good, `failure` says why in one short sentence, such as `this stream can't be played: ...`, `the connection to media.example.com keeps dropping` or `the video decoder failed`. It names a website at most, never a full address. It goes back to "" whenever the `url` is set, so a new reason always arrives as a change, even one that reads the same as the last. The same reason is in the log as a line starting `[BSVideoPlayer]`.
 
 `failure` reaches your script by itself, with an `object-update` event on the video's GameObject, so you can try another source:
 

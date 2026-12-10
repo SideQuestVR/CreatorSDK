@@ -258,6 +258,8 @@ namespace BS
             var urlChanged = changedProperties.Contains(PropertyName.url);
             if (urlChanged)
             {
+                // A new url starts with no failure, so a page hears a new one even when it reads the same as the last.
+                ReportFailure("");
                 // A data: URL is a playlist the page wrote itself (see DataPlaylist): nothing is fetched for it, and the
                 // addresses inside it go through the engine's checks like any playlist's.
                 string refusal = null;
@@ -362,11 +364,32 @@ namespace BS
             ReportFailure(_engine.Failure);
         }
 
+        const int MaxFailureChars = 200;
+
+        // The last reason shortened, kept so the per-frame check in ReadEngine doesn't make a new string each frame.
+        string _shortenedFrom, _shortened;
+
+        // A refusal can quote a little of a playlist (an encryption method's name): one short sentence is enough.
+        string Shortened(string reason)
+        {
+            reason = reason ?? "";
+            if (reason.Length <= MaxFailureChars)
+            {
+                return reason;
+            }
+            if (!ReferenceEquals(reason, _shortenedFrom))
+            {
+                _shortenedFrom = reason;
+                _shortened = reason.Substring(0, MaxFailureChars - 3) + "...";
+            }
+            return _shortened;
+        }
+
         // Sent to the page as soon as it changes. A [See] property otherwise reaches the page only when it asks (Q) or the
         // scene is replayed to it, and a page that falls back to another player needs to hear at once.
         void ReportFailure(string reason)
         {
-            reason = reason ?? "";
+            reason = Shortened(reason);
             if (failure == reason)
             {
                 return;
@@ -805,7 +828,7 @@ namespace BS
             {
                 isMuted = _engine.Muted;
             }
-            if (failure != _engine.Failure)
+            if (failure != Shortened(_engine.Failure))
             {
                 ReportFailure(_engine.Failure);
             }

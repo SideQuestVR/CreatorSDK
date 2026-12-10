@@ -228,7 +228,64 @@ namespace BS.SDKEditor.Tests
                 big.Append("#EXT-X-COMMENT-PADDING-PADDING-PADDING-PADDING-PADDING-PADDING-PADDING\n");
             }
             Assert.IsNull(DataPlaylist.Create(Base64(big.ToString()), new Network(), out var problem));
-            StringAssert.Contains("MB", problem);
+            StringAssert.Contains("over " + (StreamLimits.MaxPlaylistBytes >> 20) + " MB", problem);
+        }
+
+        static string Padded(string playlist, int bytes)
+        {
+            var text = new StringBuilder(playlist, bytes + 128);
+            while (text.Length < bytes)
+            {
+                text.Append("#EXT-X-COMMENT-PADDING-PADDING-PADDING-PADDING-PADDING-PADDING-PADDING\n");
+            }
+            return text.ToString();
+        }
+
+        [Test]
+        public void NestedPlaylistsCountTowardTheTotalNotTheTopLevelsLimit()
+        {
+            // Inline, the two 1.6 MB playlists make the top level about 4.3 MB of base64; rewritten, it is a few lines.
+            // The engine's 4 MB limit applies to each playlist as it reads it, the 8 MB to all of them together.
+            var part = Padded(Media(Stream), 1600 * 1024);
+            var playlist = Create(Base64(Master(Base64(part), Base64(part))));
+            Assert.AreEqual(PlaylistKind.Master, Fetch(playlist, StreamUrl.Parse(playlist.Entry)).Kind);
+
+            // Just past 8 MB decoded, but short enough as base64 to be decoded: refused for the total, before any rewrite.
+            var over = Padded("#EXTM3U\n", DataPlaylist.MaxTotalBytes + 1000);
+            Assert.Less(Base64(over).Length, DataPlaylist.MaxUrlChars);
+            Assert.IsNull(DataPlaylist.Create(Base64(over), new Network(), out var total));
+            StringAssert.Contains("in all", total);
+        }
+
+        [Test]
+        public void AnOversizedUrlIsRefusedBeforeItIsDecoded()
+        {
+            // Broken base64 throughout: a decode would say "broken", so "in all" shows it was never decoded.
+            var url = "data:application/vnd.apple.mpegurl;base64," + new string('!', DataPlaylist.MaxUrlChars);
+            Assert.IsNull(DataPlaylist.Create(url, new Network(), out var problem));
+            StringAssert.Contains("in all", problem);
+        }
+
+        [Test]
+        public void LinesMayEndInABareCarriageReturn()
+        {
+            // The engine's parser takes CR, LF and CRLF alike; so must the rewrite, or a data: line would be left as it is.
+            var master = "#EXTM3U\r#EXT-X-STREAM-INF:BANDWIDTH=1\r" + Base64(Media(Stream)) + "\r";
+            var playlist = Create(Base64(master));
+            var parsed = Fetch(playlist, StreamUrl.Parse(playlist.Entry));
+            Assert.AreEqual(1, parsed.Variants.Count);
+            Assert.AreEqual(DataPlaylist.Host, parsed.Variants[0].Uri.Host);
+        }
+
+        [Test]
+        public void OnlyARealUriAttributeIsAnAddress()
+        {
+            // NAME holds the text URI=, which isn't an attribute of its own; the real URI after it is the address.
+            var master = Master(Base64(Media(Stream)), Base64(Media(Sound))).Replace("NAME=\"en\"", "NAME=\"URI=\"");
+            var playlist = Create(Base64(master));
+            var parsed = Fetch(playlist, StreamUrl.Parse(playlist.Entry));
+            Assert.AreEqual(1, parsed.Renditions.Count);
+            Assert.AreEqual(DataPlaylist.Host, parsed.Renditions[0].Uri.Host);
         }
 
         [Test]
