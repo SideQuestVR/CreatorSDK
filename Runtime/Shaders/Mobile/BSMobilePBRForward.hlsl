@@ -16,6 +16,7 @@ struct BSPBRAttributes
     float4 tangentOS  : TANGENT;
 #endif
     float2 texcoord   : TEXCOORD0;
+    half4 color       : COLOR;
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 
@@ -30,6 +31,7 @@ struct BSPBRVaryings
 #if defined(_NORMALMAP)
     half4 tangentWS   : TEXCOORD5;
 #endif
+    half4 color       : COLOR;
     UNITY_VERTEX_INPUT_INSTANCE_ID
     UNITY_VERTEX_OUTPUT_STEREO
 };
@@ -45,6 +47,7 @@ BSPBRVaryings BSPBRVertex(BSPBRAttributes input)
     output.positionCS = TransformWorldToHClip(positionWS);
     output.positionWS = positionWS;
     output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
+    output.color = lerp(half4(1.0, 1.0, 1.0, 1.0), input.color, _VertexColor);
 
     half3 normalWS = half3(TransformObjectToWorldNormal(input.normalOS));
     output.normalWS = normalWS;
@@ -63,7 +66,7 @@ half4 BSPBRFragment(BSPBRVaryings input) : SV_Target
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
     float2 uv = input.uv;
-    half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor;
+    half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor * input.color;
     half alpha = BSAlphaTest(base.a);
 
     half4 mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv);

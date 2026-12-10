@@ -75,6 +75,24 @@ namespace BS.AvatarCreator
             return folder;
         }
 
+        /// <summary>Editable materials that could use their mesh's vertex colours (not all one colour) but have them off.</summary>
+        static List<Material> VertexColorIgnored(GameObject target)
+        {
+            var found = new List<Material>();
+            foreach (var renderer in target.GetComponentsInChildren<Renderer>(true))
+            {
+                var mesh = renderer is SkinnedMeshRenderer skinned ? skinned.sharedMesh : renderer.GetComponent<MeshFilter>()?.sharedMesh;
+                if (mesh == null || !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color)) continue;
+                var colors = mesh.colors32;
+                if (colors.Length == 0 || colors.All(c => c.r == colors[0].r && c.g == colors[0].g && c.b == colors[0].b)) continue;
+                foreach (var m in renderer.sharedMaterials)
+                    if (m != null && m.HasProperty("_VertexColor") && m.GetFloat("_VertexColor") < 0.5f && !found.Contains(m)
+                        && AssetDatabase.GetAssetPath(m).EndsWith(".mat", StringComparison.OrdinalIgnoreCase))
+                        found.Add(m);
+            }
+            return found;
+        }
+
         internal static List<CheckRow> Run(GameObject target, ModelImporter importer, Action changed)
         {
             var rows = new List<CheckRow>();
@@ -96,6 +114,15 @@ namespace BS.AvatarCreator
                     Fix = editable ? () => { ToLit(material); changed(); } : null,
                 });
             }
+
+            var ignored = VertexColorIgnored(target);
+            if (ignored.Count > 0)
+                rows.Add(new CheckRow(Severity.Tip, $"{(ignored.Count == 1 ? $"\"{ignored[0].name}\"'s mesh has" : $"{ignored.Count} materials' meshes have")} vertex colours the material leaves out."
+                    + " If the colours look wrong or flat, use them.")
+                {
+                    Ping = ignored[0], FixLabel = "Use vertex colours",
+                    Fix = () => { foreach (var m in ignored) { Undo.RecordObject(m, "Use vertex colours"); m.SetFloat("_VertexColor", 1f); EditorUtility.SetDirty(m); } changed(); },
+                });
 
             var untextured = Materials(target).Where(m => MainTexture(m) == null).ToList();
             var file = FileOf(importer);

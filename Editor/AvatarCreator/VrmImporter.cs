@@ -107,6 +107,8 @@ namespace BS.AvatarCreator
                 var old = gltf.GetMaterial(i);
                 if (old == null) continue;
                 var material = MakeMaterial(json, vrm, i, old.name, gltf);
+                // glTF multiplies the base colour by COLOR_0 (MToon doesn't): PBR keeps the mesh's vertex colours.
+                if (material.shader.name == Pbr && UsesVertexColor(json, i)) material.SetFloat("_VertexColor", 1f);
                 made.Add(material);
                 swap[old] = material;
                 ctx.AddObjectToAsset($"material {i} {material.name}", material);
@@ -211,6 +213,10 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>One of our avatar shaders, filled from the glTF material and its MToon extension (VRM 1.0) or property block (0.x).</summary>
+        static bool UsesVertexColor(JObject json, int material) =>
+            json["meshes"] is JArray meshes && meshes.OfType<JObject>().SelectMany(m => m["primitives"]?.OfType<JObject>() ?? Enumerable.Empty<JObject>())
+                .Any(p => (int?)p["material"] == material && p["attributes"]?["COLOR_0"] != null);
+
         static Material MakeMaterial(JObject json, VrmFile vrm, int index, string name, GltfImport gltf)
         {
             var source = json["materials"]?[index] as JObject ?? new JObject();

@@ -7,6 +7,7 @@ Shader "BS/Mobile/PBR"
         [MainTexture] _BaseMap("Base Map", 2D) = "white" {}
         [MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
         _Cutoff("Alpha Cutoff", Range(0, 1)) = 0.5
+        [ToggleUI] _VertexColor("Vertex Color", Float) = 0
         [NoScaleOffset] _MaskMap("Mask Map (R Metallic, G Occlusion, A Smoothness)", 2D) = "white" {}
         _Metallic("Metallic", Range(0, 1)) = 0
         _Smoothness("Smoothness", Range(0, 1)) = 0.5
@@ -43,6 +44,7 @@ Shader "BS/Mobile/PBR"
             float4 _BaseMap_ST;
             half4 _BaseColor;
             half _Cutoff;
+            half _VertexColor;
             half _RenderMode;
             half _Metallic;
             half _Smoothness;
