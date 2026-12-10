@@ -102,6 +102,7 @@ namespace BS.AvatarCreator
             BS.SDKEditor.AvatarBuilderView.CreatorPanel = () => Instance.BuildPanel();
             BS.SDKEditor.AvatarBuilderView.CreatorFocused = () => { if (instance != null) instance.Refresh(); };
             BS.SDKEditor.AvatarBuilderView.CreatorSteps = () => new[] { "Setup", "Jiggle", "Moves" };
+            BS.SDKEditor.AvatarBuilderView.CreatorStepShown = index => instance == null || instance.StepShown((Step)index);
             BS.SDKEditor.AvatarBuilderView.CreatorStep = () => instance != null ? (int)instance.step : 0;
             BS.SDKEditor.AvatarBuilderView.CreatorShowStep = index =>
             {
@@ -276,6 +277,8 @@ namespace BS.AvatarCreator
                 problems = SdkBridge.Problems(Target, warnings, out _, out _);
                 problems.RemoveAll(p => p.StartsWith("It needs a humanoid rig"));
             }
+            hasJiggleBones = source != null && !RigBlocked && JiggleBonesIn(SavedPrefab != null ? SavedPrefab : Target);
+            if (!StepShown(step)) step = Step.Check;
             if (stage != null && stage.Source != Target) stage.Show(Target);
             if (stage != null) stage.RelaxAtRest = step == Step.Move;
             if (rail != null && rail.panel != null)
@@ -344,6 +347,24 @@ namespace BS.AvatarCreator
                 Step.Jiggle => ("Jiggle", Done(Step.Jiggle) ? "done" : "optional", Done(Step.Jiggle) ? Green : Grey),
                 _ => ("Moves", "try it", Grey),
             };
+        }
+
+        bool hasJiggleBones;
+
+        /// <summary>Setup always; Jiggle only with bones outside the skeleton (or jiggle already on); Moves once there is an avatar.</summary>
+        bool StepShown(Step s) => s switch
+        {
+            Step.Check => true,
+            Step.Jiggle => hasJiggleBones,
+            _ => source != null,
+        };
+
+        static bool JiggleBonesIn(GameObject avatar)
+        {
+            if (avatar == null) return false;
+            if (avatar.GetComponentsInChildren<GatorDragonGames.JigglePhysics.JiggleRig>(true).Length > 0) return true;
+            try { return JiggleSetup.Bones(avatar).Count > 0; }
+            catch (System.Exception) { return true; }
         }
 
         bool Done(Step s) => s switch

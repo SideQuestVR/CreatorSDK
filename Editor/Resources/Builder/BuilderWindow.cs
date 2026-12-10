@@ -1002,6 +1002,7 @@ public class BuilderWindow : EditorWindow
         for (int i = 0; i < avatarStepButtons.Count; i++)
         {
             var (name, button) = avatarStepButtons[i];
+            button.style.display = BS.SDKEditor.AvatarBuilderView.CreatorStepShown?.Invoke(i) ?? true ? DisplayStyle.Flex : DisplayStyle.None;
             button.EnableInClassList("builder__tab--active", make && i == open);
             var state = BS.SDKEditor.AvatarBuilderView.CreatorStepState?.Invoke(i);
             if (state == null || string.IsNullOrEmpty(state.Value.state))

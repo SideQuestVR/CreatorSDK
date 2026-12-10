@@ -30,6 +30,8 @@ namespace BS.SDKEditor
         internal static Action CreatorFocused;
         /// <summary>The Creator's steps (Setup, Jiggle, Moves): the Avatars tab shows them as tabs before Upload.</summary>
         internal static Func<string[]> CreatorSteps;
+        /// <summary>Whether a step has anything for this avatar (no Jiggle tab without bones to jiggle).</summary>
+        internal static Func<int, bool> CreatorStepShown;
         /// <summary>The step the Creator shows.</summary>
         internal static Func<int> CreatorStep;
         /// <summary>Opens one of the Creator's steps.</summary>
