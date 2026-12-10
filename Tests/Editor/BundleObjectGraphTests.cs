@@ -55,13 +55,26 @@ namespace BS.SDKEditor.Tests
         [TestCase("InvokeMember", "UnityEngine.GameObject", "AddComponent")]
         [TestCase("InvokeMember", "UnityEngine.Component", "SendMessage")]
         [TestCase("InvokeMember", "UnityEngine.Application", "OpenURL")]
-        [TestCase("InvokeMember", "UnityEngine.Physics", "Raycast")]
+        [TestCase("InvokeMember", "UnityEngine.Physics", "Simulate")]
+        [TestCase("SetMember", "UnityEngine.Physics", "gravity")]
+        [TestCase("InvokeMember", "UnityEngine.Shader", "SetGlobalFloat")]
+        [TestCase("SetMember", "UnityEngine.Rigidbody", "maxLinearVelocity")]
         public void AMemberNotListedForObjectsIsRefused(string unit, string target, string name)
         {
             var bundle = GraphObject(Graph(MemberUnit(unit, target, name)));
             AssertRefused(CheckObject(bundle), BundleRule.ObjectMember);
             AssertPassed(Check(bundle, BundleCheckOptions.Kit()));
         }
+
+        /// <summary>
+        /// A node marked "full" is in the file: the owner's copy runs it, and Full Trust copies; a Balanced copy skips it while it
+        /// runs (GraphScope). So the check before loading lets it by.
+        /// </summary>
+        [TestCase("InvokeMember", "UnityEngine.Physics", "Raycast")]
+        [TestCase("GetMember", "UnityEngine.RaycastHit", "point")]
+        [TestCase("SetMember", "BS.BSVideoPlayer", "Url")]
+        public void AMemberOnlyFullTrustRunsMayBeInTheFile(string unit, string target, string name) =>
+            AssertPassed(CheckObject(GraphObject(Graph(MemberUnit(unit, target, name)))));
 
         [Test]
         public void AMemberIsReadWhereverItIsWritten()
@@ -137,14 +150,25 @@ namespace BS.SDKEditor.Tests
     {
         static string FrozenFile => Path.GetFullPath("Packages/com.sidequest.creator-sdk/Bridge~/vs-object-allowlist.frozen.txt");
 
-        static List<string> Frozen()
+        /// <summary>The file's ids, without the " full" mark a line may end in; <paramref name="fullOnly"/>: only the marked ones.</summary>
+        static List<string> Frozen(bool fullOnly = false)
         {
             var lines = File.ReadAllLines(FrozenFile).Select(line => line.Trim()).Where(line => line.Length > 0 && line[0] != '#').ToList();
-            return lines.Where(line => line[0] != '!' && !lines.Contains("!" + line)).ToList();
+            return lines.Where(line => line[0] != '!' && (!fullOnly || line.EndsWith(" full", StringComparison.Ordinal)))
+                .Select(line => line.Split(' ')[0])
+                .Where(id => !lines.Contains("!" + id)).ToList();
         }
 
         [Test]
         public void ThePanelsListIsTheFile() => CollectionAssert.AreEquivalent(Frozen(), VsObjectAllowed.members);
+
+        [Test]
+        public void ThePanelsFullTrustNodesAreTheFilesMarks()
+        {
+            CollectionAssert.AreEquivalent(Frozen(fullOnly: true), VsObjectAllowed.full);
+            CollectionAssert.AreEqual(VsObjectAllowed.full, VsObjectAllowed.owner, "the old name");
+            CollectionAssert.IsNotEmpty(VsObjectAllowed.full);
+        }
 
 #if GREENFIELD_PROJECT
         [Test]
@@ -278,7 +302,13 @@ namespace BS.SDKEditor.Tests
 
 #if GREENFIELD_PROJECT
         [Test]
-        public void ALightIsNoBrighterThanItsFileMayMakeIt() => Assert.AreEqual(BS.Security.BundleObjectRules.MaxLightIntensity, ScopedCalls.MaxLightIntensity);
+        public void ALightIsNoBrighterThanItsFileMayMakeIt()
+        {
+            Assert.AreEqual(BS.Security.BundleObjectRules.MaxLightIntensity, ScopedCalls.MaxLightIntensity);
+            Assert.AreEqual(BS.Security.BundleAvatarRules.MaxLightIntensity, ScopedCalls.MaxAvatarLightIntensity);
+            Assert.AreEqual(BS.Security.BundleObjectRules.MaxLightRange, ScopedCalls.MaxLightRange);
+            Assert.AreEqual(BS.Security.BundleAvatarRules.MaxLightRange, ScopedCalls.MaxAvatarLightRange);
+        }
 
         [Test]
         public void ThePanelsLimitsAreTheClients()

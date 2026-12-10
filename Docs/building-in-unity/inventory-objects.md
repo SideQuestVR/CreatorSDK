@@ -1,18 +1,18 @@
 # Inventory Objects
 
-An inventory object is one Unity prefab that a player keeps in their account and brings into worlds: a lamp, a hat stand, a musical box, a vehicle to look at. You build it in the **Inventory Builder**, and it lands in your own inventory. In the app, **Me > Inventory** lists what you have; spawn one in a world and the other players there can see it, pick it up and save their own copy.
+An inventory object is one Unity prefab that a player keeps in their account and brings into worlds: a lamp, a hat stand, a musical box, a vehicle to look at. You build it in the Builder's **Inventory** tab, and it lands in your own inventory. In the app, **Me > Inventory** lists what you have; spawn one in a world and the other players there can see it, pick it up and save their own copy.
 
-?> Inventories are being switched on gradually. While yours isn't, the Inventory Builder says so; you can still check and photograph a prefab.
+?> Inventories are being switched on gradually. While yours isn't, the Inventory tab says so; you can still check and photograph a prefab.
 
 ## Making One
 
 1. **Make a prefab** of the object, and save it. Its own size and rotation are kept; where its root sits doesn't matter.
-2. **Open the Inventory Builder:** **Creator SDK > Inventory Builder**, or right-click the prefab in the Project window and choose **BS > Build Inventory Object**.
-3. **Sign in** if the window asks. It shares its sign-in with the [World Builder](builder.md). If it says your sign-in is from before inventories, sign out and in again.
+2. **Open the Builder's Inventory tab:** **Creator SDK > Builder**, then **Inventory**; or right-click the prefab in the Project window and choose **BS > Build Inventory Object**.
+3. **Sign in** at the top of the [Builder](builder.md) if you aren't: one sign-in serves every tab. If the tab says your sign-in is from before inventories, sign out and in again.
 4. **Pick the prefab**, and give the object a name (up to 80 characters) and a description (up to 500).
 5. **Read the checklist.** Red items stop the build, amber ones are worth a look, and the rest are just so you know.
 6. **Look at the pictures** (see [Pictures](#pictures)).
-7. **Press Build and upload.** The window builds the object for Windows and Quest into one file, checks that it fits in your storage, and uploads it. Building switches Unity between the two platforms, so it takes a while the first time, and scripts reload when it's done.
+7. **Press Build and upload.** The window builds the object for Windows and Quest into one [encrypted bundle](encrypted-bundles.md), checks that it fits in your storage, and uploads it. Building switches Unity between the two platforms, so it takes a while the first time, and scripts reload when it's done.
 
 **Cancel** stops between steps. Nothing is added to your inventory until every file has arrived.
 
@@ -22,17 +22,23 @@ Both **Android** and **Windows** Build Support have to be installed (see [Instal
 
 | Allowed | |
 |---|---|
-| Meshes, skinned meshes, sprites, lines, trails | With any material, your own shaders included |
+| Meshes, skinned meshes, sprites, lines, trails | With any material. Other players at Safe see the [built-in shaders](../safety-levels/shaders.md) you pick (see below) |
 | Particle systems, lights | |
 | 3D audio | |
-| Animator and Animation | They may move, show and hide parts, and change materials and blend shapes. They can't change lights, sounds, physics or scripts, and can't have events |
+| Animator and Animation | **One Animator at most, on the prefab's root.** They may move, show and hide parts, and change material values (colours, numbers) and blend shapes. They can't swap materials or sprites, change lights, sounds, physics or scripts, or have events |
 | LOD groups | |
 | Text | Text Mesh, TextMeshPro and BS Text |
 | Physics | Rigidbody, and box, sphere, capsule and mesh colliders |
-| BS components | Text, Billboard, Light, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Object Id |
-| Visual Scripting graphs | They're kept in the file, but scripts in objects are not switched on yet: they stay off |
+| Constraints | Position, Rotation, Scale, Parent, Aim and Look At |
+| Jiggle bones | Jiggle Rigs, up to 24 bones in all (fewer at Safe and Balanced: see [Safety Levels](../safety-levels/overview.md)) |
+| BS components | Text, Billboard, Light, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Held Events, Geometry, Object Id, and Attached Object (see [Your copy](#your-copy-and-everyone-else39s)) |
+| Visual Scripting graphs | **One Script Machine at most, on the prefab's root.** Made of the nodes on the object list. Scripts in objects are not switched on for everyone yet: until they are, they stay off |
 
-Anything else is refused: cameras, canvases, joints, video, browsers, portals, mirrors, seats, page scripts, events set in the Inspector, and any script that isn't in the list. The checklist names the component and where it is.
+The one-Animator, one-Script-Machine rule holds in every version and at every safety level. The Builder won't upload a version with two of either, or one on a child, and the app won't show one.
+
+Joints, seats, cameras that draw to a texture, video, browsers and mirrors are allowed too, but other players only run them at some [safety levels](../safety-levels/overview.md): seats from Balanced, and cameras, video, browsers and mirrors only at Full Trust. Anything else is refused: canvases, portals, teleporters, settings, page scripts, events set in the Inspector, and any script that isn't in the list. The checklist names the component and where it is. [What Each Level May Use](what-content-may-use.md) lists every component and node, by level.
+
+Nothing in an object can load an address, so an object can never tell anyone's device to fetch something from your server.
 
 An object without a collider (or with none switched on) gets a box around it, so it can still be picked up. The box is only for that: nothing collides with it, so players and other objects pass through, and the object stays where it is put. Add your own colliders to make it solid, or for a closer fit.
 
@@ -41,11 +47,26 @@ A few things change when an object is spawned, so that it behaves in anyone's wo
 - **Physics.** With a Rigidbody that isn't kinematic and a collider of its own, the object falls (if it uses gravity) and can be pushed and thrown. Otherwise, it stays where it is put until someone picks it up.
 - **Mesh colliders** become convex.
 - **Lights** reach at most 15 m, are at most 5 bright and cast no shadows; directional and area lights are taken off.
-- **Audio** is 3D and heard up to 20 m away.
+- **Audio** is 3D and heard up to 20 m away. Players hear it through their own **Inventory Volume**, which is 20% unless they change it.
 - **Particles** push nothing and send no messages, and don't carry lights.
 - **Tags and layers** are cleared.
 - **Placement.** It is spawned standing on the floor in front of the player, its blue axis towards them.
-- **Grabbing.** If you add no Grababble or Grab Handle, it can be held anywhere it has a collider.
+- **Grabbing.** If you add no Grababble or Grab Handle, it can be held anywhere it has a collider. Grababble and Held Events never block the player's buttons.
+- **Geometry** has at most 64 segments a side (and a knot 8 turns), sizes up to 30 m, and point lists up to 4,096 characters, however it was set.
+- **Shaders at Safe.** On other players' copies at the Safe [safety level](../safety-levels/overview.md) (the default on Quest), only the [15 built-in shaders](../safety-levels/shaders.md) run: each of yours is drawn with the one you picked for it in the Builder. Balanced and Full Trust copies, and your own copy, keep every shader you built it with.
+
+## Safety Levels
+
+Each player picks how much of other players' objects runs on their device: **Off**, **Safe** (the default on Quest), **Balanced** (the default on PC) or **Full Trust**. You can build a Safe, a Balanced and a Full Trust version of the same object in the Builder's three slots; each player sees the one for their level, or the next safer one, or a placeholder box. Scripts run on other players' copies only at Balanced and Full Trust. See [Safety Levels](../safety-levels/overview.md) and [Walkthrough: an Inventory Object](../safety-levels/object-walkthrough.md).
+
+## Your Copy and Everyone Else's
+
+Everyone in the room has their own copy of your object. **Your copy** is the one on your device, as the player who spawned it; it stays yours when someone else picks it up. A few things only work there:
+
+- **Attached Object** attaches the object to you (never to anyone else): on the bone you choose, without physics. Everyone sees it on you. On other copies the component is taken off.
+- **Attach To Player, Detach From Player, Send Haptic Impulse** and **Set Synced Value** run on your copy, and on other players' Full Trust copies. On Balanced copies they do nothing and end that script's flow: there, "the player" would be them.
+
+To show everyone what your copy's scripts decide, use **synced values**: **Set Synced Value** (on your copy) sets a named value, and **Get Synced Value** and **On Synced Value Changed** read it on every copy, yours included. They take true/false, numbers, text up to 256 characters, Vectors, Quaternions and Colors; an object may have 32 of them, set up to 10 times a second. **Is Owner** says whether a script runs on your copy.
 
 ### Limits
 

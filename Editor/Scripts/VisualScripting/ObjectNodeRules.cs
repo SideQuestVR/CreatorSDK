@@ -38,7 +38,7 @@ namespace BS.SDKEditor
 
         static readonly HashSet<string> dataClasses = new HashSet<string>(StringComparer.Ordinal)
         {
-            "UnityEngine.Collision", "UnityEngine.AnimationCurve", "UnityEngine.Gradient",
+            "UnityEngine.Collision", "UnityEngine.AnimationCurve", "UnityEngine.Gradient", "BS.BSUser",
         };
 
         static readonly HashSet<Type> collections = new HashSet<Type>
@@ -46,29 +46,52 @@ namespace BS.SDKEditor
             typeof(IEnumerable), typeof(ICollection), typeof(IList), typeof(IDictionary), typeof(AotList), typeof(AotDictionary), typeof(ArrayList),
         };
 
-        static HashSet<string> listed;
-        static HashSet<string> types;
+        static HashSet<string> listed, avatarListed;
+        static HashSet<string> types, avatarTypes;
 
-        static HashSet<string> Listed => listed ??= new HashSet<string>(VsObjectAllowed.members, StringComparer.Ordinal);
+        /// <summary>Which list is read: the object list, or (inside <see cref="ForAvatars"/>) the custom avatar list.</summary>
+        static bool avatars;
+
+        /// <summary>While the result is held, the rules read the custom avatar list (VsAvatarAllowed). Editor, one thread.</summary>
+        internal static IDisposable ForAvatars() => new ListScope(true);
+
+        sealed class ListScope : IDisposable
+        {
+            readonly bool was;
+
+            internal ListScope(bool avatarList)
+            {
+                was = avatars;
+                avatars = avatarList;
+            }
+
+            public void Dispose() => avatars = was;
+        }
+
+        static HashSet<string> Listed => avatars
+            ? avatarListed ??= new HashSet<string>(VsAvatarAllowed.members, StringComparer.Ordinal)
+            : listed ??= new HashSet<string>(VsObjectAllowed.members, StringComparer.Ordinal);
 
         /// <summary>Types the list holds a member of.</summary>
-        static HashSet<string> Types
+        static HashSet<string> Types => avatars ? avatarTypes ??= TypesOf(VsAvatarAllowed.members) : types ??= TypesOf(VsObjectAllowed.members);
+
+        static HashSet<string> TypesOf(string[] members)
         {
-            get
+            var found = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var id in members)
             {
-                if (types != null) return types;
-                types = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var id in VsObjectAllowed.members)
-                {
-                    if (!id.EndsWith(")", StringComparison.Ordinal)) continue;
-                    var member = id.Substring(0, id.IndexOf('('));
-                    types.Add(member.EndsWith("..ctor", StringComparison.Ordinal)
-                        ? member.Substring(0, member.Length - "..ctor".Length)
-                        : member.Substring(0, member.LastIndexOf('.')));
-                }
-                return types;
+                if (!id.EndsWith(")", StringComparison.Ordinal)) continue;
+                var member = id.Substring(0, id.IndexOf('('));
+                found.Add(member.EndsWith("..ctor", StringComparison.Ordinal)
+                    ? member.Substring(0, member.Length - "..ctor".Length)
+                    : member.Substring(0, member.LastIndexOf('.')));
             }
+            return found;
         }
+
+        /// <summary>Of the nodes a graph uses, those that run only on the owner's copy (the list marks them "owner").</summary>
+        internal static bool IsOwnerOnly(string id) =>
+            id != null && Array.IndexOf(avatars ? VsAvatarAllowed.owner : VsObjectAllowed.owner, id) >= 0;
 
         internal static bool IsListed(string id) => id != null && Listed.Contains(id);
 

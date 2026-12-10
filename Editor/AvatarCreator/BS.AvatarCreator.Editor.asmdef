@@ -1,0 +1,22 @@
+{
+    "name": "BS.AvatarCreator.Editor",
+    "rootNamespace": "BS.AvatarCreator",
+    "references": [
+        "BS.SDK",
+        "BS.SDKEditor",
+        "com.gator-dragon-games.jigglephysics",
+        "SideQuest.FlexaBody",
+        "glTFast"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

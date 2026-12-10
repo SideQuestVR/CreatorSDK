@@ -15,7 +15,7 @@ namespace BS.LocalMultiplayer.Avatars
     /// <summary>
     /// When the local player's pose goes out: at most 30 times a second, and only when it moved by more than 1 mm,
     /// 0.1 degrees or 0.01 m/s, or a second has passed (heartbeat). A frame that carries the pose extension always
-    /// counts as moved, so with the desktop rig the pose streams at the full rate, as production's does with an
+    /// counts as moved, so with the local rig (FlexaRig) the pose streams at the full rate, as production's does with an
     /// avatar loaded.
     /// </summary>
     public sealed class PosePublishPolicy

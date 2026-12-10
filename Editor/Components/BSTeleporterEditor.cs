@@ -10,6 +10,7 @@ namespace BS.SDKEditor
     {
         static readonly Color PathColor = new Color(.15f, .8f, 1f);
         bool advanced;
+        bool invalidLinkSelection;
 
         [InitializeOnLoadMethod]
         static void RegisterDestinationSelection()
@@ -24,8 +25,61 @@ namespace BS.SDKEditor
             serializedObject.Update();
             EditorGUILayout.LabelField("Destination", EditorStyles.boldLabel);
             var destination = serializedObject.FindProperty("destination");
+            var walkThrough = serializedObject.FindProperty("walkThrough");
+            var linkedProperty = serializedObject.FindProperty("linkedPortal");
+            var linked = portal.LinkedPortal;
+            if (walkThrough.boolValue)
+            {
+                var displayedLink = linked != null ? linked : linkedProperty.objectReferenceValue as BSTeleporter;
+                EditorGUI.BeginChangeCheck();
+                var chosen = (BSTeleporter)EditorGUILayout.ObjectField("Linked Portal", displayedLink, typeof(BSTeleporter),
+                    !EditorUtility.IsPersistent(portal));
+                if (EditorGUI.EndChangeCheck())
+                {
+                    invalidLinkSelection = chosen != null && !CanLink(portal, chosen);
+                    if (!invalidLinkSelection)
+                    {
+                        if (linked != null || chosen != null) destination.objectReferenceValue = null;
+                        linkedProperty.objectReferenceValue = chosen;
+                        serializedObject.ApplyModifiedProperties();
+                        portal.RefreshPortalPreview();
+                        linked = portal.LinkedPortal;
+                        SceneView.RepaintAll();
+                    }
+                }
+                if (invalidLinkSelection)
+                    EditorGUILayout.HelpBox("Choose another walk-through portal in the same scene.", MessageType.Warning);
+                if (linked == null && displayedLink != null && CanLink(portal, displayedLink)
+                    && destination.objectReferenceValue != null && GUILayout.Button("Use Linked Portal"))
+                {
+                    SetPortalLink(portal, displayedLink);
+                    serializedObject.Update();
+                    linked = portal.LinkedPortal;
+                    SceneView.RepaintAll();
+                }
+            }
             var reference = destination.objectReferenceValue as Transform;
-            if (reference != null)
+            if (linked != null)
+            {
+                EditorGUILayout.LabelField("Move the linked portal to place this exit.", EditorStyles.miniLabel);
+                if (linked.LinkedPortal != portal)
+                {
+                    EditorGUILayout.HelpBox($"{linked.name} leads somewhere else. Linking both ways replaces its destination.",
+                        MessageType.Warning);
+                    if (CanLink(portal, linked) && GUILayout.Button("Link Both Ways"))
+                    {
+                        Undo.SetCurrentGroupName("Link Portal Pair");
+                        SetPortalLink(portal, linked);
+                        SetPortalLink(linked, portal);
+                        serializedObject.Update();
+                        SceneView.RepaintAll();
+                    }
+                }
+                if (Vector3.Angle(portal.transform.up, Vector3.up) > .1f
+                    || Vector3.Angle(linked.transform.up, Vector3.up) > .1f)
+                    EditorGUILayout.HelpBox("Keep walk-through doorways upright for the camera view to line up on arrival.", MessageType.Warning);
+            }
+            else if (reference != null)
             {
                 EditorGUI.BeginChangeCheck();
                 var position = EditorGUILayout.Vector3Field("Destination Position", reference.position);
@@ -42,19 +96,28 @@ namespace BS.SDKEditor
                 if (EditorGUI.EndChangeCheck()) serializedObject.FindProperty("useDestinationPosition").boolValue = true;
                 EditorGUILayout.PropertyField(serializedObject.FindProperty("useDestinationPosition"), new GUIContent("Use Local Destination"));
             }
-            EditorGUILayout.PropertyField(destination, new GUIContent("Override", "Optional transform whose world position and facing replace the local destination."));
-            using (new EditorGUI.DisabledScope(EditorUtility.IsPersistent(portal)
-                || reference != null && reference.parent == portal.transform))
-                if (GUILayout.Button(new GUIContent("Create Destination Child", "Create a child at the resolved destination. Open prefab assets in Prefab Mode first.")))
-                {
-                    serializedObject.ApplyModifiedProperties();
-                    CreateDestinationChild(portal);
-                    serializedObject.Update();
-                }
+            if (linked == null)
+            {
+                EditorGUILayout.PropertyField(destination, new GUIContent("Override", "Optional transform whose world position and facing replace the local destination."));
+                using (new EditorGUI.DisabledScope(EditorUtility.IsPersistent(portal)
+                    || reference != null && reference.parent == portal.transform))
+                    if (GUILayout.Button(new GUIContent("Create Destination Child", "Create a child at the resolved destination. Open prefab assets in Prefab Mode first.")))
+                    {
+                        serializedObject.ApplyModifiedProperties();
+                        CreateDestinationChild(portal);
+                        serializedObject.Update();
+                    }
+            }
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Interaction", EditorStyles.boldLabel);
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("stopVelocity"));
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("cooldown"));
+            EditorGUILayout.PropertyField(walkThrough, new GUIContent("Walk Through", "Walk through it like a doorway, from the front: the player keeps where they stand, which way they look and their speed, and passes as their head crosses the portal. The trigger's size is the doorway."));
+            using (new EditorGUI.DisabledScope(walkThrough.boolValue))
+            {
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("stopVelocity"));
+                EditorGUILayout.PropertyField(serializedObject.FindProperty("cooldown"));
+            }
+            if (walkThrough.boolValue)
+                EditorGUILayout.HelpBox("Players walk in along the blue axis and come out facing away from the linked portal. GameObject > BS > Player > Portal Pair creates a two-way link.", MessageType.Info);
             EditorGUILayout.PropertyField(serializedObject.FindProperty("showRuntimeVisual"), new GUIContent("Show Runtime Visual", "Hide the portal renderer during play without disabling teleportation or editor previews."));
             EditorGUILayout.Space();
             var destinationImage = serializedObject.FindProperty("portalPreviewEnabled");
@@ -76,6 +139,9 @@ namespace BS.SDKEditor
                             new[] { "64", "128", "256", "512", "1024" }, new[] { 64, 128, 256, 512, 1024 });
                         using (new EditorGUI.DisabledScope(!live.boolValue))
                         {
+                            if (walkThrough.boolValue)
+                                EditorGUILayout.PropertyField(serializedObject.FindProperty("matchViewerResolution"),
+                                    new GUIContent("Match View Near Doorway", "Use a viewer-sized, capped live image near the doorway. Farther away, use Resolution Per Eye."));
                             var distance = serializedObject.FindProperty("realtimeDistance");
                             distance.floatValue = Mathf.Max(0f, EditorGUILayout.FloatField("Realtime Distance", distance.floatValue));
                             var rate = serializedObject.FindProperty("realtimeRefreshRate");
@@ -90,7 +156,7 @@ namespace BS.SDKEditor
                 SceneView.RepaintAll();
             }
             if (!portal.HasDestination)
-                EditorGUILayout.HelpBox("Set an override or enable a local destination before the portal can teleport a player.", MessageType.Warning);
+                EditorGUILayout.HelpBox("Choose a walk-through portal, set a destination override, or enable a local destination.", MessageType.Warning);
             using (new EditorGUI.DisabledScope(!portal.HasDestination || !destinationImage.boolValue))
                 if (GUILayout.Button("Refresh Destination Image")) portal.RefreshPortalPreview();
         }
@@ -101,6 +167,7 @@ namespace BS.SDKEditor
             if (EditorUtility.IsPersistent(portal) || !portal.HasDestination) return;
             var pose = portal.DestinationPose;
             DrawPath(portal);
+            if (portal.LinkedPortal != null) return;
             using (new Handles.DrawingScope(PathColor))
             {
                 EditorGUI.BeginChangeCheck();
@@ -144,6 +211,7 @@ namespace BS.SDKEditor
 
         internal static void ApplyDestinationPose(BSTeleporter portal, Pose pose)
         {
+            if (portal.LinkedPortal != null) return;
             var destination = portal.Destination;
             if (destination != null)
             {
@@ -162,6 +230,19 @@ namespace BS.SDKEditor
             }
             portal.RefreshPortalPreview();
             SceneView.RepaintAll();
+        }
+
+        static bool CanLink(BSTeleporter portal, BSTeleporter linked) =>
+            linked != portal && linked.WalkThrough && !EditorUtility.IsPersistent(portal) && !EditorUtility.IsPersistent(linked)
+            && portal.gameObject.scene.IsValid() && portal.gameObject.scene == linked.gameObject.scene;
+
+        static void SetPortalLink(BSTeleporter portal, BSTeleporter linked)
+        {
+            var properties = new SerializedObject(portal);
+            properties.FindProperty("linkedPortal").objectReferenceValue = linked;
+            properties.FindProperty("destination").objectReferenceValue = null;
+            properties.ApplyModifiedProperties();
+            portal.RefreshPortalPreview();
         }
 
         internal static Transform CreateDestinationChild(BSTeleporter portal)

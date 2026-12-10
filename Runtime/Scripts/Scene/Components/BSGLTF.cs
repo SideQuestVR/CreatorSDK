@@ -94,6 +94,11 @@ namespace BS
         {
             gltfCache.Clear();
             downloadProgress.Clear();
+            // Imports nobody shows go now; the rest go with their last copy.
+            foreach (var pair in new List<KeyValuePair<string, SharedImport>>(sharedImports))
+            {
+                DisposeSharedIfUnused(pair.Key, pair.Value);
+            }
         }
 
         private Task<byte[]> GetCachedGLTF(string absoluteUrl)
@@ -188,6 +193,156 @@ namespace BS
             }
             model = null;
             adoptedHere = false;
+            ReleaseShared();
+        }
+
+        /// <summary>
+        /// One import of a URL, shared by every component that shows it (Quest low memory kills, 2026-12-10: a world placed
+        /// 274 models from 55 files, and each component imported its own meshes, materials and textures, uncompressed with
+        /// a CPU copy each; Quest 3s were killed for low memory minutes after arriving). The import stays inactive under
+        /// <see cref="TemplateRoot"/>; each component shows an Instantiate of it (its own hierarchy and colliders, the
+        /// import's meshes, materials and textures), and the import and its assets go when the last copy does.
+        /// </summary>
+        internal sealed class SharedImport
+        {
+            public readonly TaskCompletionSource<GameObject> Template = new TaskCompletionSource<GameObject>();
+            public readonly HashSet<UnityEngine.Object> Assets = new HashSet<UnityEngine.Object>();
+            /// <summary>Components showing a copy.</summary>
+            public int Users;
+            /// <summary>Components waiting for the import to finish.</summary>
+            public int Waiting;
+        }
+
+        static readonly Dictionary<string, SharedImport> sharedImports = new Dictionary<string, SharedImport>();
+        static Transform templateRoot;
+        // The import this component's model is a copy of (not serialized: a spawner's copy of this object holds none).
+        SharedImport sharedEntry;
+        string sharedUrl;
+
+        /// <summary>Imports held now (for tests and diagnostics).</summary>
+        internal static int SharedImportCount => sharedImports.Count;
+
+        static Transform TemplateRoot()
+        {
+            if (templateRoot == null)
+            {
+                var root = new GameObject("BSGLTF shared imports");
+                root.SetActive(false);
+                if (Application.isPlaying)
+                {
+                    // Gone when Play mode ends in the editor (DontSave would outlive it there).
+                    root.hideFlags = HideFlags.HideInHierarchy;
+                    DontDestroyOnLoad(root);
+                }
+                else
+                {
+                    root.hideFlags = HideFlags.HideAndDontSave; // never saved into a creator's scene
+                }
+                templateRoot = root.transform;
+            }
+            return templateRoot;
+        }
+
+        /// <summary>
+        /// The URL's import in progress or done (not one that failed), counted as waited for by the caller; null when there
+        /// is none. The caller takes a copy or calls <see cref="DisposeSharedIfUnused"/> after <c>Waiting--</c>.
+        /// </summary>
+        static SharedImport JoinShared(string url)
+        {
+            if (sharedImports.TryGetValue(url, out var existing) && !existing.Template.Task.IsFaulted && !existing.Template.Task.IsCanceled)
+            {
+                existing.Waiting++;
+                return existing;
+            }
+            return null;
+        }
+
+        /// <summary>A new import of the URL from <paramref name="bytes"/>, counted as waited for by the caller.</summary>
+        static SharedImport ImportShared(string url, byte[] bytes)
+        {
+            var entry = new SharedImport { Waiting = 1 };
+            sharedImports[url] = entry;
+            Importer.ImportGLBAsync(bytes, new ImportSettings(), (go, animations) =>
+            {
+                if (animations != null)
+                {
+                    foreach (var anim in animations)
+                    {
+                        if (anim != null) DestroyImmediate(anim);
+                    }
+                }
+                if (go == null)
+                {
+                    if (entry.Template.TrySetException(new Exception("the importer made no model"))) ForgetShared(url, entry);
+                    return;
+                }
+                if (entry.Template.Task.IsCompleted)
+                {
+                    // Given up on (timed out) before it finished: nobody will take a copy.
+                    DestroyUnadoptedModel(go);
+                    return;
+                }
+                go.SetActive(false);
+                go.transform.SetParent(TemplateRoot(), false);
+                CollectImportedAssets(go, entry.Assets);
+                ReleaseCpuCopies(entry.Assets);
+                // The download isn't needed once its import exists: the next import of the URL downloads it again.
+                gltfCache.Remove(url);
+                downloadProgress.Remove(url);
+                entry.Template.TrySetResult(go);
+                DisposeSharedIfUnused(url, entry); // everyone who asked for it may have gone already
+            });
+            return entry;
+        }
+
+        /// <summary>
+        /// GLTFUtility loads every image as an uncompressed ARGB32 texture with mipmaps and keeps its pixels in CPU memory too
+        /// (LoadImage without markNonReadable): once the import has built its materials, nothing reads them again.
+        /// </summary>
+        static void ReleaseCpuCopies(HashSet<UnityEngine.Object> assets)
+        {
+            foreach (var asset in assets)
+            {
+                if (asset is Texture2D texture && texture.isReadable)
+                {
+                    try
+                    {
+                        texture.Apply(false, true);
+                    }
+                    catch (Exception)
+                    {
+                        // a texture Unity can't re-upload keeps its copy
+                    }
+                }
+            }
+        }
+
+        static void ForgetShared(string url, SharedImport entry)
+        {
+            if (sharedImports.TryGetValue(url, out var current) && current == entry) sharedImports.Remove(url);
+        }
+
+        /// <summary>Destroys the import and its assets once no component shows a copy or waits for one.</summary>
+        static void DisposeSharedIfUnused(string url, SharedImport entry)
+        {
+            if (entry == null || entry.Users > 0 || entry.Waiting > 0) return;
+            ForgetShared(url, entry);
+            if (entry.Template.Task.Status == TaskStatus.RanToCompletion && entry.Template.Task.Result != null)
+            {
+                Destroy(entry.Template.Task.Result);
+            }
+            DestroyAssets(entry.Assets);
+        }
+
+        void ReleaseShared()
+        {
+            var entry = sharedEntry;
+            var url = sharedUrl;
+            sharedEntry = null;
+            sharedUrl = null;
+            if (entry == null) return;
+            entry.Users--;
+            DisposeSharedIfUnused(url, entry);
         }
 
         // UnityWebRequest's own reading of a URL without a scheme that starts with a host name and a path
@@ -301,53 +456,86 @@ namespace BS
                 }
                 // `loaded` fires once the model is in the scene (or couldn't be loaded), not before the download:
                 // it used to fire here, so `loaded` meant nothing and the space could open without the model.
-                var download = GetCachedGLTF(absoluteUrl);
-                while (!download.IsCompleted && this != null)
+                // One import per URL, shared by every component that shows it (see SharedImport): a URL already
+                // imported (or being imported) needs no download.
+                var entry = JoinShared(absoluteUrl);
+                if (entry == null)
                 {
-                    ReportProgress(generation, DownloadShare * (downloadProgress.TryGetValue(absoluteUrl, out var got) ? got : 0f));
-                    await Task.WhenAny(download, Task.Delay(250));
+                    var download = GetCachedGLTF(absoluteUrl);
+                    while (!download.IsCompleted && this != null)
+                    {
+                        ReportProgress(generation, DownloadShare * (downloadProgress.TryGetValue(absoluteUrl, out var got) ? got : 0f));
+                        await Task.WhenAny(download, Task.Delay(250));
+                    }
+                    var bytes = await download;
+                    if (this == null)
+                    {
+                        return;
+                    }
+                    if (!IsGlb(bytes))
+                    {
+                        LoadFailed(generation, requestedUrl, "it isn't a binary glTF 2.0 (.glb) file");
+                        return;
+                    }
+                    entry = JoinShared(absoluteUrl) ?? ImportShared(absoluteUrl, bytes);
                 }
-                var bytes = await download;
-                if (this == null)
-                {
-                    return;
-                }
-                if (!IsGlb(bytes))
-                {
-                    LoadFailed(generation, requestedUrl, "it isn't a binary glTF 2.0 (.glb) file");
-                    return;
-                }
-                var importFinished = false;
                 ReportProgress(generation, ImportStarted);
-                Importer.ImportGLBAsync(bytes, new ImportSettings(), (go, animations) =>
+                GameObject template = null;
+                string importFailure = null;
+                try
                 {
-                    importFinished = true;
-                    ReportProgress(generation, ImportFinished);
+                    // The importer is a coroutine that never calls back if it throws part way through (a damaged
+                    // file), so don't let it hold up the space's load for ever.
+                    var first = await Task.WhenAny(entry.Template.Task, Task.Delay(ImportTimeoutSeconds * 1000));
+                    if (first != entry.Template.Task)
+                    {
+                        // Given up for everyone waiting on it: the next request for the URL imports it again.
+                        if (entry.Template.TrySetException(new TimeoutException())) ForgetShared(absoluteUrl, entry);
+                        importFailure = $"the import didn't finish within {ImportTimeoutSeconds} s";
+                    }
+                    else if (entry.Template.Task.IsFaulted || entry.Template.Task.IsCanceled)
+                    {
+                        importFailure = entry.Template.Task.Exception?.InnerException?.Message ?? "the import failed";
+                    }
+                    else
+                    {
+                        template = entry.Template.Task.Result;
+                    }
+                }
+                finally
+                {
+                    entry.Waiting--;
+                }
+                if (template == null || this == null || gameObject == null || generation != loadGeneration)
+                {
+                    // Failed, or nobody to show it any more (destroyed, or a newer load started): this one takes no copy.
+                    DisposeSharedIfUnused(absoluteUrl, entry);
+                    if (this == null || gameObject == null)
+                    {
+                        LogLine.Do("GameObject/Component was destroyed before GLTF was loaded, killing the GLTF.");
+                    }
+                    else if (template == null)
+                    {
+                        LoadFailed(generation, requestedUrl, importFailure ?? "the import failed");
+                    }
+                    return;
+                }
+                ReportProgress(generation, ImportFinished);
+                GameObject go = null;
+                {
                     try
                     {
-                        foreach (var anim in animations)
-                        {
-                            DestroyImmediate(anim);
-                        }
-                        var comp = this;
-                        if (comp == null || gameObject == null)
-                        {
-                            LogLine.Do("GameObject/Component was destroyed before GLTF was loaded, killing the GLTF.");
-                            DestroyUnadoptedModel(go);
-                            return;
-                        }
-                        if (generation != loadGeneration)
-                        {
-                            // This import outlived its timeout and a newer load has started since: that one wins.
-                            DestroyUnadoptedModel(go);
-                            return;
-                        }
+                        // A copy of the import: its own hierarchy (and colliders), the import's meshes, materials and
+                        // textures. Counted before the previous model goes, which may be a copy of the same import.
+                        go = Instantiate(template);
+                        entry.Users++;
                         // Replace the previous model, and only that: this used to destroy child 0, whatever it was.
                         DestroyModel(hideNow: true);
                         DestroyAssets(importedAssets);
                         model = go;
                         adoptedHere = true;
-                        CollectImportedAssets(go, importedAssets);
+                        sharedEntry = entry;
+                        sharedUrl = absoluteUrl;
                         go.transform.SetParent(transform, false);
                         go.transform.name = ModelName(absoluteUrl);
 
@@ -415,32 +603,26 @@ namespace BS
                                 // need to add support fo sq-overridecolor default setting maybe?
                             }
                         }
+                        go.SetActive(true); // the template is inactive, so its copy starts inactive
                         FinishLoad(generation);
                     }
                     catch (Exception e)
                     {
-                        if (model == go)
+                        if (go != null && model == go)
                         {
-                            // Adopted already, so importedAssets is go's (the previous model's went before).
+                            // Adopted already, so importedAssets is go's own (the previous model's went before).
                             DestroyAssets(importedAssets);
                             DestroyModel(hideNow: false);
                         }
-                        else
+                        else if (go != null)
                         {
-                            DestroyUnadoptedModel(go);
+                            // A copy nobody adopted: the shared assets stay with the import.
+                            Destroy(go);
+                            entry.Users--;
+                            DisposeSharedIfUnused(absoluteUrl, entry);
                         }
                         LoadFailed(generation, requestedUrl, e.Message);
                     }
-                });
-                // The importer is a coroutine that never calls back if it throws part way through (a damaged
-                // file), so don't let it hold up the space's load for ever.
-                for (var waited = 0; !importFinished && this != null && waited < ImportTimeoutSeconds; waited++)
-                {
-                    await Task.Delay(1000);
-                }
-                if (!importFinished && this != null)
-                {
-                    LoadFailed(generation, requestedUrl, $"the import didn't finish within {ImportTimeoutSeconds} s");
                 }
             }
             catch (Exception e)

@@ -7,7 +7,8 @@
         "GUID:21b0c8d1703a94250bfac916590cea4f",
         "GUID:ea715009a4efd4c6cbc85be3ae097dd3",
         "GUID:2bafac87e7f4b9b418d9448d219b01ab",
-        "GUID:75469ad4d38634e559750d17036d5f7c"
+        "GUID:75469ad4d38634e559750d17036d5f7c",
+        "GUID:af6e7370d62c866409111f9afdb8c47a"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -18,7 +19,6 @@
     "defineConstraints": [
         "UNITY_EDITOR",
         "!GREENFIELD_PROJECT",
-        "!BANTER_FLEX",
         "BS_ORA_RELAY"
     ],
     "versionDefines": [
@@ -26,11 +26,6 @@
             "name": "com.sidequest.ora",
             "expression": "0.1.1",
             "define": "BS_ORA_RELAY"
-        },
-        {
-            "name": "com.sidequest.flexabody",
-            "expression": "0.0.1",
-            "define": "BANTER_FLEX"
         },
         {
             "name": "com.unity.multiplayer.playmode",

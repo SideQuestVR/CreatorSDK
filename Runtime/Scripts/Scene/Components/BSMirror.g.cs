@@ -12,6 +12,11 @@ namespace BS
         public System.Int32 RenderTextureSize { get { return renderTextureSize; } set { renderTextureSize = value; UpdateCallback(new List<PropertyName> { PropertyName.renderTextureSize }); } }
         public System.Int32 CameraClear { get { return cameraClear; } set { cameraClear = value; UpdateCallback(new List<PropertyName> { PropertyName.cameraClear }); } }
         public System.String BackgroundColor { get { return backgroundColor; } set { backgroundColor = value; UpdateCallback(new List<PropertyName> { PropertyName.backgroundColor }); } }
+        public System.Int32 Display { get { return display; } set { display = value; UpdateCallback(new List<PropertyName> { PropertyName.display }); } }
+        public System.Int32 Avatars { get { return avatars; } set { avatars = value; UpdateCallback(new List<PropertyName> { PropertyName.avatars }); } }
+        public System.Int32 AntiAliasing { get { return antiAliasing; } set { antiAliasing = value; UpdateCallback(new List<PropertyName> { PropertyName.antiAliasing }); } }
+        public System.Boolean Shadows { get { return shadows; } set { shadows = value; UpdateCallback(new List<PropertyName> { PropertyName.shadows }); } }
+        public System.Int32 Quality { get { return quality; } set { quality = value; UpdateCallback(new List<PropertyName> { PropertyName.quality }); } }
 
         BSScene _scene;
         public BSScene scene
@@ -34,12 +39,12 @@ namespace BS
 
         internal override void ReSetup()
         {
-            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.renderTextureSize, PropertyName.cameraClear, PropertyName.backgroundColor, };
+            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.renderTextureSize, PropertyName.cameraClear, PropertyName.backgroundColor, PropertyName.display, PropertyName.avatars, PropertyName.antiAliasing, PropertyName.shadows, PropertyName.quality, };
             UpdateCallback(changedProperties);
         }
         internal override string GetSignature()
         {
-            return "Mirror" +  PropertyName.renderTextureSize + renderTextureSize + PropertyName.cameraClear + cameraClear + PropertyName.backgroundColor + backgroundColor;
+            return "Mirror" +  PropertyName.renderTextureSize + renderTextureSize + PropertyName.cameraClear + cameraClear + PropertyName.backgroundColor + backgroundColor + PropertyName.display + display + PropertyName.avatars + avatars + PropertyName.antiAliasing + antiAliasing + PropertyName.shadows + shadows + PropertyName.quality + quality;
         }
 
         internal override void Init(List<object> constructorProperties = null)
@@ -134,6 +139,51 @@ namespace BS
                         changedProperties.Add(PropertyName.backgroundColor);
                     }
                 }
+                if (values[i] is BSInt)
+                {
+                    var valdisplay = (BSInt)values[i];
+                    if (valdisplay.n == PropertyName.display)
+                    {
+                        display = valdisplay.x;
+                        changedProperties.Add(PropertyName.display);
+                    }
+                }
+                if (values[i] is BSInt)
+                {
+                    var valavatars = (BSInt)values[i];
+                    if (valavatars.n == PropertyName.avatars)
+                    {
+                        avatars = valavatars.x;
+                        changedProperties.Add(PropertyName.avatars);
+                    }
+                }
+                if (values[i] is BSInt)
+                {
+                    var valantiAliasing = (BSInt)values[i];
+                    if (valantiAliasing.n == PropertyName.antiAliasing)
+                    {
+                        antiAliasing = valantiAliasing.x;
+                        changedProperties.Add(PropertyName.antiAliasing);
+                    }
+                }
+                if (values[i] is BSBool)
+                {
+                    var valshadows = (BSBool)values[i];
+                    if (valshadows.n == PropertyName.shadows)
+                    {
+                        shadows = valshadows.x;
+                        changedProperties.Add(PropertyName.shadows);
+                    }
+                }
+                if (values[i] is BSInt)
+                {
+                    var valquality = (BSInt)values[i];
+                    if (valquality.n == PropertyName.quality)
+                    {
+                        quality = valquality.x;
+                        changedProperties.Add(PropertyName.quality);
+                    }
+                }
             }
             if (values.Count > 0) { UpdateCallback(changedProperties); }
         }
@@ -172,6 +222,66 @@ namespace BS
                     name = PropertyName.backgroundColor,
                     type = PropertyType.String,
                     value = backgroundColor,
+                    componentType = ComponentType.Mirror,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.display,
+                    type = PropertyType.Int,
+                    value = display,
+                    componentType = ComponentType.Mirror,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.avatars,
+                    type = PropertyType.Int,
+                    value = avatars,
+                    componentType = ComponentType.Mirror,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.antiAliasing,
+                    type = PropertyType.Int,
+                    value = antiAliasing,
+                    componentType = ComponentType.Mirror,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.shadows,
+                    type = PropertyType.Bool,
+                    value = shadows,
+                    componentType = ComponentType.Mirror,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.quality,
+                    type = PropertyType.Int,
+                    value = quality,
                     componentType = ComponentType.Mirror,
                     oid = oid,
                     cid = cid

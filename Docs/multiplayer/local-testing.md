@@ -10,7 +10,7 @@ Each player sees the others and can test, between them:
 - **[Synced objects](overview.md#synced-objects):** ownership, taking it with `TakeOwnership()`, by grabbing and by walking into objects, handing it over when a player stops.
 - **[One-shots](overview.md#one-shots)**, with `fromAdmin` set for the player you make the world's owner.
 - **[Space state](overview.md#space-state)**, public and protected, and **[user state](overview.md#user-state)**, with the JSON calls and their errors.
-- **[Attachments and seats](overview.md#attachments-and-seats):** hand attachments go on the player's hands, head and neck attachments on the camera, everything else on the torso.
+- **[Attachments and seats](overview.md#attachments-and-seats):** as in the app, your attachments go on your hands, head and neck attachments on the camera, and everything else on the bone of the ghost robot you wear. The other players see them on your orb's bones.
 - **Arriving late:** a player can leave and join again to see what a newcomer gets.
 
 The page and Visual Scripting work exactly as they do on their own; there is nothing to change in your world.
@@ -79,15 +79,14 @@ Its buttons:
 
 ## How it differs from the app
 
-- **Avatars are orbs**, tinted per player. `user.color` still has the app's values: `"4488FF"` for you and `"AAAAAA"` for the others.
+- **You wear the ghost robot; the others see you as an orb**, tinted per player. `user.color` still has the app's values: `"4488FF"` for you and `"AAAAAA"` for the others.
 - **Names are the player slots**, and each slot's `uid` stays the same from one Play to the next.
-- **Desktop only:** every player uses the mouse and keyboard, and grabs with the mouse. Only the player's body counts for walking into synced objects; in the app their head, hands and feet do too.
+- **Desktop only:** every player uses the keyboard and mouse controls from [Testing in Play Mode](../getting-started/testing-in-play-mode.md#moving-around). As in the app, the body, head, hands and feet all count for walking into synced objects.
 - **No voice**, and no network delay: everything runs on one computer.
 - **Roles come from the settings**, not from SideQuest: the world owner and moderators are the slots you pick.
 - **The app's own behaviours are kept on purpose**, so what works here works there: one-shots never come back to their sender, `syncPosition` is ignored, and so on. The overlay notes each one the first time it happens.
 - **Changing a script during Play stops local multiplayer.** Stop Play and press it again.
 - **`user-leaving` (On User Leaving) never fires:** a player never leaves your world here (`LoadUrl` and portals stay put) and stopping Play doesn't count. Test it in the app.
-- **Projects with the FlexaBody package** aren't supported.
 - **Each player is a whole editor plus its own browser**, so four players need a capable computer.
 
 If a player can't connect, the overlay and the window say why:
@@ -109,8 +108,9 @@ With local multiplayer off, or Multiplayer Play Mode not installed and **Mode** 
 | `SetPublicSpaceProps`, `SetProtectedSpaceProps` | Kept in memory until Play stops. `space-state-changed` and Visual Scripting's On Space State Properties Changed both fire, and only when a value changes. |
 | JSON space state (`SpaceStateSet`…) | Kept in memory until Play stops. A room's size limits aren't applied, and nothing refuses a protected write. |
 | JSON user state (`UserStateSet`…) | Rejects with the code `app_unavailable`. |
+| World state (`WorldStateSet`…) | Rejects with the code `app_unavailable`, with local multiplayer too. Get World State Value's `Exists` is false. |
 | `SetUserProps` | Updates you, and `user-state-changed` fires. |
 | Synced objects | Physics runs as authored; nothing is shared. `TakeOwnership()` does nothing, and Do I Own is `false`. |
-| Attachments | Only attachments to the head, and seats. |
+| Attachments | As in the app: hands, head, any bone of the ghost robot, and seats. |
 
 To get a room's rules and working user state while playing on your own, set **Mode** to **On**: the main editor then joins a room by itself.

@@ -1,6 +1,6 @@
 # Visual Scripting
 
-Script a world with node graphs instead of code: setup, a first graph, the SDK's BS nodes, build checks, samples, and controlling graphs from JavaScript.
+The reference for Visual Scripting in the SDK: setup, every node the SDK adds, build checks and the samples. New to graphs? Start with [Getting Started with Graphs](getting-started.md), then [Triggering Things](triggers.md) and [JavaScript and Graphs](javascript.md).
 
 ## Overview
 
@@ -21,17 +21,7 @@ Run it again if the BS nodes described below do not appear in the fuzzy finder, 
 
 ## Your First Graph
 
-A cube that rotates when clicked:
-
-1. Create a cube: `GameObject > 3D Object > Cube`. It comes with a Box Collider — clickable objects need a collider.
-2. In the Inspector, set the cube's **Layer** to **UI**. Only the UI and Menu layers can be clicked, in the headset and in Play mode (see [Layers](../building-in-unity/layers.md)).
-3. Select the cube and click `Add Component > Visual Scripting > Script Machine`.
-4. Leave Source set to `Embed` (or choose `Graph` and create a new graph asset), then click `Edit Graph`.
-5. In the graph window, right-click an empty spot to open the fuzzy finder. BS nodes appear under `BS` and `Events > BS`. To search, type the node's own name, such as `On Click`: search doesn't look at category names, so `PlayerEvents` won't find it.
-6. Add **On Click**: search for it, or browse to `Events > BS > PlayerEvents`. Leave its object input empty — an empty input means "this object". The node also outputs the click `Point` and `Normal` (world-space position and surface normal of the click).
-7. Add a member node: search for `Transform Rotate` and pick `Transform: Rotate (X Angle, Y Angle, Z Angle)`.
-8. Wire the control (arrow) output of `On Click` into the control input of `Rotate`, and set `Y Angle` to `15`.
-9. Enter Play mode (or upload the space) and click the cube — it rotates 15° per click. In Play mode, left-click it ([Testing in Play Mode](../getting-started/testing-in-play-mode.md#clicking-grabbing-and-typing)).
+[Getting Started with Graphs](getting-started.md) builds a first graph step by step: a cube that turns when it's clicked. [Triggering Things](triggers.md) has a picture of a graph for each way to start one, and [JavaScript and Graphs](javascript.md) shows graphs and your page calling each other.
 
 ## Event Nodes
 
@@ -62,7 +52,7 @@ Event nodes start a graph's control flow when something happens in the space. Th
 | On ThumbClickUp | Thumbstick click released while holding |
 | On Thumbstick | Continuously while held: the thumbstick's `Input` (Vector2) |
 
-**Controller events** (`Events > BS > Controller`) — global controller input, not tied to a held object. In Play mode the keyboard stands in for the right controller; see [Testing in Play mode](../getting-started/testing-in-play-mode.md).
+**Controller events** (`Events > BS > Controller`) — global controller input, not tied to a held object. Which buttons arrive depends on the player's device; on the keyboard in Play mode only the hands' grab (G, H) and trigger (1, 3) do. See [Controller buttons](triggers.md#controller-buttons).
 
 | Node | Purpose |
 |------|---------|
@@ -82,7 +72,7 @@ Event nodes start a graph's control flow when something happens in the space. Th
 
 | Node | Purpose |
 |------|---------|
-| On BullSchript Callback Received | Injected JavaScript returned a value. Filter by `Return ID`; outputs `Data`. See [The Space Browser](../browser/space-browser.md#run-javascript-in-it-from-visual-scripting) |
+| On BullSchript Callback Received | The answer to an **Inject BullSchript** with this `Return ID`, or a `scene.SendToVisualScripting` from your page with it. Outputs `Data`, as JSON text. See [JavaScript and Graphs](javascript.md) |
 | On Receive Browser Message | A page in a BS Browser sent a message. Fires for every browser in the space. Outputs `Message`; see [Messages](../browser/messages.md) |
 
 **Space events** (`Events > BS > Space`)
@@ -91,6 +81,7 @@ Event nodes start a graph's control flow when something happens in the space. Th
 |------|---------|
 | On Quest Home Loaded | A Quest home finished loading. Takes the `Quest Home Object`; outputs `Success` and `Error Message` |
 | On World Option | The local player pressed the **BS World Option** on this object (a button on their radial menu). The object input defaults to this object; outputs `Is On`, the state after the press. See [WorldOption](../components/special.md#worldoption) |
+| On Get User State | The answer to a **Get User Saved Value**: `Data`, the saved text (empty when nothing is saved). It has no key filter, so every On Get User State hears every answer: ask for one value at a time. App only |
 
 **Networking events** (`Events > BS > Networking`) — see [Multiplayer](../multiplayer/overview.md).
 
@@ -100,7 +91,10 @@ Event nodes start a graph's control flow when something happens in the space. Th
 | On Space State Properties Changed | A space state property changed. Filter by `Property Name` (leave empty for all); outputs `New Value` and whether it is a public property |
 | On Space State Value Changed | As above, plus the JSON value and a `Deleted` flag. Filter by `Path` (leave empty for all); outputs `Value`, `JSON`, `Is Public Property?`, `Deleted` |
 | On Space State Result | The outcome of a write you tagged with a `Request Id`. Outputs `Ok`, `Error`, `Path`, `JSON` |
-| On Space State Error | **Any** failed space-state write, including ones with no `Request Id` — the only way a `Set Space Prop` failure can reach a graph. Filter by `Property Name`; outputs `Code`, `Message` |
+| On Space State Error | A failed **Set Space State Property** write (the only way its failure can reach a graph), or a **Set Space State Value** whose text isn't valid JSON with `Value Is JSON?` on. Filter by `Property Name`; outputs `Code`, `Message`. Other failed Set and Delete Space State Value writes don't come here: give them a `Request Id` and watch On Space State Result |
+| On World State Value Changed | As On Space State Value Changed, for [world state](../javascript-api/user-multiplayer.md#world-state). Filter by `Path` (leave empty for all); outputs `Value`, `JSON`, `Is Public Property?`, `Deleted`. App only |
+| On World State Result | The outcome of a world-state write you tagged with a `Request Id`. Outputs `Ok`, `Error`, `Path`, `JSON`. In Play mode every write answers `Ok` false, with `app_unavailable` |
+| On World State Error | A **Set World State Value** whose text isn't valid JSON with `Value Is JSON?` on, or a failed world-state write the app made itself. Filter by `Property Name`; outputs `Code`, `Message`. Your other failed writes reach On World State Result when they have a `Request Id` |
 
 **User events** (`Events > BS > User`)
 
@@ -113,6 +107,7 @@ Event nodes start a graph's control flow when something happens in the space. Th
 | On User State Value Changed | A participant's prop changed. Filter by `Key` (leave empty for all); outputs `Value`, `JSON`, `UserId`, `Is Local`, `Deleted` |
 | On User State Result | The outcome of a write you tagged with a `Request Id`. Outputs `Ok`, `Error`, `Key`, `JSON` |
 | On User State Error | **Any** failed user-state write, including uncorrelated ones. Filter by `Key`; outputs `Code`, `Message` |
+| On Player Anomaly | A **BS Movement Watch** saw a player move in a way the world's settings don't allow. Outputs `User`, `Kind`, `Value`, `Limit`, `Seconds`, `Source` and `Seen By`. App only. See [Anti-cheat](../settings/anti-cheat.md#the-event) |
 
 **Utility events** (`Events > BS > Utils`)
 
@@ -164,7 +159,7 @@ Event nodes start a graph's control flow when something happens in the space. Th
 
 The action-side BS nodes, grouped as they appear in the fuzzy finder.
 
-**Player** (`BS > Player`) — control what the local player can do. Movement toggles live under `BS > Player > Actions`, input blocking under `BS > Player > Input`.
+**Player** (`BS > Player`) — control what the local player can do. Movement toggles live under `BS > Player > Actions`, input blocking under `BS > Player > Input`, player physics under `BS > Player > Physics`.
 
 | Node | Purpose |
 |------|---------|
@@ -183,6 +178,10 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Set Block Right Primary | Block the right primary button |
 | Set Block Right Secondary | Block the right secondary button |
 | Set Block Right Thumbstick | Block the right thumbstick |
+| Set Block Left Thumbstick Click | Stop the left thumbstick click making the player run |
+| Set Block Right Thumbstick Click | Stop the right thumbstick click recentring a seated player in their seat |
+| Set Player Physics | Set one setting of a **BS Player Physics** (`Player Physics`, this object's when empty) by its `Key`: `Value` for a number, `On` for a switch. `Taken` says whether it took. See [Player Physics](../settings/player-physics.md#visual-scripting) |
+| Clear Player Physics | Take one `Key` off a **BS Player Physics**, so the value under it applies again |
 
 **Space** (`BS > Space`, `BS > Networking`) — space-level actions.
 
@@ -201,6 +200,10 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Set Space State Value | Set a value at a dotted `Path`. `Value Is JSON?` switches the text between a plain string and parsed JSON, so numbers, booleans, arrays and objects all work. Optional `Request Id` correlates the result |
 | Delete Space State Value | Remove a `Path` **and everything under it** |
 | Get Space State Value | Read the local mirror. Outputs `Value`, `JSON`, `Exists`, `Is Public Property?` (no trigger — it is a pure value node) |
+| Set World State Value | As Set Space State Value, for [world state](../javascript-api/user-multiplayer.md#world-state), which the world's public instance and its overflows share. App only: in Play mode the write is refused with `app_unavailable` |
+| Delete World State Value | Remove a world-state `Path` and everything under it. App only |
+| Get World State Value | Read world state from the local mirror. Outputs `Value`, `JSON`, `Exists`, `Is Public Property?`. `Exists` is always false in Play mode |
+| Is Space Favourited | Whether the signed-in player has bookmarked this world. False for a guest, until the bookmarks have loaded, and in Play mode |
 
 **User** (`BS > User`) — act on users.
 
@@ -215,15 +218,19 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Delete My User State Value | Remove one of your own props |
 | Get User State Value | Read any participant's prop from the local mirror. `UserId Or Me` defaults to `"me"`; outputs `Value`, `JSON`, `Exists` |
 | Get Local User Language | The local user's language, such as `English` (empty in Play mode) |
-| Add Force To Player | Apply a physics force to the player, with a `Mode` (ForceMode). App only |
+| Add Force To Player | Apply a physics force to the player, with a `Mode` (ForceMode). It does nothing, with a warning, when the world's settings on altvr.app don't let scripts change physics (see [Scripts may change physics](../settings/overview.md#scripts-may-change-physics)) |
 | Teleport To Location | Teleport the player to `Position`, turned to face `Rotation` (degrees around Y). `Is Spawn` marks it as a respawn for On Player Teleported |
-| Lock Player Position | Stop the player moving and grabbing. App only |
+| Lock Player Position | Stop the player moving and grabbing |
 | Unlock Player Position | Release the lock |
 | Release Grab | Make the local player let go of `Object`, or of whatever the `Hand` (Both, Left or Right) holds when `Object` is empty. The object's `drop` event fires as for a normal drop. `Released` is true if something was let go |
 | Attach To Player | Attach `Object` to the local player using its BS Attached Object's settings: the bone and offsets, or a seat for the player to sit on. `Object` defaults to this object. `Attached` is false if it has no BS Attached Object. Play mode only does head attachments and seats |
 | Detach From Player | Undo Attach To Player: `Object` comes off the local player, or the local player gets up from it. `Detached` is false if it has no BS Attached Object |
 | Get the voice volume of the Local User | `Volume` is the local player's voice as the room hears it: a peak level from 0 to 1, and 0 while muted. App only |
-| Add Toast Message | Show a notification with your `Message`, after `Delay` seconds, for `Timeout` seconds (default 5). App only |
+| Add Toast Message | Show a notification with your `Message`, after `Delay` seconds, for `Timeout` seconds (default 5). App only. The JavaScript twin is [`scene.ShowToast`](../javascript-api/scene-api.md#showing-a-toast) |
+| Set User Saved Value | Save the text `Value` under `Key` for the local player, on their device, for this world: it is still there on their next visit. App only |
+| Get User Saved Value | Ask for a value saved with Set User Saved Value (`Key`); the answer arrives on **On Get User State**. App only |
+| Remove User Saved Value | Forget a saved `Key`. App only |
+| Grant XP | Give the local player XP by `Event Key` (1 to 64 lowercase letters, digits and `_ . -`). The world sends only the key: the rules set for this world on SideQuest decide whether it pays, how much and how often. App only |
 
 **Utils** (`BS > Utils`, `BS > Browser`, `BS > Networking`) — helpers and content loading.
 
@@ -238,16 +245,20 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Is Android | True on Quest (Android). False in the Unity editor, whatever the build target |
 | Is Windows | True on Windows, the Windows editor included |
 | Is VR | True when the user is in a headset, false on a flat screen. In Play mode, true only when an XR headset is active |
+| Is Low End Mobile | True on a headset older than the Quest 3: Quest 2, Quest Pro, Quest 1 and any the app doesn't recognise. False on PC, on Quest 3 and 3S and newer, and in the Unity editor |
 | Get Platform | Which platform the user is on, as comma-separated text that starts with `VR` or `2D` and ends with the operating system (empty in Play mode) |
 | Copy Text To Clipboard | Copy a string to the user's clipboard |
 | Deep Link | Launch another Quest app by its `App ID` (digits only, not a URL), optionally passing it a `Message`. Quest only: on Windows and in Play mode nothing happens |
+| Send Haptic Impulse | Buzz a VR controller: `Amplitude` (0 to 1), `Duration` (seconds), `Hand` (default the right). Nothing happens without a VR controller. It isn't in a category: search for it by name |
+| Menu Browser Open URL | Offer the player the website `Url` in their menu browser: the app names the site and opens it only if they choose to. The graph isn't told. In Play mode nothing opens. See [Opening a Website](../javascript-api/scene-api.md#opening-a-website) |
 | Color: TryParseHtmlString | Parse an HTML color string into a Color |
 | String To Float Invariant Culture | Locale-safe string → float |
 | Float To String Invariant Culture | Locale-safe float → string |
 | UnEscape Url | Decode URL escapes in a string |
 | Audio: Get AudioListener Spectrum Data | Sample spectrum data from the listener |
 | Audio: Get AudioSource Spectrum Data | Sample spectrum data from an AudioSource |
-| Inject BullSchript | Run JavaScript in the space's page (pairs with `On BullSchript Callback Received`) |
+| Inject BullSchript | Run JavaScript in the space's page. With a `Return ID`, the result arrives on `On BullSchript Callback Received`. See [JavaScript and Graphs](javascript.md) |
+| Send Page Message | Send the text `Message` to the space's page, as a `browser-message` event on the `Target` object (this object when empty). It runs no code and waits for nothing, so it is cheap enough for every frame. The page must know the object. See [A graph sends text to your page](javascript.md#a-graph-sends-text-to-your-page) |
 | Read BullSchript from File | Load JavaScript source from a file |
 
 **World files** (`BS > World`) — save and load text files with your published world. See [Saving Data](../javascript-api/saving-data.md#visual-scripting).
@@ -274,6 +285,42 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Start Recording | Start recording on this player's device. Outputs `Take Id` and `Error` |
 | Stop Recording | Stop recording. Outputs `Error` |
 | Cut To Feed | Cut a camera feed to the program. Outputs `Error` |
+
+**Player content** (`BS > Content`, `BS > Holder`, `BS > Physics`, `Events > BS > Content`) — for inventory objects and custom avatars, where each player's device runs its own copy of the object's graphs. They work in a world's graphs too. See [Scripts at Each Level](../safety-levels/scripts.md#nodes-for-held-objects) and [Showing Everyone the Same Thing](../safety-levels/scripts.md#showing-everyone-the-same-thing). In Play mode nothing is ever held.
+
+| Node | Purpose |
+|------|---------|
+| Is Owner | Whether this graph runs on its owner's copy: the device of whoever spawned the object or wears the avatar. Always true in a world's graphs and in Play mode |
+| Set Synced Value | On the owner's copy, set the value `Name` to `Value` and send it to every other copy; on anyone else's copy it does nothing. Values are true/false, numbers, text up to 256 characters, Vectors, Quaternions and Colors; 32 names, each set up to 10 times a second. In a world's graph or in Play mode the value stays on this device |
+| Get Synced Value | The synced value `Name` as the owner last set it: `Value`, and `Has Value` (false until it is set) |
+| On Synced Value Changed | A synced value of this copy changed, on every copy, the owner's included. Filter by `Name` (leave empty for all); outputs `Changed Name` and `Value` |
+| Is Held By Me | `Held By Me`, `Left Hand`, `Right Hand`: whether the player on this device holds the object, and in which hand |
+| Holder Id | `Holder Id`: a token for whoever holds the object, the same on every device and naming nobody (empty when nobody holds it). Also `Is Held` |
+| Holder Pose | While the local player holds it: `Has Pose`, and the world-space position and rotation of their head and each hand. Zero otherwise |
+| Holder Haptics | Buzz the hand holding the object, on this device: `Amplitude` up to 0.5, `Duration` up to 0.5 s, at most 10 a second. `Played` is false when it isn't held here or it is too soon |
+| Self Cast | A ray `From` one of the object's own parts (this object when empty) along `Direction` (world space; zero means the part's forward), up to `Distance` metres (10 at most). It starts inside the object and passes through the object itself, triggers and players. Outputs `Hit`, `Point`, `Normal`, `Hit Distance`. Past 4 a frame or 40 a second, `Hit` is false |
+
+**Large worlds** (`BS > Large World`, `Events > BS > Large World`) — see [Large Worlds](../building-in-unity/large-worlds.md#visual-scripting-nodes). The app makes the shifts: in Play mode none happens.
+
+| Node | Purpose |
+|------|---------|
+| On Origin Shifted | Fires during every shift, inside the physics step. Outputs `Delta`: move your own content by it here |
+| Request Origin Shift | Ask for a shift by `Delta`. Outputs `Accepted` |
+| Shift Origin To Player | Shift so the local player is back within 32 m of zero. Outputs the `Delta` asked for |
+| Suggest Origin Shift | The shift that would bring the player back near zero, for a `Threshold` (32 to 1024 m), or zero. Asks for nothing |
+| Set Origin | Set the origin outright from `Origin` (`"x,y,z"`). Outputs `Accepted` |
+| Get Origin | The `Origin`, as `"x,y,z"` |
+| Local To Global | A Unity position (`Local`) as a global `"x,y,z"` (`Global`) |
+| Global To Local | A global `"x,y,z"` (`Global`) as a Unity position (`Local`), and `Is Valid` |
+
+**Matches** (`BS > Match`, `Events > BS > Match`) — app only, for matchmade games. See [Matches](../javascript-api/matches.md#visual-scripting).
+
+| Node | Purpose |
+|------|---------|
+| On Match Changed | Any change to the match, and once after the world loads in a match's room. Outputs `In Match`, `Status`, `Player Count`, `Accepted Seats`, `Open Seats`, `Is Host`, `Match Key` |
+| On Match Started / On Match Ended | The match started, or is over. Same outputs |
+| Get Match | The match now: the outputs above, plus `Kind`, `Player Uids`, `Present Uids` and `Host Uid` |
+| Start Match / Request Rematch / Leave Match | Each answers on **On Match Result** (`Op`, `Success`, `Error`); in Play mode with `app_unavailable` |
 
 **UI** (`BS > UI`) — build UI Toolkit panels from graphs. Elements raise the `Events > BS > UI` events above.
 
@@ -335,6 +382,20 @@ Six older nodes are hidden from the fuzzy finder. Graphs that already use them s
 | BS Synced Object Is Owner | The BS Synced Object's own **Do I Own** member node |
 | Trigger VisualScriptingEvent | Trigger Visual Scripting Relay |
 
+### Nodes That Do Nothing
+
+These are in the fuzzy finder but do nothing, in the app or in Play mode. Don't build on them.
+
+| Node | What happens |
+|------|--------------|
+| On Receive Menu Browser Message | Never fires |
+| Get Menu Browser URL | Always empty |
+| On UI Keyboard Event | Never fires: graphs get no key events from UI elements. Your page still gets them |
+| On Camera Snap | Never fires |
+| Select file (GLB/JPG/PNG), On Select File | No file picker opens, and On Select File never fires. See [Legacy APIs](../reference/legacy-apis.md#unsupported-calls) |
+| Base64 To CDN, On Base64 CDN Link | Nothing is uploaded, and On Base64 CDN Link never fires. See [Legacy APIs](../reference/legacy-apis.md#unsupported-calls) |
+| Set User Avatar | The app doesn't act on it |
+
 ## Standard Unity Nodes
 
 The stock Unity Visual Scripting node set is also available:
@@ -362,11 +423,11 @@ Debug: Log               // static call
 
 BS components have member nodes too, for their properties and methods: a BS GLTF's `Url`, a BS Browser's `_RunActions`, a BS Synced Object's **Take Ownership**.
 
-Only approved members run in the app. The fuzzy finder isn't limited to them: the node library takes in whole assemblies (Unity's and .NET's), so it offers many members the app won't run. Stick to the BS nodes and common `UnityEngine` members (Transform, GameObject, Rigidbody, Debug, ...), and let the World Builder's check below tell you about the rest.
+Only approved members run in the app. The fuzzy finder isn't limited to them: the node library takes in whole assemblies (Unity's and .NET's), so it offers many members the app won't run. Stick to the BS nodes and common `UnityEngine` members (Transform, GameObject, Rigidbody, Debug, ...), and let the Builder's check below tell you about the rest.
 
 ## Build Validation
 
-The app only runs graphs whose nodes are on its allow list: the BS nodes, Unity's own Visual Scripting nodes, and the approved members. The World Builder's checklist checks for this with its **Visual Scripting node support** check (see [The Build Checklist](../building-in-unity/builder.md#the-build-checklist)). It looks at:
+The app only runs graphs whose nodes are on its allow list: the BS nodes, Unity's own Visual Scripting nodes, and the approved members. The Builder's checklist checks for this with its **Visual Scripting node support** check (see [The Build Checklist](../building-in-unity/builder.md#the-build-checklist)). It looks at:
 
 - every script graph and state graph asset in the project, whether a scene uses it or not;
 - every Script Machine and State Machine in every prefab, on any object in it;
@@ -399,7 +460,7 @@ Under it, each node is listed with the graph asset, prefab or scene object that 
 
 Replace them before you upload. Once the update is out, the app won't run graphs that use them in any world, including worlds uploaded before.
 
-!> Play mode doesn't enforce the allow list, so a graph can work there and not in the app. In the app, a Script Machine that uses a node that isn't allowed doesn't run at all. Fix everything the World Builder lists, the warnings included.
+!> Play mode doesn't enforce the allow list, so a graph can work there and not in the app. In the app, a Script Machine that uses a node that isn't allowed doesn't run at all. Fix everything the Builder lists, the warnings included.
 
 ## Sample Graphs
 
@@ -452,18 +513,4 @@ The subgraph library in `-SharedAssets-/Subgraphs`, for your own graphs:
 
 ## Controlling Graphs from JavaScript
 
-The `BS.ScriptGraph` component mirrors an object's Script Machines into JavaScript.
-
-```js
-const obj = await scene.Find("MyButton");
-const graphs = obj.GetComponent(BS.CT.ScriptGraph);
-
-console.log(graphs.machineCount);   // number of Script Machines on the object
-console.log(graphs.graphTitles);    // comma-separated titles of their graphs (in the app; empty in Play mode)
-
-graphs.CreateMachine();             // add a new Script Machine (fresh graph with Start/Update events)
-graphs.RemoveMachine(0);            // remove the machine at index 0
-graphs.RefreshMachines();           // re-sync machineCount / graphTitles
-```
-
-For inspecting and editing the graphs themselves from JavaScript (in the app only), see [Advanced: ScriptGraphBridge](script-graph-bridge.md).
+Graphs and your page can start each other and pass values both ways: see [JavaScript and Graphs](javascript.md). It also covers the `BS.ScriptGraph` component, which lists and adds an object's Script Machines, and [Advanced: ScriptGraphBridge](script-graph-bridge.md) edits graphs from JavaScript.

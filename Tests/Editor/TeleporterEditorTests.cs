@@ -110,6 +110,35 @@ namespace BS.SDKEditor.Tests
             Assert.That(BSTeleporterEditor.DestinationOwner(null), Is.Null);
         }
 
+        [Test]
+        public void PortalPair_DestinationFollowsTheDoorway_AndSurvivesAMissingExitReference()
+        {
+            var prefab = Resources.Load<GameObject>("CreatorConveniences/Prefabs/PortalPair");
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            var a = instance.transform.Find("Portal A").GetComponent<BSTeleporter>();
+            var b = instance.transform.Find("Portal B").GetComponent<BSTeleporter>();
+            var exit = a.Destination;
+            Assert.That(a.LinkedPortal, Is.SameAs(b));
+            Assert.That(b.LinkedPortal, Is.SameAs(a));
+
+            var drift = new Vector3(3f, 0f, 0f);
+            BSTeleporterEditor.ApplyDestinationPose(a, new Pose(exit.position + drift, Quaternion.identity));
+            Assert.That(exit.localPosition, Is.EqualTo(Vector3.zero));
+
+            b.transform.SetPositionAndRotation(new Vector3(2f, 4f, 6f), Quaternion.Euler(12f, 85f, 4f));
+            Assert.That(a.DestinationPose.position, Is.EqualTo(b.transform.position));
+            Assert.That(Vector3.Distance(a.DestinationPose.rotation * Vector3.forward, -b.transform.forward), Is.LessThan(.0001f));
+
+            a.Destination = null;
+            Assert.That(a.HasDestination, Is.True);
+            Assert.That(a.DestinationPose.position, Is.EqualTo(b.transform.position));
+
+            exit.localPosition = drift;
+            a.Destination = exit;
+            Assert.That(a.LinkedPortal, Is.Null);
+            Assert.That(a.DestinationPose.position, Is.EqualTo(exit.position));
+        }
+
         GameObject New(string name)
         {
             var go = new GameObject(name);

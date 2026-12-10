@@ -60,6 +60,13 @@ namespace BS
         public const string RefreshRate = "RefreshRate";
         public const string ClippingPlane = "ClippingPlane";
         public const string SpawnPoint = "SpawnPoint";
+        /// <summary>The sky: the address of an equirectangular image, URI-encoded; empty for the client's own (BSSkybox).</summary>
+        public const string Skybox = "Skybox";
+        /// <summary>
+        /// "1" while the page is still building the world it shows, "0" when it has finished (BSScene.PageBuilding):
+        /// the loading cage stays shut in between, so nobody drops in before the floor is there.
+        /// </summary>
+        public const string WorldBuilding = "WorldBuilding";
         public const string VisualScriptingAcceleration = "VisualScriptingAcceleration";
 
         public const string PhysicsMoveSpeed = "PhysicsMoveSpeed";
@@ -554,6 +561,7 @@ namespace BS
         public void PlayerTeleported(Vector3 position, Vector3 rotation, bool isSpawn)
         {
             PlayerTeleportCount++;
+            BSTeleporter.ViewerJumped();
             try
             {
                 EventBus.Trigger("OnPlayerTeleported", new CustomEventArgs("", new object[] { position, rotation, isSpawn }));
@@ -811,6 +819,30 @@ namespace BS
                 Debug.LogError(e);
             }
             link.Send(APICommands.REQUEST_ID + MessageDelimiters.REQUEST_ID + reqId + MessageDelimiters.PRIMARY + APICommands.ADD_PLAYER_FORCE);
+        }
+
+        /// <summary>
+        /// The page's scene.ShowToast: "timeoutMs¶delayMs¶r¶g¶b¶a¶message", the message wire-text encoded and last.
+        /// Raises <see cref="BSSceneEvents.OnToast"/> on the main thread, exactly as the Add Toast Message node does;
+        /// what a toast looks like is the app's. Unanswered (the page sends it without a reply).
+        /// </summary>
+        public void ShowToast(string msg)
+        {
+            var parts = msg.Split(MessageDelimiters.PRIMARY, 7);
+            if (parts.Length < 7
+                || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var timeoutMs)
+                || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var delayMs)
+                || !NumberFormat.TryParse(parts[2], out var r) || !NumberFormat.TryParse(parts[3], out var g)
+                || !NumberFormat.TryParse(parts[4], out var b) || !NumberFormat.TryParse(parts[5], out var a))
+            {
+                Debug.LogWarning("[Banter] ShowToast message is malformed: " + msg);
+                return;
+            }
+            var message = WireText.Decode(parts[6]);
+            var color = new Color(Mathf.Clamp01(r), Mathf.Clamp01(g), Mathf.Clamp01(b), Mathf.Clamp01(a));
+            UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(
+                () => events.OnToast.Invoke(message, Math.Max(0, timeoutMs), Math.Max(0, delayMs), color),
+                $"{nameof(BSScene)}.{nameof(ShowToast)}"));
         }
 
         /// <summary>
@@ -2737,6 +2769,12 @@ namespace BS
                 SendError(reqId, "ADD_COMPONENT: Object not found: " + oid);
                 return;
             }
+            else if (BS.Security.ContentSafety.IsPlayerContent(gameObject))
+            {
+                // A player's object or avatar is only what its owner built: a page adds no light (or anything) to it.
+                SendError(reqId, "ADD_COMPONENT: a player's object or avatar can't be added to");
+                return;
+            }
             else
             {
                 // Debug.Log("[Banter] Adding component for" + oid + ", count:  " + objects.Count + ", " + InstanceID + ", " + msg);
@@ -2889,6 +2927,12 @@ namespace BS
             }
             var parentObject = GetGameObject(int.Parse(msgParts[0]));
             var banterObject = GetGameObject(int.Parse(msgParts[1]));
+            if (BS.Security.ContentSafety.IsPlayerContent(parentObject) || BS.Security.ContentSafety.IsPlayerContent(banterObject))
+            {
+                // A player's object or avatar takes nothing in and gives nothing up: a page moves no object into or out of it.
+                SendError(reqId, "SET_PARENT: a player's object or avatar can't be changed");
+                return;
+            }
             if (banterObject != null && parentObject != null)
             {
                 UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() =>
@@ -3251,7 +3295,8 @@ namespace BS
                     if (!parts[5].Equals("undefined"))
                     {
                         var parentObject = GetGameObject(int.Parse(parts[5]));
-                        if (parentObject != null)
+                        // Never under a player's object or avatar: it would become part of it.
+                        if (parentObject != null && !BS.Security.ContentSafety.IsPlayerContent(parentObject))
                         {
                             go.transform.SetParent(parentObject.transform, true);
                         }
@@ -3723,17 +3768,52 @@ namespace BS
         /// holder can raise it (e.g. networking, whose join + retries can outlast the default).</summary>
         public float LoadingCageGateTimeoutSeconds = 20f;
 
-        // Hold the cage until CanOpenLoadingCage() is true, a newer load supersedes this one, or the
-        // safety timeout elapses. No-op when no gate is set.
+        /// <summary>
+        /// True while the page says it is still building its world (<see cref="SettingsMap.WorldBuilding"/>), which
+        /// holds the loading cage like <see cref="CanOpenLoadingCage"/> does. Cleared when a new document starts
+        /// (<see cref="OnLoad"/>), so a page that left mid-build cannot hold the next one's cage.
+        /// </summary>
+        public bool PageBuilding { get; private set; }
+
+        /// <summary>The bridge epoch of the document that set <see cref="PageBuilding"/>, or 0 when it came without one.</summary>
+        uint pageBuildingEpoch;
+
+        /// <summary>
+        /// <see cref="PageBuilding"/>, but only while the document that said so is still the live one: a page left
+        /// mid-build whose "1" landed after the next page's clear would otherwise hold that page's cage until the cap.
+        /// Without a bridge session to tell documents apart, the clears in <see cref="OnLoad"/> are all there is.
+        /// </summary>
+        bool PageHoldsCage
+        {
+            get
+            {
+                if (!PageBuilding) return false;
+                var bridge = link?.bridge;
+                return pageBuildingEpoch == 0 || bridge == null || bridge.IsCurrentDocument(pageBuildingEpoch);
+            }
+        }
+
+        /// <summary>
+        /// The most <see cref="PageBuilding"/> may hold the cage once the world has loaded: its own cap, shorter than
+        /// <see cref="LoadingCageGateTimeoutSeconds"/> (which networking raises a long way), so a page that never
+        /// finishes cannot keep anyone out for long.
+        /// </summary>
+        public float PageBuildingTimeoutSeconds = 30f;
+
+        // Hold the cage until CanOpenLoadingCage() is true and the page has finished building its world (or its own
+        // cap is up), a newer load supersedes this one, or the safety timeout elapses. No-op when neither holds it.
         private async Task WaitForCageGate(TaskCompletionSource<bool> owningLoad)
         {
             var gate = CanOpenLoadingCage;
-            if (gate == null) return;
-            float deadline = Time.realtimeSinceStartup + LoadingCageGateTimeoutSeconds;
+            if (gate == null && !PageHoldsCage) return;
+            float now = Time.realtimeSinceStartup;
+            float deadline = now + LoadingCageGateTimeoutSeconds;
+            float buildDeadline = now + PageBuildingTimeoutSeconds;
             await new WaitUntil(() =>
                 !ReferenceEquals(loadUrlTaskCompletionSource, owningLoad)
                 || Time.realtimeSinceStartup >= deadline
-                || SafeGate(gate));
+                || ((gate == null || SafeGate(gate))
+                    && (!PageHoldsCage || Time.realtimeSinceStartup >= buildDeadline)));
         }
 
         private static bool SafeGate(System.Func<bool> gate)
@@ -3761,6 +3841,9 @@ namespace BS
             // we have explicitly naviagted the page, but also becuase someone hut f5 in the debugger. 
             state = SceneState.NONE;
             RestartEmptySceneGrace();
+            // Synchronously, before the new page's first message (its own WorldBuilding) can arrive.
+            PageBuilding = false;
+            pageBuildingEpoch = 0;
             // Here, not in OnLoad's queued listeners: the new page's first messages (it may say it listens straight
             // away) must not arrive before the old page's listening is forgotten.
             BSPreLeave.PageLoadStarted();
@@ -3775,6 +3858,10 @@ namespace BS
                      settings.Destroy();
                  }
                  settings = new BSSceneSettings(instanceId);
+                 // Again here: an old page's "1" queued just before OnLoad runs after the clear above, and this
+                 // step is ahead of everything the new page sends.
+                 PageBuilding = false;
+                 pageBuildingEpoch = 0;
                  RestoreWorldBrowserSize();
                  events.OnLoad.Invoke();
              }, $"{nameof(BSScene)}.{nameof(OnLoad)}"));
@@ -4211,7 +4298,8 @@ namespace BS
 
         public void SetSettings(string msg, int reqId)
         {
-
+            // Taken here, while the sending document's dispatch is running: which page a WorldBuilding came from.
+            uint senderEpoch = global::BS.Bridge.BridgeContext.CurrentEpoch;
             var settingsParts = msg.Split(MessageDelimiters.PRIMARY);
             // SetSettings sends every setting, the settings lock among them; SetSomeSettings (and SetSpawnPoint) only the
             // ones the page named, and each of those is meant.
@@ -4233,9 +4321,22 @@ namespace BS
                      {
                          continue;
                      }
-                     // Not under SettingsLocked: it is a request to the app, not a rule of the space, and a snippet
-                     // must be able to make it in a world that locked its settings. A value that doesn't parse
-                     // leaves the request as it was.
+                     // Not under SettingsLocked: the page saying how far its own build has got, not a rule for players.
+                     if (setting[0] == SettingsMap.WorldBuilding)
+                     {
+                         PageBuilding = setting[1] == "1";
+                         pageBuildingEpoch = PageBuilding ? senderEpoch : 0;
+                         continue;
+                     }
+                     // Not under SettingsLocked: how the world looks, set by its own page, not a rule for players.
+                     if (setting[0] == SettingsMap.Skybox)
+                     {
+                         string address;
+                         try { address = Uri.UnescapeDataString(setting[1]); }
+                         catch (UriFormatException) { continue; }
+                         BSSkybox.Set(address);
+                         continue;
+                     }
                      if (setting[0] == SettingsMap.VisualScriptingAcceleration)
                      {
                          if (BSSceneSettings.TryParseVisualScriptingAcceleration(setting[1], out var acceleration))

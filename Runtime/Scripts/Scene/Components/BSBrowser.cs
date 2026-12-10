@@ -73,6 +73,13 @@ namespace BS
 
         [Tooltip("The distance, in metres, where the fade ends: silence for Linear; Logarithmic gets no quieter beyond it.")]
         [See(initial = "500")][SerializeField] internal float maxDistance = 500;
+
+        [Tooltip("Off: the page sees the app's own user agent: on Android (Quest) the system WebView's own, on PC desktop Chrome. On a Quest 3, YouTube embeds played with the WebView's own and stopped about 45 seconds in with every desktop user agent tried. On: the page sees User Agent below. Read when the browser is made.")]
+        [See(initial = "false")][SerializeField] internal bool useCustomUserAgent = false;
+
+        [Tooltip("The user agent the page sees while Use Custom User Agent is on, as written (printable ASCII only, at most 512 characters). Read when the browser is made. On a Quest 3, YouTube embeds stopped about 45 seconds in with desktop user agents such as this default, so leave the switch off for YouTube there.")]
+        [HideWhen(nameof(useCustomUserAgent), false)]
+        [See(initial = "'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36'")][SerializeField] internal string userAgent = BrowserUserAgent.DesktopChrome;
         public UnityEvent<string> OnReceiveBrowserMessage = new UnityEvent<string>();
         /// <summary>
         /// This browser's texture: its first frame, and again whenever a resize replaces it. The same
@@ -91,6 +98,8 @@ namespace BS
         GameObject browser;
         PanelSettings _panelSettings;
         OraView _oraView;
+        bool _userAgentApplied, _appliedUseCustom, _warnedUserAgentLate;
+        string _appliedCustom;
         readonly SpeakerTracker _speakers = new SpeakerTracker();
         Coroutine _actionsCoroutine;
         List<BrowserAction> _pendingActions = new List<BrowserAction>();
@@ -167,6 +176,10 @@ namespace BS
                 // configured before anything on the object wakes.
                 if (_oraView == null)
                     _oraView = AddWebView(browser);
+                // Before the view wakes: Ora sends the user agent with the view's CreateWindow and can't change it later.
+                // The streaming browser is the app's own menu browser and keeps its prefab's.
+                if (_oraView != null && !IsStreamingBrowser)
+                    ApplyUserAgent();
                 // Its own copy of the prefab's panel settings, taken before anything wakes: documents sharing one share one
                 // UI Toolkit panel, and that has a single object its clicks go to. The last browser made took them, and
                 // hiding or removing it left every other browser in the world dead to the pointer.
@@ -189,6 +202,12 @@ namespace BS
 
                 if (!string.IsNullOrEmpty(actions))
                     _RunActions(actions);
+            }
+            else if (_userAgentApplied && !_warnedUserAgentLate
+                && (useCustomUserAgent != _appliedUseCustom || (useCustomUserAgent && BrowserUserAgent.Clean(userAgent) != _appliedCustom)))
+            {
+                _warnedUserAgentLate = true;
+                Debug.LogWarning("[BS] Browser: a user agent change takes effect on a browser made after it; this one keeps the one it started with.");
             }
 
             if ((changedProperties?.Contains(PropertyName.url) ?? true) && !string.IsNullOrEmpty(url))
@@ -365,6 +384,18 @@ namespace BS
             return view;
         }
 
+        // The app's own user agent (BrowserUserAgent.AppDefault: empty on Android, which Ora's host turns into the
+        // WebView's own; the view's desktop one elsewhere), or the world's while useCustomUserAgent is on.
+        void ApplyUserAgent()
+        {
+            _oraView.userAgent = BrowserUserAgent.Resolve(useCustomUserAgent, userAgent, BrowserUserAgent.AppDefault(_oraView.userAgent), out var refused);
+            if (refused)
+                Debug.LogWarning("[BS] Browser: Use Custom User Agent is on but User Agent has nothing usable in it; using the app's own.");
+            _userAgentApplied = true;
+            _appliedUseCustom = useCustomUserAgent;
+            _appliedCustom = BrowserUserAgent.Clean(userAgent);
+        }
+
         void OnTextureChanged(Texture2D texture)
         {
             if (texture == null) return;
@@ -401,7 +432,10 @@ namespace BS
                     case BrowserActionType.click2d:
                         try
                         {
+                            // A click is a press and its release. With the press alone the page saw a button held down
+                            // for good (on Quest, a long press that selected text).
                             _oraView.MouseInput((int)action.numParam1, (int)action.numParam2, "MouseDown");
+                            _oraView.MouseInput((int)action.numParam1, (int)action.numParam2, "MouseUp");
                         }
                         catch (Exception ex)
                         {

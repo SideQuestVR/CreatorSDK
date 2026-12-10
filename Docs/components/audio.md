@@ -17,8 +17,20 @@ Plays sound from the object. It adds a Unity Audio Source if the object doesn't 
 | `bypassEffects` | boolean | false | Skip effects on this source |
 | `bypassListenerEffects` | boolean | false | Skip the listener's global effects |
 | `bypassReverbZones` | boolean | false | Skip reverb zones |
+| `url` | string | "" | A sound to load into the source (an mp3, ogg or wav address, or an `asset_` reference). Once loaded it starts if `playOnAwake` is on, and repeats if `loop` is on. Empty leaves a clip set in Unity alone |
 
 The default `spatialBlend` is 0, so a sound plays at full volume wherever the player stands. Set it to 1 for a sound that comes from the object.
+
+A looping background sound needs no script: set `url`, `loop` and `playOnAwake`.
+
+```js
+const ambience = await obj.AddComponent(new BS.AudioSource({
+    url: "https://example.com/sounds/stream.mp3",
+    loop: true,
+    playOnAwake: true,
+    spatialBlend: 1
+}));
+```
 
 <div class="docs-tabs">
 
@@ -167,6 +179,8 @@ When a world loads in the app, every Audio Source in its scene, on inactive obje
 |--------------|---------|
 | On an object with `music` in its name, in any capitals (`LobbyMusic`), or directly under one | **Master Volume** and **Music Volume** |
 | Any other | **Master Volume** and **Gameplay Volume** |
+
+Sound from [inventory objects](../building-in-unity/inventory-objects.md) that players spawn in your world follows **Master Volume** and **Inventory Volume** instead, which is 20% unless a player changes it.
 
 A mixer of your own keeps working: its groups, effects and snapshots still apply, and its output goes on into the app's mixer. A mixer has one output, so it follows one of the rows above, chosen by the first Audio Source that uses it. An Audio Source on it that belongs to the other row plays straight through the app's mixer instead: it follows its own slider, but your mixer's groups and effects don't apply to it. To keep your effects on both, put music and sound effects on separate mixers. An Audio Source on a mixer group with `music` in its name counts as music too. If a mixer can't be joined to the app's, its Audio Sources play straight through the app's mixer instead.
 

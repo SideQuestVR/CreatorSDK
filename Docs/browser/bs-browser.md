@@ -29,6 +29,7 @@ const browser = await screen.AddComponent(new BS.Browser({
 | `pageWidth`, `pageHeight` | 1280 × 720 / 1024 × 576 | The page's size in pixels, which also sets how big the browser is in the world. Change them any time. |
 | `actions` | empty | [Actions](#actions) to run once, when the browser starts. |
 | `rolloffMode`, `minDistance`, `maxDistance` | Flat, 1, 500 | How the page's sound fades with distance. See [Sound](#sound). |
+| `useCustomUserAgent`, `userAgent` | off, desktop Chrome | Off: the page sees the app's own user agent. On: it sees `userAgent`. See [User agent](#user-agent). |
 | `mipMaps`, `pixelsPerUnit` | | Not used. |
 
 ## Size and placement
@@ -48,7 +49,7 @@ The page is drawn at **1300 pixels per metre**, centred on the object:
 ## Interaction
 
 - **Pointing:** players click (left button) and scroll the page. Hovering works too, so menus and tooltips behave as they do on a desktop.
-- **Typing** goes to the page whose text field has focus. In SDK Play Mode, type on your keyboard (not while flying).
+- **Typing** goes to the page whose text field has focus. In SDK Play Mode, type on your keyboard. The keys also reach the player there, so W, A, S and D walk you while you type.
 - **View-only:** `browser.ToggleInteraction(false)` stops clicks and scrolling from reaching the page; `true` turns them back on.
 - **One window:** popups and new windows (`window.open`, links with `target="_blank"`) are blocked, so keep links in the same page.
 - **Sound** plays from the browser's position, as 3D sound, on PC. See [Sound](#sound).
@@ -77,6 +78,25 @@ In Visual Scripting they're the BS Browser's **Rolloff Mode**, **Min Distance** 
 
 ?> On Android headsets such as Quest, a world's browsers play their sound through the headset's own web view rather than through the world, so it isn't positioned and these settings have no effect there. They apply on PC, and in SDK Play Mode. Apps older than this SDK don't have `BS.AudioRolloff`; the numbers in the table work there and are ignored.
 
+## User agent
+
+The user agent is how the page's browser names itself to websites (`navigator.userAgent` and the `User-Agent` header).
+
+- **`useCustomUserAgent` off (the default):** the app's own. On Android headsets such as Quest that is the system web view's own; on a Quest 3 it reads `Mozilla/5.0 (Linux; Android 14; Quest 3 …; wv) … Chrome/156… VR Safari/537.36`. On PC it is desktop Chrome.
+- **On:** the page sees `userAgent`, as you write it. Only printable ASCII is kept (no line breaks or other control characters), up to 512 characters. A new browser's `userAgent` is current desktop Chrome on Windows, ready to change.
+
+Both are read when the browser is made, so set them in the Inspector or in the constructor. A browser that already exists keeps the one it started with. Apps older than this SDK ignore both.
+
+```js
+const browser = await obj.AddComponent(new BS.Browser({
+    url: "https://example.com",
+    useCustomUserAgent: true,
+    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36",
+}));
+```
+
+!> **Leave it off for YouTube on Quest.** On a Quest 3, every desktop user agent we tried (Windows or Linux) had its YouTube embed stopped about 45 seconds in, with the IFrame API's error 5, while the web view's own played on.
+
 ## Actions
 
 Actions drive a page from your space: wait, go back or forward, click, press a key, run JavaScript in the page, or post it a message. Run them with `RunActions`, or put them in the `actions` setting to run when the browser starts. They're JSON:
@@ -95,7 +115,7 @@ browser.RunActions(JSON.stringify({
 |---|---|---|
 | `delayseconds` | `numParam1`: seconds | Waits before the next action. |
 | `goback`, `goforward` | | The page's history, like the browser buttons. |
-| `click2d` | `numParam1`, `numParam2`: x and y in page pixels | Presses the mouse at that point. It's a press only, so a page that waits for a full click may not react. |
+| `click2d` | `numParam1`, `numParam2`: x and y in page pixels | Clicks the mouse at that point: a press and its release. |
 | `keypress` | `strParam1`: one character, or a key name such as `Return`, `Backspace` or `Space` | Types the key into the page. |
 | `runscript` | `strParam1`: JavaScript | Runs the code in the page. Its result only appears in the Unity Console. |
 | `postmessage` | `strParam1`: the message | Raises a `bsmessage` event in the page; see [Messages](messages.md#from-your-space-to-a-page). |

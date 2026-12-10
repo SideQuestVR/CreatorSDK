@@ -147,13 +147,13 @@ namespace BS.LocalMultiplayer
             // The local user exists, with its final uid, before anything in the scene can ask for "me"
             // (LocalUserService.EnsureUser runs at BanterSceneEventHandler.Start, before space content).
             UserData localUserData = null;
-            var desktop = BSDesktopController.Instance;
-            if (desktop != null) desktop.TryGetComponent(out localUserData);
+            var player = BSFlexaPlayer.Instance;
+            if (player != null) player.TryGetComponent(out localUserData);
             _localUser = new LocalUserIdentity(_identity);
             _localUser.EnsureUser(scene, localUserData);
             if (_localUser.Local == null)
             {
-                Debug.LogWarning("[LocalMP] The desktop player has no UserData, so there is no local user to network; local multiplayer is off for this Play.");
+                Debug.LogWarning("[LocalMP] The Play-mode player has no UserData, so there is no local user to network; local multiplayer is off for this Play.");
                 return false;
             }
 

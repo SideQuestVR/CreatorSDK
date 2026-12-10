@@ -7,7 +7,7 @@ namespace BS.LocalMultiplayer
     /// The local player's UserData, as LocalUserService keeps it in Greenfield: present from the start, with
     /// a uid that never changes (HashUid of the stable user id), and an id that is "local" until the room
     /// is joined and the room session id while in it, set in place so the page never sees this player leave
-    /// and rejoin. Here the UserData is the desktop player's, stamped before its Start runs, and announced at
+    /// and rejoin. Here the UserData is the Play-mode player's (BSFlexaPlayer), stamped before its Start runs, and announced at
     /// once so "me" resolves for every scene object (LocalUserService.EnsureUser at BanterSceneEventHandler.Start).
     /// Its isSpaceAdmin comes from the settings' world owner and moderators (see RefreshSpaceAdmin).
     /// </summary>

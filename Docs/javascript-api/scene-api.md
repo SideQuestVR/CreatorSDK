@@ -237,7 +237,7 @@ try {
 ```
 
 `app_unavailable` means nothing in the app handles state: you get it in Play mode without local
-multiplayer.
+multiplayer, and for [world state](user-multiplayer.md#world-state) in Play mode even with it.
 
 ### What "protected" means
 
@@ -280,8 +280,7 @@ const dropped = await sword.ReleaseGrab();   // only this object, whichever hand
 Each resolves `true` if something was let go and `false` if there was nothing to let go. The object's `drop`
 event fires as for a normal drop, and a synced object is dropped for everyone. It only ever acts on the local
 player: an object another player holds stays in their hand (to make them let go, have their own page call it,
-for example from a [one-shot](scene-events.md#one-shot-events)). In SDK Play Mode the desktop player only grabs with the
-right hand, so `BS.HandSide.LEFT` lets go of nothing there.
+for example from a [one-shot](scene-events.md#one-shot-events)). SDK Play Mode lets go as the app does, with either hand.
 
 ## Going to Another Space
 
@@ -312,6 +311,23 @@ while another dialog is open or the space is loading are dropped. Once the playe
 can't ask again until they have been somewhere else. So call it from a player action, such as a click, not on start-up
 or in a loop. In SDK Play Mode nothing opens and the page's console warns that the call isn't supported. In a graph,
 use the **Menu Browser Open URL** node (`BS > Browser`).
+
+## Showing a Toast
+
+```js
+// A notification card for the local player
+scene.ShowToast("Welcome to the arena!");
+
+// After 2 seconds, for 8 seconds, with a red accent
+scene.ShowToast("Round two!", { timeout: 8, delay: 2, color: new BS.Vector4(1, 0.2, 0.2, 1) });
+```
+
+The toast is the app's notification card, the same one the **Add Toast Message** node (`BS > User`) shows. `timeout`
+(default 5) and `delay` (default 0) are in seconds. `color` is the card's accent, RGBA from 0 to 1; leave it out and the
+card keeps the app's own colour. Only the player whose page calls it sees the toast: to show everyone, call it on every
+player's page, for example from a [one-shot](scene-events.md#one-shot-events), and on your own page too, since a
+one-shot never comes back to its sender. The Promise resolves once the request is sent. Nothing shows in SDK Play Mode.
+An app from before it was added has no `scene.ShowToast`, so check `if (scene.ShowToast)` before calling it.
 
 ## Deep Links
 

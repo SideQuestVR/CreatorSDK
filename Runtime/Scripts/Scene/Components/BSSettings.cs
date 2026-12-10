@@ -56,10 +56,10 @@ namespace BS
     - `enableDistanceLimit` - Players 100 km or more from the world's origin are taken to be lost and put back at their spawn point (or wherever the world last moved them). On by default; turn it off for a world players travel far across (fast vehicles, space flight). Physics gets coarser the further out a player goes (positions 1.6 cm apart at 200 km, 6 cm at 1,000 km). A player whose physics breaks, or who is 10,000 km or more out, is still brought back. In a large world with a floating origin it is measured from the current origin.
     - `enableObjectSpawning` - Players can spawn objects from their inventory in this space. On by default; the space's moderators always can.
     - `isObjectSpawningLocked` - Lock object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `enableObjectSpawning` says. Once on it stays on until the space is left or rejoined: nothing can unlock it before then.
-    - `customAvatarsAllowed` - Not working yet. Players will be able to wear custom avatars here. On by default.
-    - `isCustomAvatarsLocked` - Not working yet. The lock for custom avatars. Once on it stays on until the space is left or rejoined.
-    - `customAvatarScriptingAllowed` - Not working yet. Custom avatars will be able to run their scripts here. Off by default.
-    - `isCustomAvatarScriptingLocked` - Not working yet. The lock for custom avatars' scripts. Once on it stays on until the space is left or rejoined.
+    - `customAvatarsAllowed` - Players' custom avatars show here, for players who leave their Custom Avatars setting World Controlled (the default); off, they wear their usual look. On by default.
+    - `isCustomAvatarsLocked` - Turns custom avatars off, moderators' included, for players who leave it World Controlled. Once on it stays on until the space is left or rejoined.
+    - `customAvatarScriptingAllowed` - Custom avatars run their scripts here. Off by default.
+    - `isCustomAvatarScriptingLocked` - Turns custom avatars' scripts off. Once on it stays on until the space is left or rejoined.
 
     **Code Example**
     ```js
@@ -222,16 +222,16 @@ namespace BS
                  "unlock it before then.")]
         [See(initial = "false")][SerializeField] internal bool isObjectSpawningLocked = false;
 
-        // TODO(not wired up in the app yet): stored and sent like the others, but nothing in the client reads these four.
-        [Header("Custom avatars (not working yet)")]
-        [Tooltip("Not working yet. Players will be able to wear custom avatars in this space. On by default.")]
+        // Read by the app's avatar services (AvatarService.SpaceAllowsCustomAvatars / SpaceAllowsCustomAvatarScripts).
+        [Header("Custom avatars")]
+        [Tooltip("Players' own avatars show in this space, for players whose Custom Avatars setting is World Controlled (the default). Off: they wear their usual look. On by default.")]
         [See(initial = "true")][SerializeField] internal bool customAvatarsAllowed = true;
-        [Tooltip("Not working yet. The lock for custom avatars. Once on it stays on until the space is left or rejoined: " +
-                 "nothing can unlock it before then.")]
+        [Tooltip("Turns custom avatars off, moderators' included, for players who leave it World Controlled. Once on it stays on until the space is left or " +
+                 "rejoined: nothing can unlock it before then.")]
         [See(initial = "false")][SerializeField] internal bool isCustomAvatarsLocked = false;
-        [Tooltip("Not working yet. Custom avatars will be able to run their scripts in this space. Off by default.")]
+        [Tooltip("Custom avatars run their scripts in this space. Off by default.")]
         [See(initial = "false")][SerializeField] internal bool customAvatarScriptingAllowed = false;
-        [Tooltip("Not working yet. The lock for custom avatars' scripts. Once on it stays on until the space is left or " +
+        [Tooltip("Turns custom avatars' scripts off. Once on it stays on until the space is left or " +
                  "rejoined: nothing can unlock it before then.")]
         [See(initial = "false")][SerializeField] internal bool isCustomAvatarScriptingLocked = false;
 
@@ -371,7 +371,7 @@ namespace BS
             if (!loggedSdkNote)
             {
                 loggedSdkNote = true;
-                LogLine.Do($"[BSSettings] Applied the scene settings from '{name}'. The SDK's desktop player only uses the clipping planes; the rest take effect in the client.");
+                LogLine.Do($"[BSSettings] Applied the scene settings from '{name}'. The SDK's Play-mode player follows Enable Teleport, Teleport Max Range, Enable Force Grab, Enable Run, the safety net, Enable Distance Limit and the clipping planes; the rest take effect in the client.");
             }
 #endif
         }

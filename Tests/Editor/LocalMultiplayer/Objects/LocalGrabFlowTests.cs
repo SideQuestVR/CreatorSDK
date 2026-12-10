@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using SideQuest.FlexaBody;
+using UnityEditor;
 using UnityEngine;
 
 namespace BS.LocalMultiplayer.Tests
@@ -13,10 +13,10 @@ namespace BS.LocalMultiplayer.Tests
     using BS.LocalMultiplayer.Objects;
 
     /// <summary>
-    /// The desktop grab of a synced object against a fake relay: a grab acquires and locks, a release commits the pose
-    /// and unlocks while keeping authority (PacketPartyGrabbable). A desktop click can end the grab before the acquire
-    /// lands, which a VR grip never does, and the object must still end up unlocked. A lost race lets go only of the
-    /// object it lost, and ends the press, so the hand's grip window doesn't grab that object again.
+    /// A hand's grab of a synced object against a fake relay (GrabNetworkBridge): a grab acquires and locks, a release
+    /// commits the pose and unlocks while keeping authority (PacketPartyGrabbable). A grab let go of before its acquire
+    /// lands still ends up unlocked: the drop waits for the claim under way. A lost race makes the hand let go, unless
+    /// it has let go of that object already.
     /// </summary>
     public class LocalGrabFlowTests
     {
@@ -200,23 +200,30 @@ namespace BS.LocalMultiplayer.Tests
             return networkObject;
         }
 
-        // The desktop player's mouse hand without its camera and scene: GrabHand on a kinematic body, and the
-        // BSDesktopMouseHand that owns the press. Edit mode runs no Start, so the hand's wiring is set directly.
-        GrabHand CreateMouseHand(out BSDesktopMouseHand mouseHand, out HandData data)
+        // A FlexaBody hand without its player: GrabHand on a kinematic body. Its prefab serializes the hand's wiring and
+        // edit mode runs no Awake, so both are set directly.
+        GrabHand CreateHand(HandID side, out HandData data)
         {
-            var go = new GameObject("mouse hand");
+            var go = new GameObject(side + " hand");
             _created.Add(go);
             var body = go.AddComponent<Rigidbody>();
             body.isKinematic = true;
             var physicsHand = go.AddComponent<PhysicsHand>();
-            physicsHand.Setup(HandID.Right, body);
+            var physicsFields = new SerializedObject(physicsHand);
+            physicsFields.FindProperty("_rb").objectReferenceValue = body;
+            physicsFields.FindProperty("_handId").intValue = (int)side;
+            physicsFields.ApplyModifiedPropertiesWithoutUndo();
+            var settings = go.AddComponent<SettingsInstance>();
+            settings.PhysicsSettings = new Settings_Physics();
+            settings.GrabSettings = new Settings_Grab();
             var hand = go.AddComponent<GrabHand>();
-            hand.Setup(HandID.Right, physicsHand, Vector3.zero);
+            var handFields = new SerializedObject(hand);
+            handFields.FindProperty("_handId").intValue = (int)side;
+            handFields.FindProperty("_physicsHand").objectReferenceValue = physicsHand;
+            handFields.FindProperty("_settingsInstance").objectReferenceValue = settings;
+            handFields.ApplyModifiedPropertiesWithoutUndo();
             data = new HandData();
             hand.PlayerStart(data);
-            mouseHand = go.AddComponent<BSDesktopMouseHand>();
-            SetPrivate(mouseHand, "_grabHand", hand);
-            SetPrivate(mouseHand, "_gripHeld", true); // the button is down
             return hand;
         }
 
@@ -231,13 +238,6 @@ namespace BS.LocalMultiplayer.Tests
             data.HeldCollider = collider;
         }
 
-        static void SetPrivate(object target, string field, object value)
-        {
-            var info = target.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(info, $"{target.GetType().Name}.{field} is gone: update this test");
-            info.SetValue(target, value);
-        }
-
         // ─── Grab and release ───────────────────────────────────────────────────
 
         [Test]
@@ -245,13 +245,13 @@ namespace BS.LocalMultiplayer.Tests
         {
             var a = AddGrabbable("a");
             _holdAcquires = true;
-            var grab = _bridge.HandleGrab(a.gameObject, Vector3.zero);
+            var grab = _bridge.HandleGrab(a.gameObject, Vector3.zero, leftHand: false);
             LandAcquire("a");
             Assert.IsTrue(grab.IsCompleted);
             Assert.IsTrue(a.IsOwned && a.IsLocked, "held: owned and locked");
             Assert.AreEqual(0, Count(ObjectMessages.Unlock, "a"));
 
-            var release = _bridge.HandleRelease(a.gameObject);
+            var release = _bridge.HandleRelease(a.gameObject, leftHand: false);
             Assert.IsTrue(release.IsCompleted);
             Assert.AreEqual(1, Count(ObjectMessages.CommitState, "a"));
             Assert.AreEqual(1, Count(ObjectMessages.Unlock, "a"));
@@ -260,18 +260,19 @@ namespace BS.LocalMultiplayer.Tests
         }
 
         [Test]
-        public void AClickReleasedBeforeTheAcquireLands_DropsTheObjectWhenItLands()
+        public void AGrabLetGoOfBeforeTheAcquireLands_DropsTheObjectWhenItLands()
         {
             var a = AddGrabbable("a");
             _holdAcquires = true;
-            var grab = _bridge.HandleGrab(a.gameObject, Vector3.zero);
-            var release = _bridge.HandleRelease(a.gameObject);
-            Assert.IsTrue(release.IsCompleted, "the release doesn't wait for the acquire");
+            var grab = _bridge.HandleGrab(a.gameObject, Vector3.zero, leftHand: false);
+            var release = _bridge.HandleRelease(a.gameObject, leftHand: false);
+            Assert.IsFalse(release.IsCompleted, "the drop waits for the claim under way");
             Assert.IsFalse(grab.IsCompleted, "the acquire is on its way");
             Assert.AreEqual(0, Count(ObjectMessages.CommitState, "a") + Count(ObjectMessages.Unlock, "a"), "nothing to drop yet");
 
             LandAcquire("a");
             Assert.IsTrue(grab.IsCompleted);
+            Assert.IsTrue(release.IsCompleted);
             Assert.AreEqual(1, Count(ObjectMessages.CommitState, "a"), "dropped once: the pose is committed");
             Assert.AreEqual(1, Count(ObjectMessages.Unlock, "a"), "and the object unlocked");
             Assert.IsTrue(a.IsOwned, "the drop keeps authority");
@@ -284,9 +285,9 @@ namespace BS.LocalMultiplayer.Tests
             var a = AddGrabbable("a");
             var b = AddGrabbable("b");
             _holdAcquires = true;
-            var grabA = _bridge.HandleGrab(a.gameObject, Vector3.zero);
-            // 'a' was let go without the bridge hearing of it (a rebuilt desktop player), and the hand took 'b'.
-            var grabB = _bridge.HandleGrab(b.gameObject, Vector3.zero);
+            var grabA = _bridge.HandleGrab(a.gameObject, Vector3.zero, leftHand: false);
+            // 'a' was let go without the bridge hearing of it (a rebuilt player), and the hand took 'b'.
+            var grabB = _bridge.HandleGrab(b.gameObject, Vector3.zero, leftHand: false);
 
             LandAcquire("a");
             Assert.IsTrue(grabA.IsCompleted);
@@ -351,50 +352,32 @@ namespace BS.LocalMultiplayer.Tests
         // ─── A lost race ────────────────────────────────────────────────────────
 
         [Test]
-        public void ALostRace_LetsGoOnlyOfTheObjectItLost_AndEndsThePress()
+        public void ALostRace_LetsGoOnlyWhileThatHandStillHasTheObject()
         {
             var a = AddGrabbable("a");
             var b = AddGrabbable("b");
-            var hand = CreateMouseHand(out var mouseHand, out var data);
+            var hand = CreateHand(HandID.Right, out var data);
+            _bridge.Bind(null, hand);
             GameObject released = null;
             hand.Released += go => released = go;
+            _holdAcquires = true;
 
-            // The hand has moved on to 'b' and the button is down for it: the race lost for 'a' leaves both alone.
+            // The hand let go of 'a' and took 'b' while the claim for 'a' was out: losing 'a' leaves 'b' in the hand.
+            var grabA = _bridge.HandleGrab(a.gameObject, Vector3.zero, leftHand: false);
+            var releaseA = _bridge.HandleRelease(a.gameObject, leftHand: false);
             Hold(data, b.gameObject);
-            Assert.IsFalse(LocalGrabNetworkBridge.LetGoAfterLostRace(hand, mouseHand, a));
-            Assert.IsTrue(hand.IsGrabbing);
-            Assert.IsTrue(mouseHand.IsActive, "the press on 'b' goes on");
+            var grabB = _bridge.HandleGrab(b.gameObject, Vector3.zero, leftHand: false);
+            DenyAcquire("a");
+            Assert.IsTrue(grabA.IsCompleted && releaseA.IsCompleted);
+            Assert.IsTrue(hand.IsGrabbing, "'b' is still in the hand");
             Assert.IsNull(released);
-            hand.ReleaseGrab();
-            released = null;
 
-            // Still holding 'a' with the button down: let go and end the press, or GrabHand's grip window, which takes
-            // any grabbable collider in reach, would grab it again on the next physics step.
-            Hold(data, a.gameObject);
-            SetPrivate(mouseHand, "_gripHeld", true);
-            hand.PreferredCollider = a.GetComponent<Collider>();
-            Assert.IsTrue(LocalGrabNetworkBridge.LetGoAfterLostRace(hand, mouseHand, a));
+            // Losing what it still holds: the hand lets go, so it doesn't pin an object this player doesn't own.
+            DenyAcquire("b");
+            Assert.IsTrue(grabB.IsCompleted);
             Assert.IsFalse(hand.IsGrabbing);
-            Assert.AreSame(a.gameObject, released);
-            Assert.IsFalse(mouseHand.IsActive, "the press is over");
-            Assert.IsNull(hand.PreferredCollider);
-
-            // Nothing in the hand: nothing to let go of.
-            Assert.IsFalse(LocalGrabNetworkBridge.LetGoAfterLostRace(hand, mouseHand, a));
-        }
-
-        [Test]
-        public void HoldsNetworkObject_ResolvesWhatTheHandHolds()
-        {
-            var a = AddGrabbable("a");
-            var b = AddGrabbable("b");
-            var hand = CreateMouseHand(out _, out var data);
-            Assert.IsFalse(LocalGrabNetworkBridge.HoldsNetworkObject(hand, a), "an empty hand");
-            Hold(data, a.gameObject);
-            Assert.IsTrue(LocalGrabNetworkBridge.HoldsNetworkObject(hand, a));
-            Assert.IsFalse(LocalGrabNetworkBridge.HoldsNetworkObject(hand, b));
-            Assert.IsFalse(LocalGrabNetworkBridge.HoldsNetworkObject(null, a));
-            Assert.IsFalse(LocalGrabNetworkBridge.HoldsNetworkObject(hand, null));
+            Assert.AreSame(b.gameObject, released);
+            Assert.AreEqual(0, Count(ObjectMessages.CommitState, "b") + Count(ObjectMessages.Unlock, "b"), "nothing of 'b' to drop");
         }
     }
 }

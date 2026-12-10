@@ -6,7 +6,7 @@
         <ui:VisualElement class="builder__header">
             <ui:VisualElement class="builder__logo" />
             <ui:VisualElement class="builder__titles">
-                <ui:Label text="World Builder" class="builder__title" />
+                <ui:Label text="Builder" class="builder__title" />
                 <ui:Label text="" name="BuilderVersion" class="builder__version" />
             </ui:VisualElement>
             <ui:VisualElement class="builder__account">

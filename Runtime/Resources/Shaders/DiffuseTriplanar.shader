@@ -45,6 +45,11 @@ Shader "Unlit/DiffuseTriplanar"
 			// Runtime-toggled global keywords set by SideQuest.Lighting (LightingSystem).
 			#pragma multi_compile _ _SQ_FAKE_SHADOWS
 			#pragma multi_compile _ _SQ_AO_MAPS
+			// Placed point/spot lights (see SQDiffuseCore.hlsl): Forward sets the first only while one is
+			// in view; Forward+ sets the second on every frame.
+			// One set: URP never enables both (Forward+ sets only the cluster one). Not _fragment: the
+			// vertex stage must pass the world position on when lights are lit.
+			#pragma multi_compile _ _ADDITIONAL_LIGHTS _CLUSTER_LIGHT_LOOP
 			// Per-material optional maps, set by BSMaterial. multi_compile (not shader_feature):
 			// every material is created at runtime, so nothing in the build references a
 			// variant and shader_feature ones would be stripped.

@@ -4,7 +4,7 @@ namespace BS.SDKEditor.Tests
 {
     /// <summary>
     /// scene.ReleaseGrab / obj.ReleaseGrab on the Unity side: the request's payload, "side¶unityId", and the hook that
-    /// does the letting go, which holds nothing until the client or the SDK's desktop player installs one.
+    /// does the letting go, which holds nothing until the client or the SDK's Play-mode player installs one.
     /// </summary>
     public class ReleaseGrabTests
     {

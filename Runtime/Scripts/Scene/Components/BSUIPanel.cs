@@ -196,7 +196,9 @@ namespace BS
                         createdUIDocument = true;
                     }
 
-                    // Load panel settings from resources using internal panel ID
+                    // Load panel settings from resources using internal panel ID. A copy this panel made before (an
+                    // earlier initialisation) goes first: only one is ever this panel's own.
+                    ReleaseOwnPanelSettings();
                     var panelSettingsName = GetPanelSettingsName();
                     panelSettings = Resources.Load<PanelSettings>($"UI/{panelSettingsName}");
                     panelSettings = Instantiate(panelSettings);
@@ -641,6 +643,24 @@ namespace BS
         private bool createdMeshCollider;
         private bool meshBound;
         private bool ownsPanelSettings;
+
+        /// <summary>
+        /// Destroys the panel settings this panel made for itself (and with them their runtime panel and its visual
+        /// tree). A shared asset (a creator's UIDocument's own panel settings) is only let go of.
+        /// </summary>
+        void ReleaseOwnPanelSettings()
+        {
+            if (ownsPanelSettings && panelSettings != null)
+            {
+                if (uiDocument != null && uiDocument.panelSettings == panelSettings)
+                {
+                    uiDocument.panelSettings = null;
+                }
+                Destroy(panelSettings);
+            }
+            panelSettings = null;
+            ownsPanelSettings = false;
+        }
         private Coroutine meshBindRoutine;
 
         /// <summary>
@@ -1066,6 +1086,12 @@ namespace BS
                 }
                 uiDocument = null;
             }
+
+            // Our own copy of the panel settings owns the UI Toolkit runtime panel, and the panel holds the whole visual
+            // tree: left behind, every panel of an unloaded world stayed in memory with all its elements (Quest,
+            // 2026-12-10: 15 panels per reload of a snippet world, about 8 MB of UI objects each time, until Android
+            // killed the app). BSBrowser destroys its copy the same way.
+            ReleaseOwnPanelSettings();
 
             // Destroy mesh components if we created them
             if (createdMeshRenderer)

@@ -1,7 +1,7 @@
 /* Inventory Builder window. Its look is the World Builder's (BuilderWindow.uss) and the checklists' (Checklist.uss),
    which ObjectsWindow.cs also adds; only what those don't have is here. */
 
-/* The header and intro stay; the rest scrolls in what is left. */
+/* The (hidden) header stays; the rest scrolls in what is left. */
 .builder > .builder__scroll {
     flex-basis: 0;
     flex-shrink: 1;
@@ -47,6 +47,29 @@
 .objects__check {
     white-space: normal;
     padding: 0;
+    margin: 0;
+}
+
+/* -- Versions (the Safe, Balanced and Full Trust slots) and the Safe version's shaders ----- */
+
+.objects__slot {
+    margin-bottom: 12px;
+}
+
+.objects__slot-facts {
+    margin: 0 0 6px 0;
+}
+
+.objects__shader {
+    align-items: center;
+}
+
+.objects__shader .checklist-row__title {
+    white-space: normal;
+}
+
+.objects__shader-choice {
+    min-width: 210px;
     margin: 0;
 }
 
@@ -166,4 +189,82 @@
     border-radius: 4px;
     overflow: hidden;
     background-color: rgba(128, 128, 128, 0.15);
+}
+
+/* -- An avatar version's alignment row (ObjectsView.Alignment.cs) ----------------------------- */
+
+.objects__fit {
+    align-items: center;
+}
+
+/* -- Align (AvatarAlignmentWindow.cs): its own window, in the Builder's look ------------------- */
+
+.align .objects__build-row {
+    margin-top: 2px;
+}
+
+.unity-button.align__primary {
+    margin-right: 6px;
+}
+
+.align__options {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 2px 0 4px 0;
+}
+
+.align__toggle {
+    margin: 0 16px 4px 0;
+}
+
+.align__toggle > .unity-label {
+    min-width: 0;
+}
+
+.align__selected {
+    flex-direction: row;
+    align-items: center;
+    margin: 10px 0 6px 0;
+}
+
+.align__selected-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    -unity-font-style: bold;
+}
+
+.align__group {
+    margin-top: 8px;
+}
+
+.align__group-title {
+    font-size: 11px;
+    -unity-font-style: bold;
+    padding: 0;
+    margin: 0 0 3px 0;
+    opacity: 0.75;
+}
+
+.align__bones {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 0 -2px;
+}
+
+.unity-button.align__bone {
+    margin: 2px;
+    padding: 2px 8px;
+    min-width: 64px;
+}
+
+/* Turned away from the prefab's own pose: the Scene view's blue. */
+.unity-button.align__bone--turned {
+    border-color: rgb(88, 160, 232);
+}
+
+/* Picked: the Builder's pink, as its dot in the Scene view. */
+.unity-button.align__bone--selected {
+    background-color: rgb(186, 38, 98);
+    border-color: rgb(214, 66, 126);
+    color: rgb(255, 255, 255);
 }

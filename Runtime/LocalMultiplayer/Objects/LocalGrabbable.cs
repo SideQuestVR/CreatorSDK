@@ -1,8 +1,8 @@
 // <mirror source="Packages/com.sidequest.packetparty/Runtime/Components/PacketPartyGrabbable.cs" sha256="9368f096027d5f76d2492b4544e2c7bb5f4aec5884e5485fd053cc6a39815030" mode="port" />
 // PacketPartyGrabbable line for line; PacketPartyException becomes LocalRelayException. One deliberate difference: a
 // release asked for while the grab's acquire is still on its way is kept and carried out as soon as the acquire lands.
-// Production returns from it (a VR grip never lets go inside a round trip), which would leave a quickly clicked desktop
-// grab owned and locked for good.
+// Production returns from it, which leaves a grab let go of inside the round trip owned and locked for good unless the
+// caller waits for the acquire first (the grab bridge does, as production's GrabNetworkBridge does).
 using System;
 using System.Threading;
 using System.Threading.Tasks;

@@ -93,13 +93,27 @@ namespace BS
 
         public void Update(GrabHandle candidate, PhysicsHand hand, Vector3 grabPoint, float deltaTime)
         {
-            if (candidate != null && (hand == null || hand.RB == null || candidate.Col == null
-                || !candidate.Col.enabled || !candidate.gameObject.activeInHierarchy
-                || candidate.WorldObj != null && candidate.RB == null))
+            if (candidate != null && (hand == null || hand.RB == null || !Usable(candidate)))
+                candidate = null;
+            Pose at = candidate != null ? GetWristPose(candidate, hand, grabPoint) : default;
+            Show(candidate, at, hand != null && hand.HandId == HandID.Left, deltaTime, false);
+        }
+
+        /// <summary>
+        /// The hint for a hand that would grab <paramref name="candidate"/> with its wrist at <paramref name="wristPose"/>
+        /// (2D: where the aimed grab will put the hand). <paramref name="showAlways"/> ignores the objects' Show Runtime
+        /// Visual (2D players have no other sign of what they can grab).
+        /// </summary>
+        public void UpdateAt(GrabHandle candidate, Pose wristPose, bool leftHand, float deltaTime, bool showAlways)
+            => Show(candidate, wristPose, leftHand, deltaTime, showAlways);
+
+        void Show(GrabHandle candidate, Pose wristPose, bool leftHand, float deltaTime, bool showAlways)
+        {
+            if (candidate != null && !Usable(candidate))
                 candidate = null;
             // Keep the fading source so disabling its hint also removes a departing hand immediately.
             var visualSource = candidate != null ? candidate : visualTarget;
-            if (visualSource != null && !RuntimeVisualEnabled(visualSource))
+            if (!showAlways && visualSource != null && !RuntimeVisualEnabled(visualSource))
             {
                 Clear();
                 return;
@@ -108,10 +122,11 @@ namespace BS
             {
                 if (candidate != target) opacity = 0f;
                 visualTarget = candidate;
-                wrist = GetWristPose(candidate, hand, grabPoint);
-                left = hand.HandId == HandID.Left;
+                wrist = wristPose;
+                left = leftHand;
+                HandID handId = leftHand ? HandID.Left : HandID.Right;
                 var held = candidate.GetComponent<BSHeldEvents>();
-                var nativePose = candidate.GetCustomPointHandPose(hand.HandId);
+                var nativePose = candidate.GetCustomPointHandPose(handId);
                 BSPointHandPose custom = null;
                 if (nativePose != null)
                 {
@@ -154,6 +169,10 @@ namespace BS
             opacity = 0f;
             mesh = null;
         }
+
+        static bool Usable(GrabHandle candidate) =>
+            candidate.Col != null && candidate.Col.enabled && candidate.gameObject.activeInHierarchy
+            && !(candidate.WorldObj != null && candidate.RB == null);
 
         static bool RuntimeVisualEnabled(GrabHandle handle)
         {

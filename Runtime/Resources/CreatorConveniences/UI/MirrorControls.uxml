@@ -1,0 +1,7 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:kit="BS.UIKit">
+    <Style src="MirrorControls.uss" />
+    <kit:KitSurface variant="Card" radius="Panel" padding="S3" class="alt-fill mirror-controls">
+        <kit:KitTabs name="view" variant="Pill" choices="everything:Everything;people:People;me:Just me" value="everything" />
+        <kit:KitTabs name="quality" variant="Pill" choices="high:High quality;low:Low quality" value="high" class="alt-mt-3" />
+    </kit:KitSurface>
+</ui:UXML>

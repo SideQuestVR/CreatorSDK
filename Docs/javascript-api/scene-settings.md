@@ -17,14 +17,14 @@ window.addEventListener("bs-loaded", async () => {
 
 ## How settings are applied
 
-- **Settings saved on altvr.app win.** Once your world has settings saved on its **Edit world** page at altvr.app, they take effect as a player joins, over anything your page or a Scene Settings object has set, and nothing in the world changes them until the player leaves. One you left alone there has its default. This covers every setting in the tables below except the ones listed under [What stays the world's](#what-stays-the-worlds). The exception is **Scripts may change physics: Any script** on that page: then `SetSettings` and Scene Settings objects still change the settings they change, as before, over the site's. A world with no settings saved there works as described in the rest of this list. See [World Settings](../settings/overview.md).
+- **Settings saved on altvr.app win.** Once your world has settings saved on its **Edit world** page at altvr.app, they take effect as a player joins, over anything your page or a Scene Settings object has set, and nothing in the world changes them until the player leaves. One you left alone there has its default. This covers every setting in the tables below except the ones listed under [What stays the world's](#what-stays-the-world39s). The exception is **Scripts may change physics: Any script** on that page: then `SetSettings` and Scene Settings objects still change the settings they change, as before, over the site's. A world with no settings saved there works as described in the rest of this list. See [World Settings](../settings/overview.md).
 - **`SetSettings` sends every setting.** Anything you didn't set goes out at its default from the tables below, so a second call that only changes `EnableTeleport` also puts everything else back to the defaults. Keep one `BS.SceneSettings` object, change it, and send it again.
 - **Call it early**, as above, before the space finishes loading. `EnableGuests` and `SpawnPoint` are acted on while the space loads.
 - **Every space starts from the defaults.** The settings are reset when the player leaves, so nothing carries over to the next space.
 - **A [Scene Settings](../components/player-setup.md#settings) object in the scene** (see [Easy Prefabs](../building-in-unity/easy-prefabs.md#scene-settings-bssettings)) sets the same values when it starts, again whenever the page reloads, and whenever one of its properties changes. Between the two, whichever runs last wins: a `SetSettings` call after it replaces all of its values, and it replaces yours. Use one or the other, or lock them. Neither changes what altvr.app sets.
 - **Locks.** Once `SettingsLocked` is `true`, nothing can change the general settings (the first table) until the player leaves: later `SetSettings` calls and Scene Settings objects are ignored for them. `PhysicsSettingsLocked` does the same for the physics settings. The call that sets a lock still applies its own values first, and a lock can't be undone. A Scene Settings object that set a lock can still change its own values. Locks don't hold against settings saved on altvr.app.
 - **The megaphone lock.** `MegaphoneLocked` works on its own: `true` keeps the megaphone to moderators until the player leaves or rejoins, and nothing can unlock it before then (`false` is ignored). `SettingsLocked` doesn't stop a page setting it. In a world whose settings are saved on altvr.app, those decide instead. See [Megaphone](#megaphone).
-- **The object spawning lock.** `ObjectSpawningLocked` works the same way: `true` keeps object spawning to moderators until the player leaves or rejoins, nothing can unlock it before then (`false` is ignored), and `SettingsLocked` doesn't stop a page setting it. See [Object spawning](#object-spawning). `CustomAvatarsLocked` and `CustomAvatarScriptingLocked` lock the same way, but have [no effect yet](#not-working-yet).
+- **The object spawning lock.** `ObjectSpawningLocked` works the same way: `true` keeps object spawning to moderators until the player leaves or rejoins, nothing can unlock it before then (`false` is ignored), and `SettingsLocked` doesn't stop a page setting it. See [Object spawning](#object-spawning). `CustomAvatarsLocked` and `CustomAvatarScriptingLocked` lock the same way, except that they turn custom avatars (or their scripts) off with no exception for moderators. (Whether custom avatars show is each player's choice in the end: the world's setting and lock decide for players who leave it World Controlled.)
 - **In SDK Play Mode** only `ClippingPlane` has an effect. Everything else needs the app.
 
 ### What stays the world's
@@ -57,13 +57,13 @@ These are always set by your page or a Scene Settings object, also in a world wh
 | `SpawnPoint` | Vector4 | (0, 0, 0, 1) | Where players arrive: `x`, `y`, `z`, and in `w` the Y rotation in degrees. They're placed here as the loading screen opens, and the menu's **Respawn** brings them back. The default (0, 0, 0, 1) means "none": then a [Spawn](../components/player-setup.md#spawn) in the scene picks the spot, or players start at the origin. A spawn point you set wins over Spawn objects. In a large world it doesn't move with the origin; see [Respawn from the menu](../building-in-unity/large-worlds.md#respawn-from-the-menu). |
 | `EnableMegaphone` | boolean | false | Anyone in the space can turn their own megaphone on from the radial menu, so they're heard across the room. Off by default: only moderators can megaphone people. [Megaphone Volumes](../components/special.md#megaphonevolume) work either way. A-Frame pages: `sq-enablemegaphone` on the scene. |
 | `EnableObjectSpawning` | boolean | true | Players can spawn objects from their inventory in this space. On by default; the space's moderators always can. A-Frame pages: `sq-disableobjectspawning` on the scene. |
-| `CustomAvatarsAllowed` | boolean | true | [No effect yet.](#not-working-yet) Players will be able to wear custom avatars in this space. A-Frame pages: `sq-disablecustomavatars` on the scene. |
-| `CustomAvatarScriptingAllowed` | boolean | false | [No effect yet.](#not-working-yet) Custom avatars will be able to run their scripts in this space. A-Frame pages: `sq-customavatarscriptingallowed` on the scene. |
+| `CustomAvatarsAllowed` | boolean | true | Players' [custom avatars](../building-in-unity/custom-avatars.md) show in this space; off, they wear their usual look. It decides for players whose Custom Avatars setting is World Controlled (the default); a player can choose to always show or hide them, and to always show their friends'. A-Frame pages: `sq-disablecustomavatars` on the scene. |
+| `CustomAvatarScriptingAllowed` | boolean | false | Custom avatars run their scripts in this space. A-Frame pages: `sq-customavatarscriptingallowed` on the scene. |
 | `SettingsLocked` | boolean | false | Locks the settings in this table (not the four locks below it). See [Locks](#how-settings-are-applied). |
 | `MegaphoneLocked` | boolean | false | Locks the megaphone: only moderators can megaphone people, and Megaphone Volumes and `EnableMegaphone` stop working. Players can still turn their own megaphone off. Once `true` it stays on until the player leaves or rejoins the space: nothing can unlock it before then. A-Frame pages: `sq-megaphonelocked` on the scene. |
 | `ObjectSpawningLocked` | boolean | false | Locks object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `EnableObjectSpawning` says. Once `true` it stays on until the player leaves or rejoins the space: nothing can unlock it before then. A-Frame pages: `sq-objectspawninglocked` on the scene. |
-| `CustomAvatarsLocked` | boolean | false | [No effect yet.](#not-working-yet) The lock for custom avatars. Once `true` it stays on until the player leaves or rejoins the space. A-Frame pages: `sq-customavatarslocked` on the scene. |
-| `CustomAvatarScriptingLocked` | boolean | false | [No effect yet.](#not-working-yet) The lock for custom avatars' scripts. Once `true` it stays on until the player leaves or rejoins the space. A-Frame pages: `sq-customavatarscriptinglocked` on the scene. |
+| `CustomAvatarsLocked` | boolean | false | Once `true`, custom avatars are off until the player leaves or rejoins the space, for players whose setting is World Controlled. A-Frame pages: `sq-customavatarslocked` on the scene. |
+| `CustomAvatarScriptingLocked` | boolean | false | Once `true`, custom avatars' scripts are off until the player leaves or rejoins the space. A-Frame pages: `sq-customavatarscriptinglocked` on the scene. |
 
 `EnableGuests` is a check in the app, made as your space loads. To really keep guests out, use your world's settings on altvr.app: **Edit world > Who is turned away > Guests**. That stops guests at the door, before they get in.
 
@@ -146,18 +146,40 @@ How many players share an instance of your world isn't a page setting: `MaxOccup
 2. Otherwise, a tag in your page's `<head>`: `<meta name="sq-maxoccupancy" content="8">`, or `<meta name="sq-singleuser">` for one player per instance. The server reads it from your published page and remembers it for about an hour, so a change can take that long to apply.
 3. Otherwise, 20.
 
+## One Setting, the Spawn Point, the Sky
+
+```js
+// Change only the settings you name; the others stay as they are
+await scene.SetSomeSettings({ EnableTeleport: false, PhysicsJumpStrength: 1.5 });
+
+// Where players arrive: x, y, z, and the Y rotation in degrees
+await scene.SetSpawnPoint(0, 10, 0, 90);
+
+// A picture around the world as its sky, and back to the app's own sky
+await scene.SetSkybox("https://example.com/sky.jpg");
+await scene.SetSkybox("");
+
+// Keep players in the loading cage while the page builds the world they will stand on
+await scene.SetWorldBuilding(true);
+await buildMyWorld();
+await scene.SetWorldBuilding(false);
+```
+
+- **`SetSomeSettings`** takes setting names from the tables above, each with `true`/`false` or a number. Unlike `SetSettings`, it leaves every setting you don't name alone. The app ignores names it doesn't know, and all of them while `SettingsLocked` is on; settings saved on altvr.app still win.
+- **`SetSpawnPoint`** changes only the spawn point. `SettingsLocked` blocks it, as it does the other settings.
+- **`SetSkybox`** takes the address (http or https) of an equirectangular picture: 360° by 180°, twice as wide as it is high. An empty address puts the app's own sky back, and the world's sky goes when the player leaves the world. If the picture can't be loaded, the sky stays as it was and the log says why. `SettingsLocked` doesn't block it.
+- **`SetWorldBuilding(true)`** keeps players in the loading cage once the world has loaded, until the page calls `SetWorldBuilding(false)`. The app waits 30 seconds at most, and a new page starts with it off. `SettingsLocked` doesn't block it.
+
 ## Not working yet
 
 `BS.SceneSettings` has these, and `SetSettings` sends them, but the app doesn't act on them yet. They're planned:
 
 - `EnableHandHold`: players will be able to hold other players' hands.
 - `EnableRadar`: a marker over other players, so they can be found through walls.
-- `EnablePortals`: players will be able to drop portals to other spaces from the menu. Portals you place already work.
-- `EnableDevTools`: whether players can open your page's developer tools in the app.
-- `CustomAvatarsAllowed`, `CustomAvatarsLocked`: whether players can wear custom avatars in your space, and the lock for it.
-- `CustomAvatarScriptingAllowed`, `CustomAvatarScriptingLocked`: whether custom avatars can run their scripts in your space, and the lock for it.
 - `PhysicsFreeFallAngularDrag`: how quickly a tumbling player's spin slows. The app applies it, but players don't tumble yet.
 - `EnableQuaternionPose`, `EnableControllerExtras`: extra pose data for A-Frame pages.
+
+`EnablePortals` and `EnableDevTools` do nothing either: whether players can open portals from their menu, and whether everyone can open your page's developer tools, are your world's settings on altvr.app ([All settings](../settings/all-settings.md)).
 
 ## Scene Physics Methods
 
@@ -193,10 +215,10 @@ await scene.SetCanMove(false);   // pass true to allow it again
 |---|---|---|
 | `SetCanMove` | Move with the stick (WASD on desktop) | Yes |
 | `SetCanRotate` | Turn with the stick, or with the mouse on desktop. Desktop players can still look up to 80° either side, as a VR player can turn their head | Yes |
-| `SetCanCrouch` | Crouch with the stick (Ctrl or Shift on desktop) | No |
-| `SetCanTeleport` | Teleport | No |
-| `SetCanGrapple` | Use the grapple | No |
-| `SetCanJump` | Jump | No |
+| `SetCanCrouch` | Crouch with the stick (C or X on desktop) | Yes |
+| `SetCanTeleport` | Teleport | Yes |
+| `SetCanGrapple` | Use the grapple | Yes |
+| `SetCanJump` | Jump | Yes |
 | `SetCanGrab` | Grab things | Yes |
 
 They stay as you set them, so switch them back on when your space no longer needs them.
@@ -213,7 +235,7 @@ await scene.SendHapticImpulse(0.5, 0.1, BS.HandSide.LEFT);
 ```
 
 - **`TeleportTo`** works in the app and in SDK Play Mode. It takes a fourth argument, `isSpawn`, which marks the teleport as a respawn for the `player-teleported` event. In the app, if your space has no `SpawnPoint`, the first `TeleportTo` while it's still loading becomes its spawn point.
-- **`AddPlayerForce`** only moves players in the app. With `VelocityChange` or `Acceleration` every part of the player gets the same push. `Impulse` and `Force` are shared out over the whole player by weight, 76 kg in all, so they need much bigger values.
+- **`AddPlayerForce`** works in the app and in SDK Play Mode, unless the world's settings on altvr.app don't let scripts change physics (see [Scripts may change physics](../settings/overview.md#scripts-may-change-physics)): then the call is refused. With `VelocityChange` or `Acceleration` every part of the player gets the same push. `Impulse` and `Force` are shared out over the whole player by weight, 76 kg in all, so they need much bigger values.
 - **`SendHapticImpulse`** buzzes a VR controller. Nothing happens on desktop or in SDK Play Mode.
 
 ### Teleport Event
@@ -249,7 +271,9 @@ await scene.SetBlockLeftThumbstick(true);   // false to unblock
 | `SetBlockRightSecondary` | Teleporting (the B button) |
 | `SetBlockLeftTrigger`, `SetBlockRightTrigger` | That hand's trigger, for held objects, and its grapple (on desktop too) |
 | `SetBlockLeftPrimary` | Nothing (on a gamepad, teleporting) |
-| `SetBlockLeftSecondary`, `SetBlockLeftThumbstickClick`, `SetBlockRightThumbstickClick` | Nothing yet |
+| `SetBlockLeftThumbstickClick` | Running (clicking the left stick) |
+| `SetBlockRightThumbstickClick` | Recentring a seated player in their seat (clicking the right stick) |
+| `SetBlockLeftSecondary` | Nothing yet |
 
 Like the abilities above, blocks stay until you lift them. Blocking a control only stops the app using it: your page still gets the events below.
 

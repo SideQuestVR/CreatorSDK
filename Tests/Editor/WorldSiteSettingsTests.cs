@@ -40,6 +40,16 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void SavedSettingsWithoutAChoiceAreAnyScript()
+        {
+            _settings.ApplySite(Site(("enable_run", false)));
+            Assert.That(_settings.IsSiteControlled, Is.True);
+            Assert.That(_settings.ScriptPhysics, Is.EqualTo(BSSiteSettings.ScriptPhysicsAny));
+            Assert.That(_settings.ScriptsMayChangePhysics, Is.True);
+            Assert.That(_settings.SignedChangesAllowed, Is.True);
+        }
+
+        [Test]
         public void AnyScriptKeepsWhatThePageChoseBeforeTheJoin()
         {
             Assert.That(_settings.PageChanged(SettingsMap.EnableNametags, "0"), Is.True);
@@ -93,6 +103,17 @@ namespace BS.SDKEditor.Tests
             Assert.That(_settings.EnableNametags, Is.False, "the site's");
             _settings.ApplySite(Site(("script_physics", "any")));
             Assert.That(_settings.EnableNametags, Is.True, "the site's default, not a page value the lock refused");
+        }
+
+        [Test]
+        public void PortalsComeFromTheSite()
+        {
+            Assert.That(_settings.EnablePortals, Is.True);
+            _settings.PageChanged(SettingsMap.EnablePortals, "1");
+            _settings.ApplySite(Site(("enable_portals", false)));
+            Assert.That(_settings.EnablePortals, Is.False);
+            Assert.That(_settings.PageChanged(SettingsMap.EnablePortals, "1", named: true), Is.True);
+            Assert.That(BSSiteSettings.Owns(SettingsMap.EnablePortals), "a page can't turn them back on without Any script");
         }
 
         [Test]

@@ -25,6 +25,90 @@ namespace BS.Tests
         }
 
         [Test]
+        public void ManualSeatLoopCurvesThroughTheAuthoredKeysAndWraps()
+        {
+            var seat = New("Animated seat").AddComponent<BSSeat>();
+            var basePose = seat.Pose;
+            basePose.chestHint = basePose.pelvisPosition + new Vector3(.1f, .4f, -.26f);
+            seat.Pose = basePose;
+            var points = new[]
+            {
+                new Vector3(-.2f, .22f, .32f), new Vector3(-.39f, .37f, .48f),
+                new Vector3(-.22f, .43f, .68f), new Vector3(-.08f, .24f, .46f)
+            };
+            var keys = new SeatPose[points.Length];
+            for (int i = 0; i < keys.Length; i++)
+            {
+                keys[i] = seat.Pose;
+                keys[i].leftHandPosition = points[i];
+                keys[i].leftHandRotation = Quaternion.Euler(i * 12f, 0f, 0f);
+                keys[i].chestHint = keys[i].pelvisPosition + new Vector3(i * .05f, .45f, .1f);
+            }
+
+            Assert.That(seat.SetPoseAnimationKeys(keys, 4f), Is.True);
+            Assert.That(seat.PoseAnimationLength, Is.EqualTo(4f).Within(.0001f));
+            for (int i = 0; i < keys.Length; i++)
+            {
+                var sample = seat.SamplePoseAnimation(i);
+                Assert.That(Vector3.Distance(sample.leftHandPosition, keys[i].leftHandPosition), Is.LessThan(.0001f));
+                Assert.That(Vector3.Distance(sample.chestHint, keys[i].chestHint), Is.LessThan(.0001f));
+                Assert.That(Quaternion.Angle(sample.LeftHandRotation, keys[i].LeftHandRotation), Is.LessThan(.1f));
+            }
+
+            var midpoint = seat.SamplePoseAnimation(.5f).leftHandPosition;
+            Assert.That(Vector3.Distance(midpoint, Vector3.Lerp(points[0], points[1], .5f)), Is.GreaterThan(.005f));
+            var incoming = points[0] - seat.SamplePoseAnimation(3.96f).leftHandPosition;
+            var outgoing = seat.SamplePoseAnimation(.04f).leftHandPosition - points[0];
+            Assert.That(Vector3.Distance(incoming, outgoing), Is.LessThan(.006f), "The loop joins with a continuous tangent.");
+        }
+
+        [Test]
+        public void ManualSeatLoopPersistsItsKeysAndMovesWithTheSeatContact()
+        {
+            var seat = New("Animated seat").AddComponent<BSSeat>();
+            var first = seat.Pose;
+            var second = first;
+            second.rightFootPosition += Vector3.forward * .18f;
+            seat.SetPoseAnimation(new[] { first, second }, 15f, "Existing clip", "existing-clip");
+            Assert.That(seat.SetPoseAnimationKeys(new[] { first, second }, .25f), Is.False);
+            Assert.That(seat.PoseAnimationClipGuid, Is.EqualTo("existing-clip"));
+            Assert.That(seat.PoseAnimationKeyCount, Is.Zero);
+
+            Assert.That(seat.SetPoseAnimationKeys(new[] { first, second, second }, 3f), Is.True);
+            var copy = New("Reloaded seat").AddComponent<BSSeat>();
+            EditorJsonUtility.FromJsonOverwrite(EditorJsonUtility.ToJson(seat), copy);
+            Assert.That(copy.PoseAnimationKeyCount, Is.EqualTo(3));
+            Assert.That(copy.PoseAnimationClipGuid, Is.Empty);
+            Assert.That(Vector3.Distance(copy.SamplePoseAnimation(1.5f).rightFootPosition, second.rightFootPosition), Is.LessThan(.0001f));
+
+            var moved = copy.Pose;
+            var shift = new Vector3(.2f, -.05f, .15f);
+            moved.pelvisPosition += shift;
+            copy.Pose = moved;
+            Assert.That(Vector3.Distance(copy.GetPoseAnimationKey(1).rightFootPosition, second.rightFootPosition + shift), Is.LessThan(.0001f));
+            Assert.That(Vector3.Distance(copy.SamplePoseAnimation(1f).pelvisPosition, moved.pelvisPosition), Is.LessThan(.0001f));
+            Assert.That(Vector3.Distance(copy.SamplePoseAnimation(1f).rightFootPosition, second.rightFootPosition + shift), Is.LessThan(.0001f));
+        }
+
+        [Test]
+        public void ManualElbowOnlyKeyUsesARestingWristInPlayback()
+        {
+            var seat = New("Elbow animation").AddComponent<BSSeat>();
+            var first = seat.Pose;
+            var second = first;
+            second.leftElbowHint = second.pelvisPosition + new Vector3(-.2f, .3f, .12f);
+            Assert.That(seat.SetPoseAnimationKeys(new[] { first, second }, 2f), Is.True);
+            Assert.That(seat.GetPoseAnimationKey(1).HasLeftHand, Is.False);
+
+            var sample = seat.SamplePoseAnimation(1f);
+            var expectedWrist = second.pelvisPosition + second.pelvisRotation * new Vector3(-.2f, 0f, .25f);
+            Assert.That(sample.HasLeftHand, Is.True);
+            Assert.That(sample.HasRightHand, Is.False);
+            Assert.That(Vector3.Distance(sample.leftHandPosition, expectedWrist), Is.LessThan(.0001f));
+            Assert.That(Vector3.Distance(sample.leftElbowHint, second.leftElbowHint), Is.LessThan(.0001f));
+        }
+
+        [Test]
         public void SerializedPose_PreservesQuaternionAndIndependentLegs()
         {
             var pose = SeatPose.Default;
@@ -211,6 +295,8 @@ namespace BS.Tests
             var rig = source.GetComponent<SeatPoseRobot>();
             Assert.That(rig, Is.Not.Null);
             Assert.That(rig.IsValid, Is.True);
+            Assert.That(rig.hips.parent.name, Is.EqualTo("Avatar_Armature"));
+            Assert.That(rig.leftUpperLeg.name, Is.EqualTo("LeftUpperLeg"));
             Assert.That(rig.upperRenderers, Is.Not.Empty);
             Assert.That(rig.lowerRenderers, Is.Not.Empty);
             foreach (var dependency in AssetDatabase.GetDependencies(AssetDatabase.GetAssetPath(source), true))
@@ -259,35 +345,32 @@ namespace BS.Tests
         }
 
         [Test]
-        public void DefaultRobotPelvisRestsJustAboveTheSeatPlane()
+        public void PreviewRobotFollowsTheAuthoredChestDirectionWithHandsAtRest()
         {
             using var preview = new SeatPosePreview();
-            preview.Evaluate(SeatPose.Default);
             var rig = preview.Instance.GetComponent<SeatPoseRobot>();
-            var skin = rig.lowerRenderers.OfType<SkinnedMeshRenderer>().Single(r => r.name == "RobotPelvisAndLegs");
-            var hip = Array.IndexOf(skin.bones, rig.hips);
-            var weights = skin.sharedMesh.boneWeights;
-            var baked = new Mesh();
-            try
-            {
-                skin.BakeMesh(baked, true);
-                var vertices = baked.vertices;
-                var bottom = float.PositiveInfinity;
-                foreach (var i in skin.sharedMesh.triangles.Distinct())
-                {
-                    var w = weights[i];
-                    var influence = (w.boneIndex0 == hip ? w.weight0 : 0f) + (w.boneIndex1 == hip ? w.weight1 : 0f)
-                        + (w.boneIndex2 == hip ? w.weight2 : 0f) + (w.boneIndex3 == hip ? w.weight3 : 0f);
-                    if (influence >= .99f) bottom = Mathf.Min(bottom, skin.transform.TransformPoint(vertices[i]).y);
-                }
-                Assert.That(bottom, Is.InRange(0f, .01f), "The reference pelvis surface should meet the seat, without sinking into it.");
-            }
-            finally { UnityEngine.Object.DestroyImmediate(baked); }
+            var bones = rig.hips.GetComponentsInChildren<Transform>();
+            var neck = bones.Single(bone => bone.name == "Neck");
+            var head = bones.Single(bone => bone.name == "Head");
+            var neutralHead = head.rotation;
+            var hand = bones.Single(bone => bone.name == "LeftHand");
+            var shoulder = bones.Single(bone => bone.name == "LeftUpperArm");
+            float reach = Vector3.Distance(shoulder.position, hand.parent.position)
+                + Vector3.Distance(hand.parent.position, hand.position);
+            var pose = SeatPose.Default;
+            pose.chestHint = new Vector3(.0412f, .49f, -.2469f);
+            preview.Evaluate(pose);
+            Assert.That(Vector3.Distance(rig.hips.position, pose.pelvisPosition), Is.LessThan(.0001f));
+            Assert.That(Vector3.Angle(neck.position - rig.hips.position, pose.SpineDirection), Is.LessThan(.1f));
+            Assert.That(Quaternion.Angle(neutralHead, head.rotation), Is.LessThan(.1f));
+            var wrist = pose.pelvisPosition + new Vector3(-.2f, 0f, .25f);
+            var reachable = shoulder.position + Vector3.ClampMagnitude(wrist - shoulder.position, reach);
+            Assert.That(Vector3.Distance(hand.position, reachable), Is.LessThan(.002f));
         }
 
         [TestCase(false)]
         [TestCase(true)]
-        public void DefaultRobotFeetMatchLoweredSeatedReference(bool left)
+        public void CurrentRobotFeetMatchStandardChairTargets(bool left)
         {
             using var preview = new SeatPosePreview();
             var rig = preview.Instance.GetComponent<SeatPoseRobot>();
@@ -296,13 +379,15 @@ namespace BS.Tests
             var foot = left ? rig.leftFoot : rig.rightFoot;
             var upperLength = Vector3.Distance(upper.position, knee.position);
             var lowerLength = Vector3.Distance(knee.position, foot.position);
-            preview.Evaluate(SeatPose.Default);
+            var chairPose = SeatPose.Default;
+            chairPose.leftFootPosition.y = chairPose.rightFootPosition.y = -.48f;
+            preview.Evaluate(chairPose);
             Assert.That(Mathf.Abs(knee.position.y - upper.position.y), Is.LessThan(.025f), "Thighs should be nearly level.");
             Assert.That(Vector3.Angle(Vector3.down, foot.position - knee.position), Is.LessThan(15f), "Shins should descend with only a slight forward reach.");
             Assert.That(Vector3.Distance(upper.position, knee.position), Is.EqualTo(upperLength).Within(.0001f));
             Assert.That(Vector3.Distance(knee.position, foot.position), Is.EqualTo(lowerLength).Within(.0001f));
             var sole = foot.position + foot.rotation * (left ? rig.leftSoleOffset : rig.rightSoleOffset);
-            var target = left ? SeatPose.Default.leftFootPosition : SeatPose.Default.rightFootPosition;
+            var target = left ? chairPose.leftFootPosition : chairPose.rightFootPosition;
             Assert.That(Vector3.Distance(sole, target), Is.LessThan(.0001f));
         }
     }

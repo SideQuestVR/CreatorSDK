@@ -71,11 +71,7 @@ namespace BS
 
 #if !GREENFIELD_PROJECT
             SetupExtraEvents();
-#if !BANTER_FLEX
-            BSDesktopController.Spawn(scene);
-#else
-            LogLine.Do("FlexaBody is installed, so the SDK desktop controller is not spawned.");
-#endif
+            BSFlexaPlayer.Spawn(scene);
             StartCoroutine(OpenPageDev());
 #endif
 #if UNITY_EDITOR
@@ -168,7 +164,7 @@ namespace BS
             scene.link.pipe.view.LoadUrl(pageUrl);
         }
 
-        // Teleports are handled by BSDesktopController, which owns the local user.
+        // Teleports are handled by the Play-mode player (BSFlexaPlayer.Scene.cs), which owns the local user.
         void SetupExtraEvents()
         {
             SoloSpaceState.Attach(scene.events, () => scene.link);

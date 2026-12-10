@@ -10,7 +10,7 @@ namespace BS.LocalMultiplayer.Editor
 {
     /// <summary>
     /// The packages local multiplayer depends on, as the Package Manager sees them: Multiplayer Play Mode (the extra
-    /// editor players), Ora (its Electron app hosts the relay) and FlexaBody (no desktop player, so not supported).
+    /// editor players) and Ora (its Electron app hosts the relay).
     /// No Multiplayer Play Mode API is used, so nothing here needs the package to compile.
     /// </summary>
     internal static class LocalMpPackages
@@ -26,8 +26,6 @@ namespace BS.LocalMultiplayer.Editor
         /// <summary>The first Ora whose Electron app has the relay (the BS_ORA_RELAY version define). 0.1.0 had the
         /// relay but its DLL shipped without --webserver, so the relay never started (fixed in 0.1.1).</summary>
         internal const string OraMinimumVersion = "0.1.1";
-
-        internal const string FlexaBodyName = "com.sidequest.flexabody";
 
         static AddRequest s_Install;
 

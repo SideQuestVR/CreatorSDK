@@ -1,7 +1,7 @@
 // Active Input Handling check.
 //
 // The SDK runtime uses the legacy Input Manager (Ora's HardwareKeyboardInput) and the Input
-// System package (BSDesktopController, the UI input module, BSScene, ...) at the same time, and there
+// System package (the Play-mode player's input relay, the UI input module, BSScene, ...) at the same time, and there
 // isn't an ENABLE_INPUT_SYSTEM / ENABLE_LEGACY_INPUT_MANAGER guard anywhere in the
 // package, so it only works with Player Settings > Active Input Handling set to "Both".
 //

@@ -1,3 +1,4 @@
+#if GREENFIELD_PROJECT // BanterStubsAllowed is in the Visual Scripting fork, which only the app has
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -34,3 +35,4 @@ namespace BS.SDKEditor.Tests
         }
     }
 }
+#endif

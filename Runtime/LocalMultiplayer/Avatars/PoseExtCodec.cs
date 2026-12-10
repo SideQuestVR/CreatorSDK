@@ -10,11 +10,11 @@ namespace BS.LocalMultiplayer.Avatars
     /// </summary>
     public static class PoseExtCodec
     {
-        /// <summary>The head at rest: 0.65 m above the hip (<see cref="DesktopHipModel.HeadToHip"/>).</summary>
-        public static readonly Vector3 HeadRest = new Vector3(0f, DesktopHipModel.HeadToHip, 0f);
-        /// <summary>Where the left hand rests: in front of the hip, the desktop rig's left hand anchor.</summary>
+        /// <summary>The head at rest: 0.65 m above the hip (<see cref="OrbHipModel.HeadToHip"/>).</summary>
+        public static readonly Vector3 HeadRest = new Vector3(0f, OrbHipModel.HeadToHip, 0f);
+        /// <summary>Where the left hand rests: in front of the hip.</summary>
         public static readonly Vector3 LeftHandRest = new Vector3(-0.22f, 0.02f, 0.22f);
-        /// <summary>Where the right hand rests while the mouse hand isn't grabbing.</summary>
+        /// <summary>Where the right hand rests: in front of the hip.</summary>
         public static readonly Vector3 RightHandRest = new Vector3(0.22f, 0.02f, 0.22f);
 
         /// <summary>The rest pose on a hip: head above it, hands in front of it, standing legs.</summary>

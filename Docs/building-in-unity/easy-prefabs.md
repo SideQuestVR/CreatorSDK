@@ -2,7 +2,7 @@
 
 Ready-made objects for common space features, under `GameObject > BS` (also the Hierarchy's right-click menu). They ship with the Creator SDK package; there is nothing to import.
 
-- **Player**: Spawn Point, Spawn Range, Seat, Teleporter, Scene Settings.
+- **Player**: Spawn Point, Spawn Range, Seat, Teleporter, Portal Pair, Scene Settings.
 - **Grab**: one preset per grab type (Point, Point as a gun, Cylinder, Ball, Soft) and a climbable handhold.
 - **Objects**: Mirror, Avatar Mirror, Photo Wall, Browser, Video Player, Text, Audio Source, Portal, GLTF Model, Synced Object, UI Panel, Billboard, Collider Events, Verify Host, Verify Group.
 
@@ -52,6 +52,25 @@ Expand **Advanced** to adjust per-eye resolution (64–1024), live distance (def
 
 **Show Runtime Visual** defaults to on. Turning it off hides the full portal mesh and releases its captured image without disabling the teleport trigger. Editor destination images and the selected route remain available. Temporary capture data and the live capture camera are released when no longer needed or when the component is disabled.
 
+### Walk-through portals
+
+Turn on **Walk Through** to make the teleporter a doorway instead of a trap: the player steps through it and keeps walking out of the destination, with no stop or fade. Travel happens when the player's head passes the teleporter's plane, just before the plane would cut into their view, so with **Realtime When Nearby** on the view carries straight on into the destination.
+
+- Players enter from the front, walking along the blue axis. From behind, the surface shows a closed panel instead of the destination view. Portal Pair also blocks walking through the closed side.
+- The trigger collider sets the doorway's size: the head has to pass the plane inside it. With the trigger off (or no trigger), the doorway is closed.
+- They come out at the destination facing its Y rotation, turned by however much they were turned from the teleporter, still moving at the same speed (now heading the destination's way). **Stop Velocity** and **Cooldown** are not used.
+- Keep the teleporter upright: only its Y rotation is carried over.
+- Reaching in works like a doorway too: a hand, arm or anything of a player's avatar pushed through the doorway comes out of the destination, seen through the portal and by anyone standing there. Leave a little room behind each portal: whatever is pushed in stays hidden behind its surface only from the front.
+- Right after arriving (or any teleport), head sway at the other end of a pair never sends a player back: they go back once they step back through it by a few centimetres, or walk into it again after standing 15 cm or more in front of it.
+
+### Portal Pair
+
+`GameObject > BS > Player > Portal Pair` makes two walk-through teleporters, **Portal A** and **Portal B**, 4 m apart. Move or rotate the doorway objects to place either end. Their exit poses follow the linked doorway, and the Scene view shows the route. Duplicate the whole pair to keep both links within the copy. If you duplicate one end, select the copy and use **Link Both Ways** to redirect the other end to it.
+
+Portal Pair uses a sharper live image near the doorway. You can turn off **Match View Near Doorway** under **Advanced** to use **Resolution Per Eye** throughout.
+
+To pair two existing walk-through teleporters, choose the other doorway in **Linked Portal**, then click **Link Both Ways**. Existing pairs recognize their original aligned **Exit** children. An authored transform override still gives you a custom one-way destination.
+
 ## Scene Settings (`BSSettings`)
 
 Sets the space's settings from the scene:
@@ -68,7 +87,7 @@ Sets the space's settings from the scene:
 
 They are applied when the space loads, again when the page reloads, and whenever a property changes. Spawn point, occupancy, avatars and dev tools are not included. Use one per scene.
 
-A page script that calls `scene.SetSettings(...)` sends every setting, so it replaces these if it runs afterwards. Either remove that call, or tick both locks so nothing can change the settings later. The build checklist warns when a page calls `SetSettings` and the settings aren't locked. In SDK Play Mode only the clipping planes have a visible effect; everything else takes effect in the client.
+A page script that calls `scene.SetSettings(...)` sends every setting, so it replaces these if it runs afterwards. Either remove that call, or tick both locks so nothing can change the settings later. The build checklist warns when a page calls `SetSettings` and the settings aren't locked. SDK Play Mode follows the teleport, run, distance grab, safety net and distance limit switches and the clipping planes; the physics values take effect in the client.
 
 ## Grab presets
 
@@ -85,7 +104,7 @@ Each grab preset is a Rigidbody root with `BSWorldObject` and `BSSyncedObject`, 
 
 Replace the placeholder meshes with your own and keep the handle collider on the Grabbable layer. `BSGrababble` (see [VR Interaction](../components/vr-interaction.md#grababble)) is the all-in-one alternative: it adds the grab handle, `BSWorldObject` and held events itself and moves the object to the Grabbable layer, whether you add it in the Inspector or from a script.
 
-Select a grab preset, `BSGrabHandle` or `BSGrababble` with **Gizmos** enabled to see a glowing hand in the Scene view. The two grab inspectors have an **Editor hand preview** toggle and an **Editor preview hand** selector; a handle restricted to one hand previews that hand. Selecting a parent prop also previews its child handles. The manual hand selector is for editing only and is hidden in Play Mode; runtime holograms automatically use the nearby tracked left or right hand. The SDK desktop simulator uses its simulated right hand.
+Select a grab preset, `BSGrabHandle` or `BSGrababble` with **Gizmos** enabled to see a glowing hand in the Scene view. The two grab inspectors have an **Editor hand preview** toggle and an **Editor preview hand** selector; a handle restricted to one hand previews that hand. Selecting a parent prop also previews its child handles. The manual hand selector is for editing only and is hidden in Play Mode; runtime holograms automatically use the nearby tracked left or right hand. In desktop Play Mode the hologram shows where the aimed grab will put the hand.
 
 - **Point** shows the fixed grip, including its facing and the left/right palm offset.
 - **Cylinder** shows a grip around the handle's local Y axis. Drag the approach dot to try another side or height.
@@ -104,7 +123,7 @@ Both materials share URP's instance/eye transfer path for single-pass instancing
 
 **Show Runtime Visual** on `BSGrabHandle` or `BSGrababble` controls the in-game hand hologram for that object and defaults to on. If both components are present, either switch can hide the hint. Editor hand previews and actual grabbing are independent of this setting.
 
-In the client, each local hand shows the pose of its actual next grab candidate inside the configured grab range. The indicator fades on leaving range and hides while holding, when grabbing is blocked, or when the local rig is disabled. It uses the same candidate picker as grabbing, including its existing first-overlap priority. The SDK desktop simulator shows the same hologram at the winning grabbable under the cursor; nearer UI/click targets, flying and holding suppress it. Hover and grabbing share the same mouse-hand approach calculation.
+In the client, each local hand shows the pose of its actual next grab candidate inside the configured grab range. The indicator fades on leaving range and hides while holding, when grabbing is blocked, or when the local rig is disabled. It uses the same candidate picker as grabbing, including its existing first-overlap priority. In desktop SDK Play Mode the player shows it where the aimed grab will put the hand, as the app does on desktop.
 
 Holograms are local visuals with one state per hand, cached meshes/material and per-hand opacity; no network messages, per-grip renderers or authored scene objects are added. The hidden fitting rigs belong to the local previews and are disposed with them. A bare Grabbable-layer collider without a configured runtime grab handle keeps the existing Soft-grab fallback but has no hint until a handle exists. Add `BSGrabHandle` or `BSGrababble` for the complete authoring/preview flow.
 
@@ -115,6 +134,7 @@ Each object is one SDK component, set up for the usual case:
 | Object | What you get |
 |---|---|
 | Mirror | `BSMirror`: a 2.5 × 2.5 m mirror, seen from the object's back (−Z). |
+| Mirror with Controls | A 2 × 2 m mirror with a small panel beside it: players pick what they see; see [Mirror with Controls](#mirror-with-controls). |
 | Avatar Mirror | `BSAvatarMirror` on an empty object on the floor: a still copy of the player's avatar that mirrors their movements and faces them; see [Avatar Mirror](#avatar-mirror-bsavatarmirror). |
 | Photo Wall | `BSPhotoWall` on one object, its middle 1.5 m up: a 2 × 1.2 m corkboard players pin their photos to; see [Photo Wall](#photo-wall-bsphotowall). |
 | Browser | `BSBrowser` showing `https://sidequestvr.com`; see [Browser](#browser-bsbrowser). |
@@ -130,6 +150,12 @@ Each object is one SDK component, set up for the usual case:
 | Collider Events | A 2 m trigger box standing on the object, with `BSColliderEvents` reporting enter and exit to the page and Visual Scripting. |
 | Verify Host | `BSVerifyHost` on an empty object, checking the world is running from its own address. Set its **Url** and choose what happens at any other address; see [VerifyHost](../components/special.md#verifyhost). |
 | Verify Group | `BSVerifyGroup` on an empty object, checking the player is a member of a SideQuest group. Set its **Group Id** and choose what happens to anyone else; see [VerifyGroup](../components/special.md#verifygroup). |
+
+### Mirror with Controls
+
+A mirror on the floor (its middle 1.1 m up) and, at hand height to its right, a UI Kit panel with two choices: **Everything**, **People** (only avatars, see-through around them) or **Just me** (only your own avatar), and **High quality** or **Low quality** (half the resolution, no anti-aliasing or shadows; easier on slower headsets). Each player's choice is their own; nobody else's mirror changes.
+
+The panel is a `BSUIPanel` with the page `MirrorControls.uxml` and `BSMirrorControls`, which links it to the mirror. Move or scale either part. To build your own page for a mirror, add **BS > Mirror Controls** next to your panel's UI Document, set its **Mirror**, and name a pill `KitTabs` `view` with the keys `everything`, `people`, `me` (and `world` for the world without avatars). A second pill named `quality` with the keys `high` and `low` picks the quality; leave it out to keep the quality fixed.
 
 ### Avatar Mirror (`BSAvatarMirror`)
 

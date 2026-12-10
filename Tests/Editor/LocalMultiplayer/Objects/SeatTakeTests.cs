@@ -13,7 +13,8 @@ namespace BS.LocalMultiplayer.Tests
     /// <summary>
     /// Sitting on a seat of a synced object takes the object (the client's SyncedObjectSystem.HoldWhileRiding), aimed at
     /// whoever owns it, but never while another player rides a seat on it: a passenger doesn't take the vehicle from its
-    /// driver, also when the vehicle was already bound and the take didn't have to wait.
+    /// driver, also when the vehicle was already bound and the take didn't have to wait. While the player rides it,
+    /// someone else's copy of it moves once per physics step where that moves a body (MoveEachPhysicsStep).
     /// </summary>
     public class SeatTakeTests
     {
@@ -23,6 +24,7 @@ namespace BS.LocalMultiplayer.Tests
         LocalObjectBinderTests.FakeSession _session;
         LocalObjectBinderTests.FakeHost _host;
         SyncedObjectsModule _module;
+        LocalTransformRuntime _transforms;
         SynchronizationContext _savedContext;
         Func<BSSeat, bool> _savedResolver;
         readonly List<GameObject> _created = new List<GameObject>();
@@ -53,6 +55,8 @@ namespace BS.LocalMultiplayer.Tests
         [TearDown]
         public void TearDown()
         {
+            _transforms?.Dispose();
+            _transforms = null;
             if (_module != null) _module.Uninstall();
             foreach (var go in _created)
             {
@@ -116,6 +120,17 @@ namespace BS.LocalMultiplayer.Tests
             return (synced, networkObject, driver, passenger);
         }
 
+        // The vehicle's synced transform, bound as SyncedObjectsModule binds it: by Rigidbody for a dynamic body, else by
+        // Transform.
+        LocalSyncedTransform AddSyncedTransform(GameObject go, Rigidbody body)
+        {
+            _transforms ??= new LocalTransformRuntime(_session, _module.Binder);
+            var sync = go.AddComponent<LocalSyncedTransform>();
+            sync.ConfigureAutomatic(_transforms,
+                binding: body != null && !body.isKinematic ? TransformPoseBinding.Rigidbody : TransformPoseBinding.Transform);
+            return sync;
+        }
+
         static BSSeat AddSeat(Transform parent, string id)
         {
             var go = new GameObject(id);
@@ -155,6 +170,50 @@ namespace BS.LocalMultiplayer.Tests
             _module.TakeForSeat(vehicle.Synced);
             Assert.AreEqual(1, Count(ObjectMessages.Acquire, "cart"));
             Assert.IsTrue(vehicle.Network.IsOwned);
+        }
+
+        [Test]
+        public void RidingAPhysicsVehicle_MovesItsCopyEachPhysicsStep_UntilGettingOff()
+        {
+            var vehicle = AddVehicle("cart");
+            var sync = AddSyncedTransform(vehicle.Synced.gameObject, vehicle.Synced.gameObject.AddComponent<Rigidbody>());
+            _riddenByOther.Add(vehicle.Driver); // a passenger: the driver's copy is the one that moves it
+            _module.TakeForSeat(vehicle.Synced);
+            Assert.AreEqual(TransformPresentationClock.Fixed, sync.PresentationClock);
+            _module.ReleaseAfterRiding(vehicle.Synced);
+            Assert.AreEqual(TransformPresentationClock.Render, sync.PresentationClock);
+        }
+
+        [Test]
+        public void AKinematicVehicle_IsMovedEachStepToo()
+        {
+            var vehicle = AddVehicle("cart");
+            var body = vehicle.Synced.gameObject.AddComponent<Rigidbody>();
+            body.isKinematic = true; // driven by script: bound by Transform, moved as a body per step
+            var sync = AddSyncedTransform(vehicle.Synced.gameObject, body);
+            Assert.AreEqual(TransformPoseBinding.Transform, sync.PoseBinding);
+            _module.TakeForSeat(vehicle.Synced);
+            Assert.AreEqual(TransformPresentationClock.Fixed, sync.PresentationClock);
+        }
+
+        [Test]
+        public void AVehicleWithNoBody_StaysOnTheFrameClock()
+        {
+            // Placed at 50 Hz on a 72-90 Hz display it would only judder: nothing jointed to it moves per step.
+            var vehicle = AddVehicle("cart");
+            var sync = AddSyncedTransform(vehicle.Synced.gameObject, null);
+            _module.TakeForSeat(vehicle.Synced);
+            Assert.AreEqual(TransformPresentationClock.Render, sync.PresentationClock);
+        }
+
+        [Test]
+        public void StoppingLocalMultiplayer_PutsARiddenVehicleBackOnTheFrameClock()
+        {
+            var vehicle = AddVehicle("cart");
+            var sync = AddSyncedTransform(vehicle.Synced.gameObject, vehicle.Synced.gameObject.AddComponent<Rigidbody>());
+            _module.TakeForSeat(vehicle.Synced);
+            _module.Uninstall();
+            Assert.AreEqual(TransformPresentationClock.Render, sync.PresentationClock);
         }
     }
 }

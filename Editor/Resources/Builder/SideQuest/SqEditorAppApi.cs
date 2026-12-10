@@ -283,6 +283,60 @@ namespace BS.SDKEditor
         }
 
         /// <summary>
+        /// The signed-in user's one custom avatar slot (on their account, not in their inventory), and whether they may fill it
+        /// </summary>
+        public IEnumerator GetCustomAvatarSlot(Action<SqEditorCustomAvatarSlot> OnCompleted, Action<Exception> OnError)
+        {
+            if (Data.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            yield return JsonGet<SqEditorCustomAvatarSlot>("/v3/users/me/avatar/custom", OnCompleted, OnError, true);
+        }
+
+        /// <summary>
+        /// Puts an uploaded file in the signed-in user's custom avatar slot. What was there is replaced, and SideQuest deletes its file.
+        /// </summary>
+        public IEnumerator SetCustomAvatar(long filesId, Action OnCompleted, Action<Exception> OnError)
+        {
+            if (Data.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            yield return JsonPost<object>("/v3/users/me/avatar/custom", new { files_id = filesId }, _ => OnCompleted?.Invoke(), OnError, true, false, "PUT");
+        }
+
+        /// <summary>
+        /// Deletes one of the signed-in user's own files (an upload nothing uses)
+        /// </summary>
+        public IEnumerator DeleteFile(long filesId, Action OnCompleted, Action<Exception> OnError)
+        {
+            if (Data.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            var uri = new Uri(Config.RootApiUri, "/v3/files/" + filesId);
+            yield return SendJsonRequest<object>(() => new HttpRequestMessage(HttpMethod.Delete, uri), true, _ => OnCompleted?.Invoke(), OnError);
+        }
+
+        /// <summary>
+        /// Empties the signed-in user's custom avatar slot; SideQuest deletes its file
+        /// </summary>
+        public IEnumerator ClearCustomAvatar(Action OnCompleted, Action<Exception> OnError)
+        {
+            if (Data.Token == null)
+            {
+                OnError?.Invoke(new SqEditorApiAuthException("No user logged in."));
+                yield break;
+            }
+            var uri = new Uri(Config.RootApiUri, "/v3/users/me/avatar/custom");
+            yield return SendJsonRequest<object>(() => new HttpRequestMessage(HttpMethod.Delete, uri), true, _ => OnCompleted?.Invoke(), OnError);
+        }
+
+        /// <summary>
         /// Get a list of the currently logged in sidequest user's achievements
         /// </summary>
         public List<SqEditorUserAchievement> UserAchievements

@@ -13,7 +13,7 @@ namespace BS
     at the top of the cushion. Its colliders (the ones it has when it starts) are what gets clicked; put them on the UI or Menu layer,
     the only clickable layers. Its Pointer Range component defaults to 2 m from the player's head to the sitting
     position, independently of trigger size; it gates clicks, hover marker and targeting ray. Scripted Sit still works
-    from any distance. In the SDK's Play Mode, Space (jump) or WASD stands the desktop player up.
+    from any distance. The SDK's Play Mode player stands up as the app's does: on desktop, WASD moves and Space jumps.
     Turn on `useExitPosition` to put the player somewhere else when they get off (beside a bench, outside a car).
     Without it they are lifted 1 m straight up from the seat with their velocity cleared, and drop back down, so getting
     off can't fling them.
@@ -81,6 +81,20 @@ namespace BS
         /// seated person sat you in their lap); a page's scripted Sit is not gated.
         /// </summary>
         public static Func<BSSeat, bool> OccupiedByOtherResolver { get; set; }
+
+        /// <summary>
+        /// When this says true for a seat, clicking it doesn't sit you: set by an in-world editor, for the seats it is
+        /// building while it is open, so pointing at one to select it doesn't sit the builder down or show the sit
+        /// holograms. A page's scripted
+        /// Sit is not gated, and every other seat works as ever (as <see cref="Portal.Held"/> for portals).
+        /// </summary>
+        public static Func<BSSeat, bool> Held { get; set; }
+
+        bool IsHeld()
+        {
+            try { return Held != null && Held(this); }
+            catch (Exception) { return false; }
+        }
 
         /// <summary>Whether someone other than the local player is sitting on this seat (see <see cref="OccupiedByOtherResolver"/>).</summary>
         public bool IsOccupiedByOther
@@ -331,7 +345,8 @@ namespace BS
                 {
                     // BSScene.Click rechecks the actual collider's shared range policy on release.
                     // Someone else is on it: the click was most likely aimed at them, not the seat.
-                    if (isActiveAndEnabled && !IsOccupiedByOther) _Sit();
+                    // Held by an editor building it: the click selects it rather than sitting down.
+                    if (isActiveAndEnabled && !IsOccupiedByOther && !IsHeld()) _Sit();
                 };
             }
             foreach (var col in GetComponentsInChildren<Collider>(true))

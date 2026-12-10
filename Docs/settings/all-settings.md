@@ -41,8 +41,9 @@ Numbers go from 0 to 10,000 unless it says otherwise (the grapple's range to 1,0
 
 | Setting | Key | Default | In play | What it does |
 |---|---|---|---|---|
-| Scripts may change physics | `script_physics` | `off` | no | `off`, `signed` or `any`. See [World Settings](overview.md#scripts-may-change-physics). |
+| Scripts may change physics | `script_physics` | `any` | no | `off`, `signed` or `any`. See [World Settings](overview.md#scripts-may-change-physics). |
 | Scripts may move players | `allow_script_teleport` | on | no | Scripts can teleport players. |
+| Anyone may use developer tools | `enable_dev_tools` | off | no | Everyone in the world can open its page's developer tools and run their own code in it. Off, only the world's owner, its moderators and SideQuest staff can. Only the owner can change it. |
 
 ## Players, voice, safety net, display and network
 
@@ -52,6 +53,8 @@ Set on altvr.app only.
 |---|---|---|
 | Name tags, avatars, pointing at players, hold hands, radar | `enable_nametags`, `enable_avatars`, `enable_user_ui_collider`, `enable_hand_hold`, `enable_radar` | on |
 | Browser streaming | `enable_browser_streaming` | on |
+| Portals: players can open portals to other worlds from their menu, and see ones other players open. Your world's own BS Portals always work | `enable_portals` | on |
+| Gesture Effects: players' hand gestures (clap, heart, finger gun, the Altspace logo, fireworks, blown kiss) play effects everyone sees. Off, none play here | `enable_gesture_effects` | on |
 | Voice distance | `voice_distance_multiplier` | 1 (0.1 to 10) |
 | Megaphone | `megaphone` | `volumes` (`moderators`, `volumes` or `everyone`) |
 | Megaphone distance | `megaphone_distance_multiplier` | 0, which follows the voice distance (or 0.1 to 100) |

@@ -1,0 +1,1466 @@
+# Every node a custom avatar's script graph may use, in the same form as vs-object-allowlist.frozen.txt: one exact id per
+# line, sorted, an optional " full" mark. The owner is the player who wears the avatar; their copy runs every node here.
+# Other players' copies run no scripts at Safe; at Balanced they run the unmarked nodes; at Full Trust, all of them. On a
+# Balanced copy a marked node does nothing and ends its flow. An avatar moves with its wearer's body: no physics, nothing to
+# hold or attach. Every member is also in vs-allowlist.frozen.txt. Scripts in avatars run only in spaces that allow them.
+# Written by hand. The list only grows, and a mark is never taken off; an id leaves through a line reading !<id>.
+# `node tools/gen --write` writes the two generated lists from this file and `node tools/gen --check` proves they match.
+
+BS.BSAudioSource.GetComponent(System.Type) full
+BS.BSAudioSource.GetComponentInChildren(System.Type) full
+BS.BSAudioSource.Loop(Get) full
+BS.BSAudioSource.Loop(Set) full
+BS.BSAudioSource.Volume(Get) full
+BS.BSAudioSource.Volume(Set) full
+BS.BSAudioSource._Play() full
+BS.BSAudioSource._PlayOneShotFromUrl(System.String) full
+BS.BSAudioSource.enabled(Get) full
+BS.BSAudioSource.enabled(Set) full
+BS.BSAudioSource.gameObject(Get) full
+BS.BSAudioSource.name(Get) full
+BS.BSAudioSource.transform(Get) full
+BS.BSBrowser.GetComponent(System.Type) full
+BS.BSBrowser.GetComponentInChildren(System.Type) full
+BS.BSBrowser.Url(Get) full
+BS.BSBrowser.Url(Set) full
+BS.BSBrowser.enabled(Get) full
+BS.BSBrowser.enabled(Set) full
+BS.BSBrowser.gameObject(Get) full
+BS.BSBrowser.name(Get) full
+BS.BSBrowser.transform(Get) full
+BS.BSGLTF.GetComponent(System.Type) full
+BS.BSGLTF.GetComponentInChildren(System.Type) full
+BS.BSGLTF.Url(Get) full
+BS.BSGLTF.Url(Set) full
+BS.BSGLTF.enabled(Get) full
+BS.BSGLTF.enabled(Set) full
+BS.BSGLTF.gameObject(Get) full
+BS.BSGLTF.name(Get) full
+BS.BSGLTF.transform(Get) full
+BS.BSText.Color(Get)
+BS.BSText.Color(Set)
+BS.BSText.FontSize(Get)
+BS.BSText.FontSize(Set)
+BS.BSText.GetComponent(System.Type)
+BS.BSText.GetComponentInChildren(System.Type)
+BS.BSText.Text(Get)
+BS.BSText.Text(Set)
+BS.BSText.gameObject(Get)
+BS.BSText.name(Get)
+BS.BSText.transform(Get)
+BS.BSUser.color(Get) full
+BS.BSUser.id(Get) full
+BS.BSUser.isLocal(Get) full
+BS.BSUser.isSpaceAdmin(Get) full
+BS.BSUser.name(Get) full
+BS.BSUser.uid(Get) full
+BS.BSVideoPlayer.Duration(Get) full
+BS.BSVideoPlayer.GetComponent(System.Type) full
+BS.BSVideoPlayer.GetComponentInChildren(System.Type) full
+BS.BSVideoPlayer.IsPlaying(Get) full
+BS.BSVideoPlayer.Loop(Get) full
+BS.BSVideoPlayer.Loop(Set) full
+BS.BSVideoPlayer.Time(Get) full
+BS.BSVideoPlayer.Time(Set) full
+BS.BSVideoPlayer.Url(Get) full
+BS.BSVideoPlayer.Url(Set) full
+BS.BSVideoPlayer.Volume(Get) full
+BS.BSVideoPlayer.Volume(Set) full
+BS.BSVideoPlayer._MuteToggle() full
+BS.BSVideoPlayer._PlayToggle() full
+BS.BSVideoPlayer._Stop() full
+BS.BSVideoPlayer.enabled(Get) full
+BS.BSVideoPlayer.enabled(Set) full
+BS.BSVideoPlayer.gameObject(Get) full
+BS.BSVideoPlayer.name(Get) full
+BS.BSVideoPlayer.transform(Get) full
+BS.SyncedClock.NowSeconds(Get)
+BS.SyncedClock.Phase01(System.Double)
+BS.VisualScripting.ColorUtilityTryParseHtmlString
+BS.VisualScripting.GetLocalUserInfo full
+BS.VisualScripting.GetLocalUserState full
+BS.VisualScripting.GetPlatform
+BS.VisualScripting.GetSyncedValue
+BS.VisualScripting.HolderHaptics
+BS.VisualScripting.HolderId
+BS.VisualScripting.HolderPose
+BS.VisualScripting.IsAndroid
+BS.VisualScripting.IsHeldByMe
+BS.VisualScripting.IsLowEndMobile
+BS.VisualScripting.IsOwner
+BS.VisualScripting.IsVR
+BS.VisualScripting.IsWindows
+BS.VisualScripting.OnBSPointerEnter
+BS.VisualScripting.OnBSPointerExit
+BS.VisualScripting.OnBSPointerMove
+BS.VisualScripting.OnClick
+BS.VisualScripting.OnSyncedValueChanged
+BS.VisualScripting.ParseStringInvariant
+BS.VisualScripting.SelfCast
+BS.VisualScripting.SendHapticImpulse full
+BS.VisualScripting.SetSyncedValue full
+BS.VisualScripting.ToStringInvariant
+System.Boolean.Parse(System.String)
+System.Boolean.ToString()
+System.Int32.Parse(System.String)
+System.Int32.ToString()
+System.Single.IsInfinity(System.Single)
+System.Single.IsNaN(System.Single)
+System.Single.Parse(System.String)
+System.Single.ToString()
+System.String.Concat(System.String,System.String)
+System.String.Concat(System.String,System.String,System.String)
+System.String.Concat(System.String,System.String,System.String,System.String)
+System.String.Contains(System.String)
+System.String.Empty(Get)
+System.String.EndsWith(System.String)
+System.String.Equals(System.String)
+System.String.Equals(System.String,System.String)
+System.String.IndexOf(System.String)
+System.String.IsNullOrEmpty(System.String)
+System.String.IsNullOrWhiteSpace(System.String)
+System.String.Length(Get)
+System.String.StartsWith(System.String)
+System.String.Substring(System.Int32)
+System.String.Substring(System.Int32,System.Int32)
+System.String.ToLower()
+System.String.ToLowerInvariant()
+System.String.ToUpper()
+System.String.ToUpperInvariant()
+System.String.Trim()
+TMPro.TMP_Text.GetComponent(System.Type)
+TMPro.TMP_Text.GetComponentInChildren(System.Type)
+TMPro.TMP_Text.alpha(Get)
+TMPro.TMP_Text.alpha(Set)
+TMPro.TMP_Text.color(Get)
+TMPro.TMP_Text.color(Set)
+TMPro.TMP_Text.enabled(Get)
+TMPro.TMP_Text.enabled(Set)
+TMPro.TMP_Text.fontSize(Get)
+TMPro.TMP_Text.fontSize(Set)
+TMPro.TMP_Text.gameObject(Get)
+TMPro.TMP_Text.name(Get)
+TMPro.TMP_Text.text(Get)
+TMPro.TMP_Text.text(Set)
+TMPro.TMP_Text.transform(Get)
+TMPro.TextMeshPro.GetComponent(System.Type)
+TMPro.TextMeshPro.GetComponentInChildren(System.Type)
+TMPro.TextMeshPro.alpha(Get)
+TMPro.TextMeshPro.alpha(Set)
+TMPro.TextMeshPro.color(Get)
+TMPro.TextMeshPro.color(Set)
+TMPro.TextMeshPro.enabled(Get)
+TMPro.TextMeshPro.enabled(Set)
+TMPro.TextMeshPro.fontSize(Get)
+TMPro.TextMeshPro.fontSize(Set)
+TMPro.TextMeshPro.gameObject(Get)
+TMPro.TextMeshPro.name(Get)
+TMPro.TextMeshPro.text(Get)
+TMPro.TextMeshPro.text(Set)
+TMPro.TextMeshPro.transform(Get)
+Unity.VisualScripting.AddDictionaryItem
+Unity.VisualScripting.AddListItem
+Unity.VisualScripting.And
+Unity.VisualScripting.AnyState
+Unity.VisualScripting.ApproximatelyEqual
+Unity.VisualScripting.Break
+Unity.VisualScripting.Cache
+Unity.VisualScripting.ClearDictionary
+Unity.VisualScripting.ClearList
+Unity.VisualScripting.Comparison
+Unity.VisualScripting.Cooldown
+Unity.VisualScripting.CountItems
+Unity.VisualScripting.CreateDictionary
+Unity.VisualScripting.CreateList
+Unity.VisualScripting.CustomEvent
+Unity.VisualScripting.DictionaryContainsKey
+Unity.VisualScripting.Equal
+Unity.VisualScripting.EqualityComparison
+Unity.VisualScripting.ExclusiveOr
+Unity.VisualScripting.FirstItem
+Unity.VisualScripting.FixedUpdate
+Unity.VisualScripting.FlowState
+Unity.VisualScripting.FlowStateTransition
+Unity.VisualScripting.For
+Unity.VisualScripting.ForEach
+Unity.VisualScripting.Formula
+Unity.VisualScripting.GenericDivide
+Unity.VisualScripting.GenericModulo
+Unity.VisualScripting.GenericMultiply
+Unity.VisualScripting.GenericSubtract
+Unity.VisualScripting.GenericSum
+Unity.VisualScripting.GetDictionaryItem
+Unity.VisualScripting.GetListItem
+Unity.VisualScripting.GetVariable
+Unity.VisualScripting.GraphInput
+Unity.VisualScripting.GraphOutput
+Unity.VisualScripting.Greater
+Unity.VisualScripting.GreaterOrEqual
+Unity.VisualScripting.If
+Unity.VisualScripting.InsertListItem
+Unity.VisualScripting.IsVariableDefined
+Unity.VisualScripting.LastItem
+Unity.VisualScripting.LateUpdate
+Unity.VisualScripting.Less
+Unity.VisualScripting.LessOrEqual
+Unity.VisualScripting.ListContainsItem
+Unity.VisualScripting.MergeDictionaries
+Unity.VisualScripting.MergeLists
+Unity.VisualScripting.Negate
+Unity.VisualScripting.NotApproximatelyEqual
+Unity.VisualScripting.NotEqual
+Unity.VisualScripting.Null
+Unity.VisualScripting.NullCheck
+Unity.VisualScripting.NullCoalesce
+Unity.VisualScripting.NumericComparison
+Unity.VisualScripting.OnBecameInvisible
+Unity.VisualScripting.OnBecameVisible
+Unity.VisualScripting.OnCollisionEnter
+Unity.VisualScripting.OnCollisionExit
+Unity.VisualScripting.OnCollisionStay
+Unity.VisualScripting.OnDisable
+Unity.VisualScripting.OnEnable
+Unity.VisualScripting.OnEnterState
+Unity.VisualScripting.OnExitState
+Unity.VisualScripting.OnTimerElapsed
+Unity.VisualScripting.OnTriggerEnter
+Unity.VisualScripting.OnTriggerExit
+Unity.VisualScripting.OnTriggerStay
+Unity.VisualScripting.Once
+Unity.VisualScripting.Or
+Unity.VisualScripting.RemoveDictionaryItem
+Unity.VisualScripting.RemoveListItem
+Unity.VisualScripting.RemoveListItemAt
+Unity.VisualScripting.ScalarAbsolute
+Unity.VisualScripting.ScalarAverage
+Unity.VisualScripting.ScalarDivide
+Unity.VisualScripting.ScalarExponentiate
+Unity.VisualScripting.ScalarLerp
+Unity.VisualScripting.ScalarMaximum
+Unity.VisualScripting.ScalarMinimum
+Unity.VisualScripting.ScalarModulo
+Unity.VisualScripting.ScalarMoveTowards
+Unity.VisualScripting.ScalarMultiply
+Unity.VisualScripting.ScalarNormalize
+Unity.VisualScripting.ScalarPerSecond
+Unity.VisualScripting.ScalarRoot
+Unity.VisualScripting.ScalarRound
+Unity.VisualScripting.ScalarSubtract
+Unity.VisualScripting.ScalarSum
+Unity.VisualScripting.SelectOnEnum
+Unity.VisualScripting.SelectOnFlow
+Unity.VisualScripting.SelectOnInteger
+Unity.VisualScripting.SelectOnString
+Unity.VisualScripting.SelectUnit
+Unity.VisualScripting.Sequence
+Unity.VisualScripting.SetDictionaryItem
+Unity.VisualScripting.SetListItem
+Unity.VisualScripting.SetVariable
+Unity.VisualScripting.Start
+Unity.VisualScripting.SubgraphUnit
+Unity.VisualScripting.SuperState
+Unity.VisualScripting.SwitchOnEnum
+Unity.VisualScripting.SwitchOnInteger
+Unity.VisualScripting.SwitchOnString
+Unity.VisualScripting.This
+Unity.VisualScripting.Timer
+Unity.VisualScripting.ToggleFlow
+Unity.VisualScripting.ToggleValue
+Unity.VisualScripting.TriggerCustomEvent
+Unity.VisualScripting.TriggerStateTransition
+Unity.VisualScripting.Update
+Unity.VisualScripting.Vector2Absolute
+Unity.VisualScripting.Vector2Angle
+Unity.VisualScripting.Vector2Average
+Unity.VisualScripting.Vector2Distance
+Unity.VisualScripting.Vector2Divide
+Unity.VisualScripting.Vector2DotProduct
+Unity.VisualScripting.Vector2Lerp
+Unity.VisualScripting.Vector2Maximum
+Unity.VisualScripting.Vector2Minimum
+Unity.VisualScripting.Vector2Modulo
+Unity.VisualScripting.Vector2MoveTowards
+Unity.VisualScripting.Vector2Multiply
+Unity.VisualScripting.Vector2Normalize
+Unity.VisualScripting.Vector2PerSecond
+Unity.VisualScripting.Vector2Project
+Unity.VisualScripting.Vector2Round
+Unity.VisualScripting.Vector2Subtract
+Unity.VisualScripting.Vector2Sum
+Unity.VisualScripting.Vector3Absolute
+Unity.VisualScripting.Vector3Angle
+Unity.VisualScripting.Vector3Average
+Unity.VisualScripting.Vector3CrossProduct
+Unity.VisualScripting.Vector3Distance
+Unity.VisualScripting.Vector3Divide
+Unity.VisualScripting.Vector3DotProduct
+Unity.VisualScripting.Vector3Lerp
+Unity.VisualScripting.Vector3Maximum
+Unity.VisualScripting.Vector3Minimum
+Unity.VisualScripting.Vector3Modulo
+Unity.VisualScripting.Vector3MoveTowards
+Unity.VisualScripting.Vector3Multiply
+Unity.VisualScripting.Vector3Normalize
+Unity.VisualScripting.Vector3PerSecond
+Unity.VisualScripting.Vector3Project
+Unity.VisualScripting.Vector3Round
+Unity.VisualScripting.Vector3Subtract
+Unity.VisualScripting.Vector3Sum
+Unity.VisualScripting.Vector4Absolute
+Unity.VisualScripting.Vector4Average
+Unity.VisualScripting.Vector4Distance
+Unity.VisualScripting.Vector4Divide
+Unity.VisualScripting.Vector4DotProduct
+Unity.VisualScripting.Vector4Lerp
+Unity.VisualScripting.Vector4Maximum
+Unity.VisualScripting.Vector4Minimum
+Unity.VisualScripting.Vector4Modulo
+Unity.VisualScripting.Vector4MoveTowards
+Unity.VisualScripting.Vector4Multiply
+Unity.VisualScripting.Vector4Normalize
+Unity.VisualScripting.Vector4PerSecond
+Unity.VisualScripting.Vector4Round
+Unity.VisualScripting.Vector4Subtract
+Unity.VisualScripting.Vector4Sum
+Unity.VisualScripting.WaitForEndOfFrameUnit
+Unity.VisualScripting.WaitForFlow
+Unity.VisualScripting.WaitForNextFrameUnit
+Unity.VisualScripting.WaitForSecondsUnit
+Unity.VisualScripting.WaitUntilUnit
+Unity.VisualScripting.WaitWhileUnit
+Unity.VisualScripting.While
+UnityEngine.Animation.Blend(System.String)
+UnityEngine.Animation.Blend(System.String,System.Single)
+UnityEngine.Animation.Blend(System.String,System.Single,System.Single)
+UnityEngine.Animation.CrossFade(System.String)
+UnityEngine.Animation.CrossFade(System.String,System.Single)
+UnityEngine.Animation.CrossFade(System.String,System.Single,UnityEngine.PlayMode)
+UnityEngine.Animation.GetComponent(System.Type)
+UnityEngine.Animation.GetComponentInChildren(System.Type)
+UnityEngine.Animation.IsPlaying(System.String)
+UnityEngine.Animation.Play()
+UnityEngine.Animation.Play(System.String)
+UnityEngine.Animation.Play(System.String,UnityEngine.AnimationPlayMode)
+UnityEngine.Animation.Play(System.String,UnityEngine.PlayMode)
+UnityEngine.Animation.Play(UnityEngine.AnimationPlayMode)
+UnityEngine.Animation.Play(UnityEngine.PlayMode)
+UnityEngine.Animation.Rewind()
+UnityEngine.Animation.Rewind(System.String)
+UnityEngine.Animation.Sample()
+UnityEngine.Animation.Stop()
+UnityEngine.Animation.Stop(System.String)
+UnityEngine.Animation.enabled(Get)
+UnityEngine.Animation.enabled(Set)
+UnityEngine.Animation.gameObject(Get)
+UnityEngine.Animation.isPlaying(Get)
+UnityEngine.Animation.name(Get)
+UnityEngine.Animation.transform(Get)
+UnityEngine.Animation.wrapMode(Get)
+UnityEngine.Animation.wrapMode(Set)
+UnityEngine.Animations.AimConstraint.GetComponent(System.Type)
+UnityEngine.Animations.AimConstraint.GetComponentInChildren(System.Type)
+UnityEngine.Animations.AimConstraint.aimVector(Get)
+UnityEngine.Animations.AimConstraint.aimVector(Set)
+UnityEngine.Animations.AimConstraint.constraintActive(Get)
+UnityEngine.Animations.AimConstraint.constraintActive(Set)
+UnityEngine.Animations.AimConstraint.enabled(Get)
+UnityEngine.Animations.AimConstraint.enabled(Set)
+UnityEngine.Animations.AimConstraint.gameObject(Get)
+UnityEngine.Animations.AimConstraint.locked(Get)
+UnityEngine.Animations.AimConstraint.locked(Set)
+UnityEngine.Animations.AimConstraint.name(Get)
+UnityEngine.Animations.AimConstraint.rotationAtRest(Get)
+UnityEngine.Animations.AimConstraint.rotationAtRest(Set)
+UnityEngine.Animations.AimConstraint.rotationAxis(Get)
+UnityEngine.Animations.AimConstraint.rotationAxis(Set)
+UnityEngine.Animations.AimConstraint.rotationOffset(Get)
+UnityEngine.Animations.AimConstraint.rotationOffset(Set)
+UnityEngine.Animations.AimConstraint.sourceCount(Get)
+UnityEngine.Animations.AimConstraint.transform(Get)
+UnityEngine.Animations.AimConstraint.upVector(Get)
+UnityEngine.Animations.AimConstraint.upVector(Set)
+UnityEngine.Animations.AimConstraint.weight(Get)
+UnityEngine.Animations.AimConstraint.weight(Set)
+UnityEngine.Animations.AimConstraint.worldUpType(Get)
+UnityEngine.Animations.AimConstraint.worldUpType(Set)
+UnityEngine.Animations.AimConstraint.worldUpVector(Get)
+UnityEngine.Animations.AimConstraint.worldUpVector(Set)
+UnityEngine.Animations.LookAtConstraint.GetComponent(System.Type)
+UnityEngine.Animations.LookAtConstraint.GetComponentInChildren(System.Type)
+UnityEngine.Animations.LookAtConstraint.constraintActive(Get)
+UnityEngine.Animations.LookAtConstraint.constraintActive(Set)
+UnityEngine.Animations.LookAtConstraint.enabled(Get)
+UnityEngine.Animations.LookAtConstraint.enabled(Set)
+UnityEngine.Animations.LookAtConstraint.gameObject(Get)
+UnityEngine.Animations.LookAtConstraint.locked(Get)
+UnityEngine.Animations.LookAtConstraint.locked(Set)
+UnityEngine.Animations.LookAtConstraint.name(Get)
+UnityEngine.Animations.LookAtConstraint.roll(Get)
+UnityEngine.Animations.LookAtConstraint.roll(Set)
+UnityEngine.Animations.LookAtConstraint.rotationAtRest(Get)
+UnityEngine.Animations.LookAtConstraint.rotationAtRest(Set)
+UnityEngine.Animations.LookAtConstraint.rotationOffset(Get)
+UnityEngine.Animations.LookAtConstraint.rotationOffset(Set)
+UnityEngine.Animations.LookAtConstraint.sourceCount(Get)
+UnityEngine.Animations.LookAtConstraint.transform(Get)
+UnityEngine.Animations.LookAtConstraint.useUpObject(Get)
+UnityEngine.Animations.LookAtConstraint.useUpObject(Set)
+UnityEngine.Animations.LookAtConstraint.weight(Get)
+UnityEngine.Animations.LookAtConstraint.weight(Set)
+UnityEngine.Animations.ParentConstraint.GetComponent(System.Type)
+UnityEngine.Animations.ParentConstraint.GetComponentInChildren(System.Type)
+UnityEngine.Animations.ParentConstraint.GetRotationOffset(System.Int32)
+UnityEngine.Animations.ParentConstraint.GetTranslationOffset(System.Int32)
+UnityEngine.Animations.ParentConstraint.SetRotationOffset(System.Int32,UnityEngine.Vector3)
+UnityEngine.Animations.ParentConstraint.SetTranslationOffset(System.Int32,UnityEngine.Vector3)
+UnityEngine.Animations.ParentConstraint.constraintActive(Get)
+UnityEngine.Animations.ParentConstraint.constraintActive(Set)
+UnityEngine.Animations.ParentConstraint.enabled(Get)
+UnityEngine.Animations.ParentConstraint.enabled(Set)
+UnityEngine.Animations.ParentConstraint.gameObject(Get)
+UnityEngine.Animations.ParentConstraint.locked(Get)
+UnityEngine.Animations.ParentConstraint.locked(Set)
+UnityEngine.Animations.ParentConstraint.name(Get)
+UnityEngine.Animations.ParentConstraint.rotationAtRest(Get)
+UnityEngine.Animations.ParentConstraint.rotationAtRest(Set)
+UnityEngine.Animations.ParentConstraint.rotationAxis(Get)
+UnityEngine.Animations.ParentConstraint.rotationAxis(Set)
+UnityEngine.Animations.ParentConstraint.sourceCount(Get)
+UnityEngine.Animations.ParentConstraint.transform(Get)
+UnityEngine.Animations.ParentConstraint.translationAtRest(Get)
+UnityEngine.Animations.ParentConstraint.translationAtRest(Set)
+UnityEngine.Animations.ParentConstraint.translationAxis(Get)
+UnityEngine.Animations.ParentConstraint.translationAxis(Set)
+UnityEngine.Animations.ParentConstraint.weight(Get)
+UnityEngine.Animations.ParentConstraint.weight(Set)
+UnityEngine.Animations.PositionConstraint.GetComponent(System.Type)
+UnityEngine.Animations.PositionConstraint.GetComponentInChildren(System.Type)
+UnityEngine.Animations.PositionConstraint.constraintActive(Get)
+UnityEngine.Animations.PositionConstraint.constraintActive(Set)
+UnityEngine.Animations.PositionConstraint.enabled(Get)
+UnityEngine.Animations.PositionConstraint.enabled(Set)
+UnityEngine.Animations.PositionConstraint.gameObject(Get)
+UnityEngine.Animations.PositionConstraint.locked(Get)
+UnityEngine.Animations.PositionConstraint.locked(Set)
+UnityEngine.Animations.PositionConstraint.name(Get)
+UnityEngine.Animations.PositionConstraint.sourceCount(Get)
+UnityEngine.Animations.PositionConstraint.transform(Get)
+UnityEngine.Animations.PositionConstraint.translationAtRest(Get)
+UnityEngine.Animations.PositionConstraint.translationAtRest(Set)
+UnityEngine.Animations.PositionConstraint.translationAxis(Get)
+UnityEngine.Animations.PositionConstraint.translationAxis(Set)
+UnityEngine.Animations.PositionConstraint.translationOffset(Get)
+UnityEngine.Animations.PositionConstraint.translationOffset(Set)
+UnityEngine.Animations.PositionConstraint.weight(Get)
+UnityEngine.Animations.PositionConstraint.weight(Set)
+UnityEngine.Animations.RotationConstraint.GetComponent(System.Type)
+UnityEngine.Animations.RotationConstraint.GetComponentInChildren(System.Type)
+UnityEngine.Animations.RotationConstraint.constraintActive(Get)
+UnityEngine.Animations.RotationConstraint.constraintActive(Set)
+UnityEngine.Animations.RotationConstraint.enabled(Get)
+UnityEngine.Animations.RotationConstraint.enabled(Set)
+UnityEngine.Animations.RotationConstraint.gameObject(Get)
+UnityEngine.Animations.RotationConstraint.locked(Get)
+UnityEngine.Animations.RotationConstraint.locked(Set)
+UnityEngine.Animations.RotationConstraint.name(Get)
+UnityEngine.Animations.RotationConstraint.rotationAtRest(Get)
+UnityEngine.Animations.RotationConstraint.rotationAtRest(Set)
+UnityEngine.Animations.RotationConstraint.rotationAxis(Get)
+UnityEngine.Animations.RotationConstraint.rotationAxis(Set)
+UnityEngine.Animations.RotationConstraint.rotationOffset(Get)
+UnityEngine.Animations.RotationConstraint.rotationOffset(Set)
+UnityEngine.Animations.RotationConstraint.sourceCount(Get)
+UnityEngine.Animations.RotationConstraint.transform(Get)
+UnityEngine.Animations.RotationConstraint.weight(Get)
+UnityEngine.Animations.RotationConstraint.weight(Set)
+UnityEngine.Animations.ScaleConstraint.GetComponent(System.Type)
+UnityEngine.Animations.ScaleConstraint.GetComponentInChildren(System.Type)
+UnityEngine.Animations.ScaleConstraint.constraintActive(Get)
+UnityEngine.Animations.ScaleConstraint.constraintActive(Set)
+UnityEngine.Animations.ScaleConstraint.enabled(Get)
+UnityEngine.Animations.ScaleConstraint.enabled(Set)
+UnityEngine.Animations.ScaleConstraint.gameObject(Get)
+UnityEngine.Animations.ScaleConstraint.locked(Get)
+UnityEngine.Animations.ScaleConstraint.locked(Set)
+UnityEngine.Animations.ScaleConstraint.name(Get)
+UnityEngine.Animations.ScaleConstraint.scaleAtRest(Get)
+UnityEngine.Animations.ScaleConstraint.scaleAtRest(Set)
+UnityEngine.Animations.ScaleConstraint.scaleOffset(Get)
+UnityEngine.Animations.ScaleConstraint.scaleOffset(Set)
+UnityEngine.Animations.ScaleConstraint.scalingAxis(Get)
+UnityEngine.Animations.ScaleConstraint.scalingAxis(Set)
+UnityEngine.Animations.ScaleConstraint.sourceCount(Get)
+UnityEngine.Animations.ScaleConstraint.transform(Get)
+UnityEngine.Animations.ScaleConstraint.weight(Get)
+UnityEngine.Animations.ScaleConstraint.weight(Set)
+UnityEngine.Animator.CrossFade(System.Int32,System.Single)
+UnityEngine.Animator.CrossFade(System.Int32,System.Single,System.Int32)
+UnityEngine.Animator.CrossFade(System.Int32,System.Single,System.Int32,System.Single)
+UnityEngine.Animator.CrossFade(System.Int32,System.Single,System.Int32,System.Single,System.Single)
+UnityEngine.Animator.CrossFade(System.String,System.Single)
+UnityEngine.Animator.CrossFade(System.String,System.Single,System.Int32)
+UnityEngine.Animator.CrossFade(System.String,System.Single,System.Int32,System.Single)
+UnityEngine.Animator.CrossFade(System.String,System.Single,System.Int32,System.Single,System.Single)
+UnityEngine.Animator.CrossFadeInFixedTime(System.Int32,System.Single)
+UnityEngine.Animator.CrossFadeInFixedTime(System.Int32,System.Single,System.Int32)
+UnityEngine.Animator.CrossFadeInFixedTime(System.Int32,System.Single,System.Int32,System.Single)
+UnityEngine.Animator.CrossFadeInFixedTime(System.Int32,System.Single,System.Int32,System.Single,System.Single)
+UnityEngine.Animator.CrossFadeInFixedTime(System.String,System.Single)
+UnityEngine.Animator.CrossFadeInFixedTime(System.String,System.Single,System.Int32)
+UnityEngine.Animator.CrossFadeInFixedTime(System.String,System.Single,System.Int32,System.Single)
+UnityEngine.Animator.CrossFadeInFixedTime(System.String,System.Single,System.Int32,System.Single,System.Single)
+UnityEngine.Animator.GetBool(System.Int32)
+UnityEngine.Animator.GetBool(System.String)
+UnityEngine.Animator.GetComponent(System.Type)
+UnityEngine.Animator.GetComponentInChildren(System.Type)
+UnityEngine.Animator.GetCurrentAnimatorStateInfo(System.Int32)
+UnityEngine.Animator.GetFloat(System.Int32)
+UnityEngine.Animator.GetFloat(System.String)
+UnityEngine.Animator.GetInteger(System.Int32)
+UnityEngine.Animator.GetInteger(System.String)
+UnityEngine.Animator.GetLayerIndex(System.String)
+UnityEngine.Animator.GetLayerName(System.Int32)
+UnityEngine.Animator.GetLayerWeight(System.Int32)
+UnityEngine.Animator.GetNextAnimatorStateInfo(System.Int32)
+UnityEngine.Animator.HasState(System.Int32,System.Int32)
+UnityEngine.Animator.IsInTransition(System.Int32)
+UnityEngine.Animator.Play(System.Int32)
+UnityEngine.Animator.Play(System.Int32,System.Int32)
+UnityEngine.Animator.Play(System.Int32,System.Int32,System.Single)
+UnityEngine.Animator.Play(System.String)
+UnityEngine.Animator.Play(System.String,System.Int32)
+UnityEngine.Animator.Play(System.String,System.Int32,System.Single)
+UnityEngine.Animator.PlayInFixedTime(System.Int32)
+UnityEngine.Animator.PlayInFixedTime(System.Int32,System.Int32)
+UnityEngine.Animator.PlayInFixedTime(System.Int32,System.Int32,System.Single)
+UnityEngine.Animator.PlayInFixedTime(System.String)
+UnityEngine.Animator.PlayInFixedTime(System.String,System.Int32)
+UnityEngine.Animator.PlayInFixedTime(System.String,System.Int32,System.Single)
+UnityEngine.Animator.Rebind()
+UnityEngine.Animator.ResetTrigger(System.Int32)
+UnityEngine.Animator.ResetTrigger(System.String)
+UnityEngine.Animator.SetBool(System.Int32,System.Boolean)
+UnityEngine.Animator.SetBool(System.String,System.Boolean)
+UnityEngine.Animator.SetFloat(System.Int32,System.Single)
+UnityEngine.Animator.SetFloat(System.Int32,System.Single,System.Single,System.Single)
+UnityEngine.Animator.SetFloat(System.String,System.Single)
+UnityEngine.Animator.SetFloat(System.String,System.Single,System.Single,System.Single)
+UnityEngine.Animator.SetInteger(System.Int32,System.Int32)
+UnityEngine.Animator.SetInteger(System.String,System.Int32)
+UnityEngine.Animator.SetLayerWeight(System.Int32,System.Single)
+UnityEngine.Animator.SetTrigger(System.Int32)
+UnityEngine.Animator.SetTrigger(System.String)
+UnityEngine.Animator.StringToHash(System.String)
+UnityEngine.Animator.applyRootMotion(Get)
+UnityEngine.Animator.applyRootMotion(Set)
+UnityEngine.Animator.cullingMode(Get)
+UnityEngine.Animator.cullingMode(Set)
+UnityEngine.Animator.enabled(Get)
+UnityEngine.Animator.enabled(Set)
+UnityEngine.Animator.gameObject(Get)
+UnityEngine.Animator.layerCount(Get)
+UnityEngine.Animator.name(Get)
+UnityEngine.Animator.parameterCount(Get)
+UnityEngine.Animator.speed(Get)
+UnityEngine.Animator.speed(Set)
+UnityEngine.Animator.transform(Get)
+UnityEngine.AnimatorStateInfo.IsName(System.String)
+UnityEngine.AnimatorStateInfo.IsTag(System.String)
+UnityEngine.AnimatorStateInfo.fullPathHash(Get)
+UnityEngine.AnimatorStateInfo.length(Get)
+UnityEngine.AnimatorStateInfo.loop(Get)
+UnityEngine.AnimatorStateInfo.normalizedTime(Get)
+UnityEngine.AnimatorStateInfo.shortNameHash(Get)
+UnityEngine.AnimatorStateInfo.speed(Get)
+UnityEngine.AnimatorStateInfo.speedMultiplier(Get)
+UnityEngine.AnimatorStateInfo.tagHash(Get)
+UnityEngine.AudioClip.length(Get)
+UnityEngine.AudioClip.name(Get)
+UnityEngine.AudioSource.GetComponent(System.Type)
+UnityEngine.AudioSource.GetComponentInChildren(System.Type)
+UnityEngine.AudioSource.Pause()
+UnityEngine.AudioSource.Play()
+UnityEngine.AudioSource.PlayDelayed(System.Single)
+UnityEngine.AudioSource.PlayOneShot(UnityEngine.AudioClip)
+UnityEngine.AudioSource.PlayOneShot(UnityEngine.AudioClip,System.Single)
+UnityEngine.AudioSource.Stop()
+UnityEngine.AudioSource.UnPause()
+UnityEngine.AudioSource.clip(Get)
+UnityEngine.AudioSource.clip(Set)
+UnityEngine.AudioSource.enabled(Get)
+UnityEngine.AudioSource.enabled(Set)
+UnityEngine.AudioSource.gameObject(Get)
+UnityEngine.AudioSource.isPlaying(Get)
+UnityEngine.AudioSource.loop(Get)
+UnityEngine.AudioSource.loop(Set)
+UnityEngine.AudioSource.mute(Get)
+UnityEngine.AudioSource.mute(Set)
+UnityEngine.AudioSource.name(Get)
+UnityEngine.AudioSource.pitch(Get)
+UnityEngine.AudioSource.pitch(Set)
+UnityEngine.AudioSource.time(Get)
+UnityEngine.AudioSource.time(Set)
+UnityEngine.AudioSource.transform(Get)
+UnityEngine.AudioSource.volume(Get)
+UnityEngine.AudioSource.volume(Set)
+UnityEngine.BillboardRenderer.GetComponent(System.Type)
+UnityEngine.BillboardRenderer.GetComponentInChildren(System.Type)
+UnityEngine.BillboardRenderer.bounds(Get)
+UnityEngine.BillboardRenderer.enabled(Get)
+UnityEngine.BillboardRenderer.enabled(Set)
+UnityEngine.BillboardRenderer.gameObject(Get)
+UnityEngine.BillboardRenderer.isVisible(Get)
+UnityEngine.BillboardRenderer.localBounds(Get)
+UnityEngine.BillboardRenderer.material(Get)
+UnityEngine.BillboardRenderer.materials(Get)
+UnityEngine.BillboardRenderer.name(Get)
+UnityEngine.BillboardRenderer.receiveShadows(Get)
+UnityEngine.BillboardRenderer.receiveShadows(Set)
+UnityEngine.BillboardRenderer.shadowCastingMode(Get)
+UnityEngine.BillboardRenderer.shadowCastingMode(Set)
+UnityEngine.BillboardRenderer.sortingOrder(Get)
+UnityEngine.BillboardRenderer.sortingOrder(Set)
+UnityEngine.BillboardRenderer.transform(Get)
+UnityEngine.Bounds.Contains(UnityEngine.Vector3)
+UnityEngine.Bounds.center(Get)
+UnityEngine.Bounds.extents(Get)
+UnityEngine.Bounds.max(Get)
+UnityEngine.Bounds.min(Get)
+UnityEngine.Bounds.size(Get)
+UnityEngine.Cloth.ClearTransformMotion()
+UnityEngine.Cloth.GetComponent(System.Type)
+UnityEngine.Cloth.GetComponentInChildren(System.Type)
+UnityEngine.Cloth.bendingStiffness(Get)
+UnityEngine.Cloth.bendingStiffness(Set)
+UnityEngine.Cloth.damping(Get)
+UnityEngine.Cloth.damping(Set)
+UnityEngine.Cloth.enabled(Get)
+UnityEngine.Cloth.enabled(Set)
+UnityEngine.Cloth.externalAcceleration(Get)
+UnityEngine.Cloth.externalAcceleration(Set)
+UnityEngine.Cloth.friction(Get)
+UnityEngine.Cloth.friction(Set)
+UnityEngine.Cloth.gameObject(Get)
+UnityEngine.Cloth.name(Get)
+UnityEngine.Cloth.randomAcceleration(Get)
+UnityEngine.Cloth.randomAcceleration(Set)
+UnityEngine.Cloth.stretchingStiffness(Get)
+UnityEngine.Cloth.stretchingStiffness(Set)
+UnityEngine.Cloth.transform(Get)
+UnityEngine.Cloth.useGravity(Get)
+UnityEngine.Cloth.useGravity(Set)
+UnityEngine.Cloth.worldAccelerationScale(Get)
+UnityEngine.Cloth.worldAccelerationScale(Set)
+UnityEngine.Cloth.worldVelocityScale(Get)
+UnityEngine.Cloth.worldVelocityScale(Set)
+UnityEngine.Color..ctor(System.Single,System.Single,System.Single)
+UnityEngine.Color..ctor(System.Single,System.Single,System.Single,System.Single)
+UnityEngine.Color.HSVToRGB(System.Single,System.Single,System.Single)
+UnityEngine.Color.HSVToRGB(System.Single,System.Single,System.Single,System.Boolean)
+UnityEngine.Color.Lerp(UnityEngine.Color,UnityEngine.Color,System.Single)
+UnityEngine.Color.LerpUnclamped(UnityEngine.Color,UnityEngine.Color,System.Single)
+UnityEngine.Color.a(Get)
+UnityEngine.Color.a(Set)
+UnityEngine.Color.b(Get)
+UnityEngine.Color.b(Set)
+UnityEngine.Color.black(Get)
+UnityEngine.Color.blue(Get)
+UnityEngine.Color.clear(Get)
+UnityEngine.Color.cyan(Get)
+UnityEngine.Color.g(Get)
+UnityEngine.Color.g(Set)
+UnityEngine.Color.gamma(Get)
+UnityEngine.Color.gray(Get)
+UnityEngine.Color.grayscale(Get)
+UnityEngine.Color.green(Get)
+UnityEngine.Color.grey(Get)
+UnityEngine.Color.linear(Get)
+UnityEngine.Color.magenta(Get)
+UnityEngine.Color.maxColorComponent(Get)
+UnityEngine.Color.r(Get)
+UnityEngine.Color.r(Set)
+UnityEngine.Color.red(Get)
+UnityEngine.Color.white(Get)
+UnityEngine.Color.yellow(Get)
+UnityEngine.Component.GetComponent(System.Type)
+UnityEngine.Component.GetComponentInChildren(System.Type)
+UnityEngine.Component.gameObject(Get)
+UnityEngine.Component.name(Get)
+UnityEngine.Component.transform(Get)
+UnityEngine.GameObject.GetComponent(System.Type)
+UnityEngine.GameObject.GetComponentInChildren(System.Type)
+UnityEngine.GameObject.GetComponentInChildren(System.Type,System.Boolean)
+UnityEngine.GameObject.SetActive(System.Boolean)
+UnityEngine.GameObject.activeInHierarchy(Get)
+UnityEngine.GameObject.activeSelf(Get)
+UnityEngine.GameObject.gameObject(Get)
+UnityEngine.GameObject.name(Get)
+UnityEngine.GameObject.transform(Get)
+UnityEngine.LODGroup.ForceLOD(System.Int32)
+UnityEngine.LODGroup.GetComponent(System.Type)
+UnityEngine.LODGroup.GetComponentInChildren(System.Type)
+UnityEngine.LODGroup.enabled(Get)
+UnityEngine.LODGroup.enabled(Set)
+UnityEngine.LODGroup.gameObject(Get)
+UnityEngine.LODGroup.lodCount(Get)
+UnityEngine.LODGroup.name(Get)
+UnityEngine.LODGroup.transform(Get)
+UnityEngine.Light.GetComponent(System.Type)
+UnityEngine.Light.GetComponentInChildren(System.Type)
+UnityEngine.Light.color(Get)
+UnityEngine.Light.color(Set)
+UnityEngine.Light.enabled(Get)
+UnityEngine.Light.enabled(Set)
+UnityEngine.Light.gameObject(Get)
+UnityEngine.Light.innerSpotAngle(Get)
+UnityEngine.Light.innerSpotAngle(Set)
+UnityEngine.Light.intensity(Get)
+UnityEngine.Light.intensity(Set)
+UnityEngine.Light.name(Get)
+UnityEngine.Light.range(Get)
+UnityEngine.Light.range(Set)
+UnityEngine.Light.spotAngle(Get)
+UnityEngine.Light.spotAngle(Set)
+UnityEngine.Light.transform(Get)
+UnityEngine.LineRenderer.GetComponent(System.Type)
+UnityEngine.LineRenderer.GetComponentInChildren(System.Type)
+UnityEngine.LineRenderer.GetPosition(System.Int32)
+UnityEngine.LineRenderer.SetPosition(System.Int32,UnityEngine.Vector3)
+UnityEngine.LineRenderer.SetPositions(UnityEngine.Vector3[])
+UnityEngine.LineRenderer.bounds(Get)
+UnityEngine.LineRenderer.enabled(Get)
+UnityEngine.LineRenderer.enabled(Set)
+UnityEngine.LineRenderer.endColor(Get)
+UnityEngine.LineRenderer.endColor(Set)
+UnityEngine.LineRenderer.endWidth(Get)
+UnityEngine.LineRenderer.endWidth(Set)
+UnityEngine.LineRenderer.gameObject(Get)
+UnityEngine.LineRenderer.isVisible(Get)
+UnityEngine.LineRenderer.localBounds(Get)
+UnityEngine.LineRenderer.loop(Get)
+UnityEngine.LineRenderer.loop(Set)
+UnityEngine.LineRenderer.material(Get)
+UnityEngine.LineRenderer.materials(Get)
+UnityEngine.LineRenderer.name(Get)
+UnityEngine.LineRenderer.positionCount(Get)
+UnityEngine.LineRenderer.positionCount(Set)
+UnityEngine.LineRenderer.receiveShadows(Get)
+UnityEngine.LineRenderer.receiveShadows(Set)
+UnityEngine.LineRenderer.shadowCastingMode(Get)
+UnityEngine.LineRenderer.shadowCastingMode(Set)
+UnityEngine.LineRenderer.sortingOrder(Get)
+UnityEngine.LineRenderer.sortingOrder(Set)
+UnityEngine.LineRenderer.startColor(Get)
+UnityEngine.LineRenderer.startColor(Set)
+UnityEngine.LineRenderer.startWidth(Get)
+UnityEngine.LineRenderer.startWidth(Set)
+UnityEngine.LineRenderer.transform(Get)
+UnityEngine.LineRenderer.useWorldSpace(Get)
+UnityEngine.LineRenderer.useWorldSpace(Set)
+UnityEngine.LineRenderer.widthMultiplier(Get)
+UnityEngine.LineRenderer.widthMultiplier(Set)
+UnityEngine.Material.DisableKeyword(System.String)
+UnityEngine.Material.EnableKeyword(System.String)
+UnityEngine.Material.GetColor(System.String)
+UnityEngine.Material.GetFloat(System.String)
+UnityEngine.Material.GetInteger(System.String)
+UnityEngine.Material.GetTextureOffset(System.String)
+UnityEngine.Material.GetTextureScale(System.String)
+UnityEngine.Material.GetVector(System.String)
+UnityEngine.Material.HasColor(System.String)
+UnityEngine.Material.HasFloat(System.String)
+UnityEngine.Material.HasProperty(System.String)
+UnityEngine.Material.HasVector(System.String)
+UnityEngine.Material.IsKeywordEnabled(System.String)
+UnityEngine.Material.SetColor(System.String,UnityEngine.Color)
+UnityEngine.Material.SetFloat(System.String,System.Single)
+UnityEngine.Material.SetInteger(System.String,System.Int32)
+UnityEngine.Material.SetTextureOffset(System.String,UnityEngine.Vector2)
+UnityEngine.Material.SetTextureScale(System.String,UnityEngine.Vector2)
+UnityEngine.Material.SetVector(System.String,UnityEngine.Vector4)
+UnityEngine.Material.color(Get)
+UnityEngine.Material.color(Set)
+UnityEngine.Material.mainTextureOffset(Get)
+UnityEngine.Material.mainTextureOffset(Set)
+UnityEngine.Material.mainTextureScale(Get)
+UnityEngine.Material.mainTextureScale(Set)
+UnityEngine.Mathf.Abs(System.Int32)
+UnityEngine.Mathf.Abs(System.Single)
+UnityEngine.Mathf.Acos(System.Single)
+UnityEngine.Mathf.Approximately(System.Single,System.Single)
+UnityEngine.Mathf.Asin(System.Single)
+UnityEngine.Mathf.Atan(System.Single)
+UnityEngine.Mathf.Atan2(System.Single,System.Single)
+UnityEngine.Mathf.Ceil(System.Single)
+UnityEngine.Mathf.CeilToInt(System.Single)
+UnityEngine.Mathf.Clamp(System.Int32,System.Int32,System.Int32)
+UnityEngine.Mathf.Clamp(System.Single,System.Single,System.Single)
+UnityEngine.Mathf.Clamp01(System.Single)
+UnityEngine.Mathf.Cos(System.Single)
+UnityEngine.Mathf.Deg2Rad(Get)
+UnityEngine.Mathf.DeltaAngle(System.Single,System.Single)
+UnityEngine.Mathf.Epsilon(Get)
+UnityEngine.Mathf.Exp(System.Single)
+UnityEngine.Mathf.Floor(System.Single)
+UnityEngine.Mathf.FloorToInt(System.Single)
+UnityEngine.Mathf.Infinity(Get)
+UnityEngine.Mathf.InverseLerp(System.Single,System.Single,System.Single)
+UnityEngine.Mathf.Lerp(System.Single,System.Single,System.Single)
+UnityEngine.Mathf.LerpAngle(System.Single,System.Single,System.Single)
+UnityEngine.Mathf.LerpUnclamped(System.Single,System.Single,System.Single)
+UnityEngine.Mathf.Log(System.Single)
+UnityEngine.Mathf.Log(System.Single,System.Single)
+UnityEngine.Mathf.Log10(System.Single)
+UnityEngine.Mathf.Max(System.Int32,System.Int32)
+UnityEngine.Mathf.Max(System.Single,System.Single)
+UnityEngine.Mathf.Min(System.Int32,System.Int32)
+UnityEngine.Mathf.Min(System.Single,System.Single)
+UnityEngine.Mathf.MoveTowards(System.Single,System.Single,System.Single)
+UnityEngine.Mathf.MoveTowardsAngle(System.Single,System.Single,System.Single)
+UnityEngine.Mathf.NegativeInfinity(Get)
+UnityEngine.Mathf.PI(Get)
+UnityEngine.Mathf.PerlinNoise(System.Single,System.Single)
+UnityEngine.Mathf.PerlinNoise1D(System.Single)
+UnityEngine.Mathf.PingPong(System.Single,System.Single)
+UnityEngine.Mathf.Pow(System.Single,System.Single)
+UnityEngine.Mathf.Rad2Deg(Get)
+UnityEngine.Mathf.Repeat(System.Single,System.Single)
+UnityEngine.Mathf.Round(System.Single)
+UnityEngine.Mathf.RoundToInt(System.Single)
+UnityEngine.Mathf.Sign(System.Single)
+UnityEngine.Mathf.Sin(System.Single)
+UnityEngine.Mathf.SmoothStep(System.Single,System.Single,System.Single)
+UnityEngine.Mathf.Sqrt(System.Single)
+UnityEngine.Mathf.Tan(System.Single)
+UnityEngine.MeshRenderer.GetComponent(System.Type)
+UnityEngine.MeshRenderer.GetComponentInChildren(System.Type)
+UnityEngine.MeshRenderer.bounds(Get)
+UnityEngine.MeshRenderer.enabled(Get)
+UnityEngine.MeshRenderer.enabled(Set)
+UnityEngine.MeshRenderer.gameObject(Get)
+UnityEngine.MeshRenderer.isVisible(Get)
+UnityEngine.MeshRenderer.localBounds(Get)
+UnityEngine.MeshRenderer.material(Get)
+UnityEngine.MeshRenderer.materials(Get)
+UnityEngine.MeshRenderer.name(Get)
+UnityEngine.MeshRenderer.receiveShadows(Get)
+UnityEngine.MeshRenderer.receiveShadows(Set)
+UnityEngine.MeshRenderer.shadowCastingMode(Get)
+UnityEngine.MeshRenderer.shadowCastingMode(Set)
+UnityEngine.MeshRenderer.sortingOrder(Get)
+UnityEngine.MeshRenderer.sortingOrder(Set)
+UnityEngine.MeshRenderer.transform(Get)
+UnityEngine.ParticleSystem+ColorOverLifetimeModule.color(Get)
+UnityEngine.ParticleSystem+ColorOverLifetimeModule.color(Set)
+UnityEngine.ParticleSystem+ColorOverLifetimeModule.enabled(Get)
+UnityEngine.ParticleSystem+ColorOverLifetimeModule.enabled(Set)
+UnityEngine.ParticleSystem+EmissionModule.burstCount(Get)
+UnityEngine.ParticleSystem+EmissionModule.enabled(Get)
+UnityEngine.ParticleSystem+EmissionModule.enabled(Set)
+UnityEngine.ParticleSystem+EmissionModule.rateOverDistance(Get)
+UnityEngine.ParticleSystem+EmissionModule.rateOverDistance(Set)
+UnityEngine.ParticleSystem+EmissionModule.rateOverDistanceMultiplier(Get)
+UnityEngine.ParticleSystem+EmissionModule.rateOverDistanceMultiplier(Set)
+UnityEngine.ParticleSystem+EmissionModule.rateOverTime(Get)
+UnityEngine.ParticleSystem+EmissionModule.rateOverTime(Set)
+UnityEngine.ParticleSystem+EmissionModule.rateOverTimeMultiplier(Get)
+UnityEngine.ParticleSystem+EmissionModule.rateOverTimeMultiplier(Set)
+UnityEngine.ParticleSystem+MainModule.duration(Get)
+UnityEngine.ParticleSystem+MainModule.gravityModifier(Get)
+UnityEngine.ParticleSystem+MainModule.gravityModifier(Set)
+UnityEngine.ParticleSystem+MainModule.gravityModifierMultiplier(Get)
+UnityEngine.ParticleSystem+MainModule.gravityModifierMultiplier(Set)
+UnityEngine.ParticleSystem+MainModule.loop(Get)
+UnityEngine.ParticleSystem+MainModule.loop(Set)
+UnityEngine.ParticleSystem+MainModule.maxParticles(Get)
+UnityEngine.ParticleSystem+MainModule.simulationSpeed(Get)
+UnityEngine.ParticleSystem+MainModule.simulationSpeed(Set)
+UnityEngine.ParticleSystem+MainModule.startColor(Get)
+UnityEngine.ParticleSystem+MainModule.startColor(Set)
+UnityEngine.ParticleSystem+MainModule.startLifetime(Get)
+UnityEngine.ParticleSystem+MainModule.startLifetime(Set)
+UnityEngine.ParticleSystem+MainModule.startLifetimeMultiplier(Get)
+UnityEngine.ParticleSystem+MainModule.startLifetimeMultiplier(Set)
+UnityEngine.ParticleSystem+MainModule.startRotation(Get)
+UnityEngine.ParticleSystem+MainModule.startRotation(Set)
+UnityEngine.ParticleSystem+MainModule.startRotationMultiplier(Get)
+UnityEngine.ParticleSystem+MainModule.startRotationMultiplier(Set)
+UnityEngine.ParticleSystem+MainModule.startSize(Get)
+UnityEngine.ParticleSystem+MainModule.startSize(Set)
+UnityEngine.ParticleSystem+MainModule.startSizeMultiplier(Get)
+UnityEngine.ParticleSystem+MainModule.startSizeMultiplier(Set)
+UnityEngine.ParticleSystem+MainModule.startSpeed(Get)
+UnityEngine.ParticleSystem+MainModule.startSpeed(Set)
+UnityEngine.ParticleSystem+MainModule.startSpeedMultiplier(Get)
+UnityEngine.ParticleSystem+MainModule.startSpeedMultiplier(Set)
+UnityEngine.ParticleSystem+MinMaxCurve..ctor(System.Single)
+UnityEngine.ParticleSystem+MinMaxCurve..ctor(System.Single,System.Single)
+UnityEngine.ParticleSystem+MinMaxCurve.constant(Get)
+UnityEngine.ParticleSystem+MinMaxCurve.constant(Set)
+UnityEngine.ParticleSystem+MinMaxCurve.constantMax(Get)
+UnityEngine.ParticleSystem+MinMaxCurve.constantMax(Set)
+UnityEngine.ParticleSystem+MinMaxCurve.constantMin(Get)
+UnityEngine.ParticleSystem+MinMaxCurve.constantMin(Set)
+UnityEngine.ParticleSystem+MinMaxCurve.mode(Get)
+UnityEngine.ParticleSystem+MinMaxGradient..ctor(UnityEngine.Color)
+UnityEngine.ParticleSystem+MinMaxGradient..ctor(UnityEngine.Color,UnityEngine.Color)
+UnityEngine.ParticleSystem+MinMaxGradient.color(Get)
+UnityEngine.ParticleSystem+MinMaxGradient.color(Set)
+UnityEngine.ParticleSystem+MinMaxGradient.colorMax(Get)
+UnityEngine.ParticleSystem+MinMaxGradient.colorMax(Set)
+UnityEngine.ParticleSystem+MinMaxGradient.colorMin(Get)
+UnityEngine.ParticleSystem+MinMaxGradient.colorMin(Set)
+UnityEngine.ParticleSystem+MinMaxGradient.mode(Get)
+UnityEngine.ParticleSystem+ShapeModule.angle(Get)
+UnityEngine.ParticleSystem+ShapeModule.angle(Set)
+UnityEngine.ParticleSystem+ShapeModule.arc(Get)
+UnityEngine.ParticleSystem+ShapeModule.arc(Set)
+UnityEngine.ParticleSystem+ShapeModule.enabled(Get)
+UnityEngine.ParticleSystem+ShapeModule.enabled(Set)
+UnityEngine.ParticleSystem+ShapeModule.position(Get)
+UnityEngine.ParticleSystem+ShapeModule.position(Set)
+UnityEngine.ParticleSystem+ShapeModule.radius(Get)
+UnityEngine.ParticleSystem+ShapeModule.radius(Set)
+UnityEngine.ParticleSystem+ShapeModule.radiusThickness(Get)
+UnityEngine.ParticleSystem+ShapeModule.radiusThickness(Set)
+UnityEngine.ParticleSystem+ShapeModule.randomDirectionAmount(Get)
+UnityEngine.ParticleSystem+ShapeModule.randomDirectionAmount(Set)
+UnityEngine.ParticleSystem+ShapeModule.rotation(Get)
+UnityEngine.ParticleSystem+ShapeModule.rotation(Set)
+UnityEngine.ParticleSystem+ShapeModule.scale(Get)
+UnityEngine.ParticleSystem+ShapeModule.scale(Set)
+UnityEngine.ParticleSystem+ShapeModule.shapeType(Get)
+UnityEngine.ParticleSystem+ShapeModule.shapeType(Set)
+UnityEngine.ParticleSystem+SizeOverLifetimeModule.enabled(Get)
+UnityEngine.ParticleSystem+SizeOverLifetimeModule.enabled(Set)
+UnityEngine.ParticleSystem+SizeOverLifetimeModule.size(Get)
+UnityEngine.ParticleSystem+SizeOverLifetimeModule.size(Set)
+UnityEngine.ParticleSystem+SizeOverLifetimeModule.sizeMultiplier(Get)
+UnityEngine.ParticleSystem+SizeOverLifetimeModule.sizeMultiplier(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.enabled(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.enabled(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.space(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.space(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.speedModifier(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.speedModifier(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.speedModifierMultiplier(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.speedModifierMultiplier(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.x(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.x(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.xMultiplier(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.xMultiplier(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.y(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.y(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.yMultiplier(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.yMultiplier(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.z(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.z(Set)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.zMultiplier(Get)
+UnityEngine.ParticleSystem+VelocityOverLifetimeModule.zMultiplier(Set)
+UnityEngine.ParticleSystem.Clear()
+UnityEngine.ParticleSystem.Clear(System.Boolean)
+UnityEngine.ParticleSystem.Emit(System.Int32)
+UnityEngine.ParticleSystem.GetComponent(System.Type)
+UnityEngine.ParticleSystem.GetComponentInChildren(System.Type)
+UnityEngine.ParticleSystem.IsAlive()
+UnityEngine.ParticleSystem.IsAlive(System.Boolean)
+UnityEngine.ParticleSystem.Pause()
+UnityEngine.ParticleSystem.Pause(System.Boolean)
+UnityEngine.ParticleSystem.Play()
+UnityEngine.ParticleSystem.Play(System.Boolean)
+UnityEngine.ParticleSystem.Stop()
+UnityEngine.ParticleSystem.Stop(System.Boolean)
+UnityEngine.ParticleSystem.Stop(System.Boolean,UnityEngine.ParticleSystemStopBehavior)
+UnityEngine.ParticleSystem.colorOverLifetime(Get)
+UnityEngine.ParticleSystem.emission(Get)
+UnityEngine.ParticleSystem.gameObject(Get)
+UnityEngine.ParticleSystem.isEmitting(Get)
+UnityEngine.ParticleSystem.isPaused(Get)
+UnityEngine.ParticleSystem.isPlaying(Get)
+UnityEngine.ParticleSystem.isStopped(Get)
+UnityEngine.ParticleSystem.main(Get)
+UnityEngine.ParticleSystem.name(Get)
+UnityEngine.ParticleSystem.particleCount(Get)
+UnityEngine.ParticleSystem.shape(Get)
+UnityEngine.ParticleSystem.sizeOverLifetime(Get)
+UnityEngine.ParticleSystem.time(Get)
+UnityEngine.ParticleSystem.transform(Get)
+UnityEngine.ParticleSystem.velocityOverLifetime(Get)
+UnityEngine.ParticleSystemRenderer.GetComponent(System.Type)
+UnityEngine.ParticleSystemRenderer.GetComponentInChildren(System.Type)
+UnityEngine.ParticleSystemRenderer.bounds(Get)
+UnityEngine.ParticleSystemRenderer.enabled(Get)
+UnityEngine.ParticleSystemRenderer.enabled(Set)
+UnityEngine.ParticleSystemRenderer.gameObject(Get)
+UnityEngine.ParticleSystemRenderer.isVisible(Get)
+UnityEngine.ParticleSystemRenderer.localBounds(Get)
+UnityEngine.ParticleSystemRenderer.material(Get)
+UnityEngine.ParticleSystemRenderer.materials(Get)
+UnityEngine.ParticleSystemRenderer.name(Get)
+UnityEngine.ParticleSystemRenderer.receiveShadows(Get)
+UnityEngine.ParticleSystemRenderer.receiveShadows(Set)
+UnityEngine.ParticleSystemRenderer.shadowCastingMode(Get)
+UnityEngine.ParticleSystemRenderer.shadowCastingMode(Set)
+UnityEngine.ParticleSystemRenderer.sortingOrder(Get)
+UnityEngine.ParticleSystemRenderer.sortingOrder(Set)
+UnityEngine.ParticleSystemRenderer.transform(Get)
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3) full
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion) full
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Single) full
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Single,System.Int32) full
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&) full
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,UnityEngine.Quaternion) full
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,UnityEngine.Quaternion,System.Single) full
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,UnityEngine.Quaternion,System.Single,System.Int32) full
+UnityEngine.Physics.BoxCast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,UnityEngine.Quaternion,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.BoxCastAll(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3) full
+UnityEngine.Physics.BoxCastAll(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion) full
+UnityEngine.Physics.BoxCastAll(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Single) full
+UnityEngine.Physics.BoxCastAll(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Single,System.Int32) full
+UnityEngine.Physics.BoxCastAll(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.CapsuleCast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3) full
+UnityEngine.Physics.CapsuleCast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single) full
+UnityEngine.Physics.CapsuleCast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single,System.Int32) full
+UnityEngine.Physics.CapsuleCast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.CapsuleCast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,UnityEngine.RaycastHit&) full
+UnityEngine.Physics.CapsuleCast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single) full
+UnityEngine.Physics.CapsuleCast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single,System.Int32) full
+UnityEngine.Physics.CapsuleCast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.CapsuleCastAll(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3) full
+UnityEngine.Physics.CapsuleCastAll(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single) full
+UnityEngine.Physics.CapsuleCastAll(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single,System.Int32) full
+UnityEngine.Physics.CapsuleCastAll(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.CheckBox(UnityEngine.Vector3,UnityEngine.Vector3) full
+UnityEngine.Physics.CheckBox(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion) full
+UnityEngine.Physics.CheckBox(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Int32) full
+UnityEngine.Physics.CheckBox(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.CheckCapsule(UnityEngine.Vector3,UnityEngine.Vector3,System.Single) full
+UnityEngine.Physics.CheckCapsule(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Int32) full
+UnityEngine.Physics.CheckCapsule(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.CheckSphere(UnityEngine.Vector3,System.Single) full
+UnityEngine.Physics.CheckSphere(UnityEngine.Vector3,System.Single,System.Int32) full
+UnityEngine.Physics.CheckSphere(UnityEngine.Vector3,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.Linecast(UnityEngine.Vector3,UnityEngine.Vector3) full
+UnityEngine.Physics.Linecast(UnityEngine.Vector3,UnityEngine.Vector3,System.Int32) full
+UnityEngine.Physics.Linecast(UnityEngine.Vector3,UnityEngine.Vector3,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.Linecast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&) full
+UnityEngine.Physics.Linecast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Int32) full
+UnityEngine.Physics.Linecast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.OverlapBox(UnityEngine.Vector3,UnityEngine.Vector3) full
+UnityEngine.Physics.OverlapBox(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion) full
+UnityEngine.Physics.OverlapBox(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Int32) full
+UnityEngine.Physics.OverlapBox(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Quaternion,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.OverlapCapsule(UnityEngine.Vector3,UnityEngine.Vector3,System.Single) full
+UnityEngine.Physics.OverlapCapsule(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Int32) full
+UnityEngine.Physics.OverlapCapsule(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.OverlapSphere(UnityEngine.Vector3,System.Single) full
+UnityEngine.Physics.OverlapSphere(UnityEngine.Vector3,System.Single,System.Int32) full
+UnityEngine.Physics.OverlapSphere(UnityEngine.Vector3,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.Raycast(UnityEngine.Ray) full
+UnityEngine.Physics.Raycast(UnityEngine.Ray,System.Single) full
+UnityEngine.Physics.Raycast(UnityEngine.Ray,System.Single,System.Int32) full
+UnityEngine.Physics.Raycast(UnityEngine.Ray,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.Raycast(UnityEngine.Ray,UnityEngine.RaycastHit&) full
+UnityEngine.Physics.Raycast(UnityEngine.Ray,UnityEngine.RaycastHit&,System.Single) full
+UnityEngine.Physics.Raycast(UnityEngine.Ray,UnityEngine.RaycastHit&,System.Single,System.Int32) full
+UnityEngine.Physics.Raycast(UnityEngine.Ray,UnityEngine.RaycastHit&,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.Raycast(UnityEngine.Vector3,UnityEngine.Vector3) full
+UnityEngine.Physics.Raycast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single) full
+UnityEngine.Physics.Raycast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Int32) full
+UnityEngine.Physics.Raycast(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.Raycast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&) full
+UnityEngine.Physics.Raycast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single) full
+UnityEngine.Physics.Raycast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single,System.Int32) full
+UnityEngine.Physics.Raycast(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.RaycastAll(UnityEngine.Ray) full
+UnityEngine.Physics.RaycastAll(UnityEngine.Ray,System.Single) full
+UnityEngine.Physics.RaycastAll(UnityEngine.Ray,System.Single,System.Int32) full
+UnityEngine.Physics.RaycastAll(UnityEngine.Ray,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.RaycastAll(UnityEngine.Vector3,UnityEngine.Vector3) full
+UnityEngine.Physics.RaycastAll(UnityEngine.Vector3,UnityEngine.Vector3,System.Single) full
+UnityEngine.Physics.RaycastAll(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Int32) full
+UnityEngine.Physics.RaycastAll(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.SphereCast(UnityEngine.Ray,System.Single) full
+UnityEngine.Physics.SphereCast(UnityEngine.Ray,System.Single,System.Single) full
+UnityEngine.Physics.SphereCast(UnityEngine.Ray,System.Single,System.Single,System.Int32) full
+UnityEngine.Physics.SphereCast(UnityEngine.Ray,System.Single,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.SphereCast(UnityEngine.Ray,System.Single,UnityEngine.RaycastHit&) full
+UnityEngine.Physics.SphereCast(UnityEngine.Ray,System.Single,UnityEngine.RaycastHit&,System.Single) full
+UnityEngine.Physics.SphereCast(UnityEngine.Ray,System.Single,UnityEngine.RaycastHit&,System.Single,System.Int32) full
+UnityEngine.Physics.SphereCast(UnityEngine.Ray,System.Single,UnityEngine.RaycastHit&,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.SphereCast(UnityEngine.Vector3,System.Single,UnityEngine.Vector3,UnityEngine.RaycastHit&) full
+UnityEngine.Physics.SphereCast(UnityEngine.Vector3,System.Single,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single) full
+UnityEngine.Physics.SphereCast(UnityEngine.Vector3,System.Single,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single,System.Int32) full
+UnityEngine.Physics.SphereCast(UnityEngine.Vector3,System.Single,UnityEngine.Vector3,UnityEngine.RaycastHit&,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.SphereCastAll(UnityEngine.Ray,System.Single) full
+UnityEngine.Physics.SphereCastAll(UnityEngine.Ray,System.Single,System.Single) full
+UnityEngine.Physics.SphereCastAll(UnityEngine.Ray,System.Single,System.Single,System.Int32) full
+UnityEngine.Physics.SphereCastAll(UnityEngine.Ray,System.Single,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Physics.SphereCastAll(UnityEngine.Vector3,System.Single,UnityEngine.Vector3) full
+UnityEngine.Physics.SphereCastAll(UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single) full
+UnityEngine.Physics.SphereCastAll(UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single,System.Int32) full
+UnityEngine.Physics.SphereCastAll(UnityEngine.Vector3,System.Single,UnityEngine.Vector3,System.Single,System.Int32,UnityEngine.QueryTriggerInteraction) full
+UnityEngine.Playables.PlayableDirector.Evaluate()
+UnityEngine.Playables.PlayableDirector.GetComponent(System.Type)
+UnityEngine.Playables.PlayableDirector.GetComponentInChildren(System.Type)
+UnityEngine.Playables.PlayableDirector.Pause()
+UnityEngine.Playables.PlayableDirector.Play()
+UnityEngine.Playables.PlayableDirector.Resume()
+UnityEngine.Playables.PlayableDirector.Stop()
+UnityEngine.Playables.PlayableDirector.duration(Get)
+UnityEngine.Playables.PlayableDirector.enabled(Get)
+UnityEngine.Playables.PlayableDirector.enabled(Set)
+UnityEngine.Playables.PlayableDirector.extrapolationMode(Get)
+UnityEngine.Playables.PlayableDirector.extrapolationMode(Set)
+UnityEngine.Playables.PlayableDirector.gameObject(Get)
+UnityEngine.Playables.PlayableDirector.initialTime(Get)
+UnityEngine.Playables.PlayableDirector.initialTime(Set)
+UnityEngine.Playables.PlayableDirector.name(Get)
+UnityEngine.Playables.PlayableDirector.playOnAwake(Get)
+UnityEngine.Playables.PlayableDirector.state(Get)
+UnityEngine.Playables.PlayableDirector.time(Get)
+UnityEngine.Playables.PlayableDirector.time(Set)
+UnityEngine.Playables.PlayableDirector.transform(Get)
+UnityEngine.Quaternion..ctor(System.Single,System.Single,System.Single,System.Single)
+UnityEngine.Quaternion.Angle(UnityEngine.Quaternion,UnityEngine.Quaternion)
+UnityEngine.Quaternion.AngleAxis(System.Single,UnityEngine.Vector3)
+UnityEngine.Quaternion.Dot(UnityEngine.Quaternion,UnityEngine.Quaternion)
+UnityEngine.Quaternion.Euler(System.Single,System.Single,System.Single)
+UnityEngine.Quaternion.Euler(UnityEngine.Vector3)
+UnityEngine.Quaternion.FromToRotation(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Quaternion.Inverse(UnityEngine.Quaternion)
+UnityEngine.Quaternion.Lerp(UnityEngine.Quaternion,UnityEngine.Quaternion,System.Single)
+UnityEngine.Quaternion.LerpUnclamped(UnityEngine.Quaternion,UnityEngine.Quaternion,System.Single)
+UnityEngine.Quaternion.LookRotation(UnityEngine.Vector3)
+UnityEngine.Quaternion.LookRotation(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Quaternion.Normalize(UnityEngine.Quaternion)
+UnityEngine.Quaternion.RotateTowards(UnityEngine.Quaternion,UnityEngine.Quaternion,System.Single)
+UnityEngine.Quaternion.Slerp(UnityEngine.Quaternion,UnityEngine.Quaternion,System.Single)
+UnityEngine.Quaternion.SlerpUnclamped(UnityEngine.Quaternion,UnityEngine.Quaternion,System.Single)
+UnityEngine.Quaternion.eulerAngles(Get)
+UnityEngine.Quaternion.eulerAngles(Set)
+UnityEngine.Quaternion.identity(Get)
+UnityEngine.Quaternion.normalized(Get)
+UnityEngine.Quaternion.w(Get)
+UnityEngine.Quaternion.w(Set)
+UnityEngine.Quaternion.x(Get)
+UnityEngine.Quaternion.x(Set)
+UnityEngine.Quaternion.y(Get)
+UnityEngine.Quaternion.y(Set)
+UnityEngine.Quaternion.z(Get)
+UnityEngine.Quaternion.z(Set)
+UnityEngine.Random.ColorHSV()
+UnityEngine.Random.ColorHSV(System.Single,System.Single)
+UnityEngine.Random.ColorHSV(System.Single,System.Single,System.Single,System.Single)
+UnityEngine.Random.ColorHSV(System.Single,System.Single,System.Single,System.Single,System.Single,System.Single)
+UnityEngine.Random.ColorHSV(System.Single,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single,System.Single)
+UnityEngine.Random.Range(System.Int32,System.Int32)
+UnityEngine.Random.Range(System.Single,System.Single)
+UnityEngine.Random.insideUnitCircle(Get)
+UnityEngine.Random.insideUnitSphere(Get)
+UnityEngine.Random.onUnitSphere(Get)
+UnityEngine.Random.rotation(Get)
+UnityEngine.Random.rotationUniform(Get)
+UnityEngine.Random.value(Get)
+UnityEngine.Ray..ctor(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Ray.GetPoint(System.Single)
+UnityEngine.Ray.direction(Get)
+UnityEngine.Ray.origin(Get)
+UnityEngine.RaycastHit.distance(Get) full
+UnityEngine.RaycastHit.normal(Get) full
+UnityEngine.RaycastHit.point(Get) full
+UnityEngine.Renderer.GetComponent(System.Type)
+UnityEngine.Renderer.GetComponentInChildren(System.Type)
+UnityEngine.Renderer.bounds(Get)
+UnityEngine.Renderer.enabled(Get)
+UnityEngine.Renderer.enabled(Set)
+UnityEngine.Renderer.gameObject(Get)
+UnityEngine.Renderer.isVisible(Get)
+UnityEngine.Renderer.localBounds(Get)
+UnityEngine.Renderer.material(Get)
+UnityEngine.Renderer.materials(Get)
+UnityEngine.Renderer.name(Get)
+UnityEngine.Renderer.receiveShadows(Get)
+UnityEngine.Renderer.receiveShadows(Set)
+UnityEngine.Renderer.shadowCastingMode(Get)
+UnityEngine.Renderer.shadowCastingMode(Set)
+UnityEngine.Renderer.sortingOrder(Get)
+UnityEngine.Renderer.sortingOrder(Set)
+UnityEngine.Renderer.transform(Get)
+UnityEngine.SkinnedMeshRenderer.GetBlendShapeWeight(System.Int32)
+UnityEngine.SkinnedMeshRenderer.GetComponent(System.Type)
+UnityEngine.SkinnedMeshRenderer.GetComponentInChildren(System.Type)
+UnityEngine.SkinnedMeshRenderer.SetBlendShapeWeight(System.Int32,System.Single)
+UnityEngine.SkinnedMeshRenderer.bounds(Get)
+UnityEngine.SkinnedMeshRenderer.enabled(Get)
+UnityEngine.SkinnedMeshRenderer.enabled(Set)
+UnityEngine.SkinnedMeshRenderer.gameObject(Get)
+UnityEngine.SkinnedMeshRenderer.isVisible(Get)
+UnityEngine.SkinnedMeshRenderer.localBounds(Get)
+UnityEngine.SkinnedMeshRenderer.material(Get)
+UnityEngine.SkinnedMeshRenderer.materials(Get)
+UnityEngine.SkinnedMeshRenderer.name(Get)
+UnityEngine.SkinnedMeshRenderer.receiveShadows(Get)
+UnityEngine.SkinnedMeshRenderer.receiveShadows(Set)
+UnityEngine.SkinnedMeshRenderer.shadowCastingMode(Get)
+UnityEngine.SkinnedMeshRenderer.shadowCastingMode(Set)
+UnityEngine.SkinnedMeshRenderer.sortingOrder(Get)
+UnityEngine.SkinnedMeshRenderer.sortingOrder(Set)
+UnityEngine.SkinnedMeshRenderer.transform(Get)
+UnityEngine.SpriteMask.GetComponent(System.Type)
+UnityEngine.SpriteMask.GetComponentInChildren(System.Type)
+UnityEngine.SpriteMask.alphaCutoff(Get)
+UnityEngine.SpriteMask.alphaCutoff(Set)
+UnityEngine.SpriteMask.bounds(Get)
+UnityEngine.SpriteMask.enabled(Get)
+UnityEngine.SpriteMask.enabled(Set)
+UnityEngine.SpriteMask.gameObject(Get)
+UnityEngine.SpriteMask.isVisible(Get)
+UnityEngine.SpriteMask.localBounds(Get)
+UnityEngine.SpriteMask.material(Get)
+UnityEngine.SpriteMask.materials(Get)
+UnityEngine.SpriteMask.name(Get)
+UnityEngine.SpriteMask.receiveShadows(Get)
+UnityEngine.SpriteMask.receiveShadows(Set)
+UnityEngine.SpriteMask.shadowCastingMode(Get)
+UnityEngine.SpriteMask.shadowCastingMode(Set)
+UnityEngine.SpriteMask.sortingOrder(Get)
+UnityEngine.SpriteMask.sortingOrder(Set)
+UnityEngine.SpriteMask.sprite(Get)
+UnityEngine.SpriteMask.sprite(Set)
+UnityEngine.SpriteMask.transform(Get)
+UnityEngine.SpriteRenderer.GetComponent(System.Type)
+UnityEngine.SpriteRenderer.GetComponentInChildren(System.Type)
+UnityEngine.SpriteRenderer.bounds(Get)
+UnityEngine.SpriteRenderer.color(Get)
+UnityEngine.SpriteRenderer.color(Set)
+UnityEngine.SpriteRenderer.drawMode(Get)
+UnityEngine.SpriteRenderer.drawMode(Set)
+UnityEngine.SpriteRenderer.enabled(Get)
+UnityEngine.SpriteRenderer.enabled(Set)
+UnityEngine.SpriteRenderer.flipX(Get)
+UnityEngine.SpriteRenderer.flipX(Set)
+UnityEngine.SpriteRenderer.flipY(Get)
+UnityEngine.SpriteRenderer.flipY(Set)
+UnityEngine.SpriteRenderer.gameObject(Get)
+UnityEngine.SpriteRenderer.isVisible(Get)
+UnityEngine.SpriteRenderer.localBounds(Get)
+UnityEngine.SpriteRenderer.maskInteraction(Get)
+UnityEngine.SpriteRenderer.maskInteraction(Set)
+UnityEngine.SpriteRenderer.material(Get)
+UnityEngine.SpriteRenderer.materials(Get)
+UnityEngine.SpriteRenderer.name(Get)
+UnityEngine.SpriteRenderer.receiveShadows(Get)
+UnityEngine.SpriteRenderer.receiveShadows(Set)
+UnityEngine.SpriteRenderer.shadowCastingMode(Get)
+UnityEngine.SpriteRenderer.shadowCastingMode(Set)
+UnityEngine.SpriteRenderer.size(Get)
+UnityEngine.SpriteRenderer.size(Set)
+UnityEngine.SpriteRenderer.sortingOrder(Get)
+UnityEngine.SpriteRenderer.sortingOrder(Set)
+UnityEngine.SpriteRenderer.sprite(Get)
+UnityEngine.SpriteRenderer.sprite(Set)
+UnityEngine.SpriteRenderer.transform(Get)
+UnityEngine.Time.deltaTime(Get)
+UnityEngine.Time.fixedDeltaTime(Get)
+UnityEngine.Time.fixedTime(Get)
+UnityEngine.Time.frameCount(Get)
+UnityEngine.Time.smoothDeltaTime(Get)
+UnityEngine.Time.time(Get)
+UnityEngine.Time.timeSinceLevelLoad(Get)
+UnityEngine.Time.unscaledDeltaTime(Get)
+UnityEngine.Time.unscaledTime(Get)
+UnityEngine.TrailRenderer.Clear()
+UnityEngine.TrailRenderer.GetComponent(System.Type)
+UnityEngine.TrailRenderer.GetComponentInChildren(System.Type)
+UnityEngine.TrailRenderer.bounds(Get)
+UnityEngine.TrailRenderer.emitting(Get)
+UnityEngine.TrailRenderer.emitting(Set)
+UnityEngine.TrailRenderer.enabled(Get)
+UnityEngine.TrailRenderer.enabled(Set)
+UnityEngine.TrailRenderer.endColor(Get)
+UnityEngine.TrailRenderer.endColor(Set)
+UnityEngine.TrailRenderer.endWidth(Get)
+UnityEngine.TrailRenderer.endWidth(Set)
+UnityEngine.TrailRenderer.gameObject(Get)
+UnityEngine.TrailRenderer.isVisible(Get)
+UnityEngine.TrailRenderer.localBounds(Get)
+UnityEngine.TrailRenderer.material(Get)
+UnityEngine.TrailRenderer.materials(Get)
+UnityEngine.TrailRenderer.minVertexDistance(Get)
+UnityEngine.TrailRenderer.minVertexDistance(Set)
+UnityEngine.TrailRenderer.name(Get)
+UnityEngine.TrailRenderer.positionCount(Get)
+UnityEngine.TrailRenderer.receiveShadows(Get)
+UnityEngine.TrailRenderer.receiveShadows(Set)
+UnityEngine.TrailRenderer.shadowCastingMode(Get)
+UnityEngine.TrailRenderer.shadowCastingMode(Set)
+UnityEngine.TrailRenderer.sortingOrder(Get)
+UnityEngine.TrailRenderer.sortingOrder(Set)
+UnityEngine.TrailRenderer.startColor(Get)
+UnityEngine.TrailRenderer.startColor(Set)
+UnityEngine.TrailRenderer.startWidth(Get)
+UnityEngine.TrailRenderer.startWidth(Set)
+UnityEngine.TrailRenderer.time(Get)
+UnityEngine.TrailRenderer.time(Set)
+UnityEngine.TrailRenderer.transform(Get)
+UnityEngine.TrailRenderer.widthMultiplier(Get)
+UnityEngine.TrailRenderer.widthMultiplier(Set)
+UnityEngine.Transform.GetChild(System.Int32)
+UnityEngine.Transform.GetComponent(System.Type)
+UnityEngine.Transform.GetComponentInChildren(System.Type)
+UnityEngine.Transform.GetLocalPositionAndRotation(UnityEngine.Vector3&,UnityEngine.Quaternion&)
+UnityEngine.Transform.GetPositionAndRotation(UnityEngine.Vector3&,UnityEngine.Quaternion&)
+UnityEngine.Transform.GetSiblingIndex()
+UnityEngine.Transform.InverseTransformDirection(System.Single,System.Single,System.Single)
+UnityEngine.Transform.InverseTransformDirection(UnityEngine.Vector3)
+UnityEngine.Transform.InverseTransformPoint(System.Single,System.Single,System.Single)
+UnityEngine.Transform.InverseTransformPoint(UnityEngine.Vector3)
+UnityEngine.Transform.InverseTransformVector(System.Single,System.Single,System.Single)
+UnityEngine.Transform.InverseTransformVector(UnityEngine.Vector3)
+UnityEngine.Transform.IsChildOf(UnityEngine.Transform)
+UnityEngine.Transform.LookAt(UnityEngine.Transform)
+UnityEngine.Transform.LookAt(UnityEngine.Transform,UnityEngine.Vector3)
+UnityEngine.Transform.LookAt(UnityEngine.Vector3)
+UnityEngine.Transform.LookAt(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Transform.Rotate(System.Single,System.Single,System.Single)
+UnityEngine.Transform.Rotate(System.Single,System.Single,System.Single,UnityEngine.Space)
+UnityEngine.Transform.Rotate(UnityEngine.Vector3)
+UnityEngine.Transform.Rotate(UnityEngine.Vector3,System.Single)
+UnityEngine.Transform.Rotate(UnityEngine.Vector3,System.Single,UnityEngine.Space)
+UnityEngine.Transform.Rotate(UnityEngine.Vector3,UnityEngine.Space)
+UnityEngine.Transform.RotateAround(UnityEngine.Vector3,UnityEngine.Vector3,System.Single)
+UnityEngine.Transform.SetLocalPositionAndRotation(UnityEngine.Vector3,UnityEngine.Quaternion)
+UnityEngine.Transform.SetPositionAndRotation(UnityEngine.Vector3,UnityEngine.Quaternion)
+UnityEngine.Transform.TransformDirection(System.Single,System.Single,System.Single)
+UnityEngine.Transform.TransformDirection(UnityEngine.Vector3)
+UnityEngine.Transform.TransformPoint(System.Single,System.Single,System.Single)
+UnityEngine.Transform.TransformPoint(UnityEngine.Vector3)
+UnityEngine.Transform.TransformVector(System.Single,System.Single,System.Single)
+UnityEngine.Transform.TransformVector(UnityEngine.Vector3)
+UnityEngine.Transform.Translate(System.Single,System.Single,System.Single)
+UnityEngine.Transform.Translate(System.Single,System.Single,System.Single,UnityEngine.Space)
+UnityEngine.Transform.Translate(System.Single,System.Single,System.Single,UnityEngine.Transform)
+UnityEngine.Transform.Translate(UnityEngine.Vector3)
+UnityEngine.Transform.Translate(UnityEngine.Vector3,UnityEngine.Space)
+UnityEngine.Transform.Translate(UnityEngine.Vector3,UnityEngine.Transform)
+UnityEngine.Transform.childCount(Get)
+UnityEngine.Transform.eulerAngles(Get)
+UnityEngine.Transform.eulerAngles(Set)
+UnityEngine.Transform.forward(Get)
+UnityEngine.Transform.forward(Set)
+UnityEngine.Transform.gameObject(Get)
+UnityEngine.Transform.hasChanged(Get)
+UnityEngine.Transform.hasChanged(Set)
+UnityEngine.Transform.localEulerAngles(Get)
+UnityEngine.Transform.localEulerAngles(Set)
+UnityEngine.Transform.localPosition(Get)
+UnityEngine.Transform.localPosition(Set)
+UnityEngine.Transform.localRotation(Get)
+UnityEngine.Transform.localRotation(Set)
+UnityEngine.Transform.localScale(Get)
+UnityEngine.Transform.localScale(Set)
+UnityEngine.Transform.localToWorldMatrix(Get)
+UnityEngine.Transform.lossyScale(Get)
+UnityEngine.Transform.name(Get)
+UnityEngine.Transform.position(Get)
+UnityEngine.Transform.position(Set)
+UnityEngine.Transform.right(Get)
+UnityEngine.Transform.right(Set)
+UnityEngine.Transform.rotation(Get)
+UnityEngine.Transform.rotation(Set)
+UnityEngine.Transform.transform(Get)
+UnityEngine.Transform.up(Get)
+UnityEngine.Transform.up(Set)
+UnityEngine.Transform.worldToLocalMatrix(Get)
+UnityEngine.Vector2..ctor(System.Single,System.Single)
+UnityEngine.Vector2.Angle(UnityEngine.Vector2,UnityEngine.Vector2)
+UnityEngine.Vector2.ClampMagnitude(UnityEngine.Vector2,System.Single)
+UnityEngine.Vector2.Distance(UnityEngine.Vector2,UnityEngine.Vector2)
+UnityEngine.Vector2.Dot(UnityEngine.Vector2,UnityEngine.Vector2)
+UnityEngine.Vector2.Lerp(UnityEngine.Vector2,UnityEngine.Vector2,System.Single)
+UnityEngine.Vector2.LerpUnclamped(UnityEngine.Vector2,UnityEngine.Vector2,System.Single)
+UnityEngine.Vector2.Max(UnityEngine.Vector2,UnityEngine.Vector2)
+UnityEngine.Vector2.Min(UnityEngine.Vector2,UnityEngine.Vector2)
+UnityEngine.Vector2.MoveTowards(UnityEngine.Vector2,UnityEngine.Vector2,System.Single)
+UnityEngine.Vector2.Perpendicular(UnityEngine.Vector2)
+UnityEngine.Vector2.Reflect(UnityEngine.Vector2,UnityEngine.Vector2)
+UnityEngine.Vector2.Scale(UnityEngine.Vector2,UnityEngine.Vector2)
+UnityEngine.Vector2.SignedAngle(UnityEngine.Vector2,UnityEngine.Vector2)
+UnityEngine.Vector2.down(Get)
+UnityEngine.Vector2.left(Get)
+UnityEngine.Vector2.magnitude(Get)
+UnityEngine.Vector2.normalized(Get)
+UnityEngine.Vector2.one(Get)
+UnityEngine.Vector2.right(Get)
+UnityEngine.Vector2.sqrMagnitude(Get)
+UnityEngine.Vector2.up(Get)
+UnityEngine.Vector2.x(Get)
+UnityEngine.Vector2.x(Set)
+UnityEngine.Vector2.y(Get)
+UnityEngine.Vector2.y(Set)
+UnityEngine.Vector2.zero(Get)
+UnityEngine.Vector3..ctor(System.Single,System.Single)
+UnityEngine.Vector3..ctor(System.Single,System.Single,System.Single)
+UnityEngine.Vector3.Angle(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.ClampMagnitude(UnityEngine.Vector3,System.Single)
+UnityEngine.Vector3.Cross(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.Distance(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.Dot(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.Lerp(UnityEngine.Vector3,UnityEngine.Vector3,System.Single)
+UnityEngine.Vector3.LerpUnclamped(UnityEngine.Vector3,UnityEngine.Vector3,System.Single)
+UnityEngine.Vector3.Max(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.Min(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.MoveTowards(UnityEngine.Vector3,UnityEngine.Vector3,System.Single)
+UnityEngine.Vector3.Normalize(UnityEngine.Vector3)
+UnityEngine.Vector3.Project(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.ProjectOnPlane(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.Reflect(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.RotateTowards(UnityEngine.Vector3,UnityEngine.Vector3,System.Single,System.Single)
+UnityEngine.Vector3.Scale(UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.SignedAngle(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3)
+UnityEngine.Vector3.Slerp(UnityEngine.Vector3,UnityEngine.Vector3,System.Single)
+UnityEngine.Vector3.SlerpUnclamped(UnityEngine.Vector3,UnityEngine.Vector3,System.Single)
+UnityEngine.Vector3.back(Get)
+UnityEngine.Vector3.down(Get)
+UnityEngine.Vector3.forward(Get)
+UnityEngine.Vector3.left(Get)
+UnityEngine.Vector3.magnitude(Get)
+UnityEngine.Vector3.normalized(Get)
+UnityEngine.Vector3.one(Get)
+UnityEngine.Vector3.right(Get)
+UnityEngine.Vector3.sqrMagnitude(Get)
+UnityEngine.Vector3.up(Get)
+UnityEngine.Vector3.x(Get)
+UnityEngine.Vector3.x(Set)
+UnityEngine.Vector3.y(Get)
+UnityEngine.Vector3.y(Set)
+UnityEngine.Vector3.z(Get)
+UnityEngine.Vector3.z(Set)
+UnityEngine.Vector3.zero(Get)
+UnityEngine.Vector4..ctor(System.Single,System.Single)
+UnityEngine.Vector4..ctor(System.Single,System.Single,System.Single)
+UnityEngine.Vector4..ctor(System.Single,System.Single,System.Single,System.Single)
+UnityEngine.Vector4.Distance(UnityEngine.Vector4,UnityEngine.Vector4)
+UnityEngine.Vector4.Dot(UnityEngine.Vector4,UnityEngine.Vector4)
+UnityEngine.Vector4.Lerp(UnityEngine.Vector4,UnityEngine.Vector4,System.Single)
+UnityEngine.Vector4.LerpUnclamped(UnityEngine.Vector4,UnityEngine.Vector4,System.Single)
+UnityEngine.Vector4.Max(UnityEngine.Vector4,UnityEngine.Vector4)
+UnityEngine.Vector4.Min(UnityEngine.Vector4,UnityEngine.Vector4)
+UnityEngine.Vector4.MoveTowards(UnityEngine.Vector4,UnityEngine.Vector4,System.Single)
+UnityEngine.Vector4.Project(UnityEngine.Vector4,UnityEngine.Vector4)
+UnityEngine.Vector4.Scale(UnityEngine.Vector4,UnityEngine.Vector4)
+UnityEngine.Vector4.magnitude(Get)
+UnityEngine.Vector4.normalized(Get)
+UnityEngine.Vector4.one(Get)
+UnityEngine.Vector4.sqrMagnitude(Get)
+UnityEngine.Vector4.w(Get)
+UnityEngine.Vector4.w(Set)
+UnityEngine.Vector4.x(Get)
+UnityEngine.Vector4.x(Set)
+UnityEngine.Vector4.y(Get)
+UnityEngine.Vector4.y(Set)
+UnityEngine.Vector4.z(Get)
+UnityEngine.Vector4.z(Set)
+UnityEngine.Vector4.zero(Get)

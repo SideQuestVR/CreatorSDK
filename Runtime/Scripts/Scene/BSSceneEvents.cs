@@ -17,6 +17,11 @@ public class BSSceneEvents
     public UnityEvent<int> OnAndroidMemoryChanged = new UnityEvent<int>();
     public UnityEvent<Vector3, Vector3, bool, bool> OnTeleport = new UnityEvent<Vector3, Vector3, bool, bool>();
     public UnityEvent<string> OnPortalEnter = new UnityEvent<string>();
+    /// <summary>
+    /// Walk the local player through a portal: move them as if the first pose (position, rotation) were the second,
+    /// keeping their offset, facing and momentum relative to it (BSTeleporter with Walk Through).
+    /// </summary>
+    public UnityEvent<Vector3, Quaternion, Vector3, Quaternion> OnPortalTravel = new UnityEvent<Vector3, Quaternion, Vector3, Quaternion>();
     public UnityEvent<bool> OnEnableDevToolsChanged = new UnityEvent<bool>();
     public UnityEvent<bool> OnEnableTeleportChanged = new UnityEvent<bool>();
     public UnityEvent<bool> OnEnableForceGrabChanged = new UnityEvent<bool>();
@@ -142,8 +147,8 @@ public class BSSceneEvents
     /// <summary>
     /// A world says the local player earned an XP action, by event key (<see cref="BSGrantXP"/>, a
     /// Visual Scripting unit or a page). Fire-and-forget: the SDK knows nothing about XP amounts or
-    /// hooks. The host app sends the key on the hook an admin bound to this world, and the server
-    /// rule for that key decides whether it pays, how much and how often. No handler means no XP.
+    /// hooks. The host app sends the key on every hook an admin bound to this world, and the server
+    /// rules for that key decide whether it pays, how much and how often. No handler means no XP.
     /// </summary>
     public UnityEvent<string> OnGrantXp = new UnityEvent<string>();
 
@@ -212,6 +217,7 @@ public class BSSceneEvents
         OnUnitySceneLoad.RemoveAllListeners();
         OnTeleport.RemoveAllListeners();
         OnPortalEnter.RemoveAllListeners();
+        OnPortalTravel.RemoveAllListeners();
         OnEnableDevToolsChanged.RemoveAllListeners();
         OnEnableTeleportChanged.RemoveAllListeners();
         OnEnableForceGrabChanged.RemoveAllListeners();

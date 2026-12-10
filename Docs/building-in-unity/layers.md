@@ -4,7 +4,7 @@ Layers decide what the player can stand on, teleport to, grapple, grab and bump 
 player's camera draws. Unity stores an object's layer as a number, so your world has to use the
 same slots as the client: **Creator SDK > Setup** names slots 3 and 6–24 for you and removes any
 other layer names (the "SDK layers and tags" item). Slots 25 and above belong to the client; the
-World Builder's checklist flags objects on them, with a button to move them to Default.
+Builder's checklist flags objects on them, with a button to move them to Default.
 
 ## The Layer List
 
@@ -48,8 +48,7 @@ What works on each layer (✓ = yes):
   (an Invisible collider stops teleports as well as walking). It passes through Ignore Raycast, UI, Menu, triggers
   and whatever the player is holding.
 - **Grab** only ever looks at Grabbable and UserLayer8, so a grabbable object needs a collider on one of
-  those two. Use Grabbable unless players should also be able to teleport onto the object. In Play mode
-  only Grabbable can be grabbed for now (see [Testing in Play Mode](../getting-started/testing-in-play-mode.md)).
+  those two. Use Grabbable unless players should also be able to teleport onto the object.
 - **Click** only ever looks at UI and Menu, in the app and in Play mode, so anything a player clicks (a
   button, a seat, an object with a `click` listener) needs a collider on one of those two layers. The pointer
   events (`pointer-enter`, `pointer-move`, `pointer-exit`, and the On BS Pointer nodes) reach the same colliders.

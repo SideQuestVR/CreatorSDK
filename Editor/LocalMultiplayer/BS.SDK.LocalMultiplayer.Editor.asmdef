@@ -17,7 +17,6 @@
     "autoReferenced": false,
     "defineConstraints": [
         "!GREENFIELD_PROJECT",
-        "!BANTER_FLEX",
         "BS_ORA_RELAY"
     ],
     "versionDefines": [
@@ -25,11 +24,6 @@
             "name": "com.sidequest.ora",
             "expression": "0.1.1",
             "define": "BS_ORA_RELAY"
-        },
-        {
-            "name": "com.sidequest.flexabody",
-            "expression": "0.0.1",
-            "define": "BANTER_FLEX"
         },
         {
             "name": "com.unity.multiplayer.playmode",

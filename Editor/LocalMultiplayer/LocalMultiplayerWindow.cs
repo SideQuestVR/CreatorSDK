@@ -10,7 +10,7 @@ namespace BS.LocalMultiplayer.Editor
 {
     /// <summary>
     /// Local Multiplayer (Creator SDK > Setup, Tools section): test a world's multiplayer in the editor with Multiplayer Play Mode. It checks
-    /// the environment (Multiplayer Play Mode, Ora, the desktop player), edits the settings every player reads,
+    /// the environment (Multiplayer Play Mode, Ora), edits the settings every player reads,
     /// keeps the scenes loadable by the other players (saved, with stable object Ids) and shows the room during
     /// Play. Only the main editor writes the settings; in a Multiplayer Play Mode clone the window says where they
     /// are and shows that player's room.
@@ -83,7 +83,6 @@ namespace BS.LocalMultiplayer.Editor
         string _mppmVersion;
         string _oraVersion;
         bool _oraOk;
-        bool _flexaBody;
         bool _runInBackground;
         string[] _roomFiles = Array.Empty<string>();
         long _roomBytes;
@@ -314,7 +313,6 @@ namespace BS.LocalMultiplayer.Editor
             _oraVersion = ora != null ? ora.version : null;
             _oraOk = ora != null && LocalMpPackages.MeetsMinimum(ora.version, LocalMpPackages.OraMinimumVersion);
 
-            _flexaBody = LocalMpPackages.Find(LocalMpPackages.FlexaBodyName) != null;
             _runInBackground = PlayerSettings.runInBackground;
 
             _roomFiles = RoomStateFiles.List(RoomStateFiles.DirectoryFor(_root));
@@ -590,12 +588,6 @@ namespace BS.LocalMultiplayer.Editor
             {
                 EditorGUILayout.HelpBox($"Local multiplayer needs Ora {LocalMpPackages.OraMinimumVersion} or newer: its "
                                         + "Electron app runs the relay.", MessageType.Error);
-            }
-
-            if (_flexaBody)
-            {
-                EditorGUILayout.HelpBox("FlexaBody is installed. Local multiplayer doesn't support FlexaBody projects: "
-                                        + "they have no desktop player or local user.", MessageType.Error);
             }
 
             if (!_runInBackground)

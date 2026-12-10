@@ -264,7 +264,7 @@ namespace BS.SDKEditor.Setup
 #endif
 
         /// <summary>A Multiplayer Play Mode virtual player: a clone of this project, driven by the main editor.</summary>
-        static bool IsVirtualPlayer() =>
+        internal static bool IsVirtualPlayer() =>
             Application.dataPath.Replace('\\', '/').Contains("/Library/VP/") ||
             Environment.GetCommandLineArgs().Any(arg => arg == "--virtual-project-clone");
     }

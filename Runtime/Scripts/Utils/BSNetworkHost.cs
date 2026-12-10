@@ -18,8 +18,8 @@ namespace BS
         public static bool Active { get; set; }
 
         /// <summary>
-        /// Raised at the end of <see cref="BSStarterUpper"/>'s Awake: the browser link, the desktop player
-        /// and the SDK's attachment emulation exist, and no scene object has started yet.
+        /// Raised at the end of <see cref="BSStarterUpper"/>'s Awake: the browser link and the Play-mode
+        /// player (with its attachments) exist, and no scene object has started yet.
         /// </summary>
         public static event Action<BSScene> SceneLinked;
 

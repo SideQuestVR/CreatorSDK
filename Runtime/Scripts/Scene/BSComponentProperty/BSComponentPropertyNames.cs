@@ -354,5 +354,18 @@ namespace BS
         kinds,
         margin,
         seconds,
+        display,
+        walkThrough,
+        avatars,
+        antiAliasing,
+        distance,
+        loadWhen,
+        prefabPath,
+        state,
+        unloadDelay,
+        unloadWhen,
+        useCustomUserAgent,
+        userAgent,
+        failure,
     }
 }

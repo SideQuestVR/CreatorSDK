@@ -143,7 +143,8 @@ path, and a `deleted` flag the string events cannot express. One shape, not two.
 ```js
 scene.On("space-state", (e) => {
     // e.detail: { revision, full, changes: [...] }
-    // `full` is true for a snapshot (on join, or after a page reload)
+    // `full` is true for a snapshot: on join, after a reconnect or a page reload, and when
+    // a value turns protected or public. You can get more than one.
     e.detail.changes.forEach(c => {
         // c: { path, value, oldValue, scope: "public"|"protected", deleted }
         console.log(c.path, "=", c.value, c.deleted ? "(deleted)" : "");
@@ -257,6 +258,22 @@ if (gltf.isLoaded) {
     // Asset is ready
 }
 ```
+
+**When an object or component goes.** Once Unity has destroyed an object or component your page knows about (a script, a graph or the scene destroyed it), it fires `destroyed` on it, and for an object the scene fires `object-removed`. The page drops it from `scene.objects` or `scene.components`.
+
+```js
+obj.On("destroyed", (e) => {
+    // e.detail: { unityId, id, reason: "destroyed" | "swept" }
+    console.log(e.detail.id, "is gone");
+});
+
+scene.On("object-removed", (e) => {
+    // e.detail: { unityId, id, reason, object }
+    console.log("Removed:", e.detail.object.name);
+});
+```
+
+`reason` is `"swept"` for one that was destroyed without ever having been active, which the page hears of a little later, and `"destroyed"` otherwise.
 
 ## UserData Events
 

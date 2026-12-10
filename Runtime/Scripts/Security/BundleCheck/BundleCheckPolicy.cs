@@ -63,6 +63,7 @@ namespace BS.Security
             "Greenfield.App.PlatformIdentity.SteamManager", "GLTFast.DontDestroyOnLoad", "Unity.XR.CoreUtils.XROrigin",
             "BS.DontDestroyOnLoad", "UnityAsyncAwaitUtil.AsyncCoroutineRunner", "BS.BSAssetRegistry",
             "BS.VisualScripting.UI.Helpers.CoroutineRunner",
+            "Unity.VisualScripting.GraphScopeMarker", "BS.Security.ContentMaterials",
         };
 
         internal static readonly string[] BuiltinByNameDispatch =
@@ -98,7 +99,8 @@ namespace BS.Security
         internal static readonly string[] ExtraDeniedTypes =
         {
             "BS.Security.BundleLayoutProbe", "BS.BSStarterUpper", "BS.BSLink", "BS.Get", "BS.QuestHomeLoader", "BS.UI.Bridge.UIElementBridge",
-            "BS.BSDesktopController", "BS.BSDesktopMouseHand", "BS.LoadingBarManager", "BS.FlexaHead",
+            "BS.BSFlexaPlayer", "BS.BSFlexaInputRelay", "BS.BSSceneClickDispatcher", "BS.BSXRClickDispatcher", "BS.BSWorldRaycaster", "BS.SdkAttachments",
+            "BS.LoadingBarManager", "BS.FlexaHead",
             "UserData", "AvatarRef", "FlexaPose", "NameGenerator", "LegacyUserAttachmentHelper",
             "SideQuest.FlexaBody.PhysicsHand", "SideQuest.FlexaBody.GrabHand",
             "Siccity.GLTFUtility.CoroutineRunner",
@@ -390,7 +392,7 @@ namespace BS.Security
         internal static string Versions(BundleCheckOptions options, string environment, BundleScriptLayouts.Table layouts) =>
             "c" + CheckerVersion + "." + CheckerBuild + "/l" + ListVersion(options.EnforceAllowList) + "/s" + options.MaxScenes
             + (options.RefuseHiddenAnimationEventNames ? "h" : "") + (options.NarrowPatterns == BundleSeverity.Refuse ? "n" : "")
-            + "/k" + options.KindName + (options.ObjectRules ? "." + BundleObjectRules.ListHash : "")
+            + "/k" + options.KindName + (options.Profile != null ? "." + options.Profile.ListHash : "")
             + "/t" + (layouts == null ? "-" : layouts.Fingerprint) + "/e" + (environment ?? "");
     }
 }

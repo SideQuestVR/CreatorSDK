@@ -128,6 +128,9 @@ namespace BS
             // Awake, which for an inactive object or a kit prefab runs after the verdict; the VS gate refuses them as Type values.
             "BS.DontDestroyOnLoad", "UnityAsyncAwaitUtil.AsyncCoroutineRunner", "BS.BSAssetRegistry",
             "BS.VisualScripting.UI.Helpers.CoroutineRunner",
+            // What the app puts on a copy of player content: the scope its graphs run under, the materials it made for it.
+            // Content that brought its own would claim a scope or have the app's materials destroyed.
+            "Unity.VisualScripting.GraphScopeMarker", "BS.Security.ContentMaterials",
         };
 
         /// <summary>Assemblies that are host machinery through and through (capture, networking, services): all removed.</summary>

@@ -305,7 +305,18 @@ namespace BS.SDKEditor
         /// <paramref name="root"/> (a prefab or an instance), the graph assets they use, everything nested in those, and the
         /// variables on it. Empty when there is nothing. A graph that can't be read is in the list too.
         /// </summary>
-        internal static List<string> CollectDisallowedInObject(GameObject root)
+        internal static List<string> CollectDisallowedInObject(GameObject root) => CollectDisallowedInContent(root, false);
+
+        /// <summary>The same for a custom avatar's graphs, judged by the avatar list.</summary>
+        internal static List<string> CollectDisallowedInAvatar(GameObject root) => CollectDisallowedInContent(root, true);
+
+        static List<string> CollectDisallowedInContent(GameObject root, bool avatar)
+        {
+            using (avatar ? ObjectNodeRules.ForAvatars() : null)
+                return CollectDisallowedIn(root);
+        }
+
+        static List<string> CollectDisallowedIn(GameObject root)
         {
             var sink = new ObjectNodeRules.Sink();
             if (root == null) return sink.Found;

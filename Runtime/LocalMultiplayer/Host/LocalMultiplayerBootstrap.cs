@@ -131,9 +131,9 @@ namespace BS.LocalMultiplayer
         {
             if (!s_enabled || scene == null) return;
             if (LocalMultiplayerHost.Instance != null) return;
-            if (BSDesktopController.Instance == null)
+            if (BSFlexaPlayer.Instance == null)
             {
-                ExplainSkip("there is no SDK desktop player in this Play, so there is no local player to network.");
+                ExplainSkip("there is no SDK Play-mode player in this Play, so there is no local player to network.");
                 return;
             }
             LocalMultiplayerHost.Create(scene, s_environment ?? MppmEnvironment.Current, s_settings ?? new LocalMultiplayerSettings());

@@ -91,7 +91,8 @@
     {"id": 86, "name": "VerifyGroup"},
     {"id": 87, "name": "InstanceJoin"},
     {"id": 88, "name": "PlayerPhysics"},
-    {"id": 89, "name": "MovementWatch"}
+    {"id": 89, "name": "MovementWatch"},
+    {"id": 90, "name": "ContentPack", "retired": true}
   ],
   "propertyNames": [
     {"id": 0, "name": "hasUnity"},
@@ -445,7 +446,20 @@
     {"id": 348, "name": "changes"},
     {"id": 349, "name": "kinds"},
     {"id": 350, "name": "margin"},
-    {"id": 351, "name": "seconds"}
+    {"id": 351, "name": "seconds"},
+    {"id": 352, "name": "display"},
+    {"id": 353, "name": "walkThrough"},
+    {"id": 354, "name": "avatars"},
+    {"id": 355, "name": "antiAliasing"},
+    {"id": 356, "name": "distance", "retired": true},
+    {"id": 357, "name": "loadWhen", "retired": true},
+    {"id": 358, "name": "prefabPath", "retired": true},
+    {"id": 359, "name": "state", "retired": true},
+    {"id": 360, "name": "unloadDelay", "retired": true},
+    {"id": 361, "name": "unloadWhen", "retired": true},
+    {"id": 362, "name": "useCustomUserAgent"},
+    {"id": 363, "name": "userAgent"},
+    {"id": 364, "name": "failure"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -717,7 +731,8 @@
     {"name": "POINTER_MOVE", "code": "pmv!"},
     {"name": "POINTER_EXIT", "code": "pex!"},
     {"name": "WATCH_POINTER", "code": "!wptr!"},
-    {"name": "PLAYER_ANOMALY", "code": "pan!"}
+    {"name": "PLAYER_ANOMALY", "code": "pan!"},
+    {"name": "SHOW_TOAST", "code": "!toast!"}
   ],
   "uiCommands": [
     {"name": "CREATE_UI_ELEMENT", "code": "!cui!"},
@@ -918,7 +933,9 @@
         {"name": "GRIP", "value": 1},
         {"name": "PRIMARY", "value": 2},
         {"name": "SECONDARY", "value": 3},
-        {"name": "THUMBSTICKCLICK", "value": 4}
+        {"name": "THUMBSTICKCLICK", "value": 4},
+        {"name": "GRAB_ACTION", "value": 5},
+        {"name": "TRIGGER_ACTION", "value": 6}
       ]
     },
     {
@@ -1014,7 +1031,8 @@
       "underlying": "Int32",
       "members": [
         {"name": "AttachToAvatar", "value": 0},
-        {"name": "AvatarAttachTo", "value": 1}
+        {"name": "AvatarAttachTo", "value": 1},
+        {"name": "RideZone", "value": 2}
       ]
     },
     {
@@ -2052,7 +2070,8 @@
         {"name": "bypassListenerEffects", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 43, "initial": "false"},
         {"name": "bypassReverbZones", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 44, "initial": "false"},
         {"name": "playOnAwake", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 45, "initial": "true"},
-        {"name": "spatialBlend", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 46, "initial": "0"}
+        {"name": "spatialBlend", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 46, "initial": "0"},
+        {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61}
       ],
       "methods": [
         {
@@ -2071,7 +2090,7 @@
         },
         {"name": "_Play", "returns": "System.Void", "params": []}
       ],
-      "tsConstructor": ["volume: number | any = 1", "pitch: number = 1", "mute: boolean = false", "loop: boolean = false", "bypassEffects: boolean = false", "bypassListenerEffects: boolean = false", "bypassReverbZones: boolean = false", "playOnAwake: boolean = true", "spatialBlend: number = 0"]
+      "tsConstructor": ["volume: number | any = 1", "pitch: number = 1", "mute: boolean = false", "loop: boolean = false", "bypassEffects: boolean = false", "bypassListenerEffects: boolean = false", "bypassReverbZones: boolean = false", "playOnAwake: boolean = true", "spatialBlend: number = 0", "url: String = new String()"]
     },
     {
       "name": "Billboard",
@@ -2127,7 +2146,9 @@
         {"name": "actions", "attr": "See", "type": "System.String", "wire": "String", "propId": 66},
         {"name": "rolloffMode", "attr": "See", "type": "BS.AudioRolloff", "wire": "Int", "propId": 292, "initial": "0"},
         {"name": "minDistance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 209, "initial": "1"},
-        {"name": "maxDistance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 210, "initial": "500"}
+        {"name": "maxDistance", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 210, "initial": "500"},
+        {"name": "useCustomUserAgent", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 362, "initial": "false"},
+        {"name": "userAgent", "attr": "See", "type": "System.String", "wire": "String", "propId": 363, "initial": "'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36'"}
       ],
       "methods": [
         {
@@ -2152,7 +2173,7 @@
           ]
         }
       ],
-      "tsConstructor": ["url: String | any = new String()", "mipMaps: number = 4", "pixelsPerUnit: number = 1200", "pageWidth: number = 1024", "pageHeight: number = 576", "actions: String = new String()", "rolloffMode: AudioRolloff = 0", "minDistance: number = 1", "maxDistance: number = 500"]
+      "tsConstructor": ["url: String | any = new String()", "mipMaps: number = 4", "pixelsPerUnit: number = 1200", "pageWidth: number = 1024", "pageHeight: number = 576", "actions: String = new String()", "rolloffMode: AudioRolloff = 0", "minDistance: number = 1", "maxDistance: number = 500", "useCustomUserAgent: boolean = false", "userAgent: String = new String('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36')"]
     },
     {
       "name": "CapsuleCollider",
@@ -2569,7 +2590,12 @@
       "fields": [
         {"name": "renderTextureSize", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 173, "initial": "1024"},
         {"name": "cameraClear", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 174, "initial": "1"},
-        {"name": "backgroundColor", "attr": "See", "type": "System.String", "wire": "String", "propId": 175, "initial": "'#000000'"}
+        {"name": "backgroundColor", "attr": "See", "type": "System.String", "wire": "String", "propId": 175, "initial": "'#000000'"},
+        {"name": "display", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 352, "initial": "0"},
+        {"name": "avatars", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 354, "initial": "0"},
+        {"name": "antiAliasing", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 355, "initial": "1"},
+        {"name": "shadows", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 167, "initial": "true"},
+        {"name": "quality", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 206, "initial": "0"}
       ],
       "methods": [
         {
@@ -2587,7 +2613,7 @@
           ]
         }
       ],
-      "tsConstructor": ["renderTextureSize: number | any = 1024", "cameraClear: number = 1", "backgroundColor: String = new String('#000000')"]
+      "tsConstructor": ["renderTextureSize: number | any = 1024", "cameraClear: number = 1", "backgroundColor: String = new String('#000000')", "display: number = 0", "avatars: number = 0", "antiAliasing: number = 1", "shadows: boolean = true", "quality: number = 0"]
     },
     {
       "name": "Mobius",
@@ -3109,14 +3135,15 @@
         {"name": "isLooping", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 238, "initial": "false"},
         {"name": "isPrepared", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 239, "initial": "false"},
         {"name": "isMuted", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 240, "initial": "false"},
-        {"name": "duration", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 241, "initial": "0"}
+        {"name": "duration", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 241, "initial": "0"},
+        {"name": "failure", "attr": "See", "type": "System.String", "wire": "String", "propId": 364}
       ],
       "methods": [
         {"name": "_PlayToggle", "returns": "System.Void", "params": []},
         {"name": "_MuteToggle", "returns": "System.Void", "params": []},
         {"name": "_Stop", "returns": "System.Void", "params": []}
       ],
-      "tsConstructor": ["url: String | any = new String()", "volume: number = 0.5", "loop: boolean = false", "playOnAwake: boolean = true", "skipOnDrop: boolean = true", "waitForFirstFrame: boolean = true", "isPlaying: boolean = false", "isLooping: boolean = false", "isPrepared: boolean = false", "isMuted: boolean = false", "duration: number = 0", "time: number = 0"]
+      "tsConstructor": ["url: String | any = new String()", "volume: number = 0.5", "loop: boolean = false", "playOnAwake: boolean = true", "skipOnDrop: boolean = true", "waitForFirstFrame: boolean = true", "isPlaying: boolean = false", "isLooping: boolean = false", "isPrepared: boolean = false", "isMuted: boolean = false", "duration: number = 0", "failure: String = new String()", "time: number = 0"]
     },
     {"name": "WorldObject", "cs": "BS.BSWorldObject", "base": "BS.BSComponentBase", "fields": [], "methods": [], "tsConstructor": []},
     {
@@ -3348,10 +3375,11 @@
       "base": "BS.BSComponentBase",
       "fields": [
         {"name": "stopVelocity", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 281, "initial": "true"},
-        {"name": "cooldown", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 282, "initial": "0.5"}
+        {"name": "cooldown", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 282, "initial": "0.5"},
+        {"name": "walkThrough", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 353, "initial": "false"}
       ],
       "methods": [],
-      "tsConstructor": ["stopVelocity: boolean | any = true", "cooldown: number = 0.5"]
+      "tsConstructor": ["stopVelocity: boolean | any = true", "cooldown: number = 0.5", "walkThrough: boolean = false"]
     },
     {
       "name": "SpawnerObject",

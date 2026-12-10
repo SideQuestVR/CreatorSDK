@@ -481,6 +481,10 @@ namespace BS
                     var parts = GetMsgData(msg, APICommands.ONE_SHOT).Split(MessageDelimiters.PRIMARY, 2);
                     scene.events.OnOneShot.Invoke(parts[1], parts[0] == "1");
                 }
+                else if (msg.StartsWith(APICommands.SHOW_TOAST))
+                {
+                    scene.ShowToast(GetMsgData(msg, APICommands.SHOW_TOAST));
+                }
                 else if (msg.StartsWith(APICommands.YT_INFO))
                 {
                     scene.YtInfo(GetMsgData(msg, APICommands.YT_INFO), id);
@@ -887,9 +891,9 @@ namespace BS
 
             scene = BSScene.Instance();
 #if !GREENFIELD_PROJECT
-            // No Banter client in the SDK to attach objects to the local user; emulate the head.
+            // No Banter client in the SDK: attachments and scripted releases go to the Play-mode player (BSFlexaPlayer),
+            // ports of the app's own handling.
             SdkAttachments.Install(scene);
-            // Nor its hands: a script lets go through the desktop player's mouse hand.
             SdkGrabRelease.Install(scene);
 #endif
             ConnectPipe(view, manager);

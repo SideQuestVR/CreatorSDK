@@ -294,7 +294,7 @@ Test in SDK Play mode first (see [Testing in Play Mode](../getting-started/testi
 ### Before you start
 
 - **Publish the world** (see [Publishing Your World](../building-in-unity/publishing.md)). The app opens published worlds, at `https://<address>.worldspace.host`.
-- **Keep strangers out.** Leave **Who can join** on **Private**, as the World Builder makes new worlds, and sign the app in as the world's owner: then nobody else can come in, and a world that turns bots away still lets its owner in. In a world that's already public, test in a private instance (**Settings > General > Create Private Instance**) or on a private copy. A query string doesn't make a separate room.
+- **Keep strangers out.** Leave **Who can join** on **Private**, as the Builder makes new worlds, and sign the app in as the world's owner: then nobody else can come in, and a world that turns bots away still lets its owner in. In a world that's already public, test in a private instance (**Settings > General > Create Private Instance**) or on a private copy. A query string doesn't make a separate room.
 - **Use a world, not your home space.** The app starts in its home space, which is public and full of people: go straight to the world as below. Never gesture at, click on or talk to people you don't know as part of a test.
 
 ### Open the world
@@ -396,7 +396,7 @@ The log also has other people's names and ids in it. Keep it to yourself, and qu
 
 ### Page developer tools on a Quest
 
-The world's page on a Quest can be inspected from the computer, like a page in Chrome on an Android phone. Open `chrome://inspect` in desktop Chrome for the full developer tools, or connect an agent to the same thing:
+The world's page on a Quest can be inspected from the computer, like a page in Chrome on an Android phone. Open `chrome://inspect` in desktop Chrome for the full developer tools, or connect an agent to the same thing. In the released app this works in your own world, or one you moderate, once you are in its room, in any world whose owner turned on **Anyone may use developer tools** ([All settings](../settings/all-settings.md)), and on a page that isn't a registered world yet, such as one on your own server:
 
 ```sh
 adb shell pidof com.SideQuest.AltspaceVR

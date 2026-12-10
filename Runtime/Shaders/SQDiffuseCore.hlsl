@@ -20,6 +20,15 @@
 // scene-wide by BSMaterial's cache, so all lighting state must be global (never per-material).
 // Roughness only matters through the Blinn-Phong highlight added under _BS_MASKMAPS; the
 // diffuse term stays as it was.
+//
+// Placed lights (point and spot, plus any directional light that is not the main one) are added
+// on top, after the floors: the floors exist so an unlit world is never black, and a lamp must
+// still brighten what the floor clamps. Forward (Quest) sets _ADDITIONAL_LIGHTS only while such a
+// light is in view, so a world without lamps runs the unchanged code there. Forward+ (PC's default
+// renderer) sets _CLUSTER_LIGHT_LOOP on every frame, lamps or not (ForwardLights.cs), and Core.hlsl
+// turns it into _ADDITIONAL_LIGHTS: on PC the loop always runs and adds nothing without lamps.
+// Diffuse only: no shadows (Quest's pipeline asset has additional-light shadows off), no
+// highlight, and no rendering-layer masks or cookies (each would be another keyword set).
 #ifndef SQ_DIFFUSE_CORE_INCLUDED
 #define SQ_DIFFUSE_CORE_INCLUDED
 
@@ -36,7 +45,7 @@
 #include "Packages/com.sidequest.creator-sdk/Runtime/Shaders/SQFakeShadow.hlsl"
 #endif
 
-#if defined(_SQ_FAKE_SHADOWS) || defined(_SQ_AO_MAPS) || defined(_BS_MASKMAPS) || SQ_TRIPLANAR
+#if defined(_SQ_FAKE_SHADOWS) || defined(_SQ_AO_MAPS) || defined(_BS_MASKMAPS) || SQ_TRIPLANAR || defined(_ADDITIONAL_LIGHTS)
 #define SQ_NEEDS_POSITION_WS 1
 #else
 #define SQ_NEEDS_POSITION_WS 0
@@ -94,6 +103,37 @@ struct Varyings
 	UNITY_VERTEX_INPUT_INSTANCE_ID
 	UNITY_VERTEX_OUTPUT_STEREO
 };
+
+#if defined(_ADDITIONAL_LIGHTS)
+// Lambert from every placed light reaching this pixel, attenuated by range and spot cone.
+// The light loop macros read a local named `inputData` (Forward+ needs its screen uv and position).
+half3 SQAdditionalLights(float3 positionWS, float4 positionCS, half3 N)
+{
+	InputData inputData = (InputData)0;
+	inputData.positionWS = positionWS;
+	inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(positionCS);
+
+	half3 sum = 0;
+	uint lightCount = GetAdditionalLightsCount();
+
+	#if USE_CLUSTER_LIGHT_LOOP
+	// Forward+ keeps directional lights out of the clusters; they come first in the light list.
+	[loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
+	{
+		CLUSTER_LIGHT_LOOP_SUBTRACTIVE_LIGHT_CHECK
+		Light light = GetAdditionalLight(lightIndex, positionWS);
+		sum += light.color * (light.distanceAttenuation * saturate(dot(N, light.direction)));
+	}
+	#endif
+
+	LIGHT_LOOP_BEGIN(lightCount)
+		Light light = GetAdditionalLight(lightIndex, positionWS);
+		sum += light.color * (light.distanceAttenuation * saturate(dot(N, light.direction)));
+	LIGHT_LOOP_END
+
+	return sum;
+}
+#endif
 
 Varyings vert(Attributes v)
 {
@@ -233,10 +273,24 @@ half4 frag(Varyings i, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
 		half aoVis; half3 bentN;
 		SQSampleAOVolume(i.positionWS, geomN, aoVis, bentN);
 		lighting *= lerp(1.0h, aoVis, _SQ_LightingParams.z);
+		#if defined(_ADDITIONAL_LIGHTS)
+		// Lamps get the volume's occlusion too, as mildly as the fake-sun branch above does; a separate
+		// factor so aoDirect (and the highlight it feeds) stays as it was.
+		half lampAO = lerp(1.0h, aoVis, 0.5h * _SQ_LightingParams.z);
+		#endif
 	#endif
 	// After the floor, or the map would be invisible on anything the floor clamps.
 	lighting *= aoTex;
 	aoDirect = lerp(1.0h, aoTex, 0.5h);
+#endif
+
+#if defined(_ADDITIONAL_LIGHTS)
+	// After the floors (see the header), and occluded the way the sun is.
+	half3 lamps = SQAdditionalLights(i.positionWS, i.positionCS, N) * aoDirect;
+	#if !defined(_SQ_FAKE_SHADOWS) && defined(_SQ_AO_MAPS)
+	lamps *= lampAO;   // the fake-sun branch already folds the volume into aoDirect
+	#endif
+	lighting += lamps;
 #endif
 
 	// Apply lighting to color

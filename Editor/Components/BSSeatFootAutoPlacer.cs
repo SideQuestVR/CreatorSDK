@@ -69,14 +69,14 @@ namespace BS.SDKEditor
             if (moved == null || EditorUtility.IsPersistent(moved)) return;
             moved.GetComponentsInChildren(true, found);
             foreach (var seat in found)
-                if (seat.AutoPlaceFeet && seat.gameObject.scene.IsValid()) pending.Add(seat);
+                if (seat.AutoPlaceFeet && seat.PoseAnimationKeyCount == 0 && seat.gameObject.scene.IsValid()) pending.Add(seat);
             found.Clear();
         }
 
         /// <summary>Re-places one seat's feet; returns whether the pose changed.</summary>
         internal static bool Apply(BSSeat seat)
         {
-            if (seat == null || Application.isPlaying) return false;
+            if (seat == null || Application.isPlaying || seat.PoseAnimationKeyCount > 0) return false;
             if (preview == null) preview = new SeatPosePreview();
             var current = seat.Pose;
             var placed = BSSeatFloorPlacement.Place(seat, current, preview, out _, out _);
