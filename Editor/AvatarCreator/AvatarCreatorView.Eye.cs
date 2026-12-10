@@ -38,7 +38,11 @@ namespace BS.AvatarCreator
                     stage.Zoom = 1f;
                     stage.Pan = Vector2.zero;
                 }
-                else stage.Frame();
+                else
+                {
+                    ShowPreview(previewShows);
+                    stage.Frame();
+                }
                 Refresh();
             }) { text = stage.EyeEdit ? "Done" : "Place it", tooltip = "Shows the eye point on the face: drag it in the side and front views" };
             if (!stage.EyeEdit) Primary(place);

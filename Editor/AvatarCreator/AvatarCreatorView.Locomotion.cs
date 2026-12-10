@@ -147,11 +147,7 @@ namespace BS.AvatarCreator
                 bool showing = stage.Mode == AvatarPreviewStage.PreviewMode.VR && stage.ShowSlot == s;
                 row.Add(new Button(() =>
                 {
-                    if (stage.Mode != AvatarPreviewStage.PreviewMode.VR)
-                    {
-                        stage.Mode = AvatarPreviewStage.PreviewMode.VR;
-                        stage.Playing = true;
-                    }
+                    if (Showing != PreviewShows.Locomotion) ShowPreview(PreviewShows.Locomotion);
                     stage.ShowSlotClip(showing ? (Slot?)null : s);
                     Refresh();
                 }) { text = showing ? "■" : "▶", tooltip = showing ? "Stop" : "Show it on the moving avatar (FlexaBody)", style = { width = 24 } });

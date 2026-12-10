@@ -94,12 +94,13 @@ namespace BS.AvatarCreator
         void EnsureStage()
         {
             if (stage != null) return;
-            stage = new AvatarPreviewStage { FreeOrbit = true, Desktop = true };
+            stage = new AvatarPreviewStage { FreeOrbit = true };
             stage.GestureArm = (side, gesture) => gesture < AppOnlyPreview.GestureNames.Length ? GesturePose(AppOnlyPreview.GestureNames[gesture], side, 0f) : null;
             stage.Changed += () => { view?.MarkDirtyRepaint(); UpdateTimeSlider(); };
             stage.EmoteEnded = () => Later(Refresh);
             AvatarTestDrive.Changed -= DriveChanged;
             AvatarTestDrive.Changed += DriveChanged;
+            ShowPreview(previewShows);
         }
 
         /// <summary>Runs <paramref name="action"/> once the current event is done.</summary>

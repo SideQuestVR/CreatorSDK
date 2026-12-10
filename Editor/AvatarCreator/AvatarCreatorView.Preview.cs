@@ -232,7 +232,8 @@ namespace BS.AvatarCreator
                 Text("Fix the skeleton in Setup first.");
                 return;
             }
-            VrControls();
+            if (Showing == PreviewShows.Locomotion) VrControls();
+            else Text("Pick Locomotion under the preview for walking, the player and the motion.");
             var prefab = SavedPrefab;
             Group("Locomotion", LocomotionStyle.ToString(), LocomotionControls);
             Group("Hands", stage.HasGestures ? null : "needs all fingers", HandControls);
@@ -526,7 +527,7 @@ namespace BS.AvatarCreator
                 page.Add(show);
                 page.Add(new Button(() => SaveBodySpace(prefab, arm, leg, true)) { text = "Fit the body shape again", tooltip = "After changing the mesh." });
             }
-            Help("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody for a headset player (see it in the Locomotion preview with Player: VR headset; in 2D the clips pose the body): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
+            Help("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody for a headset player (the Idle preview is one; in 2D the clips pose the body): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
         }
 
         (int arm, int leg)? pendingSpace;
@@ -608,7 +609,6 @@ namespace BS.AvatarCreator
                 return;
             }
 
-            stage.Mode = AvatarPreviewStage.PreviewMode.Animation;
             var levels = new[] { SafetyLevel.Safe, SafetyLevel.Balanced, SafetyLevel.FullTrust };
             var used = SdkBridge.MeasureOf(prefab).JiggleBones;
             var most = SdkBridge.LimitsFor(SafetyLevel.FullTrust).JiggleBones;
@@ -618,8 +618,6 @@ namespace BS.AvatarCreator
             page.Add(bar);
             Help("Past a level's count, players at that level see those bones still. Jiggle runs on each viewer's device; it isn't sent.");
 
-            // The avatar idles in place; Q and E turn it, so the jiggle swings.
-            if (!jiggleStopped) PlayJiggleMove(true);
 
             var rigs = prefab.GetComponentsInChildren<JiggleRig>(true);
             stage.JigglingPaths = rigs.SelectMany(JiggleSetup.MovedBy).Select(b => JiggleSetup.PathOf(b, prefab)).Distinct().ToList();
@@ -736,16 +734,14 @@ namespace BS.AvatarCreator
             JiggleSetup.SetStiffness(prefab, rig, new Dictionary<string, float>(values));
             // A fresh copy of the saved prefab, so its jiggle runs with the new values; the view stays as it is.
             stage.Show(Target);
-            if (!jiggleStopped) PlayJiggleMove(true);
         }
 
-        bool jiggleStopped;
 
         internal enum PreviewShows { Idle, Locomotion, Hands }
 
-        /// <summary>What the preview shows now, read from the stage (a section may have changed it).</summary>
-        PreviewShows Showing => stage == null || stage.Mode != AvatarPreviewStage.PreviewMode.VR ? PreviewShows.Idle
-            : stage.FocusHands ? PreviewShows.Hands : PreviewShows.Locomotion;
+        /// <summary>What the preview shows.</summary>
+        [SerializeField] PreviewShows previewShows;
+        PreviewShows Showing => previewShows;
 
         bool cycleGestures;
         int cycledGesture = -1;
@@ -776,10 +772,14 @@ namespace BS.AvatarCreator
             }
         }
 
-        /// <summary>Sets what the preview shows: the idle, the locomotion (W A S D), or a close-up of the hands going through the gestures.</summary>
+        /// <summary>
+        /// Sets what the preview shows. Idle: the headset player's FlexaBody body standing still (so arm and leg space show).
+        /// Locomotion: a 2D player's walk (W A S D), or a headset player's motion. Hand gestures: a close-up going through them.
+        /// </summary>
         void ShowPreview(PreviewShows shows)
         {
             if (stage == null) return;
+            previewShows = shows;
             cycleGestures = shows == PreviewShows.Hands;
             if (shows != PreviewShows.Hands && stage.FocusHands)
             {
@@ -788,24 +788,25 @@ namespace BS.AvatarCreator
                 stage.Gesture[0] = stage.Gesture[1] = -1;
                 stage.Show(null);
             }
+            stage.EyeEdit = false;
+            stage.Mode = AvatarPreviewStage.PreviewMode.VR;
+            stage.Playing = true;
             switch (shows)
             {
                 case PreviewShows.Idle:
-                    jiggleStopped = false;
-                    PlayJiggleMove(true);
+                    stage.Desktop = false;
+                    stage.Handles = false;
+                    gestureHandles = false;
+                    stage.Recording = null;
+                    stage.Track = 0;
+                    stage.TrackTime = 0f;
+                    stage.ResetDrive();
                     break;
                 case PreviewShows.Locomotion:
-                    if (stage.Mode != AvatarPreviewStage.PreviewMode.VR)
-                    {
-                        stage.Mode = AvatarPreviewStage.PreviewMode.VR;
-                        stage.Desktop = true;
-                    }
-                    stage.Playing = true;
+                    stage.Desktop = true;
                     break;
                 case PreviewShows.Hands:
-                    stage.Mode = AvatarPreviewStage.PreviewMode.VR;
                     stage.Desktop = true;
-                    stage.Playing = true;
                     stage.FocusHands = true;
                     stage.ShowGestureArms = true;
                     stage.Yaw = stage.Spin + 180f;
@@ -826,19 +827,6 @@ namespace BS.AvatarCreator
             view?.MarkDirtyRepaint();
         }
 
-        /// <summary>The Jiggle step's idle: the avatar stands in place (the camera orbits it).</summary>
-        void PlayJiggleMove(bool play)
-        {
-            var idle = ClipIn($"{Packs}/{Styles[Mathf.Clamp(styleIndex, 0, Styles.Length - 1)]}/Idle.fbx");
-            if (idle == null || stage.Jumping) return;
-            stage.Circle = false;
-            if (play && stage.Playing && stage.Clip == idle && stage.Mode == AvatarPreviewStage.PreviewMode.Animation) return;
-            stage.Mode = AvatarPreviewStage.PreviewMode.Animation;
-            stage.MoveWithClip = false;
-            stage.Loop = true;
-            stage.Play(idle, play);
-        }
-
         /// <summary>The play / pause icon under the avatar: shown when there is something to animate.</summary>
         void BuildTransport()
         {
@@ -852,13 +840,7 @@ namespace BS.AvatarCreator
 
         void TogglePlay()
         {
-            if (step == Step.Jiggle)
-            {
-                jiggleStopped = !jiggleStopped;
-                PlayJiggleMove(!jiggleStopped);
-                if (stage.Jumping) stage.Playing = !jiggleStopped;
-            }
-            else if (stage.Mode == AvatarPreviewStage.PreviewMode.Animation && stage.Clip == null)
+            if (stage.Mode == AvatarPreviewStage.PreviewMode.Animation && stage.Clip == null)
             {
                 if (ownClip != null) stage.Play(ownClip, true);
                 else PlayBuiltIn(true);
