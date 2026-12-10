@@ -200,7 +200,7 @@ namespace BS.SDKEditor.Objects
         internal static string FitText(GameObject version, PlayerContentKind kind, SafetyLevel level)
         {
             if (version == null) return null;
-            var measure = ContentSafety.MeasureOf(version);
+            var measure = ContentSafety.MeasureFor(version, ContentSafety.LimitsFor(kind, level));
             var avatar = kind == PlayerContentKind.Avatar;
             if (measure.Triangles > (avatar ? BundleAvatarRules.MaxTriangles : BundleObjectRules.MaxTriangles)) measure.Triangles = 0;
             if (measure.Materials > (avatar ? BundleAvatarRules.MaxMaterials : BundleObjectRules.MaxMaterials)) measure.Materials = 0;

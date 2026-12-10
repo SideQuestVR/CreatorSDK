@@ -316,13 +316,8 @@ namespace BS.Security
                         if (material != null) materials.Add(material);
                     }
                     if (renderer is SkinnedMeshRenderer skinned) summary.Triangles += TrianglesOf(skinned.sharedMesh);
-                    if (renderer is ParticleSystemRenderer drawn && drawn.renderMode == ParticleSystemRenderMode.Mesh && drawn.TryGetComponent<ParticleSystem>(out var drawnBy))
-                    {
-                        var most = 0L;
-                        var meshes = new Mesh[drawn.meshCount];
-                        for (var i = drawn.GetMeshes(meshes) - 1; i >= 0; i--) most = Math.Max(most, TrianglesOf(meshes[i]));
-                        summary.Triangles += most * Math.Min(drawnBy.main.maxParticles, MaxParticles + 1);
-                    }
+                    if (renderer is ParticleSystemRenderer drawn && drawn.TryGetComponent<ParticleSystem>(out var drawnBy))
+                        summary.Triangles += MeshParticleTrianglesOf(drawn) * Math.Min(drawnBy.main.maxParticles, MaxParticles + 1);
                     break;
                 case MeshFilter filter:
                     summary.Triangles += TrianglesOf(filter.sharedMesh);
@@ -346,6 +341,16 @@ namespace BS.Security
             }
             if (component.GetType().FullName == JiggleRigType) summary.JiggleBones += ContentSafety.JiggleBonesOf(component);
             if (Array.IndexOf(GraphComponents, component.GetType().FullName) >= 0 && component.GetType().Name != "Variables") summary.HasGraphs = true;
+        }
+
+        /// <summary>The triangles one particle of a system drawn as meshes has (its largest mesh); 0 when it isn't drawn as meshes.</summary>
+        internal static long MeshParticleTrianglesOf(ParticleSystemRenderer drawn)
+        {
+            if (drawn == null || drawn.renderMode != ParticleSystemRenderMode.Mesh) return 0;
+            var most = 0L;
+            var meshes = new Mesh[drawn.meshCount];
+            for (var i = drawn.GetMeshes(meshes) - 1; i >= 0; i--) most = Math.Max(most, TrianglesOf(meshes[i]));
+            return most;
         }
 
         internal static long TrianglesOf(Mesh mesh)
@@ -423,15 +428,37 @@ namespace BS.Security
         internal static long BytesOf(Texture texture)
         {
             if (texture == null) return 0;
+            var format = texture.graphicsFormat;
+            var block = Math.Max(1u, UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockWidth(format) * UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockHeight(format));
+            return (long)(PixelsOf(texture) * UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockSize(format) / block);
+        }
+
+        /// <summary>Its pixels, every face, slice and mip level included.</summary>
+        static double PixelsOf(Texture texture)
+        {
             var pixels = (double)texture.width * texture.height;
             if (texture is Cubemap || texture is CubemapArray) pixels *= 6;
             if (texture is Texture2DArray array) pixels *= array.depth;
             if (texture is CubemapArray cubemaps) pixels *= cubemaps.cubemapCount;
             if (texture is Texture3D volume) pixels *= volume.depth;
             if (texture.mipmapCount > 1) pixels *= 4.0 / 3.0;
-            var format = texture.graphicsFormat;
-            var block = Math.Max(1u, UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockWidth(format) * UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockHeight(format));
-            return (long)(pixels * UnityEngine.Experimental.Rendering.GraphicsFormatUtility.GetBlockSize(format) / block);
+            return pixels;
+        }
+
+        /// <summary>Bytes a pixel of a compressed texture counts for the safety levels: 4 bits, about Quest's ASTC 6x6.</summary>
+        internal const double LevelCompressedBytesPerPixel = 0.5;
+
+        /// <summary>
+        /// A texture counted the same on every platform, for the safety levels' data limit, which a PC, a Quest and the creator's
+        /// Builder must agree on though each holds the texture in its own format. A compressed one counts 4 bits a pixel
+        /// (<see cref="LevelCompressedBytesPerPixel"/>) whatever it was compressed to here (DXT, BC7, ASTC); an uncompressed one
+        /// its own size, which is the same everywhere. A size set for one platform only still counts as that platform has it.
+        /// </summary>
+        internal static long LevelBytesOf(Texture texture)
+        {
+            if (texture == null) return 0;
+            if (!UnityEngine.Experimental.Rendering.GraphicsFormatUtility.IsCompressedFormat(texture.graphicsFormat)) return BytesOf(texture);
+            return (long)(PixelsOf(texture) * LevelCompressedBytesPerPixel);
         }
 
         internal static long BytesOf(Mesh mesh)
@@ -439,22 +466,44 @@ namespace BS.Security
             if (mesh == null) return 0;
             var bytes = 0L;
             for (var i = 0; i < mesh.vertexBufferCount; i++) bytes += (long)mesh.vertexCount * mesh.GetVertexBufferStride(i);
-            return bytes + TrianglesOf(mesh) * 3 * (mesh.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32 ? 4 : 2);
+            return bytes + IndexBytesOf(mesh);
         }
 
+        /// <summary>
+        /// A mesh counted the same on every platform, for the safety levels: every vertex attribute as 32-bit numbers (a
+        /// platform's vertex compression packs some smaller), and its indices.
+        /// </summary>
+        internal static long LevelBytesOf(Mesh mesh)
+        {
+            if (mesh == null) return 0;
+            var perVertex = 0L;
+            for (var i = 0; i < mesh.vertexAttributeCount; i++) perVertex += 4L * mesh.GetVertexAttribute(i).dimension;
+            return mesh.vertexCount * perVertex + IndexBytesOf(mesh);
+        }
+
+        static long IndexBytesOf(Mesh mesh) => TrianglesOf(mesh) * 3 * (mesh.indexFormat == UnityEngine.Rendering.IndexFormat.UInt32 ? 4 : 2);
+
         /// <summary>About what the textures and meshes of a prefab take up.</summary>
-        internal static long BytesOf(GameObject root)
+        internal static long BytesOf(GameObject root) => BytesOf(root, false);
+
+        /// <summary>
+        /// The same, counted alike on every platform (<see cref="LevelBytesOf(Texture)"/>): the safety levels' data limit.
+        /// Baked lightmaps (BS Baked Lighting) aren't counted: baking a prefab's light is rewarded (Shane, 2026-12-10).
+        /// </summary>
+        internal static long LevelBytesOf(GameObject root) => BytesOf(root, true);
+
+        static long BytesOf(GameObject root, bool alike)
         {
             if (root == null) return 0;
             var seen = new HashSet<UnityEngine.Object>();
             var bytes = 0L;
             void AddTexture(Texture texture)
             {
-                if (texture != null && seen.Add(texture)) bytes += BytesOf(texture);
+                if (texture != null && seen.Add(texture)) bytes += alike ? LevelBytesOf(texture) : BytesOf(texture);
             }
             void AddMesh(Mesh mesh)
             {
-                if (mesh != null && seen.Add(mesh)) bytes += BytesOf(mesh);
+                if (mesh != null && seen.Add(mesh)) bytes += alike ? LevelBytesOf(mesh) : BytesOf(mesh);
             }
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
             {
