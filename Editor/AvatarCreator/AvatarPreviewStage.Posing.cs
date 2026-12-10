@@ -295,10 +295,15 @@ namespace BS.AvatarCreator
             var sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             var cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             dotColor ??= new MaterialPropertyBlock();
-            void Dot(Mesh mesh, Vector3 at, Quaternion turn, float size, Color color)
+            // Sizes are in screen points: the dots stay small however close the camera comes.
+            var cam = utility.camera;
+            void Dot(Mesh mesh, Vector3 at, Quaternion turn, float points, Color color)
             {
+                float perPixel = cam.orthographic
+                    ? 2f * cam.orthographicSize / Mathf.Max(1, cam.pixelHeight)
+                    : 2f * Vector3.Distance(cam.transform.position, at) * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, cam.pixelHeight);
                 dotColor.SetColor("_Color", color);
-                utility.DrawMesh(mesh, Matrix4x4.TRS(at, turn, Vector3.one * size), chainMaterial, 0, dotColor);
+                utility.DrawMesh(mesh, Matrix4x4.TRS(at, turn, Vector3.one * (points * EditorGUIUtility.pixelsPerPoint * perPixel)), chainMaterial, 0, dotColor);
             }
             for (int i = 0; i < Dots; i++)
             {
@@ -306,14 +311,14 @@ namespace BS.AvatarCreator
                 var color = i == Head ? CoreColor : left ? LeftColor : RightColor;
                 if (i == hoverHandle) color = Color.Lerp(color, Color.white, 0.6f);
                 color.a = i == Selected ? 1f : 0.82f;
-                var size = (i == Head ? 0.05f : i >= LeftKnee ? 0.026f : 0.036f) * (i == hoverHandle || i == Selected ? 1.3f : 1f);
+                var size = (i == Head ? 13f : i >= LeftKnee ? 8f : 10f) * (i == hoverHandle || i == Selected ? 1.3f : 1f);
                 var at = HandleWorld(i);
                 // The head is a diamond, like the seat editor's core dots; the rest are beads.
                 if (i == Head) Dot(cube, at, Quaternion.Euler(45f, 0f, 45f), size * 0.75f, color);
                 else Dot(sphere, at, Quaternion.identity, size, color);
                 // A white band shows a leg posed by hand.
                 if (i >= LeftFoot && i < LeftKnee && LegPosed[i - LeftFoot]) Dot(sphere, at, Quaternion.identity, size * 0.45f, Color.white);
-                if (i == Selected) Dot(sphere, at, Quaternion.identity, size * 1.7f, new Color(color.r, color.g, color.b, 0.18f));
+                if (i == Selected) Dot(sphere, at, Quaternion.identity, size * 1.6f, new Color(color.r, color.g, color.b, 0.18f));
             }
             if (!HasRotation(Selected)) return;
             var centre = HandleWorld(Selected);
@@ -321,9 +326,9 @@ namespace BS.AvatarCreator
             {
                 var tip = HandleWorld(dot);
                 var color = dot == AimDot ? AimColor : RollColor;
-                for (int k = 1; k < 5; k++) Dot(sphere, Vector3.Lerp(centre, tip, k / 5f), Quaternion.identity, 0.007f, color);
+                for (int k = 1; k < 5; k++) Dot(sphere, Vector3.Lerp(centre, tip, k / 5f), Quaternion.identity, 2.5f, color);
                 if (dot == hoverHandle) color = Color.Lerp(color, Color.white, 0.5f);
-                Dot(sphere, tip, Quaternion.identity, dot == AimDot ? 0.026f : 0.02f, color);
+                Dot(sphere, tip, Quaternion.identity, dot == AimDot ? 8f : 6.5f, color);
             }
         }
     }
