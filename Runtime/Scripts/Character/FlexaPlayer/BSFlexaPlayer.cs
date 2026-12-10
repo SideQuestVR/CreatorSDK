@@ -15,7 +15,8 @@ namespace BS
     /// assets the rig shares are put back as they were when Play mode ends.</para>
     /// <para>The space's events reach it as they reach the app's player: teleports, spawn points, seats (Seat.cs),
     /// grabs and releases (Grab.cs). Attachments are <see cref="SdkAttachments"/>, page input
-    /// <see cref="BSFlexaInputRelay"/>, and in 2D the mouse's world clicks <see cref="BSSceneClickDispatcher"/>.</para>
+    /// <see cref="BSFlexaInputRelay"/>, world clicks in 2D the mouse's (<see cref="BSSceneClickDispatcher"/>) and in a
+    /// headset the hands' (<see cref="BSXRClickDispatcher"/>).</para>
     /// <para>A scene that has its own FlexaBody player keeps it, and this one isn't made.</para>
     /// </summary>
     [AddComponentMenu("")]
@@ -112,13 +113,15 @@ namespace BS
 
             root.AddComponent<SdkAttachments>();
             root.AddComponent<BSFlexaInputRelay>();
+            // The hands' world clicks and hover in a headset.
+            self._xrClickDispatcher = root.AddComponent<BSXRClickDispatcher>();
             if (self.Camera != null)
             {
                 // The mouse's world clicks and hover in 2D. Their raycaster needs the camera's GameObject.
                 self._worldRaycaster = self.Camera.gameObject.AddComponent<BSWorldRaycaster>();
                 self._clickDispatcher = self.Camera.gameObject.AddComponent<BSSceneClickDispatcher>();
-                self.ApplyDeviceMode();
             }
+            self.ApplyDeviceMode();
 
             root.SetActive(true);
             return self;
@@ -317,12 +320,14 @@ namespace BS
 
         BSWorldRaycaster _worldRaycaster;
         BSSceneClickDispatcher _clickDispatcher;
+        BSXRClickDispatcher _xrClickDispatcher;
 
-        // The mouse's world clicks and hover are 2D only. In a headset FlexaBody's own UI lines point.
+        // The mouse clicks the world in 2D, the hands' triggers in a headset: one or the other, never both.
         void ApplyDeviceMode()
         {
             if (_worldRaycaster != null) _worldRaycaster.enabled = !_xr;
             if (_clickDispatcher != null) _clickDispatcher.enabled = !_xr;
+            if (_xrClickDispatcher != null) _xrClickDispatcher.enabled = _xr;
         }
 
         // The click dispatcher reads the stock Input System UI module's raycasts. A scene's own EventSystem is kept, but
