@@ -155,6 +155,19 @@ namespace BS.AvatarCreator
             typeof(FlexableSystem).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(flexable, null);
 
         /// <summary>Where the camera sits: the eye point FlexaBody found on the avatar.</summary>
+        /// <summary>The physics player's torso capsule radius (m): its hands are kept outside it.</summary>
+        internal float TorsoRadius
+        {
+            get
+            {
+                if (torso == null && player != null)
+                    torso = System.Array.Find(player.GetComponentsInChildren<CapsuleCollider>(true), c => c.name == "Torso");
+                return torso != null ? torso.radius * Mathf.Abs(torso.transform.lossyScale.x) : 0f;
+            }
+        }
+
+        CapsuleCollider torso;
+
         internal Vector3 EyeWorld => avatar != null && avatar.Head != null ? avatar.Head.TransformPoint(avatar.EyeRef) : Vector3.zero;
 
         internal FlexaPreview(Scene scene, float playerHeight)

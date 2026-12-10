@@ -41,6 +41,39 @@ namespace BS.AvatarCreator
             Selected = -1;
         }
 
+        /// <summary>
+        /// Idle: each controller under its shoulder at the avatar's own arm length (a touch short of straight), just outside
+        /// FlexaBody's torso capsule, which the physics hands can't enter; so the arms hang straight along the body whatever
+        /// its proportions. The track's sway stays as the forward offset.
+        /// </summary>
+        const float HandClear = 0.04f;   // m: half a physics hand's width, and a little
+
+        // How far each controller sits from the hand FlexaBody holds at it (the grip), learnt frame by frame.
+        readonly Vector3[] hangGrip = new Vector3[2];
+
+        void HangHands(ref Pose left, ref Pose right)
+        {
+            if (flexa == null) return;
+            var toRig = Quaternion.Inverse(flexa.RigRotation);
+            for (int side = 0; side < 2; side++)
+            {
+                var upper = Bone(side == 0 ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                var lower = Bone(side == 0 ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                var hand = Bone(side == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+                if (upper == null || lower == null || hand == null) continue;
+                float reach = 0.97f * (Vector3.Distance(upper.position, lower.position) + Vector3.Distance(lower.position, hand.position));
+                var shoulder = toRig * (upper.position - flexa.RigPosition);
+                ref var pose = ref side == 0 ? ref left : ref right;
+                float x = Mathf.Max(Mathf.Abs(shoulder.x), flexa.TorsoRadius + HandClear) * (side == 0 ? -1f : 1f);
+                float drop = Mathf.Sqrt(Mathf.Max(0f, reach * reach - (x - shoulder.x) * (x - shoulder.x)));
+                var wanted = new Vector3(x, shoulder.y - drop, shoulder.z + pose.position.z);
+                // The hand is held a grip away from the controller: aim the controller so the hand lands on the spot.
+                var landed = toRig * (hand.position - flexa.RigPosition);
+                hangGrip[side] = Vector3.ClampMagnitude(hangGrip[side] + 0.2f * (wanted - landed), 0.25f);
+                pose.position = wanted + hangGrip[side];
+            }
+        }
+
         Transform Bone(HumanBodyBones bone) =>
             animator != null && animator.avatar != null && animator.avatar.isHuman ? animator.GetBoneTransform(bone) : null;
 

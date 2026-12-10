@@ -811,6 +811,7 @@ namespace BS.AvatarCreator
                         if (Playing) TrackTime += dt * Speed;
                         if (Recording != null) Recording.Evaluate(TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
                         else MotionTracks.Evaluate(Track, TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
+                        if (Recording == null && Track == MotionTracks.Idle) HangHands(ref left, ref right);
                         DriveHead(ref head, ref left, ref right, dt);
                         SeatHead(ref head, ref left, ref right);
                         FlyPoses(ref head, ref left, ref right, dt);

@@ -278,17 +278,17 @@ namespace BS.AvatarCreator
             var style = Styles[Mathf.Clamp(styleIndex, 0, Styles.Length - 1)];
             stage.WalkClip = ClipIn($"{Packs}/{style}/Walk.fbx");
             stage.IdleClip = ClipIn($"{Packs}/{style}/Idle.fbx");
-            // One headset recording (the default), walking with the stick, posing by hand, or a recording of your own.
-            const string headset = "Headset recording", floor = "Floor: crawl, sit, lie down", walk = "Walk with stick", byHand = "Pose it yourself (drag the dots)", load = "Load a recording…";
+            // One headset recording (the default), walking with the stick, or a recording of your own. Posing by hand is its own preview.
+            const string headset = "Headset recording", floor = "Floor: crawl, sit, lie down", walk = "Walk with stick", load = "Load a recording…";
             var defaultPath = Path.GetFullPath(DefaultRecording);
             var floorPath = Path.GetFullPath(FloorRecording);
             bool onFloor = stage.Recording != null && string.Equals(recordingPath, floorPath, System.StringComparison.OrdinalIgnoreCase);
             if (!stage.Handles && stage.Recording == null && stage.Track != MotionTracks.Walk) LoadRecording(defaultPath);
             var own = stage.Recording != null && !onFloor && !string.Equals(recordingPath, defaultPath, System.StringComparison.OrdinalIgnoreCase);
-            var options = new List<string> { headset, floor, walk, byHand };
+            var options = new List<string> { headset, floor, walk };
             if (own) options.Insert(1, "Recorded: " + stage.Recording.Name);
             options.Add(load);
-            var current = stage.Handles ? byHand : stage.Recording == null ? walk : own ? options[1] : onFloor ? floor : headset;
+            var current = stage.Recording == null ? walk : own ? options[1] : onFloor ? floor : headset;
             var motion = new PopupField<string>("Motion", options, current);
             motion.RegisterValueChangedCallback(e =>
             {
@@ -300,13 +300,7 @@ namespace BS.AvatarCreator
                 gestureHandles = false;
                 stage.ResetDrive();
                 recordingError = null;
-                if (e.newValue == byHand)
-                {
-                    stage.Recording = null;
-                    stage.Handles = true;
-                    stage.ResetHandles();
-                }
-                else if (e.newValue == walk)
+                if (e.newValue == walk)
                 {
                     stage.Recording = null;
                     stage.Track = MotionTracks.Walk;
@@ -734,7 +728,7 @@ namespace BS.AvatarCreator
         }
 
 
-        internal enum PreviewShows { Idle, Locomotion, Hands }
+        internal enum PreviewShows { Idle, Locomotion, Hands, Posing }
 
         /// <summary>What the preview shows.</summary>
         [SerializeField] PreviewShows previewShows;
@@ -800,6 +794,7 @@ namespace BS.AvatarCreator
                     VrControls();
                     Group("Locomotion", LocomotionStyle.ToString(), LocomotionControls);
                 }
+                else if (Showing == PreviewShows.Posing) PoseControls();
                 else HandControls();
             }
             finally
@@ -841,10 +836,26 @@ namespace BS.AvatarCreator
                     stage.ResetDrive();
                     break;
                 case PreviewShows.Locomotion:
+                    stage.Handles = false;
+                    gestureHandles = false;
                     stage.Desktop = true;
                     if (stage.Track == MotionTracks.Idle) stage.Track = 0;
                     break;
+                case PreviewShows.Posing:
+                    // A headset player posed by hand: drag the dots, FlexaBody solves the body.
+                    stage.Desktop = false;
+                    stage.Recording = null;
+                    gestureHandles = false;
+                    if (!stage.Handles)
+                    {
+                        stage.Handles = true;
+                        stage.ResetHandles();
+                    }
+                    stage.ResetDrive();
+                    break;
                 case PreviewShows.Hands:
+                    stage.Handles = false;
+                    gestureHandles = false;
                     stage.Desktop = true;
                     stage.FocusHands = true;
                     stage.ShowGestureArms = true;
