@@ -43,6 +43,7 @@ Numbers go from 0 to 10,000 unless it says otherwise (the grapple's range to 1,0
 |---|---|---|---|---|
 | Scripts may change physics | `script_physics` | `any` | no | `off`, `signed` or `any`. See [World Settings](overview.md#scripts-may-change-physics). |
 | Scripts may move players | `allow_script_teleport` | on | no | Scripts can teleport players. |
+| Anyone may use developer tools | `enable_dev_tools` | off | no | Everyone in the world can open its page's developer tools and run their own code in it. Off, only the world's owner, its moderators and SideQuest staff can. Only the owner can change it. |
 
 ## Players, voice, safety net, display and network
 
