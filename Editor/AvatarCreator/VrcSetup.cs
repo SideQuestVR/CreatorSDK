@@ -35,8 +35,8 @@ namespace BS.AvatarCreator
             var carried = new List<string>();
             if (avatar.HasDescriptor) carried.Add("its eye point");
             if (avatar.PhysBones.Count > 0) carried.Add($"{avatar.PhysBones.Count} PhysBone{(avatar.PhysBones.Count == 1 ? "" : "s")} as jiggle on Save (as many as fit)");
-            var materials = Materials(target).Where(m => ToonFamily(m) != null).ToList();
-            if (materials.Count > 0) carried.Add($"{materials.Count} {ToonFamily(materials[0])} material{(materials.Count == 1 ? "" : "s")} as Toon");
+            var families = Materials(target).Select(ToonFamily).Where(f => f != null).GroupBy(f => f).Select(g => $"{g.Count()} {g.Key}").ToList();
+            if (families.Count > 0) carried.Add($"materials ({string.Join(", ", families)}) as BS/Mobile");
             if (carried.Count > 0) rows.Add(new CheckRow(Severity.Ok, $"Carries over: {string.Join(", ", carried)}."));
 
             var dropped = new List<string>();
@@ -126,24 +126,64 @@ namespace BS.AvatarCreator
         // -------------------------------------------------------------------------------------------------------------
         // Materials
 
-        /// <summary>"Poiyomi" or "lilToon" for a material of either, also when its shader isn't in the project; null otherwise.</summary>
+        // VRChat SDK's Quest shaders by file ID, for materials whose shader isn't in the project.
+        static readonly Dictionary<string, string> VrcMobile = new Dictionary<string, string>
+        {
+            { "affc81f3d164d734d8f13053effb1c5c", "VRChat/Mobile/Toon Lit" },
+            { "0b7113dea2069fc4e8943843eff19f70", "VRChat/Mobile/Standard Lite" },
+            { "2dcd9e0568e0a6f45b92c60ba2eb16a0", "VRChat/Mobile/Diffuse" },
+            { "f8c1f8ac363df824899534a0b30eef00", "VRChat/Mobile/Bumped Diffuse" },
+            { "528d55c4e8adab14b974ca665ed1b996", "VRChat/Mobile/Bumped Mapped Specular" },
+            { "584dc70fbb9834e48beb29e3206e3ca0", "VRChat/Mobile/Bumped Mapped Specular" },
+            { "b1f7ecc80417c414b9d62ce541d5bcbf", "VRChat/Mobile/Lightmapped" },
+            { "3ad043b7f9839cb48a75a9238d433dec", "VRChat/Mobile/MatCap Lit" },
+            { "9200bec112b65ec4fbbbd33fa89c20f4", "VRChat/Mobile/Particles/Additive" },
+            { "8b39b95ac85682040beff730e0cfc77a", "VRChat/Mobile/Particles/Alpha Blended" },
+            { "d5b89f0c74ccf5049ba803c14a090378", "VRChat/Mobile/Particles/Multiply" },
+        };
+
+        const string Missing = "missing shader";
+
+        /// <summary>
+        /// "Poiyomi", "lilToon" or "VRChat Mobile" for a material of those, also when its shader isn't in the project, and
+        /// "missing shader" for any other material without its shader that has a main texture or colour; null otherwise.
+        /// </summary>
         internal static string ToonFamily(Material material)
         {
             if (material == null) return null;
             var name = material.shader != null ? material.shader.name.ToLowerInvariant() : "";
             if (name.Contains("poiyomi")) return "Poiyomi";
             if (name.Contains("liltoon")) return "lilToon";
+            if (name.StartsWith("vrchat/mobile/", StringComparison.Ordinal)) return "VRChat Mobile";
             if (Supported(material)) return null;
             var saved = Saved.Of(material);
-            return saved.Floats.ContainsKey("shader_master_label") || saved.Floats.ContainsKey("_ShaderOptimizerEnabled") ? "Poiyomi"
-                : saved.Floats.ContainsKey("_lilToonVersion") ? "lilToon" : null;
+            if (saved.Floats.ContainsKey("shader_master_label") || saved.Floats.ContainsKey("_ShaderOptimizerEnabled")) return "Poiyomi";
+            if (saved.Floats.ContainsKey("_lilToonVersion")) return "lilToon";
+            if (VrcMobile.ContainsKey(ShaderGuid(material) ?? "")) return "VRChat Mobile";
+            return saved.Textures.ContainsKey("_MainTex") || saved.Colors.ContainsKey("_Color") ? Missing : null;
+        }
+
+        /// <summary>The file ID of the shader a material asset names, also when that shader isn't in the project.</summary>
+        static string ShaderGuid(Material material)
+        {
+            var path = AssetDatabase.GetAssetPath(material);
+            if (!path.EndsWith(".mat", StringComparison.OrdinalIgnoreCase)) return null;
+            foreach (var line in System.IO.File.ReadLines(System.IO.Path.GetFullPath(path)))
+            {
+                var at = line.IndexOf("m_Shader:", StringComparison.Ordinal);
+                if (at < 0) continue;
+                var guid = line.IndexOf("guid: ", at, StringComparison.Ordinal);
+                return guid >= 0 && line.Length >= guid + 38 ? line.Substring(guid + 6, 32) : null;
+            }
+            return null;
         }
 
         /// <summary>
-        /// Moves a Poiyomi or lilToon material, also one whose shader is missing, to BS/Mobile/Toon (Toon Outline when it has an
-        /// outline): main texture and colour, normal map, emission, cutout, cull, shadow colour and map. Toon settings with the
-        /// same names (shadow border and blur, matcap, rim) keep their values. Edits the material itself: pass a copy. False when
-        /// it isn't one of them or the app's shaders can't be loaded.
+        /// Moves a <see cref="ToonFamily"/> material, also one whose shader is missing, to the app's BS/Mobile shaders: Poiyomi
+        /// and lilToon to Toon (Toon Outline when it has an outline), VRChat's Quest shaders to their BS/Mobile match, anything
+        /// else to Toon. Carries main texture and colour, normal map, emission, cutout, cull, shadow colour and map. Settings
+        /// with the same names (shadow border and blur, matcap, rim) keep their values. Edits the material itself: pass a copy.
+        /// False when it isn't one of them or the app's shaders can't be loaded.
         /// </summary>
         internal static bool ToToon(Material material)
         {
@@ -158,6 +198,7 @@ namespace BS.AvatarCreator
             }
 
             var saved = Saved.Of(material);
+            if (family != "Poiyomi" && family != "lilToon") return ToMobile(material, family, saved);
             var poiyomi = family == "Poiyomi";
             // A missing lilToon shader takes its outline variant's name with it: lilToon materials become plain Toon.
             var outline = poiyomi && saved.Float("_EnableOutlines") > 0.5f;
@@ -196,6 +237,52 @@ namespace BS.AvatarCreator
             }
             else material.SetFloat("_LightingMode", 1f);
 
+            MobileShaders.SetupKeywordsAndRenderState(material);
+            Save(material);
+            return true;
+        }
+
+        /// <summary>A VRChat Quest material or one on an unknown missing shader: Standard-style names (_MainTex, _Color, _Mode).</summary>
+        static bool ToMobile(Material material, string family, Saved saved)
+        {
+            var vrc = family == Missing ? null : VrcMobile.TryGetValue(ShaderGuid(material) ?? "", out var n) ? n : null;
+            // VRChat's Toon Lit becomes our Toon, not the plainer Toon Lit.
+            var target = vrc != null && vrc != "VRChat/Mobile/Toon Lit" ? MobileShaders.MobileNameFor(vrc, null) : "BS/Mobile/Toon";
+            Undo.RecordObject(material, "Make material BS/Mobile");
+            if (!MobileShaders.ConvertInPlace(material, target)) return false;
+            var shader = material.shader;
+            foreach (var pair in saved.Floats) SetIf(material, shader, pair.Key, f: pair.Value);
+            foreach (var pair in saved.Colors) SetIf(material, shader, pair.Key, c: pair.Value);
+            foreach (var pair in saved.Textures) SetIf(material, shader, pair.Key, t: pair.Value.texture);
+
+            if (saved.Textures.TryGetValue("_MainTex", out var main) && shader.FindPropertyIndex("_BaseMap") >= 0)
+            {
+                material.SetTexture("_BaseMap", main.texture);
+                material.SetTextureScale("_BaseMap", main.scale);
+                material.SetTextureOffset("_BaseMap", main.offset);
+            }
+            if (shader.FindPropertyIndex("_BaseColor") >= 0)
+                material.SetColor("_BaseColor", saved.Colors.TryGetValue("_Color", out var color) ? color : Color.white);
+            if (shader.FindPropertyIndex("_Smoothness") >= 0 && saved.Floats.TryGetValue("_Glossiness", out var gloss))
+                material.SetFloat("_Smoothness", gloss);
+            if (shader.FindPropertyIndex("_MaskMap") >= 0 && saved.Textures.TryGetValue("_MetallicGlossMap", out var metal) && metal.texture != null)
+            {
+                // Standard's metallic map: R metallic, A smoothness; its G isn't occlusion.
+                material.SetTexture("_MaskMap", metal.texture);
+                material.SetFloat("_Metallic", 1f);
+                if (shader.FindPropertyIndex("_OcclusionStrength") >= 0) material.SetFloat("_OcclusionStrength", 0f);
+            }
+            if (shader.FindPropertyIndex("_EmissionColor") >= 0 && saved.Keywords.Count > 0 && !saved.Keywords.Contains("_EMISSION"))
+                material.SetColor("_EmissionColor", Color.black);
+            if (shader.FindPropertyIndex("_LightingMode") >= 0) material.SetFloat("_LightingMode", 1f);
+
+            if (shader.FindPropertyIndex("_RenderMode") >= 0 && !target.StartsWith("BS/Mobile/Particles", StringComparison.Ordinal))
+            {
+                // Standard's _Mode: 0 opaque, 1 cutout, 2 fade, 3 transparent; else its keywords.
+                var mode = saved.Floats.TryGetValue("_Mode", out var m) ? (int)Mathf.Round(m)
+                    : saved.Keywords.Contains("_ALPHATEST_ON") ? 1 : saved.Keywords.Contains("_ALPHABLEND_ON") || saved.Keywords.Contains("_ALPHAPREMULTIPLY_ON") ? 2 : 0;
+                material.SetFloat("_RenderMode", (float)(mode == 1 ? MobileShaders.RenderMode.Cutout : mode >= 2 ? MobileShaders.RenderMode.Transparent : MobileShaders.RenderMode.Opaque));
+            }
             MobileShaders.SetupKeywordsAndRenderState(material);
             Save(material);
             return true;
@@ -252,13 +339,22 @@ namespace BS.AvatarCreator
             public readonly Dictionary<string, float> Floats = new Dictionary<string, float>();
             public readonly Dictionary<string, Color> Colors = new Dictionary<string, Color>();
             public readonly Dictionary<string, (Texture texture, Vector2 scale, Vector2 offset)> Textures = new Dictionary<string, (Texture, Vector2, Vector2)>();
+            /// <summary>Its keywords, also those its current shader doesn't know.</summary>
+            public readonly HashSet<string> Keywords = new HashSet<string>();
 
             public float Float(string name, float fallback = 0f) => Floats.TryGetValue(name, out var v) ? v : fallback;
 
             public static Saved Of(Material material)
             {
                 var saved = new Saved();
-                var properties = new SerializedObject(material).FindProperty("m_SavedProperties");
+                var serialized = new SerializedObject(material);
+                foreach (var list in new[] { "m_ValidKeywords", "m_InvalidKeywords" })
+                {
+                    var keywords = serialized.FindProperty(list);
+                    for (var i = 0; keywords != null && keywords.isArray && i < keywords.arraySize; i++)
+                        saved.Keywords.Add(keywords.GetArrayElementAtIndex(i).stringValue);
+                }
+                var properties = serialized.FindProperty("m_SavedProperties");
                 if (properties == null) return saved;
                 foreach (var (list, read) in new (string, Action<SerializedProperty, string>)[]
                 {
