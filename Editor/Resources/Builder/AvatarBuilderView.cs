@@ -28,6 +28,16 @@ namespace BS.SDKEditor
         internal static Func<VisualElement> CreatorPanel;
         /// <summary>The Builder came back into focus on its Avatars tab: the Creator checks the avatar again.</summary>
         internal static Action CreatorFocused;
+        /// <summary>The Creator's steps (Setup, Jiggle, Moves): the Avatars tab shows them as tabs before Upload.</summary>
+        internal static Func<string[]> CreatorSteps;
+        /// <summary>The step the Creator shows.</summary>
+        internal static Func<int> CreatorStep;
+        /// <summary>Opens one of the Creator's steps.</summary>
+        internal static Action<int> CreatorShowStep;
+        /// <summary>A step's state (done, optional, 2 blocking...) and its colour, for its tab.</summary>
+        internal static Func<int, (string state, Color color)> CreatorStepState;
+        /// <summary>Set by the Builder: the Creator's step or a step's state changed, so its tabs update.</summary>
+        internal static Action CreatorStepChanged;
 
         /// <summary>The avatar's prefab asset (the Avatar Creator works on prefabs), or null.</summary>
         static GameObject PrefabOf(GameObject go)

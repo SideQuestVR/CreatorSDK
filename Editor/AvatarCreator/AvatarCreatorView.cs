@@ -101,6 +101,19 @@ namespace BS.AvatarCreator
         {
             BS.SDKEditor.AvatarBuilderView.CreatorPanel = () => Instance.BuildPanel();
             BS.SDKEditor.AvatarBuilderView.CreatorFocused = () => { if (instance != null) instance.Refresh(); };
+            BS.SDKEditor.AvatarBuilderView.CreatorSteps = () => new[] { "Setup", "Jiggle", "Moves" };
+            BS.SDKEditor.AvatarBuilderView.CreatorStep = () => instance != null ? (int)instance.step : 0;
+            BS.SDKEditor.AvatarBuilderView.CreatorShowStep = index =>
+            {
+                Instance.step = (Step)Mathf.Clamp(index, 0, (int)Step.Move);
+                Instance.Refresh();
+            };
+            BS.SDKEditor.AvatarBuilderView.CreatorStepState = index =>
+            {
+                if (instance == null || instance.source == null) return (null, Color.clear);
+                var (_, chip, color) = instance.SectionOf((Step)index);
+                return (chip, color);
+            };
             BS.SDKEditor.AvatarBuilderView.OpenAvatarCreator = prefab =>
             {
                 BuilderWindow.ShowAvatarsPage(make: true);
@@ -273,6 +286,7 @@ namespace BS.AvatarCreator
             }
             BuildTransport();
             view?.MarkDirtyRepaint();
+            BS.SDKEditor.AvatarBuilderView.CreatorStepChanged?.Invoke();
         }
 
         /// <summary>The avatar card: which avatar, where it is saved, and what to do with it.</summary>
@@ -359,35 +373,18 @@ namespace BS.AvatarCreator
             }
             if (step == Step.Save || (uint)step >= StepNames.Length) step = Step.Check;
             if (source == null) return;
-            foreach (var s in new[] { Step.Check, Step.Jiggle, Step.Move })
+            // The step tabs are in the Builder's row above (Setup, Jiggle, Moves): only the open one is built here.
+            page = new VisualElement { style = { paddingLeft = 6, paddingTop = 4, paddingBottom = 6 } };
+            list.Add(page);
+            helpTarget = null;
+            switch (step)
             {
-                var open = s == step;
-                var (name, chip, color) = SectionOf(s);
-                var header = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, height = 32, marginTop = 6, paddingLeft = 8, paddingRight = 4, backgroundColor = open ? Card : Color.clear, borderBottomWidth = 1, borderBottomColor = new Color(0.32f, 0.33f, 0.35f) } };
-                Round(header, 5);
-                header.Add(new Label(open ? "▾" : "▸") { style = { width = 14, color = Grey } });
-                header.Add(new Label(name) { style = { flexGrow = 1, unityFontStyleAndWeight = FontStyle.Bold, fontSize = 13 } });
-                header.Add(Chip(chip, color));
-                if (!open)
-                {
-                    header.RegisterCallback<ClickEvent>(_ => { step = s; Refresh(); });
-                    header.RegisterCallback<PointerEnterEvent>(_ => header.style.backgroundColor = new Color(Card.r, Card.g, Card.b, 0.5f));
-                    header.RegisterCallback<PointerLeaveEvent>(_ => header.style.backgroundColor = Color.clear);
-                }
-                list.Add(header);
-                if (!open) continue;
-                page = new VisualElement { style = { paddingLeft = 6, paddingTop = 8, paddingBottom = 6 } };
-                list.Add(page);
-                helpTarget = null;
-                switch (s)
-                {
-                    case Step.Check:
-                        CheckPage();
-                        SavePage();
-                        break;
-                    case Step.Jiggle: JigglePage(); break;
-                    case Step.Move: MovePage(); break;
-                }
+                case Step.Check:
+                    CheckPage();
+                    SavePage();
+                    break;
+                case Step.Jiggle: JigglePage(); break;
+                case Step.Move: MovePage(); break;
             }
         }
 

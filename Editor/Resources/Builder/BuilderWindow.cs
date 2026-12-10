@@ -941,19 +941,27 @@ public class BuilderWindow : EditorWindow
             var pages = new VisualElement { name = "AvatarsPages" };
             pages.AddToClassList("builder__tabs");
             pages.style.flexShrink = 0;
-            foreach (var make in new[] { true, false })
+            // The Creator's steps as tabs (Setup, Jiggle, Moves), then Upload.
+            avatarStepButtons.Clear();
+            var steps = BS.SDKEditor.AvatarBuilderView.CreatorSteps?.Invoke() ?? new[] { "Make" };
+            for (int i = 0; i < steps.Length; i++)
             {
-                var button = new Button(() => ShowAvatarsSub(make))
+                int index = i;
+                var button = new Button(() =>
                 {
-                    text = make ? "Make" : "Upload",
-                    tooltip = make
-                        ? "The Avatar Creator: check the rig, set up jiggle, try moves and hands, and save the avatar prefab."
-                        : "Build the avatar and upload it to your slot.",
-                };
+                    ShowAvatarsSub(true);
+                    BS.SDKEditor.AvatarBuilderView.CreatorShowStep?.Invoke(index);
+                    UpdateAvatarStepTabs();
+                }) { text = steps[i] };
                 button.AddToClassList("builder__tab");
                 pages.Add(button);
-                avatarsPageButtons[make] = button;
+                avatarStepButtons.Add((steps[i], button));
             }
+            var uploadTab = new Button(() => ShowAvatarsSub(false)) { text = "Upload", tooltip = "Build the avatar and upload it to your slot." };
+            uploadTab.AddToClassList("builder__tab");
+            pages.Add(uploadTab);
+            avatarsPageButtons[false] = uploadTab;
+            BS.SDKEditor.AvatarBuilderView.CreatorStepChanged = UpdateAvatarStepTabs;
             avatarsPage.Add(pages);
             avatarsMake = new VisualElement { name = "AvatarMake" };
             avatarsMake.style.flexGrow = 1;
@@ -984,6 +992,28 @@ public class BuilderWindow : EditorWindow
     const string AvatarsMakePref = "BS.Builder.AvatarsMake";
     VisualElement avatarsMake, avatarsUpload;
     readonly Dictionary<bool, Button> avatarsPageButtons = new Dictionary<bool, Button>();
+    readonly List<(string name, Button button)> avatarStepButtons = new List<(string, Button)>();
+
+    /// <summary>The Creator's step tabs: the open one marked while Make shows, each with its state as a coloured dot.</summary>
+    void UpdateAvatarStepTabs()
+    {
+        bool make = avatarsMake != null && avatarsMake.style.display != DisplayStyle.None;
+        int open = BS.SDKEditor.AvatarBuilderView.CreatorStep?.Invoke() ?? 0;
+        for (int i = 0; i < avatarStepButtons.Count; i++)
+        {
+            var (name, button) = avatarStepButtons[i];
+            button.EnableInClassList("builder__tab--active", make && i == open);
+            var state = BS.SDKEditor.AvatarBuilderView.CreatorStepState?.Invoke(i);
+            if (state == null || string.IsNullOrEmpty(state.Value.state))
+            {
+                button.text = name;
+                button.tooltip = null;
+                continue;
+            }
+            button.text = $"{name} <color=#{UnityEngine.ColorUtility.ToHtmlStringRGB(state.Value.color)}>●</color>";
+            button.tooltip = $"{name}: {state.Value.state}";
+        }
+    }
 
     /// <summary>The Avatars tab's Make page (the Avatar Creator) or its Upload page.</summary>
     void ShowAvatarsSub(bool make)
@@ -993,6 +1023,7 @@ public class BuilderWindow : EditorWindow
         if (avatarsMake != null) avatarsMake.style.display = make ? DisplayStyle.Flex : DisplayStyle.None;
         if (avatarsUpload != null) avatarsUpload.style.display = make ? DisplayStyle.None : DisplayStyle.Flex;
         foreach (var pair in avatarsPageButtons) pair.Value.EnableInClassList("builder__tab--active", pair.Key == make);
+        UpdateAvatarStepTabs();
     }
 
     /// <summary>Opens the Avatars tab on its Make or Upload page.</summary>
