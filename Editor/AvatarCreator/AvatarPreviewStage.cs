@@ -212,6 +212,7 @@ namespace BS.AvatarCreator
             restBones = null;
             height = Mathf.Max(0.3f, AvatarRigCheck.MeshBounds(instance).size.y);
             FindEye();
+            ApplyLod();
             handPoses = AppOnlyPreview.GesturesFor(instance);
             var names = AppOnlyPreview.GestureNames;
             FingerProblems = new List<string>();
@@ -356,6 +357,7 @@ namespace BS.AvatarCreator
             Object.DestroyImmediate(holder);
             foreach (var t in others.GetComponentsInChildren<Transform>(true)) t.gameObject.hideFlags = HideFlags.HideAndDontSave;
             others.transform.position = othersStart;
+            ApplyLod();
             try { SdkBridge.StripFor(others, othersLevel, OthersNotes); }
             catch (Exception e) { OthersNotes.Add("Couldn't strip it like the app: " + (e.InnerException ?? e).Message); }
             foreach (var a in others.GetComponentsInChildren<Animator>(true)) a.enabled = false;
@@ -639,6 +641,61 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>Sets arm and leg space on the shown copies at once (FlexaBody reads them every frame).</summary>
+        /// <summary>The most levels any of the avatar's LOD groups has (0 without one).</summary>
+        internal int LodCount => instance == null ? 0 : instance.GetComponentsInChildren<LODGroup>(true).Select(g => g.lodCount).DefaultIfEmpty(0).Max();
+
+        /// <summary>The LOD level shown (-1: the camera's distance picks, as in the app).</summary>
+        internal int ForcedLod
+        {
+            get => forcedLod;
+            set
+            {
+                forcedLod = value;
+                ApplyLod();
+            }
+        }
+
+        int forcedLod = -1;
+
+        void ApplyLod()
+        {
+            foreach (var copy in new[] { instance, others })
+                if (copy != null)
+                    foreach (var group in copy.GetComponentsInChildren<LODGroup>(true))
+                        group.ForceLOD(forcedLod < group.lodCount ? forcedLod : group.lodCount - 1);
+        }
+
+        /// <summary>Triangles drawn at LOD <paramref name="level"/>: its renderers in every LOD group, and any renderer in none.</summary>
+        internal int LodTriangles(int level)
+        {
+            if (instance == null) return 0;
+            var inGroups = new HashSet<Renderer>();
+            int count = 0;
+            foreach (var group in instance.GetComponentsInChildren<LODGroup>(true))
+            {
+                var lods = group.GetLODs();
+                for (int i = 0; i < lods.Length; i++)
+                    foreach (var r in lods[i].renderers)
+                    {
+                        if (r == null) continue;
+                        inGroups.Add(r);
+                        if (i == Mathf.Min(level, lods.Length - 1)) count += Triangles(r);
+                    }
+            }
+            foreach (var r in instance.GetComponentsInChildren<Renderer>(true))
+                if (!inGroups.Contains(r)) count += Triangles(r);
+            return count;
+        }
+
+        static int Triangles(Renderer r)
+        {
+            var mesh = r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
+            if (mesh == null) return 0;
+            long indices = 0;
+            for (int s = 0; s < mesh.subMeshCount; s++) indices += mesh.GetIndexCount(s);
+            return (int)(indices / 3);
+        }
+
         internal void SetBodySpace(int arm, int leg)
         {
             foreach (var copy in new[] { instance, others })

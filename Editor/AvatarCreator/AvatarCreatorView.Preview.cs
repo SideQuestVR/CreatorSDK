@@ -762,6 +762,24 @@ namespace BS.AvatarCreator
                 b.style.height = StyleKeyword.Null;
                 previewBar.Add(b);
             }
+            // An avatar with LOD groups: a slider through its levels (Auto: the camera's distance picks, as in the app).
+            int lods = stage != null ? stage.LodCount : 0;
+            if (lods > 1)
+            {
+                string Shows(int level) => level < 0 ? "Auto" : $"LOD {level} · {stage.LodTriangles(level):N0} triangles";
+                var info = new Label(Shows(stage.ForcedLod)) { style = { marginLeft = 6, unityTextAlign = TextAnchor.MiddleLeft, color = Grey } };
+                var slider = new SliderInt("LOD", -1, lods - 1) { value = Mathf.Min(stage.ForcedLod, lods - 1), style = { width = 160, marginLeft = 12 } };
+                slider.labelElement.style.minWidth = 0;
+                slider.tooltip = "Go through the avatar's levels of detail; far left is Auto, as the app picks them by distance.";
+                slider.RegisterValueChangedCallback(e =>
+                {
+                    stage.ForcedLod = e.newValue;
+                    info.text = Shows(e.newValue);
+                    view?.MarkDirtyRepaint();
+                });
+                previewBar.Add(slider);
+                previewBar.Add(info);
+            }
         }
 
         /// <summary>
