@@ -232,11 +232,8 @@ namespace BS.AvatarCreator
                 Text("Fix the skeleton in Setup first.");
                 return;
             }
-            if (Showing == PreviewShows.Locomotion) VrControls();
-            else Text("Pick Locomotion under the preview for walking, the player and the motion.");
+            Text("Locomotion and hand gestures: pick them under the preview; their settings show above it.");
             var prefab = SavedPrefab;
-            Group("Locomotion", LocomotionStyle.ToString(), LocomotionControls);
-            Group("Hands", stage.HasGestures ? null : "needs all fingers", HandControls);
             string menu = null;
             if (prefab == null) menu = "save first";
             else
@@ -760,6 +757,7 @@ namespace BS.AvatarCreator
                 EmbedPreview();
             });
             previewBar.Add(toggle);
+            BuildPreviewControls();
             if (previewOff || source == null) return;
             var shows = Showing;
             foreach (PreviewShows option in System.Enum.GetValues(typeof(PreviewShows)))
@@ -769,6 +767,46 @@ namespace BS.AvatarCreator
                 if (option == shows) Primary(b);
                 b.style.height = StyleKeyword.Null;
                 previewBar.Add(b);
+            }
+        }
+
+        /// <summary>
+        /// Right above the 3D view, the settings for what it shows: Locomotion (the player, the motion and the avatar's
+        /// locomotion style) or Hand gestures (the hand poses). Idle has none.
+        /// </summary>
+        void BuildPreviewControls(bool readClips = true)
+        {
+            if (previewControls == null) return;
+            previewControls.Clear();
+            // The 2D player's clips come from the avatar's locomotion style, whichever settings are on show.
+            if (readClips && source != null && stage != null)
+            {
+                ReadLocomotion(SavedPrefab);
+                stage.SlotClip = SlotClip;
+            }
+            bool show = !previewOff && source != null && stage != null && Showing != PreviewShows.Idle && !RigBlocked;
+            previewControls.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!show) return;
+            var outer = page;
+            var outerHelp = helpTarget;
+            var outerTitle = groupTitle;
+            page = previewControls.contentContainer;
+            helpTarget = null;
+            groupTitle = null;
+            try
+            {
+                if (Showing == PreviewShows.Locomotion)
+                {
+                    VrControls();
+                    Group("Locomotion", LocomotionStyle.ToString(), LocomotionControls);
+                }
+                else HandControls();
+            }
+            finally
+            {
+                page = outer;
+                helpTarget = outerHelp;
+                groupTitle = outerTitle;
             }
         }
 
@@ -826,6 +864,8 @@ namespace BS.AvatarCreator
             cycledGesture = (cycledGesture + 1) % names.Length;
             stage.Gesture[0] = stage.Gesture[1] = cycledGesture;
             view?.MarkDirtyRepaint();
+            // The gesture buttons above the preview light up the one on show.
+            BuildPreviewControls(readClips: false);
         }
 
         /// <summary>The play / pause icon under the avatar: shown when there is something to animate.</summary>

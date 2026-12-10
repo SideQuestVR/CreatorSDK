@@ -39,6 +39,7 @@ namespace BS.AvatarCreator
         VisualElement panel, rail, page;
         /// <summary>Where the Make page shows the 3D view (it moves to <see cref="AvatarPreviewWindow"/> when that is open).</summary>
         VisualElement previewSlot, previewBar, previewGrip;
+        ScrollView previewControls;
         const string PreviewHeightKey = "BS.AvatarCreator.PreviewHeight";
 
         /// <summary>A bar above the preview: dragged up or down, it makes the 3D view taller or shorter (kept between sessions).</summary>
@@ -162,6 +163,8 @@ namespace BS.AvatarCreator
             panel.Add(previewGrip);
             previewBar = new VisualElement { style = { flexShrink = 0, flexDirection = FlexDirection.Row, alignItems = Align.Center, marginLeft = 12, marginRight = 12, marginTop = 4, marginBottom = 4 } };
             panel.Add(previewBar);
+            previewControls = new ScrollView { style = { flexShrink = 0, maxHeight = 260, marginLeft = 12, marginRight = 12, marginBottom = 4 } };
+            panel.Add(previewControls);
             // No rounded mask: an IMGUI preview inside one draws nothing.
             previewSlot = new VisualElement { style = { flexShrink = 0, height = EditorPrefs.GetFloat(PreviewHeightKey, 380f), marginLeft = 12, marginRight = 12, marginBottom = 12 } };
             panel.Add(previewSlot);
