@@ -1974,7 +1974,7 @@ public class BuilderWindow : EditorWindow
             if (!quiet)
             {
                 BuildChecklist.Log(result);
-                status.AddStatus("Checklist: " + result.Summary + ".");
+                status.AddStatus("World checklist (scene): " + result.Summary + ".");
             }
             return result;
         }
