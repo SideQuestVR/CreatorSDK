@@ -13,6 +13,8 @@ namespace BS.AvatarCreator
             public string Name;
             /// <summary>The chain's first bone, as a path from the model's root.</summary>
             public string Bone;
+            /// <summary>Springs of one VRM group (or a left/right pair) jiggle together or not at all.</summary>
+            public string Group;
             /// <summary>VRM stiffness (0 loose, about 4 stiff).</summary>
             public float Stiffness;
         }

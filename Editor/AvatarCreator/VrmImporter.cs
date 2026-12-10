@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using GLTFast;
@@ -164,10 +165,11 @@ namespace BS.AvatarCreator
             info.Title = vrm.Meta("title", "name");
             info.Author = vrm.Meta("author", "authors");
             info.Licence = vrm.Meta("licenseName", "licenseUrl", "otherLicenseUrl");
+            if (info.Licence == "Other" && vrm.Meta("otherLicenseUrl") is string other && other.Length > 0) info.Licence = other;
             info.Allowed = vrm.Permissions();
             info.Springs = vrm.Springs.Select(s => (s, go: instantiator.Nodes.TryGetValue((uint)s.node, out var go) ? go : null))
                 .Where(p => p.go != null)
-                .Select(p => new VrmInfo.Spring { Name = p.s.name, Bone = AnimationUtility.CalculateTransformPath(p.go.transform, root.transform), Stiffness = p.s.stiffness })
+                .Select(p => new VrmInfo.Spring { Name = p.s.name, Group = p.s.group, Bone = AnimationUtility.CalculateTransformPath(p.go.transform, root.transform), Stiffness = p.s.stiffness })
                 .ToList();
             ctx.AddObjectToAsset("vrm", info);
 
@@ -419,7 +421,7 @@ namespace BS.AvatarCreator
         internal bool Version0 => vrm0 != null && vrm1 == null;
         internal bool IsVrm => vrm0 != null || vrm1 != null;
         internal readonly List<(string bone, int node)> HumanBones = new List<(string, int)>();
-        internal readonly List<(string name, int node, float stiffness)> Springs = new List<(string, int, float)>();
+        internal readonly List<(string name, int node, float stiffness, string group)> Springs = new List<(string, int, float, string)>();
 
         internal VrmFile(JObject json)
         {
@@ -439,11 +441,16 @@ namespace BS.AvatarCreator
             if (springs1?["springs"] is JArray chains)
                 foreach (var chain in chains)
                     if (chain["joints"] is JArray joints && joints.Count > 0 && joints[0]["node"] is JValue n)
-                        Springs.Add(((string)chain["name"] ?? "", (int)n, joints.Average(j => (float?)j["stiffness"] ?? 1f)));
+                    {
+                        // A left/right pair counts as one group, so it jiggles together or not at all.
+                        var springName = (string)chain["name"] ?? "";
+                        var pair = Regex.Replace(springName, @"([._ -]?(L|R|Left|Right))$|^(Left|Right)[._ -]?", "", RegexOptions.IgnoreCase);
+                        Springs.Add((springName, (int)n, joints.Average(j => (float?)j["stiffness"] ?? 1f), "1:" + (pair.Length > 0 ? pair : springName + Springs.Count)));
+                    }
             if (vrm0?["secondaryAnimation"]?["boneGroups"] is JArray groups)
-                foreach (var g in groups)
-                    foreach (var n in g["bones"] as JArray ?? new JArray())
-                        Springs.Add(((string)g["comment"] ?? "", (int)n, (float?)g["stiffiness"] ?? (float?)g["stiffness"] ?? 1f));
+                for (var i = 0; i < groups.Count; i++)
+                    foreach (var n in groups[i]["bones"] as JArray ?? new JArray())
+                        Springs.Add(((string)groups[i]["comment"] ?? "", (int)n, (float?)groups[i]["stiffiness"] ?? (float?)groups[i]["stiffness"] ?? 1f, "0:" + i));
         }
 
         /// <summary>A 0.x material's MToon property block.</summary>
