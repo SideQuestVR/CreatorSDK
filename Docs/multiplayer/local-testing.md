@@ -108,6 +108,7 @@ With local multiplayer off, or Multiplayer Play Mode not installed and **Mode** 
 | `SetPublicSpaceProps`, `SetProtectedSpaceProps` | Kept in memory until Play stops. `space-state-changed` and Visual Scripting's On Space State Properties Changed both fire, and only when a value changes. |
 | JSON space state (`SpaceStateSet`…) | Kept in memory until Play stops. A room's size limits aren't applied, and nothing refuses a protected write. |
 | JSON user state (`UserStateSet`…) | Rejects with the code `app_unavailable`. |
+| World state (`WorldStateSet`…) | Rejects with the code `app_unavailable`, with local multiplayer too. Get World State Value's `Exists` is false. |
 | `SetUserProps` | Updates you, and `user-state-changed` fires. |
 | Synced objects | Physics runs as authored; nothing is shared. `TakeOwnership()` does nothing, and Do I Own is `false`. |
 | Attachments | As in the app: hands, head, any bone of the ghost robot, and seats. |

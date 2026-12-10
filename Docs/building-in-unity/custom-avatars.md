@@ -109,5 +109,5 @@ the avatar list of nodes, which is the object list without physics and holding.
 Every player has their own copy of your avatar. **Your copy** is the one on your device. **Send Haptic Impulse** and **Set
 Synced Value** run there, and on Full Trust copies; on Balanced copies they do nothing and end that script's flow. To show everyone what your
 scripts decide, set **synced values** on your copy and read them with **Get Synced Value** or **On Synced Value Changed** on
-every copy, as for [inventory objects](inventory-objects.md#your-copy-and-everyone-elses). **Is Owner** says whether a script
+every copy, as for [inventory objects](inventory-objects.md#your-copy-and-everyone-else39s). **Is Owner** says whether a script
 runs on your copy.

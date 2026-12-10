@@ -87,7 +87,10 @@
   - [Textures](/browser/textures.md)
   - [The Space Browser](/browser/space-browser.md)
 - Visual Scripting
-  - [Visual Scripting](/visual-scripting/overview.md)
+  - [Getting Started with Graphs](/visual-scripting/getting-started.md)
+  - [Triggering Things](/visual-scripting/triggers.md)
+  - [JavaScript and Graphs](/visual-scripting/javascript.md)
+  - [Node Reference](/visual-scripting/overview.md)
   - [Advanced: ScriptGraphBridge](/visual-scripting/script-graph-bridge.md)
 - Reference
   - [Math Types](/reference/math-types.md)
@@ -98,4 +101,5 @@
   - [Performance](/reference/performance.md)
   - [AI Agents (MCP)](/reference/ai-agents-mcp.md)
   - [MCP Tools & Events](/reference/mcp-tools.md)
+  - [Glossary](/reference/glossary.md)
   - [Additional Resources](/reference/resources.md)

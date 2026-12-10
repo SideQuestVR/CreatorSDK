@@ -17,7 +17,7 @@ window.addEventListener("bs-loaded", async () => {
 
 ## How settings are applied
 
-- **Settings saved on altvr.app win.** Once your world has settings saved on its **Edit world** page at altvr.app, they take effect as a player joins, over anything your page or a Scene Settings object has set, and nothing in the world changes them until the player leaves. One you left alone there has its default. This covers every setting in the tables below except the ones listed under [What stays the world's](#what-stays-the-worlds). The exception is **Scripts may change physics: Any script** on that page: then `SetSettings` and Scene Settings objects still change the settings they change, as before, over the site's. A world with no settings saved there works as described in the rest of this list. See [World Settings](../settings/overview.md).
+- **Settings saved on altvr.app win.** Once your world has settings saved on its **Edit world** page at altvr.app, they take effect as a player joins, over anything your page or a Scene Settings object has set, and nothing in the world changes them until the player leaves. One you left alone there has its default. This covers every setting in the tables below except the ones listed under [What stays the world's](#what-stays-the-world39s). The exception is **Scripts may change physics: Any script** on that page: then `SetSettings` and Scene Settings objects still change the settings they change, as before, over the site's. A world with no settings saved there works as described in the rest of this list. See [World Settings](../settings/overview.md).
 - **`SetSettings` sends every setting.** Anything you didn't set goes out at its default from the tables below, so a second call that only changes `EnableTeleport` also puts everything else back to the defaults. Keep one `BS.SceneSettings` object, change it, and send it again.
 - **Call it early**, as above, before the space finishes loading. `EnableGuests` and `SpawnPoint` are acted on while the space loads.
 - **Every space starts from the defaults.** The settings are reset when the player leaves, so nothing carries over to the next space.
@@ -146,6 +146,30 @@ How many players share an instance of your world isn't a page setting: `MaxOccup
 2. Otherwise, a tag in your page's `<head>`: `<meta name="sq-maxoccupancy" content="8">`, or `<meta name="sq-singleuser">` for one player per instance. The server reads it from your published page and remembers it for about an hour, so a change can take that long to apply.
 3. Otherwise, 20.
 
+## One Setting, the Spawn Point, the Sky
+
+```js
+// Change only the settings you name; the others stay as they are
+await scene.SetSomeSettings({ EnableTeleport: false, PhysicsJumpStrength: 1.5 });
+
+// Where players arrive: x, y, z, and the Y rotation in degrees
+await scene.SetSpawnPoint(0, 10, 0, 90);
+
+// A picture around the world as its sky, and back to the app's own sky
+await scene.SetSkybox("https://example.com/sky.jpg");
+await scene.SetSkybox("");
+
+// Keep players in the loading cage while the page builds the world they will stand on
+await scene.SetWorldBuilding(true);
+await buildMyWorld();
+await scene.SetWorldBuilding(false);
+```
+
+- **`SetSomeSettings`** takes setting names from the tables above, each with `true`/`false` or a number. Unlike `SetSettings`, it leaves every setting you don't name alone. The app ignores names it doesn't know, and all of them while `SettingsLocked` is on; settings saved on altvr.app still win.
+- **`SetSpawnPoint`** changes only the spawn point. `SettingsLocked` blocks it, as it does the other settings.
+- **`SetSkybox`** takes the address (http or https) of an equirectangular picture: 360° by 180°, twice as wide as it is high. An empty address puts the app's own sky back, and the world's sky goes when the player leaves the world. If the picture can't be loaded, the sky stays as it was and the log says why. `SettingsLocked` doesn't block it.
+- **`SetWorldBuilding(true)`** keeps players in the loading cage once the world has loaded, until the page calls `SetWorldBuilding(false)`. The app waits 30 seconds at most, and a new page starts with it off. `SettingsLocked` doesn't block it.
+
 ## Not working yet
 
 `BS.SceneSettings` has these, and `SetSettings` sends them, but the app doesn't act on them yet. They're planned:
@@ -211,7 +235,7 @@ await scene.SendHapticImpulse(0.5, 0.1, BS.HandSide.LEFT);
 ```
 
 - **`TeleportTo`** works in the app and in SDK Play Mode. It takes a fourth argument, `isSpawn`, which marks the teleport as a respawn for the `player-teleported` event. In the app, if your space has no `SpawnPoint`, the first `TeleportTo` while it's still loading becomes its spawn point.
-- **`AddPlayerForce`** only moves players in the app. With `VelocityChange` or `Acceleration` every part of the player gets the same push. `Impulse` and `Force` are shared out over the whole player by weight, 76 kg in all, so they need much bigger values.
+- **`AddPlayerForce`** works in the app and in SDK Play Mode, unless the world's settings on altvr.app don't let scripts change physics (see [Scripts may change physics](../settings/overview.md#scripts-may-change-physics)): then the call is refused. With `VelocityChange` or `Acceleration` every part of the player gets the same push. `Impulse` and `Force` are shared out over the whole player by weight, 76 kg in all, so they need much bigger values.
 - **`SendHapticImpulse`** buzzes a VR controller. Nothing happens on desktop or in SDK Play Mode.
 
 ### Teleport Event
@@ -247,7 +271,9 @@ await scene.SetBlockLeftThumbstick(true);   // false to unblock
 | `SetBlockRightSecondary` | Teleporting (the B button) |
 | `SetBlockLeftTrigger`, `SetBlockRightTrigger` | That hand's trigger, for held objects, and its grapple (on desktop too) |
 | `SetBlockLeftPrimary` | Nothing (on a gamepad, teleporting) |
-| `SetBlockLeftSecondary`, `SetBlockLeftThumbstickClick`, `SetBlockRightThumbstickClick` | Nothing yet |
+| `SetBlockLeftThumbstickClick` | Running (clicking the left stick) |
+| `SetBlockRightThumbstickClick` | Recentring a seated player in their seat (clicking the right stick) |
+| `SetBlockLeftSecondary` | Nothing yet |
 
 Like the abilities above, blocks stay until you lift them. Blocking a control only stops the app using it: your page still gets the events below.
 
