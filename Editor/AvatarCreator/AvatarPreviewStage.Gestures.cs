@@ -139,14 +139,22 @@ namespace BS.AvatarCreator
             return room >= 0f ? along - Mathf.Sqrt(room) : Mathf.Max(0f, along);
         }
 
-        /// <summary>A finger's tip: the end bone's child, or a bit beyond the end bone along the finger.</summary>
+        /// <summary>
+        /// A finger's tip: the end bone's child when it carries on along the finger, else a bit beyond the end bone. Some rigs'
+        /// tip bones point elsewhere.
+        /// </summary>
         Vector3? FingerTip(HumanBodyBones end, HumanBodyBones before)
         {
             var e = animator.GetBoneTransform(end);
             var b = animator.GetBoneTransform(before);
             if (e == null || b == null) return null;
-            if (e.childCount > 0) return e.GetChild(0).position;
-            return e.position + (e.position - b.position) * 0.8f;
+            var last = e.position - b.position;
+            foreach (Transform child in e)
+            {
+                var on = child.position - e.position;
+                if (on.sqrMagnitude > 1e-10f && Vector3.Dot(on.normalized, last.normalized) > 0.7f) return child.position;
+            }
+            return e.position + last * 0.8f;
         }
 
         // Each thigh's radius (its skin's distance from the thigh bone, up its top half), measured once per avatar.
@@ -284,7 +292,10 @@ namespace BS.AvatarCreator
         {
             var middle = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
             var index = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
-            var little = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
+            // The outermost finger the hand has: a three-fingered hand measures its width from index to middle.
+            var little = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal)
+                ?? animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftRingProximal : HumanBodyBones.RightRingProximal)
+                ?? middle;
             if (middle == null || index == null || little == null) return controller;
             var along = hand.InverseTransformDirection(middle.position - hand.position);
             var across = hand.InverseTransformDirection(index.position - little.position);
