@@ -18,6 +18,8 @@ namespace BS.AvatarCreator
         internal Vector3 EyeLocal { get; private set; }
         internal bool EyeAuthored { get; private set; }
         internal bool EyeFound { get; private set; }
+        /// <summary>Where the mesh finder found it, when neither an eye point nor eye bones set it.</summary>
+        internal EyeFinder.Source EyeSource { get; private set; }
         bool eyeHover;
 
         Transform HeadBone => Bone(HumanBodyBones.Head);
@@ -30,6 +32,13 @@ namespace BS.AvatarCreator
             EyeFound = false;
             if (instance == null || HeadBone == null) return;
             if (!HumanoidAvatarBinder.TryFindEye(instance, out var world, out var authored)) return;
+            // Without an eye point or eye bones, the mesh tells better than FlexaBody's head guess; Save stores it.
+            EyeSource = EyeFinder.Source.None;
+            if (!authored && Bone(HumanBodyBones.LeftEye) == null && Bone(HumanBodyBones.RightEye) == null)
+            {
+                EyeSource = EyeFinder.Find(instance, HeadBone, out var found);
+                if (EyeSource != EyeFinder.Source.None) world = found;
+            }
             EyeLocal = HeadBone.InverseTransformPoint(world);
             EyeAuthored = authored;
             EyeFound = true;

@@ -17,6 +17,8 @@ namespace BS.AvatarCreator
             var share = stage.EyeHeightShare;
             if (stage.EyeAuthored) page.Add(RowElement(new CheckRow(Severity.Ok, "Set by you.")));
             else if (eyeBones) page.Add(RowElement(new CheckRow(Severity.Ok, "Found between the eye bones. Check it sits where the eyes look out.")));
+            else if (stage.EyeSource != EyeFinder.Source.None) page.Add(RowElement(new CheckRow(stage.EyeSource == EyeFinder.Source.HeadMesh ? Severity.Tip : Severity.Ok,
+                EyeFinder.Describe(stage.EyeSource) + " Save stores it; check it sits between the eyes.")));
             else page.Add(RowElement(new CheckRow(Severity.Differs, "Guessed from the head (it has no eye bones). Place it between the eyes.")));
             if (share > 0f && (share < 0.82f || share > 0.97f))
                 page.Add(RowElement(new CheckRow(Severity.Tip, $"It sits at {share:P0} of the avatar's height; people's eyes are at about 93%. Fine for a creature with a big head or long ears; else move it.")));

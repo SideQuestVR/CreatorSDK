@@ -410,6 +410,7 @@ namespace BS.AvatarCreator
                 instance.name = System.IO.Path.GetFileNameWithoutExtension(path);
                 SkinFollow.Apply(instance);
                 SolePoints.Write(instance);
+                EyeFinder.Write(instance);
                 PrefabUtility.SaveAsPrefabAsset(instance, path, out var ok);
                 if (!ok) Debug.LogError($"[Avatar Creator] Couldn't save {path}.");
                 else if (VrmSetup.InfoOf(source) is VrmInfo vrm && vrm.Springs.Count > 0)
