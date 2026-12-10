@@ -38,7 +38,45 @@ namespace BS.AvatarCreator
         /// <summary>The Make page: the avatar card (<see cref="rail"/>), then the sections (<see cref="list"/>); <see cref="page"/> is the open section's body.</summary>
         VisualElement panel, rail, page;
         /// <summary>Where the Make page shows the 3D view (it moves to <see cref="AvatarPreviewWindow"/> when that is open).</summary>
-        VisualElement previewSlot, previewBar;
+        VisualElement previewSlot, previewBar, previewGrip;
+        const string PreviewHeightKey = "BS.AvatarCreator.PreviewHeight";
+
+        /// <summary>A bar above the preview: dragged up or down, it makes the 3D view taller or shorter (kept between sessions).</summary>
+        VisualElement PreviewGrip()
+        {
+            var grip = new VisualElement { tooltip = "Drag to resize the preview", style = { flexShrink = 0, height = 8, marginLeft = 12, marginRight = 12, justifyContent = Justify.Center } };
+            grip.Add(new VisualElement { pickingMode = PickingMode.Ignore, style = { height = 3, width = 40, alignSelf = Align.Center, backgroundColor = new Color(1f, 1f, 1f, 0.18f) } });
+            // The editor's resize cursor: UI Toolkit only names it in style sheets.
+            object cursor = new UnityEngine.UIElements.Cursor();
+            typeof(UnityEngine.UIElements.Cursor).GetProperty("defaultCursorId", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                ?.SetValue(cursor, (int)MouseCursor.ResizeVertical);
+            grip.style.cursor = (UnityEngine.UIElements.Cursor)cursor;
+            bool dragging = false;
+            float startY = 0f, startHeight = 0f;
+            grip.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 0 || previewSlot == null) return;
+                dragging = true;
+                startY = e.position.y;
+                startHeight = previewSlot.resolvedStyle.height;
+                grip.CapturePointer(e.pointerId);
+                e.StopPropagation();
+            });
+            grip.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (!dragging || !grip.HasPointerCapture(e.pointerId)) return;
+                float most = Mathf.Max(200f, panel.resolvedStyle.height - 160f);
+                previewSlot.style.height = Mathf.Clamp(startHeight - (e.position.y - startY), 160f, most);
+            });
+            grip.RegisterCallback<PointerUpEvent>(e =>
+            {
+                if (!dragging) return;
+                dragging = false;
+                grip.ReleasePointer(e.pointerId);
+                EditorPrefs.SetFloat(PreviewHeightKey, previewSlot.resolvedStyle.height);
+            });
+            return grip;
+        }
         [SerializeField] bool previewOff;
         ScrollView list;
         Button play;
@@ -119,11 +157,13 @@ namespace BS.AvatarCreator
             panel.Add(rail);
             list = new ScrollView { style = { flexGrow = 1, flexShrink = 1, paddingLeft = 12, paddingRight = 12, paddingBottom = 12 } };
             panel.Add(list);
-            // At the bottom: the preview switch and what it shows, then the 3D view.
+            // At the bottom: a handle that sizes the 3D view, the preview switch and what it shows, then the view.
+            previewGrip = PreviewGrip();
+            panel.Add(previewGrip);
             previewBar = new VisualElement { style = { flexShrink = 0, flexDirection = FlexDirection.Row, alignItems = Align.Center, marginLeft = 12, marginRight = 12, marginTop = 4, marginBottom = 4 } };
             panel.Add(previewBar);
             // No rounded mask: an IMGUI preview inside one draws nothing.
-            previewSlot = new VisualElement { style = { flexShrink = 0, height = 380, marginLeft = 12, marginRight = 12, marginBottom = 12 } };
+            previewSlot = new VisualElement { style = { flexShrink = 0, height = EditorPrefs.GetFloat(PreviewHeightKey, 380f), marginLeft = 12, marginRight = 12, marginBottom = 12 } };
             panel.Add(previewSlot);
             previewSlot.schedule.Execute(NextGesture).Every(1600);
             AcceptDrops(panel);
@@ -147,6 +187,7 @@ namespace BS.AvatarCreator
             previewSlot.Clear();
             BuildPreviewBar();
             previewSlot.style.display = previewOff ? DisplayStyle.None : DisplayStyle.Flex;
+            if (previewGrip != null) previewGrip.style.display = previewSlot.style.display;
             if (EditorWindow.HasOpenInstances<AvatarPreviewWindow>())
             {
                 var away = new VisualElement { style = { flexGrow = 1, alignItems = Align.Center, justifyContent = Justify.Center, backgroundColor = new Color(0.25f, 0.26f, 0.29f) } };

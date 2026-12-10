@@ -798,12 +798,13 @@ namespace BS.AvatarCreator
                     stage.Handles = false;
                     gestureHandles = false;
                     stage.Recording = null;
-                    stage.Track = 0;
+                    stage.Track = MotionTracks.Idle;
                     stage.TrackTime = 0f;
                     stage.ResetDrive();
                     break;
                 case PreviewShows.Locomotion:
                     stage.Desktop = true;
+                    if (stage.Track == MotionTracks.Idle) stage.Track = 0;
                     break;
                 case PreviewShows.Hands:
                     stage.Desktop = true;
