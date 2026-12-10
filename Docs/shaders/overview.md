@@ -1,10 +1,10 @@
 # Mobile Shaders
 
-The **BS/Mobile** shaders are a set of light shaders made for Quest: lit and unlit, PBR, toon, matcap and particles. Each one does as little work on the graphics chip as it can, and they come with the SDK.
+The **BS/Mobile** shaders are a set of light shaders made for Quest: lit and unlit, PBR, toon, matcap, stereo pictures and particles. Each one does as little work on the graphics chip as it can, and they come with the SDK.
 
 ## Other Players' Safe Copies
 
-A shader is a small program that runs on the graphics chip. One that is too heavy can stall the chip, and on a Quest that stalls the whole app. So on other players' copies at the **Safe** [safety level](../safety-levels/overview.md) (the default on Quest), only these 14 shaders run. That applies on PC and Quest alike:
+A shader is a small program that runs on the graphics chip. One that is too heavy can stall the chip, and on a Quest that stalls the whole app. So on other players' copies at the **Safe** [safety level](../safety-levels/overview.md) (the default on Quest), only these 15 shaders run. That applies on PC and Quest alike:
 
 | The material's shader | Other players at Safe see it with | At Balanced and Full Trust, and on your own copy |
 |---|---|---|
@@ -22,6 +22,7 @@ Cost is the number of graphics-chip instructions per pixel, counted in the Direc
 | Shader | For | Instructions per pixel |
 |---|---|---|
 | [Unlit](unlit.md) | No lighting: signs, screens, glowing parts, text. Opaque, cutout, transparent, additive or multiply | 11 to 31 |
+| [Stereo](stereo.md) | Unlit for stereo (3D) pictures and video: each eye sees its own half of the texture | 11 to 31 |
 | [Diffuse](diffuse.md) | Matte surfaces with one texture | 17 to 37 |
 | [Bumped Diffuse](bumped-diffuse.md) | Matte surfaces with a normal map | 32 to 52 |
 | [Bumped Specular](bumped-specular.md) | Shiny surfaces with a normal map | 55 to 76 |

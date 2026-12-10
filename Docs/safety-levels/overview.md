@@ -11,7 +11,7 @@ Your own copy is never limited: the avatar you wear and the objects you spawn al
 | **Who uses it** | The default on Quest | The default on PC | Players who choose it, for people they trust |
 | **Scripts** | Don't run | Run, but only on the object's or avatar's own parts | Run as they do on the owner's copy |
 | **Components** | The Safe set: meshes, animation, constraints, jiggle bones, text, physics on objects | The Safe set plus sound, lights, trails, lines, cloth, Timeline, seats and scripts | Everything the owner's copy has, including browsers, video, web media and cameras |
-| **Shaders** | The 14 built-in shaders only, as you chose them in the Builder | Your own shaders | Your own shaders |
+| **Shaders** | The 15 built-in shaders only, as you chose them in the Builder | Your own shaders | Your own shaders |
 | **Triangles** | 32,000 | 50,000 | 70,000 |
 | **Material slots** | 4 | 8 | 16 |
 | **Particle systems / particles** | Avatars 1 / 30, objects none | Avatars 2 / 200, objects 1 / 100 | Avatars 4 / 300, objects 2 / 200 |

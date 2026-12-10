@@ -3,7 +3,8 @@
 // Needs _BaseMap, _BaseColor and _Cutoff from the shader's HLSLINCLUDE. Cutout reads the base map's alpha; normal maps
 // are not read here (DepthNormals writes the vertex normal, which is all PC's SSAO needs).
 //
-// Define BS_SHADOW_CASTER_PASS, BS_DEPTH_ONLY_PASS or BS_DEPTH_NORMALS_PASS before including.
+// Define BS_SHADOW_CASTER_PASS, BS_DEPTH_ONLY_PASS or BS_DEPTH_NORMALS_PASS before including, and BS_STEREO_UV when
+// cutout reads each eye's half of the base map through the shader's BSStereoUV and BSStereoClamp (Stereo).
 #ifndef BS_MOBILE_DEPTH_PASSES_INCLUDED
 #define BS_MOBILE_DEPTH_PASSES_INCLUDED
 
@@ -28,6 +29,9 @@ struct BSDepthVaryings
     float4 positionCS : SV_POSITION;
 #if defined(_ALPHATEST_ON)
     float2 uv         : TEXCOORD0;
+    #if defined(BS_STEREO_UV)
+    nointerpolation float4 stereoBounds : TEXCOORD2;
+    #endif
 #endif
 #if defined(BS_DEPTH_NORMALS_PASS)
     half3 normalWS    : TEXCOORD1;
@@ -45,6 +49,9 @@ BSDepthVaryings BSDepthVertex(BSDepthAttributes input)
 
 #if defined(_ALPHATEST_ON)
     output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
+    #if defined(BS_STEREO_UV)
+    output.uv = BSStereoUV(output.uv, output.stereoBounds);
+    #endif
 #endif
 
 #if defined(BS_SHADOW_CASTER_PASS)
@@ -69,7 +76,12 @@ BSDepthVaryings BSDepthVertex(BSDepthAttributes input)
 void BSDepthClip(BSDepthVaryings input)
 {
 #if defined(_ALPHATEST_ON)
-    half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a;
+    #if defined(BS_STEREO_UV)
+    float2 uv = BSStereoClamp(input.uv, input.stereoBounds);
+    #else
+    float2 uv = input.uv;
+    #endif
+    half alpha = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a * _BaseColor.a;
     clip(alpha - _Cutoff);
 #endif
 }

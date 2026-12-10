@@ -5,7 +5,7 @@ using UnityEngine;
 namespace BS.SDKEditor.Tests
 {
     /// <summary>
-    /// The same on PC and Quest: another player's copy at Safe draws with the 14 built-in shaders (the creator's choices, else
+    /// The same on PC and Quest: another player's copy at Safe draws with the 15 built-in shaders (the creator's choices, else
     /// the porting map); at Balanced and Full Trust, and on the owner's own copy, every shader stays as built.
     /// </summary>
     public class ContentShadersTests
@@ -153,7 +153,7 @@ namespace BS.SDKEditor.Tests
         [Test]
         public void EveryMobileShaderIsTheAppsOwn()
         {
-            Assert.AreEqual(14, MobileShaders.Names.Count, "the 14 built-in shaders");
+            Assert.AreEqual(15, MobileShaders.Names.Count, "the 15 built-in shaders");
             foreach (var name in MobileShaders.Names) Assert.IsNotNull(MobileShaders.AppShader(name), name);
             Assert.IsNull(MobileShaders.AppShader("Universal Render Pipeline/Lit"), "the set holds only ours");
         }

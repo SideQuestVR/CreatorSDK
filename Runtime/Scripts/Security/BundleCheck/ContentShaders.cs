@@ -8,7 +8,7 @@ namespace BS.Security
     /// <list type="bullet">
     /// <item>The owner's own copy (the spawner's, the wearer's) keeps every shader it was built with.</item>
     /// <item>Other players' copies at Balanced and Full Trust keep their own shaders too.</item>
-    /// <item>Other players' copies at Safe are drawn with the 14 built-in shaders only: a material on a shader named like one of
+    /// <item>Other players' copies at Safe are drawn with the 15 built-in shaders only: a material on a shader named like one of
     /// ours (<c>BS/Mobile/*</c>) gets the app's own shader of that name; any other gets the built-in shader the creator chose for
     /// it in the Builder (<see cref="BSContentVariants.SafeShaderFor"/>), or else the closest by the porting map
     /// (<see cref="MobileShaders.MobileNameFor"/>), keeping its look as far as that shader can.</item>

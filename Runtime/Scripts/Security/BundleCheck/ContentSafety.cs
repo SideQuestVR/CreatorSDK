@@ -11,7 +11,7 @@ namespace BS.Security
     /// </summary>
     public enum SafetyLevel : byte
     {
-        /// <summary>Remote copies: no scripts, the Safe components, the 14 built-in shaders.</summary>
+        /// <summary>Remote copies: no scripts, the Safe components, the 15 built-in shaders.</summary>
         Safe = 1,
         /// <summary>Remote copies: scripts (owner-only nodes stay the owner's), the Balanced components, their own shaders.</summary>
         Balanced = 2,
@@ -122,7 +122,7 @@ namespace BS.Security
         /// <summary>Whether another player's copy runs the nodes marked for the owner's copy (attach, haptics, the player's info).</summary>
         internal static bool RemoteRunsOwnerNodes(SafetyLevel level) => level >= SafetyLevel.FullTrust;
 
-        /// <summary>Whether another player's copy keeps its own shaders; at Safe it is drawn with the 14 built-in ones.</summary>
+        /// <summary>Whether another player's copy keeps its own shaders; at Safe it is drawn with the 15 built-in ones.</summary>
         internal static bool RemoteKeepsShaders(SafetyLevel level) => level >= SafetyLevel.Balanced;
 
         internal static string Name(SafetyLevel level) =>

@@ -17,7 +17,7 @@ namespace BS
         [Serializable]
         public struct ShaderChoice
         {
-            /// <summary>A shader the Safe version uses that isn't one of the 14 built-in ones.</summary>
+            /// <summary>A shader the Safe version uses that isn't one of the 15 built-in ones.</summary>
             public string shader;
             /// <summary>The BS/Mobile shader drawing it on other players' Safe copies.</summary>
             public string mobileShader;

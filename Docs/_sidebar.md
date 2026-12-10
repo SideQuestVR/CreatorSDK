@@ -39,6 +39,7 @@
   - [Toon](/shaders/toon.md)
   - [Toon Outline](/shaders/toon-outline.md)
   - [Unlit](/shaders/unlit.md)
+  - [Stereo](/shaders/stereo.md)
   - [Particles/Additive](/shaders/particles-additive.md)
   - [Particles/Multiply](/shaders/particles-multiply.md)
   - [Particles/Alpha Blended](/shaders/particles-alpha-blended.md)
