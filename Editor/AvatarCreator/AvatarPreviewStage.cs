@@ -10,6 +10,7 @@ using SideQuest.FlexaBody;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
@@ -122,6 +123,105 @@ namespace BS.AvatarCreator
         internal bool FocusHands, ShowEye;
         /// <summary>Draws the humanoid skeleton, fingers too, over the mesh.</summary>
         internal bool ShowBones;
+
+        /// <summary>Hides the head, as the wearer's own camera does in the app: the head mesh goes, a tucked neck stays.</summary>
+        internal bool HideHead
+        {
+            get => hideHead;
+            set
+            {
+                if (hideHead == value) return;
+                hideHead = value;
+                if (value) HideHeadNow();
+                else ShowHeadAgain();
+            }
+        }
+        bool hideHead;
+        readonly List<(Renderer renderer, Mesh mesh, Material[] materials, ShadowCastingMode shadows, bool enabled)> headless =
+            new List<(Renderer, Mesh, Material[], ShadowCastingMode, bool)>();
+        readonly List<Object> headMade = new List<Object>();
+        static readonly string[] HeadPasses =
+        {
+            "UniversalForward", "UniversalForwardOnly", "SRPDefaultUnlit", "UniversalGBuffer",
+            "DepthOnly", "DepthNormals", "DepthNormalsOnly", "MotionVectors", "ShadowCaster",
+        };
+
+        void HideHeadNow()
+        {
+            ShowHeadAgain();
+            var head = animator != null && animator.avatar != null && animator.avatar.isHuman ? FirstPersonHeadMesh.HeadOf(animator) : null;
+            if (head == null) return;
+            var standIns = new Dictionary<Material, Material>();
+            Material StandIn(Material material)
+            {
+                if (material == null) return null;
+                if (standIns.TryGetValue(material, out var copy)) return copy;
+                copy = new Material(material) { name = material.name + " (head hidden)", hideFlags = HideFlags.HideAndDontSave };
+                foreach (var pass in HeadPasses) copy.SetShaderPassEnabled(pass, false);
+                headMade.Add(copy);
+                return standIns[material] = copy;
+            }
+            foreach (var r in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is SkinnedMeshRenderer skin && skin.sharedMesh != null && skin.bones.Length > 0)
+                {
+                    try
+                    {
+                        if (!FirstPersonHeadMesh.TouchesHead(skin, head, out var all)) continue;
+                        if (all)
+                        {
+                            headless.Add((skin, null, null, skin.shadowCastingMode, skin.enabled));
+                            skin.enabled = false;
+                            continue;
+                        }
+                        var original = skin.sharedMaterials;
+                        int n = skin.sharedMesh.subMeshCount;
+                        var triangles = FirstPersonHeadMesh.HeadTriangles(skin, head, out var count);
+                        if (triangles == null || original.Length != n) continue;
+                        var mesh = FirstPersonHeadMesh.Split(skin, head, triangles, count);
+                        if (mesh == null) continue;
+                        mesh.hideFlags = HideFlags.HideAndDontSave;
+                        headMade.Add(mesh);
+                        bool tucked = mesh.subMeshCount == n * 3;
+                        var set = new Material[n * (tucked ? 3 : 2)];
+                        for (int s = 0; s < n; s++)
+                        {
+                            set[s] = original[s];
+                            set[n + s] = StandIn(original[s]);
+                            if (tucked) set[2 * n + s] = original[s];
+                        }
+                        headless.Add((skin, skin.sharedMesh, original, skin.shadowCastingMode, skin.enabled));
+                        skin.sharedMesh = mesh;
+                        skin.sharedMaterials = set;
+                    }
+                    catch (Exception e) { Debug.LogWarning($"[Avatar Creator] {skin.name}: its head can't be hidden ({e.Message})."); }
+                }
+                else if (r.transform.IsChildOf(head))
+                {
+                    headless.Add((r, null, null, r.shadowCastingMode, r.enabled));
+                    r.enabled = false;
+                }
+            }
+        }
+
+        void ShowHeadAgain()
+        {
+            foreach (var (renderer, mesh, materials, shadows, enabled) in headless)
+            {
+                if (renderer == null) continue;
+                if (mesh != null && renderer is SkinnedMeshRenderer skin)
+                {
+                    skin.sharedMesh = mesh;
+                    skin.sharedMaterials = materials;
+                }
+                renderer.shadowCastingMode = shadows;
+                renderer.enabled = enabled;
+            }
+            headless.Clear();
+            foreach (var made in headMade)
+                if (made != null) Object.DestroyImmediate(made);
+            headMade.Clear();
+        }
         internal int FocusSide = 1;
         /// <summary>2D hand close-ups: degrees round from the front view (90: from the avatar's right).</summary>
         internal float HandYaw;
@@ -215,6 +315,7 @@ namespace BS.AvatarCreator
             height = Mathf.Max(0.3f, AvatarRigCheck.MeshBounds(instance).size.y);
             FindEye();
             ApplyLod();
+            if (hideHead) HideHeadNow();
             handPoses = AppOnlyPreview.GesturesFor(instance);
             var names = AppOnlyPreview.GestureNames;
             FingerProblems = new List<string>();
@@ -1271,6 +1372,7 @@ namespace BS.AvatarCreator
 
         void ClearInstance()
         {
+            ShowHeadAgain();
             StopEmote();
             Array.Clear(hangGrip, 0, hangGrip.Length);
             humanBones = null;

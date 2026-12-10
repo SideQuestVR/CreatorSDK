@@ -780,6 +780,7 @@ namespace BS.AvatarCreator
                     previewBar.Add(t);
                     return t;
                 }
+                FaceToggle("No head", stage.HideHead, "Hides the head, as the wearer's own camera does in the app.", on => { stage.HideHead = on; view?.MarkDirtyRepaint(); });
                 FaceToggle("Bones", stage.ShowBones, "Draws the skeleton, fingers too, over the avatar.", on => { stage.ShowBones = on; view?.MarkDirtyRepaint(); });
                 if (stage.CanTalk) FaceToggle("Talk", stage.Talk, "Says a phrase with the mouth set in the Face tab, as the app's lip sync does.", on => stage.Talk = on);
                 if (stage.CanMoveEyes) FaceToggle("Eyes", stage.Eyes, "Blinks and glances about, with its blink shapes and eye bones.", on => stage.Eyes = on);
