@@ -43,10 +43,9 @@ The SDK and some of the packages it depends on (Ora, FlexaBody, Jiggle Physics, 
 
 !> **An update says `com.sidequest.flexabody` or `com.gator-dragon-games.jigglephysics` can't be found?** Your project's registry entry is from before the SDK depended on them. Add both names to its `"scopes"` list, as above, save `manifest.json`, then update again. Importing the installer package again adds them too, when the installer made the entry. From SDK 4.0.45 the SDK adds the names a newer version needs by itself (see **SDK version** below), so this only happens once.
 
-Then either:
+Then add `"com.sidequest.creator-sdk": "4.0.25"` (or a later version) to `"dependencies"`.
 
-- **From the registry:** add `"com.sidequest.creator-sdk": "4.0.25"` (or a later version) to `"dependencies"`; or
-- **As an embedded package:** place the `com.sidequest.creator-sdk` folder directly in your project's `Packages/` folder. Unity picks it up as an embedded package on the next refresh, and fetches its dependencies from the registry.
+!> **Don't copy the SDK's folder into `Packages/`.** Package Manager uses a package folder there instead of the registry (it lists it as **Custom**) and never updates it, so the project stays on that version, and re-importing the installer doesn't change it. From SDK 4.0.45 the Setup panel's **SDK version** item offers to replace a copy (see below). With an older SDK, close Unity, move the `com.sidequest.creator-sdk` folder out of `Packages/`, open the project again and import the installer package.
 
 ## First Run: the Setup Panel
 
@@ -58,7 +57,7 @@ The panel has buttons for the Builder and this documentation (which opens in a b
 
 | Item | | What it sets up |
 |------|-|-----------------|
-| SDK version | Recommended | Says when a newer SDK is out, and **Update** installs it (the same as Update in Package Manager). A version that needs a newer Unity says which. Once a session it also adds any package a newer version needs from the SideQuest registry to the registry's `"scopes"` in `Packages/manifest.json`, so the update can install. Only for an SDK installed from the registry. |
+| SDK version | Recommended | Says when a newer SDK is out, and **Update** installs it (the same as Update in Package Manager). A version that needs a newer Unity says which. Once a session it also adds any package a newer version needs from the SideQuest registry to the registry's `"scopes"` in `Packages/manifest.json`, so the update can install. An SDK copied into the project's `Packages` folder (Package Manager lists it as **Custom**) can't update: **Replace...** asks first, then moves the copy, and any copies there of packages it needs from the SideQuest registry, out of `Packages` into `Library/Removed packages` (delete them from there once the new SDK works, or move them back to undo it) and installs the newest version this Unity can install from the registry. It doesn't offer a version older than the copy, and leaves Git checkouts and linked folders alone. |
 | Android and Windows build support | Required | Spaces are built for both. Add missing modules in Unity Hub. |
 | SDK layers and tags | Required | Scenes store layer numbers, so each SDK layer has to be in the client's slot (Grabbable is 20). |
 | API compatibility level | Required | .NET Standard 2.1, which the SDK needs. |
