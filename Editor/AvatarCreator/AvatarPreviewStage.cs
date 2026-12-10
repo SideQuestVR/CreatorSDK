@@ -442,6 +442,14 @@ namespace BS.AvatarCreator
         // Between the knuckles and the fingertips: the index's middle bone, else any finger's, else the hand (no fingers).
         static readonly int[] MiddleBones = { 4, 7, 10, 13 };
 
+        /// <summary>The middle of a hand: its fingers' roots, else the hand bone (an avatar without finger bones).</summary>
+        Vector3? HandAt(int side)
+        {
+            if (handPoses != null && handPoses.Hands[side] != null) return HandMiddle(side);
+            var hand = animator != null && animator.isHuman ? animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand) : null;
+            return hand != null ? hand.position : (Vector3?)null;
+        }
+
         Vector3 HandMiddle(int side)
         {
             foreach (int b in MiddleBones)
@@ -491,11 +499,9 @@ namespace BS.AvatarCreator
                 center = eyeAt;
                 distance = 1.1f * Zoom * height / PlayerHeight;
             }
-            else if (FocusHands && handPoses != null && handPoses.Hands[0] != null && handPoses.Hands[1] != null)
+            else if (FocusHands && HandAt(0) is Vector3 left && HandAt(1) is Vector3 right)
             {
                 // Both hands when they are together (a clap, the heart), else the chosen one.
-                var left = HandMiddle(0);
-                var right = HandMiddle(1);
                 bool together = Vector3.Distance(left, right) < 0.35f;
                 center = together ? Vector3.Lerp(left, right, 0.5f) : FocusSide == 0 ? left : right;
                 distance = (together ? 0.75f : 0.5f) * Zoom;
@@ -504,6 +510,8 @@ namespace BS.AvatarCreator
             }
             var rotation = Quaternion.Euler(Pitch, Yaw, 0f);
             var camera = utility.camera;
+            // Close on a hand, whatever stands between it and the camera (the head, hair, a hat) is cut away.
+            camera.nearClipPlane = FocusHands && !EyeEdit && FocusPoint == null ? Mathf.Max(0.05f, distance - 0.2f * Zoom) : 0.05f;
             // Placing the eye point: a flat (orthographic) front or side view, like a drawing board.
             camera.orthographic = EyeEdit && FocusPoint == null;
             camera.orthographicSize = 0.17f * Zoom * height / PlayerHeight;
