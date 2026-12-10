@@ -441,6 +441,8 @@ namespace BS.AvatarCreator
             var emoji = UnityEngine.Resources.Load<UnityEngine.TextCore.Text.FontAsset>("NotoColorEmoji");
             for (int g = -1; g < names.Length; g++)
             {
+                // Off is the relaxed hand already.
+                if (g >= 0 && names[g] == "Neutral") continue;
                 int gesture = g;
                 bool on = (handSide != 2 && stage.Gesture[0] == g) || (handSide == 2 && stage.Gesture[1] == g);
                 var name = g < 0 ? "Off" : names[g];
@@ -892,6 +894,7 @@ namespace BS.AvatarCreator
             var names = AppOnlyPreview.GestureNames;
             if (names.Length == 0) return;
             cycledGesture = (cycledGesture + 1) % names.Length;
+            if (names[cycledGesture] == "Neutral" && names.Length > 1) cycledGesture = (cycledGesture + 1) % names.Length;
             stage.Gesture[0] = stage.Gesture[1] = cycledGesture;
             view?.MarkDirtyRepaint();
             // The gesture buttons above the preview light up the one on show.
