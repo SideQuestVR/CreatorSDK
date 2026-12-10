@@ -61,7 +61,8 @@ namespace BS.AvatarCreator
             Source source;
             if (authored is Vector3 offset)
             {
-                eye = instance.transform.position + instance.transform.rotation * offset;
+                // VRChat's view position is a world offset from the avatar's root, not turned with it.
+                eye = instance.transform.position + offset;
                 source = Source.Authored;
             }
             else

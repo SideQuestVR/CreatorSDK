@@ -49,10 +49,13 @@ namespace BS.AvatarCreator
 
         string PrefabPath => $"{Folder}/{avatarName}/{avatarName}.prefab";
         bool SourceIsModel => source != null && PrefabUtility.GetPrefabAssetType(source) == PrefabAssetType.Model;
-        GameObject AtPrefabPath => SourceIsModel ? AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) : null;
+        /// <summary>A VRChat avatar's prefab: its scripts are missing here, so like a model it gets a copy of its own.</summary>
+        bool SourceIsVrc => source != null && !SourceIsModel && VrcSetup.AvatarRoot(source) != null;
+        bool SourceNeedsCopy => SourceIsModel || SourceIsVrc;
+        GameObject AtPrefabPath => SourceNeedsCopy ? AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) : null;
         /// <summary>A prefab at the save path made from another model: the name is taken.</summary>
-        bool NameTaken => AtPrefabPath != null && PrefabUtility.GetCorrespondingObjectFromOriginalSource(AtPrefabPath) != source;
-        GameObject SavedPrefab => !SourceIsModel ? source : NameTaken ? null : AtPrefabPath;
+        bool NameTaken => AtPrefabPath != null && !MadeFrom(PrefabPath, source);
+        GameObject SavedPrefab => !SourceNeedsCopy ? source : NameTaken ? null : AtPrefabPath;
         /// <summary>What the checks judge: the saved prefab when there is one (that's what the Builder builds), else the model.</summary>
         GameObject Target => SavedPrefab != null ? SavedPrefab : source;
         bool RigBlocked => rigRows.Any(r => r.Severity == Severity.Blocks);
@@ -243,6 +246,8 @@ namespace BS.AvatarCreator
             unpackedTo = null;
             avatarName = source != null ? CleanName(source.name) : "";
             unpackedTo = Prepare(source);
+            // A VRChat avatar is converted straight away: every check judges the copy, not the prefab with missing scripts.
+            if (SourceIsVrc && AtPrefabPath == null) SavePrefab();
             if (stage != null) stage.Frame();
             step = Step.Check;
             Refresh();
@@ -329,7 +334,7 @@ namespace BS.AvatarCreator
 
         void SavePage()
         {
-            if (!SourceIsModel)
+            if (!SourceNeedsCopy)
             {
                 Text("This prefab is what the Builder takes.");
             }
@@ -348,7 +353,7 @@ namespace BS.AvatarCreator
                     {
                         path.text = PrefabPath;
                         taken.style.display = NameTaken ? DisplayStyle.Flex : DisplayStyle.None;
-                        save.SetEnabled(!RigBlocked && !NameTaken && AtPrefabPath == null);
+                        save.SetEnabled((!RigBlocked || SourceIsVrc) && !NameTaken && AtPrefabPath == null);
                     }
                     // Only the path and the button change while typing: rebuilding the page would swallow the next click.
                     nameField.RegisterValueChangedCallback(e =>
@@ -409,7 +414,7 @@ namespace BS.AvatarCreator
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(source, scene);
                 instance.name = System.IO.Path.GetFileNameWithoutExtension(path);
                 var view = VrcSetup.ViewPosition(source);
-                if (view != null) VrcCopy(instance, path);
+                if (view != null) instance = VrcCopy(instance, source, path);
                 SkinFollow.Apply(instance);
                 SolePoints.Write(instance);
                 EyeFinder.Write(instance, view);
@@ -417,6 +422,10 @@ namespace BS.AvatarCreator
                 if (!ok) Debug.LogError($"[Avatar Creator] Couldn't save {path}.");
                 else if (view != null)
                 {
+                    // An unpacked copy no longer says what it came from: its importer keeps the source's GUID.
+                    var importer = AssetImporter.GetAtPath(path);
+                    importer.userData = "source:" + AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(source));
+                    importer.SaveAndReimport();
                     var left = VrcSetup.AddPhysBones(AssetDatabase.LoadAssetAtPath<GameObject>(path), source);
                     if (left.Count > 0) Debug.Log($"[Avatar Creator] Its PhysBones became jiggle rigs, all but {string.Join(", ", left)}: those would pass Full Trust's jiggle bones.");
                 }
@@ -437,9 +446,18 @@ namespace BS.AvatarCreator
         /// A VRChat avatar's copy stands alone (not a variant of its prefab, whose VRChat scripts are missing here): unpacked,
         /// its missing scripts dropped, its Poiyomi and lilToon materials copied beside it as our Toon.
         /// </summary>
-        static void VrcCopy(GameObject instance, string path)
+        static GameObject VrcCopy(GameObject instance, GameObject source, string path)
         {
             PrefabUtility.UnpackPrefabInstance(instance, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            // A scene setup around the avatar (lights, a mirror) stays behind: the descriptor's object is the avatar.
+            var root = VrcSetup.AvatarRoot(source);
+            if (!string.IsNullOrEmpty(root) && instance.transform.Find(root) is Transform avatar)
+            {
+                avatar.SetParent(null, true);
+                avatar.name = instance.name;
+                Object.DestroyImmediate(instance);
+                instance = avatar.gameObject;
+            }
             foreach (var t in instance.GetComponentsInChildren<Transform>(true))
                 GameObjectUtility.RemoveMonoBehavioursWithMissingScript(t.gameObject);
             var folder = System.IO.Path.GetDirectoryName(path).Replace('\\', '/') + "/" + instance.name + " Materials";
@@ -447,10 +465,12 @@ namespace BS.AvatarCreator
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
                 renderer.sharedMaterials = renderer.sharedMaterials.Select(m =>
                 {
-                    if (m == null || VrcSetup.ToonFamily(m) == null) return m;
+                    // Unity's own Default-Material can't be changed in place, so it gets a converted copy too.
+                    bool builtIn = m != null && AssetDatabase.GetAssetPath(m).StartsWith("Resources/");
+                    if (m == null || (!builtIn && VrcSetup.ToonFamily(m) == null)) return m;
                     if (copies.TryGetValue(m, out var copy)) return copy;
                     copy = new Material(m) { name = m.name };
-                    if (!VrcSetup.ToToon(copy)) { Object.DestroyImmediate(copy); return copies[m] = m; }
+                    if (!(builtIn ? MobileShaders.ConvertToAppShader(copy) : VrcSetup.ToToon(copy))) { Object.DestroyImmediate(copy); return copies[m] = m; }
                     if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(System.IO.Path.GetDirectoryName(folder).Replace('\\', '/'), System.IO.Path.GetFileName(folder));
                     // A second Save refreshes its earlier copy (same GUID) rather than adding another.
                     var at = $"{folder}/{m.name}.mat";
@@ -464,6 +484,16 @@ namespace BS.AvatarCreator
                     AssetDatabase.CreateAsset(copy, AssetDatabase.GenerateUniqueAssetPath(at));
                     return copies[m] = copy;
                 }).ToArray();
+            return instance;
+        }
+
+        /// <summary>Whether the prefab at <paramref name="path"/> was saved from <paramref name="source"/>.</summary>
+        static bool MadeFrom(string path, GameObject source)
+        {
+            var saved = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (saved == null) return false;
+            if (PrefabUtility.GetCorrespondingObjectFromOriginalSource(saved) == source) return true;
+            return AssetImporter.GetAtPath(path)?.userData == "source:" + AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(source));
         }
 
         void OpenInBuilder()
