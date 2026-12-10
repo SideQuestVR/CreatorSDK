@@ -30,17 +30,16 @@ namespace BS.AvatarCreator
             var head = animator.GetBoneTransform(HumanBodyBones.Head);
             if (head == null) return;
             var turn = instance.transform.rotation;
+            var forward = turn * Vector3.forward;
+            float pull = 0f;
             for (int side = 0; side < 2; side++)
             {
                 int gesture = Gesture[side];
                 Pose? target = ShowGestureArms && gesture >= 0 && GestureArm != null ? GestureArm(side, gesture) : null;
                 if (target != null) gestureAt[side] = target.Value;
                 gestureLift[side] = Mathf.MoveTowards(gestureLift[side], target != null ? 1f : 0f, dt / GestureEase);
-                if (gestureLift[side] <= 0f)
-                {
-                    HandOutOfThigh(side);
-                    continue;
-                }
+                gestureArm[side] = null;
+                if (gestureLift[side] <= 0f) continue;
                 var upper = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
                 var lower = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
                 var hand = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
@@ -56,13 +55,27 @@ namespace BS.AvatarCreator
                     pose.rotation = Quaternion.AngleAxis(sign * heartTilt, Vector3.forward) * pose.rotation;
                 }
                 var wrist = head.position + turn * (pose.position * k);
-                var rotation = turn * pose.rotation;
-                var pole = upper.position + turn * (new Vector3(sign * 0.35f, -0.6f, -0.25f) * k);
+                pull = Mathf.Max(pull, PullIntoReach(upper.position, wrist, forward, reach * 0.92f));
+                gestureArm[side] = (wrist, turn * pose.rotation, upper.position + turn * (new Vector3(sign * 0.35f, -0.6f, -0.25f) * k));
+            }
+            for (int side = 0; side < 2; side++)
+            {
+                if (gestureLift[side] <= 0f)
+                {
+                    HandOutOfThigh(side);
+                    continue;
+                }
+                if (gestureArm[side] == null) continue;
+                var (wrist, rotation, pole) = gestureArm[side].Value;
+                var upper = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+                var lower = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
+                var hand = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
 
                 var fromUpper = upper.rotation;
                 var fromLower = lower.rotation;
                 var fromHand = hand.rotation;
-                TwoBone(upper, lower, hand, wrist, pole);
+                // Both hands back by the same amount, so a body turned a little in its clip keeps them level.
+                TwoBone(upper, lower, hand, wrist - forward * pull, pole);
                 var handTo = HandFacing(side, hand, rotation);
                 float w = Mathf.SmoothStep(0f, 1f, gestureLift[side]);
                 upper.rotation = Quaternion.Slerp(fromUpper, upper.rotation, w);
@@ -71,6 +84,9 @@ namespace BS.AvatarCreator
                 ShareWristRoll(lower, hand, Quaternion.Inverse(fromLower) * fromHand);
             }
         }
+
+        // Each lifted arm's wrist target, hand rotation and elbow pole this frame, before the shared pull back.
+        readonly (Vector3 wrist, Quaternion rotation, Vector3 pole)?[] gestureArm = new (Vector3, Quaternion, Vector3)?[2];
 
         // The heart fitted to this avatar's hands: how much wider apart (in the player's metres) and further tipped in (degrees)
         // the hands are than the heart's arm pose, learnt while both hands show it.
@@ -107,7 +123,20 @@ namespace BS.AvatarCreator
             float rate = Mathf.Min(1f, 3f * dt);
             // Each hand moves half the gap; tipping in 10° opens the thumbs about 3.5 cm against the index tips.
             heartSpread = Mathf.Clamp(heartSpread - 0.5f * index.Value / k * rate, -0.15f, 0.15f);
-            if (thumb != null) heartTilt = Mathf.Clamp(heartTilt + (index.Value - thumb.Value) / k * 280f * rate, -30f, 30f);
+            if (thumb != null) heartTilt = Mathf.Clamp(heartTilt + (index.Value - thumb.Value) / k * 280f * rate, -45f, 45f);
+        }
+
+        /// <summary>
+        /// How far to pull a wrist target back toward the body, keeping its height and spacing, for the arm to reach it: on a
+        /// long neck the head-relative poses sit too far out, and an arm stretched straight leaves the hand short of them.
+        /// </summary>
+        static float PullIntoReach(Vector3 shoulder, Vector3 wrist, Vector3 forward, float reach)
+        {
+            var d = wrist - shoulder;
+            if (d.sqrMagnitude <= reach * reach) return 0f;
+            float along = Vector3.Dot(d, forward);
+            float room = along * along - (d.sqrMagnitude - reach * reach);
+            return room >= 0f ? along - Mathf.Sqrt(room) : Mathf.Max(0f, along);
         }
 
         /// <summary>A finger's tip: the end bone's child, or a bit beyond the end bone along the finger.</summary>
