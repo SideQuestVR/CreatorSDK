@@ -24,9 +24,7 @@ struct BSToonAttributes
     float4 tangentOS  : TANGENT;
 #endif
     float2 texcoord   : TEXCOORD0;
-#if defined(BS_TOON_LITE)
     half4 color       : COLOR;
-#endif
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 
@@ -43,9 +41,7 @@ struct BSToonVaryings
 #if defined(_NORMALMAP)
     half4 tangentWS   : TEXCOORD5;
 #endif
-#if defined(BS_TOON_LITE)
     half4 color       : COLOR;
-#endif
     UNITY_VERTEX_INPUT_INSTANCE_ID
     UNITY_VERTEX_OUTPUT_STEREO
 };
@@ -69,9 +65,7 @@ BSToonVaryings BSToonVertex(BSToonAttributes input)
 #if defined(_NORMALMAP)
     output.tangentWS = BSTangentWS(input.tangentOS);
 #endif
-#if defined(BS_TOON_LITE)
     output.color = lerp(half4(1.0, 1.0, 1.0, 1.0), input.color, _VertexColor);
-#endif
 
     output.ambient = half4(BSAmbient(positionWS, normalWS), ComputeFogFactor(output.positionCS.z));
     output.addLights = BSAdditionalLightsVertex(positionWS, normalWS, BS_TOON_WRAP);
@@ -92,10 +86,7 @@ half4 BSToonFragment(BSToonVaryings input) : SV_Target
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
     float2 uv = input.uv;
-    half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor;
-#if defined(BS_TOON_LITE)
-    base *= input.color;
-#endif
+    half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv) * _BaseColor * input.color;
     half alpha = BSAlphaTest(base.a);
 
 #if defined(_NORMALMAP)
@@ -132,7 +123,16 @@ half4 BSToonFragment(BSToonVaryings input) : SV_Target
         ramp = half3(1.0, 1.0, 1.0);
     ramp = lerp(half3(1.0, 1.0, 1.0), ramp, _ShadowStrength);
 
-    half3 lighting = lerp(lit * _ShadowColor.rgb, lit, ramp);
+    // Shadow colour map, no keyword (_ShadowColorMapOn is set when one is assigned). As Poiyomi: the map's alpha blends
+    // its colour in over white, then the shadow colour multiplies it.
+    half3 shadowColor = _ShadowColor.rgb;
+    float2 uvDx = ddx(uv), uvDy = ddy(uv);
+    UNITY_BRANCH if (_ShadowColorMapOn > 0.5)
+    {
+        half4 shadowMap = SAMPLE_TEXTURE2D_GRAD(_ShadowColorTex, sampler_BaseMap, uv, uvDx, uvDy);
+        shadowColor *= lerp(half3(1.0, 1.0, 1.0), shadowMap.rgb, shadowMap.a);
+    }
+    half3 lighting = lerp(lit * shadowColor, lit, ramp);
     lighting += input.addLights;
     #if BS_ADDITIONAL_LIGHTS_PER_PIXEL
         lighting += BSAdditionalLightsPixel(input.positionCS, input.positionWS, normalWS, BS_TOON_WRAP);

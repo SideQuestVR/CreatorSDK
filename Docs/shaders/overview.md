@@ -76,7 +76,7 @@ The shaders light things as cheaply as they can:
 
 Some features turn on a shader keyword, so they cost nothing when they're off: an empty normal map slot, a black emission colour or a render mode other than Cutout leaves them out. The pages list them under **Keywords**. Every combination is in the app, so a material can use any of them.
 
-Features without a keyword (the Toon shaders' matcap, rim light, highlight and ramp) are skipped when they're off, which costs a little but not much.
+Features without a keyword (the Toon shaders' matcap, rim light, highlight, ramp and shadow colour map) are skipped when they're off, which costs a little but not much.
 
 ## Porting
 
@@ -123,7 +123,7 @@ URP's **Surface Type**, **Blending Mode** and **Alpha Clipping** set the render 
 | A name with "poiyomi" in it (.poiyomi/Poiyomi Toon, and locked Poiyomi materials) | [Toon](toon.md), or [Toon Outline](toon-outline.md) when the material's outlines are on or the name has "outline" in it |
 | Any other name with "toon" in it (lilToon, Unity Toon Shader and others) | [Toon](toon.md), or [Toon Outline](toon-outline.md) when the name has "outline" in it |
 
-Toon uses Poiyomi's property names, so a Poiyomi material keeps its shading type, shadow colour, border and blur, ramp, matcap, rim light, outline, and minimum and maximum brightness, as far as Toon has them. Its **Rendering Preset** sets the render mode.
+Toon uses Poiyomi's property names, so a Poiyomi material keeps its shading type, shadow colour and shadow colour map, border and blur, ramp, matcap, rim light, outline, and minimum and maximum brightness, as far as Toon has them. Its **Rendering Preset** sets the render mode.
 
 ### Built-in and Other Shaders
 

@@ -8,12 +8,14 @@ Shader "BS/Mobile/Toon Outline"
         [MainTexture] _BaseMap("Base Map", 2D) = "white" {}
         [MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
         _Cutoff("Alpha Cutoff", Range(0, 1)) = 0.5
+        [ToggleUI] _VertexColor("Vertex Color", Float) = 0
         [Normal][NoScaleOffset] _BumpMap("Normal Map", 2D) = "bump" {}
         _BumpScale("Normal Scale", Float) = 1
         [Enum(Ramp Texture, 0, Step, 1, Flat, 5)] _LightingMode("Lighting Type", Float) = 1
         [NoScaleOffset] _ToonRamp("Ramp", 2D) = "white" {}
         _ShadowOffset("Ramp Offset", Range(-1, 1)) = 0
         _ShadowColor("Shadow Color", Color) = (0.82, 0.76, 0.85, 1)
+        [NoScaleOffset] _ShadowColorTex("Shadow Color Map", 2D) = "white" {}
         _ShadowBorder("Shadow Border", Range(0, 1)) = 0.5
         _ShadowBlur("Shadow Blur", Range(0, 1)) = 0.1
         _ShadowStrength("Shadow Strength", Range(0, 1)) = 1
@@ -47,6 +49,7 @@ Shader "BS/Mobile/Toon Outline"
 
         // Render state. The inspector and BS.MobileShaders.SetupKeywordsAndRenderState set these from _RenderMode.
         [HideInInspector] _RenderMode("Render Mode", Float) = 0
+        [HideInInspector] _ShadowColorMapOn("Shadow Color Map On", Float) = 0
         [HideInInspector] _Cull("Cull", Float) = 2
         [HideInInspector] _QueueOffset("Queue Offset", Float) = 0
         [HideInInspector] _SrcBlend("Src Blend", Float) = 1
@@ -70,11 +73,13 @@ Shader "BS/Mobile/Toon Outline"
             float4 _BaseMap_ST;
             half4 _BaseColor;
             half _Cutoff;
+            half _VertexColor;
             half _RenderMode;
             half _BumpScale;
             half _LightingMode;
             half _ShadowOffset;
             half4 _ShadowColor;
+            half _ShadowColorMapOn;
             half _ShadowBorder;
             half _ShadowBlur;
             half _ShadowStrength;
@@ -104,6 +109,7 @@ Shader "BS/Mobile/Toon Outline"
         CBUFFER_END
 
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_ShadowColorTex); // read with sampler_BaseMap
         TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
         TEXTURE2D(_ToonRamp); SAMPLER(sampler_ToonRamp);
         TEXTURE2D(_Matcap); SAMPLER(sampler_Matcap);

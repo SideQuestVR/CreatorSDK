@@ -30,6 +30,7 @@ namespace BS.SDKEditor
         {
             { "_BaseMap", "_BaseColor" }, { "_BumpMap", "_BumpScale" }, { "_EmissionMap", "_EmissionColor" },
             { "_ParallaxMap", "_Parallax" }, { "_Matcap", "_MatcapColor" }, { "_ToonRamp", "_ShadowOffset" },
+            { "_ShadowColorTex", "_ShadowColor" },
         };
 
         // Sections, in order. A property is drawn by the first section that lists it.
@@ -41,7 +42,7 @@ namespace BS.SDKEditor
             ("Surface", null, new[] { "_MaskMap", "_Metallic", "_Smoothness", "_OcclusionStrength", "_SpecularHighlights", "_EnvironmentReflections" }),
             ("Specular", null, new[] { "_SpecColor", "_GlossFromBaseAlpha" }),
             ("Parallax", null, new[] { "_ParallaxMap" }),
-            ("Shading", null, new[] { "_LightingMode", "_ToonRamp", "_ShadowColor", "_ShadowBorder", "_ShadowBlur", "_ShadowStrength", "_LightingMinLightBrightness", "_LightingCap" }),
+            ("Shading", null, new[] { "_LightingMode", "_ToonRamp", "_ShadowColorTex", "_ShadowColor", "_ShadowBorder", "_ShadowBlur", "_ShadowStrength", "_LightingMinLightBrightness", "_LightingCap" }),
             ("Highlight", null, new[] { "_SpecularStrength", "_SpecularColor", "_SpecularSize", "_SpecularBlur" }),
             ("Matcap", "_MatcapEnable", new[] { "_Matcap", "_MatcapIntensity", "_MatcapBorder", "_MatcapMode", "_MatcapMask", "_MatcapReplace", "_MatcapMultiply", "_MatcapAdd" }),
             ("Rim Light", "_EnableRimLighting", new[] { "_RimLightColor", "_RimWidth", "_RimBlur", "_RimPower", "_RimBrightness", "_RimStrength" }),

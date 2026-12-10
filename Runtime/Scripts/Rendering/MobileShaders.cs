@@ -80,6 +80,8 @@ namespace BS
         static readonly int AlphaToMaskId = Shader.PropertyToID("_AlphaToMask");
         static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
         static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        static readonly int ShadowColorTexId = Shader.PropertyToID("_ShadowColorTex");
+        static readonly int ShadowColorMapOnId = Shader.PropertyToID("_ShadowColorMapOn");
         static readonly int LineWidthId = Shader.PropertyToID("_LineWidth");
 
         /// <summary>Whether <paramref name="shaderName"/> is one of the BS/Mobile shaders (exact, case-sensitive).</summary>
@@ -743,9 +745,9 @@ namespace BS
         /// <summary>
         /// Sets a BS/Mobile material's keywords and render state from its properties: _ALPHATEST_ON for cutout,
         /// _NORMALMAP when a normal map is assigned, _EMISSION when the emission colour isn't black (each only where the
-        /// shader declares it); blend factors, depth write, alpha-to-coverage, render queue (with _QueueOffset) and
-        /// RenderType for the render mode; the depth and shadow passes off for blended modes; the outline pass off when
-        /// blended or zero width. Does nothing for other shaders.
+        /// shader declares it); _ShadowColorMapOn when a shadow colour map is assigned; blend factors, depth write,
+        /// alpha-to-coverage, render queue (with _QueueOffset) and RenderType for the render mode; the depth and shadow passes
+        /// off for blended modes; the outline pass off when blended or zero width. Does nothing for other shaders.
         /// </summary>
         public static void SetupKeywordsAndRenderState(Material m)
         {
@@ -805,6 +807,8 @@ namespace BS
             SetKeyword(m, shader, "_ALPHATEST_ON", mode == RenderMode.Cutout);
             SetKeyword(m, shader, "_NORMALMAP", Has(m, shader, "_BumpMap", true) && m.GetTexture(BumpMapId) != null);
             SetKeyword(m, shader, "_EMISSION", Has(m, shader, "_EmissionColor", false) && SafeColor(m.GetColor(EmissionColorId)).maxColorComponent > 0f);
+            SetFloatIfDeclared(m, shader, ShadowColorMapOnId, "_ShadowColorMapOn",
+                Has(m, shader, "_ShadowColorTex", true) && m.GetTexture(ShadowColorTexId) != null ? 1f : 0f);
         }
 
         static int BaseQueue(RenderMode mode)
