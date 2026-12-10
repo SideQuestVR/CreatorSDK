@@ -199,9 +199,17 @@ namespace BS.AvatarCreator
         /// with the same names (shadow border and blur, matcap, rim) keep their values. Edits the material itself: pass a copy.
         /// False when it isn't one of them or the app's shaders can't be loaded.
         /// </summary>
-        internal static bool ToToon(Material material)
+        internal static bool ToToon(Material material) => ToToon(material, material);
+
+        /// <summary>
+        /// <see cref="ToToon(Material)"/> on <paramref name="material"/>, a copy of <paramref name="source"/>: an in-memory copy
+        /// has no file, so its shader file ID and saved values are read from the source.
+        /// </summary>
+        internal static bool ToToon(Material material, Material source)
         {
-            var family = ToonFamily(material);
+            if (material == null) return false;
+            source = source != null ? source : material;
+            var family = ToonFamily(source);
             if (family == null) return false;
             if (Supported(material))
             {
@@ -211,8 +219,8 @@ namespace BS.AvatarCreator
                 return done;
             }
 
-            var saved = Saved.Of(material);
-            if (family != "Poiyomi" && family != "lilToon") return ToMobile(material, family, saved);
+            var saved = Saved.Of(source);
+            if (family != "Poiyomi" && family != "lilToon") return ToMobile(material, family, saved, ShaderGuid(source));
             var poiyomi = family == "Poiyomi";
             // A missing lilToon shader takes its outline variant's name with it: lilToon materials become plain Toon.
             var outline = poiyomi && saved.Float("_EnableOutlines") > 0.5f;
@@ -257,9 +265,9 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>A VRChat Quest material or one on an unknown missing shader: Standard-style names (_MainTex, _Color, _Mode).</summary>
-        static bool ToMobile(Material material, string family, Saved saved)
+        static bool ToMobile(Material material, string family, Saved saved, string shaderGuid)
         {
-            var vrc = family == Missing ? null : VrcMobile.TryGetValue(ShaderGuid(material) ?? "", out var n) ? n : null;
+            var vrc = family == Missing ? null : VrcMobile.TryGetValue(shaderGuid ?? "", out var n) ? n : null;
             // VRChat's Toon Lit becomes our Toon, not the plainer Toon Lit.
             var target = vrc != null && vrc != "VRChat/Mobile/Toon Lit" ? MobileShaders.MobileNameFor(vrc, null) : "BS/Mobile/Toon";
             Undo.RecordObject(material, "Make material BS/Mobile");
