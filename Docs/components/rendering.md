@@ -51,7 +51,8 @@ await obj.AddComponent(new BS.Material({
     roughnessMap: "",                   //   read from the GREEN channel (white = rough)
     aoMap: "",                          //   read from the RED channel
     textureScale: 1,                    // UV tiling, or tiles per metre on the triplanar shaders
-    normalStrength: 1
+    normalStrength: 1,
+    shaderProperties: ""                // BS/Mobile shaders only: their other settings, see below
 }));
 ```
 
@@ -76,6 +77,29 @@ all four tint by `color` (the Transparent twins also honour its alpha):
 | `asset_browser_world` or `asset_browser_<id>` | A live web page: your space's own page, or a BS Browser's. The material follows the page, so it stays current when the browser resizes. See [Browser Textures](../browser/textures.md). |
 
 Anything else (a relative path, a typo) leaves the slot at the shader's default.
+
+**The BS/Mobile shaders.** `shaderName` can also be one of the app's [mobile shaders](../shaders/overview.md)
+(`BS/Mobile/Standard Lit`, `BS/Mobile/PBR`, `BS/Mobile/Toon`...). On those, `texture` and `textureScale` go
+in the base map, `normalMap` and `normalStrength` in the normal map, `side` sets the cull, and a `color`
+alpha below 1 makes the material transparent. `roughnessMap` and `aoMap` are for the diffuse shaders only.
+
+Their other settings go in `shaderProperties`, a JSON object of shader property name to value: a number,
+`true`/`false` for a switch, `[r, g, b]` or `[r, g, b, a]` for a colour, or a texture reference as above.
+
+```js
+material.shaderProperties = JSON.stringify({
+    _ShadowBorder: 0.3,                 // Range: clamped to the shader's limits
+    _EnableRimLighting: true,           // switch
+    _RimLightColor: [1, 0.6, 0.2],
+    _Matcap: "cc0:metal-01/basecolor/512",
+    _RenderMode: 1                      // 0 Opaque, 1 Cutout, 2 Transparent, 3 Additive, 4 Multiply
+});
+```
+
+Each shader's page lists its properties. A name the shader doesn't have is skipped, so the settings
+stay when the shader changes and come back with a shader that has them. An Enum takes only its listed
+values, and the blend, depth-write and alpha-to-coverage properties are never taken (they follow from
+`_RenderMode`). `_Cull` and `_QueueOffset` (-50 to 50) are. The text is limited to 16 KB and 64 entries.
 
 ## Text
 

@@ -25,7 +25,7 @@ namespace BS.SDKEditor
 
             return BSComponentInspector.Build(
                 editor,
-                new string[] { "shaderName", "texture", "color", "side", "generateMipMaps", "cacheBust", "normalMap", "roughnessMap", "aoMap", "textureScale", "normalStrength" },
+                new string[] { "shaderName", "texture", "color", "side", "generateMipMaps", "cacheBust", "normalMap", "roughnessMap", "aoMap", "textureScale", "normalStrength", "shaderProperties" },
                 new string[] { });
         }
     }

@@ -458,7 +458,8 @@
     {"id": 360, "name": "unloadDelay", "retired": true},
     {"id": 361, "name": "unloadWhen", "retired": true},
     {"id": 362, "name": "useCustomUserAgent"},
-    {"id": 363, "name": "userAgent"}
+    {"id": 363, "name": "userAgent"},
+    {"id": 364, "name": "shaderProperties"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -2565,10 +2566,11 @@
         {"name": "roughnessMap", "attr": "See", "type": "System.String", "wire": "String", "propId": 251, "assetRef": true},
         {"name": "aoMap", "attr": "See", "type": "System.String", "wire": "String", "propId": 252, "assetRef": true},
         {"name": "textureScale", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 253, "initial": "1"},
-        {"name": "normalStrength", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 254, "initial": "1"}
+        {"name": "normalStrength", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 254, "initial": "1"},
+        {"name": "shaderProperties", "attr": "See", "type": "System.String", "wire": "String", "propId": 364}
       ],
       "methods": [],
-      "tsConstructor": ["shaderName: String | any = new String(\"Unlit/Diffuse\")", "texture: String = new String()", "color: Vector4 = new Vector4(1,1,1,1)", "side: MaterialSide = 0", "generateMipMaps: boolean = false", "cacheBust: String = new String()", "normalMap: String = new String()", "roughnessMap: String = new String()", "aoMap: String = new String()", "textureScale: number = 1", "normalStrength: number = 1"]
+      "tsConstructor": ["shaderName: String | any = new String(\"Unlit/Diffuse\")", "texture: String = new String()", "color: Vector4 = new Vector4(1,1,1,1)", "side: MaterialSide = 0", "generateMipMaps: boolean = false", "cacheBust: String = new String()", "normalMap: String = new String()", "roughnessMap: String = new String()", "aoMap: String = new String()", "textureScale: number = 1", "normalStrength: number = 1", "shaderProperties: String = new String()"]
     },
     {
       "name": "MeshCollider",

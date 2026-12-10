@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -21,6 +22,7 @@ namespace BS
         public System.String AoMap { get { return aoMap; } set { aoMap = value; UpdateCallback(new List<PropertyName> { PropertyName.aoMap }); } }
         public System.Single TextureScale { get { return textureScale; } set { textureScale = value; UpdateCallback(new List<PropertyName> { PropertyName.textureScale }); } }
         public System.Single NormalStrength { get { return normalStrength; } set { normalStrength = value; UpdateCallback(new List<PropertyName> { PropertyName.normalStrength }); } }
+        public System.String ShaderProperties { get { return shaderProperties; } set { shaderProperties = value; UpdateCallback(new List<PropertyName> { PropertyName.shaderProperties }); } }
 
         BSScene _scene;
         public BSScene scene
@@ -43,12 +45,12 @@ namespace BS
 
         internal override void ReSetup()
         {
-            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.shaderName, PropertyName.texture, PropertyName.color, PropertyName.side, PropertyName.generateMipMaps, PropertyName.cacheBust, PropertyName.normalMap, PropertyName.roughnessMap, PropertyName.aoMap, PropertyName.textureScale, PropertyName.normalStrength, };
+            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.shaderName, PropertyName.texture, PropertyName.color, PropertyName.side, PropertyName.generateMipMaps, PropertyName.cacheBust, PropertyName.normalMap, PropertyName.roughnessMap, PropertyName.aoMap, PropertyName.textureScale, PropertyName.normalStrength, PropertyName.shaderProperties, };
             UpdateCallback(changedProperties);
         }
         internal override string GetSignature()
         {
-            return "Material" +  PropertyName.shaderName + shaderName + PropertyName.texture + texture + PropertyName.color + color + PropertyName.side + side + PropertyName.generateMipMaps + generateMipMaps + PropertyName.cacheBust + cacheBust + PropertyName.normalMap + normalMap + PropertyName.roughnessMap + roughnessMap + PropertyName.aoMap + aoMap + PropertyName.textureScale + textureScale + PropertyName.normalStrength + normalStrength;
+            return "Material" +  PropertyName.shaderName + shaderName + PropertyName.texture + texture + PropertyName.color + color + PropertyName.side + side + PropertyName.generateMipMaps + generateMipMaps + PropertyName.cacheBust + cacheBust + PropertyName.normalMap + normalMap + PropertyName.roughnessMap + roughnessMap + PropertyName.aoMap + aoMap + PropertyName.textureScale + textureScale + PropertyName.normalStrength + normalStrength + PropertyName.shaderProperties + shaderProperties;
         }
 
         internal override void Init(List<object> constructorProperties = null)
@@ -191,6 +193,15 @@ namespace BS
                         changedProperties.Add(PropertyName.normalStrength);
                     }
                 }
+                if (values[i] is BSString)
+                {
+                    var valshaderProperties = (BSString)values[i];
+                    if (valshaderProperties.n == PropertyName.shaderProperties)
+                    {
+                        shaderProperties = valshaderProperties.x;
+                        changedProperties.Add(PropertyName.shaderProperties);
+                    }
+                }
             }
             if (values.Count > 0) { UpdateCallback(changedProperties); }
         }
@@ -325,6 +336,18 @@ namespace BS
                     name = PropertyName.normalStrength,
                     type = PropertyType.Float,
                     value = normalStrength,
+                    componentType = ComponentType.Material,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.shaderProperties,
+                    type = PropertyType.String,
+                    value = shaderProperties,
                     componentType = ComponentType.Material,
                     oid = oid,
                     cid = cid

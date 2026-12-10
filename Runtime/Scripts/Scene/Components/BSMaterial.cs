@@ -56,6 +56,9 @@ namespace BS
         [Tooltip("Normal map strength multiplier.")]
         [See(initial = "1")][SerializeField] internal float normalStrength = 1f;
 
+        [Tooltip("The BS/Mobile shaders' other settings, as a JSON object of shader property name to value: a number, true/false, an [r,g,b,a] colour or a texture reference, e.g. {\"_Smoothness\":0.8,\"_EmissionColor\":[1,0.5,0,1]}. Names the shader doesn't have are skipped, so the settings stay when the shader changes. See ShaderPropertyMap.")]
+        [See(initial = "")][SerializeField] internal string shaderProperties = "";
+
         /// <summary>The widest a picture on the SideQuest CDN is fetched for a material (Get.Sized).</summary>
 #if UNITY_ANDROID
         internal const int PictureMaxSize = 1024;
@@ -201,7 +204,7 @@ namespace BS
             shaderType == ShaderType.Custom && shaderName == "Unlit/Diffuse" && string.IsNullOrEmpty(texture) &&
             color == new Vector4(1, 1, 1, 1) && side == MaterialSide.Front && !generateMipMaps &&
             string.IsNullOrEmpty(cacheBust) && string.IsNullOrEmpty(normalMap) && string.IsNullOrEmpty(roughnessMap) &&
-            string.IsNullOrEmpty(aoMap) && textureScale == 1f && normalStrength == 1f;
+            string.IsNullOrEmpty(aoMap) && textureScale == 1f && normalStrength == 1f && string.IsNullOrEmpty(shaderProperties);
 
         internal override void UpdateStuff()
         {
@@ -278,6 +281,11 @@ namespace BS
             Follow(RoughnessMapId, roughnessMap, true, false);
             Follow(AOMapId, aoMap, true, false);
             Follow(MainSlot(material), texture, false, true);
+            foreach (var entry in ExtraProperties(material))
+            {
+                if (entry.Kind == ShaderPropertyMap.Kind.Texture)
+                    Follow(entry.Id, entry.Texture, entry.Linear, false);
+            }
             await Task.WhenAll(tasks);
             return true;
         }
@@ -311,9 +319,10 @@ namespace BS
             }
             SetKeyword(material, KeywordNormalMap, !string.IsNullOrEmpty(normalMap));
             SetKeyword(material, KeywordMaskMaps, !string.IsNullOrEmpty(roughnessMap) || !string.IsNullOrEmpty(aoMap));
+            var extra = ExtraProperties(material);
             if (IsMobile(material))
             {
-                ApplyMobileState(material);
+                ApplyMobileState(material, extra);
             }
 
             // Roughness and AO stay on the old shaders' names: no BS/Mobile shader reads separate maps, so on those the
@@ -321,6 +330,23 @@ namespace BS
             _ = SetTextureSlot(material, NormalSlot(material), normalMap, linear: true, isMain: false);
             _ = SetTextureSlot(material, RoughnessMapId, roughnessMap, linear: true, isMain: false);
             _ = SetTextureSlot(material, AOMapId, aoMap, linear: true, isMain: false);
+            // A texture the settings no longer name, or a shader that takes none, lets go of the asset it followed.
+            var kept = new HashSet<int> { MainTexId, BaseMapId, NormalMapId, BumpMapId, RoughnessMapId, AOMapId };
+            foreach (var entry in extra)
+            {
+                if (entry.Kind == ShaderPropertyMap.Kind.Texture)
+                    kept.Add(entry.Id);
+            }
+            foreach (var id in new List<int>(assetFollowers.Keys))
+            {
+                if (!kept.Contains(id))
+                    UnfollowAsset(id);
+            }
+            foreach (var entry in extra)
+            {
+                if (entry.Kind == ShaderPropertyMap.Kind.Texture)
+                    _ = SetTextureSlot(material, entry.Id, entry.Texture, entry.Linear, isMain: false);
+            }
             var loaded = await SetTextureSlot(material, mainSlot, texture, linear: false, isMain: true, waitForTexture);
             if (!loaded)
             {
@@ -343,13 +369,17 @@ namespace BS
         /// <summary>The slot <see cref="normalMap"/> goes in: <c>_BumpMap</c> on the BS/Mobile shaders, <c>_NormalMap</c> on the rest.</summary>
         static int NormalSlot(Material material) => IsMobile(material) ? BumpMapId : NormalMapId;
 
+        /// <summary>The <see cref="shaderProperties"/> a BS/Mobile material can take; none on other shaders.</summary>
+        List<ShaderPropertyMap.Entry> ExtraProperties(Material material) =>
+            IsMobile(material) ? ShaderPropertyMap.Read(shaderProperties, material.shader) : new List<ShaderPropertyMap.Entry>(0);
+
         /// <summary>
         /// What a BS/Mobile material needs beyond the shared properties: the normal strength under its own name, the
         /// render mode (transparent when the colour isn't fully opaque, as the editor's transparent twins are), then the
         /// keywords and render state that follow from them. Those shaders do nothing for themselves: without this every
         /// one is opaque, and a normal map shows only once <see cref="Assign"/> runs the setup again.
         /// </summary>
-        void ApplyMobileState(Material material)
+        void ApplyMobileState(Material material, List<ShaderPropertyMap.Entry> extra)
         {
             if (material.HasProperty(BumpScaleId))
             {
@@ -359,6 +389,22 @@ namespace BS
             {
                 var mode = color.w < OpaqueAlpha ? MobileShaders.RenderMode.Transparent : MobileShaders.RenderMode.Opaque;
                 material.SetFloat(RenderModeId, (float)mode);
+            }
+            // The creator's own settings after the fields, so a render mode or side chosen there wins.
+            foreach (var entry in extra)
+            {
+                switch (entry.Kind)
+                {
+                    case ShaderPropertyMap.Kind.Float:
+                        material.SetFloat(entry.Id, entry.Float);
+                        break;
+                    case ShaderPropertyMap.Kind.Color:
+                        material.SetColor(entry.Id, entry.Vector);
+                        break;
+                    case ShaderPropertyMap.Kind.Vector:
+                        material.SetVector(entry.Id, entry.Vector);
+                        break;
+                }
             }
             MobileShaders.SetupKeywordsAndRenderState(material);
         }
