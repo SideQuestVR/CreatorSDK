@@ -35,7 +35,9 @@ namespace BS.AvatarCreator
         IMGUIContainer view;
         List<CheckRow> rigRows = new List<CheckRow>(), materialRows = new List<CheckRow>();
         List<string> problems = new List<string>(), warnings = new List<string>();
+        /// <summary>The Make page: the avatar card (<see cref="rail"/>), then the sections (<see cref="list"/>); <see cref="page"/> is the open section's body.</summary>
         VisualElement panel, rail, page;
+        ScrollView list;
         Button play;
 
         static AvatarCreatorView instance;
@@ -108,10 +110,11 @@ namespace BS.AvatarCreator
         {
             EnsureStage();
             panel = new VisualElement { style = { flexGrow = 1, backgroundColor = RailBack } };
-            rail = new VisualElement { style = { paddingTop = 10, paddingLeft = 12, paddingRight = 12 } };
+            rail = new VisualElement { style = { flexShrink = 0, marginTop = 10, marginLeft = 12, marginRight = 12, marginBottom = 6, paddingTop = 10, paddingBottom = 10, paddingLeft = 12, paddingRight = 12, backgroundColor = Card } };
+            Round(rail, 8);
             panel.Add(rail);
-            page = new ScrollView { style = { flexGrow = 1, paddingLeft = 14, paddingRight = 12, paddingTop = 10, paddingBottom = 12 } };
-            panel.Add(page);
+            list = new ScrollView { style = { flexGrow = 1, paddingLeft = 12, paddingRight = 12, paddingBottom = 12 } };
+            panel.Add(list);
             AcceptDrops(panel);
             Refresh();
             return panel;
@@ -177,47 +180,58 @@ namespace BS.AvatarCreator
             view?.MarkDirtyRepaint();
         }
 
+        /// <summary>The avatar card: which avatar, where it is saved, and what to do with it.</summary>
         void BuildRail()
         {
             rail.Clear();
             var title = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexEnd, marginBottom = 8 } };
             title.Add(new Label("Avatar Creator") { style = { unityFontStyleAndWeight = FontStyle.Bold, fontSize = 14, marginRight = 8 } });
-            title.Add(new Label(source != null ? source.name : "drag an avatar in") { style = { color = Grey, fontSize = 11, flexShrink = 1, overflow = Overflow.Hidden, textOverflow = TextOverflow.Ellipsis } });
+            if (SavedPrefab != null)
+                title.Add(new Label(AssetDatabase.GetAssetPath(SavedPrefab)) { style = { color = Grey, fontSize = 11, flexShrink = 1, overflow = Overflow.Hidden, textOverflow = TextOverflow.Ellipsis } });
             rail.Add(title);
+            var field = new ObjectField("Avatar") { objectType = typeof(GameObject), allowSceneObjects = false, value = source };
+            field.RegisterValueChangedCallback(e => SetSource(e.newValue as GameObject));
+            rail.Add(field);
+            if (source == null)
+            {
+                rail.Add(new Label("Drag an avatar FBX, VRM, VRChat prefab or a prefab made from one onto this page, or pick it above. Its rig is made Humanoid for you.") { style = { whiteSpace = WhiteSpace.Normal, color = Grey, marginTop = 6 } });
+                return;
+            }
+            var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginTop = 8 } };
+            var preview = new Button(() => AvatarPreviewWindow.Open()) { text = "Preview", tooltip = "The Avatar Preview window: the avatar in 3D, as players see it." };
+            var edit = new Button(() => AssetDatabase.OpenAsset(SavedPrefab)) { text = "Edit in Unity", tooltip = "Opens the saved prefab in Unity's prefab mode." };
+            edit.SetEnabled(SavedPrefab != null);
+            var upload = new Button(OpenInBuilder) { text = "Upload it", tooltip = "The Avatars tab's Upload page, with this prefab in every slot it fits." };
+            upload.SetEnabled(SavedPrefab != null);
+            Primary(upload);
+            upload.style.height = StyleKeyword.Null;
+            foreach (var b in new[] { preview, edit, upload })
+            {
+                b.style.marginLeft = 0;
+                b.style.marginRight = 6;
+                buttons.Add(b);
+            }
+            rail.Add(buttons);
+            if (SavedPrefab == null)
+                rail.Add(new Label("Save it in Setup first: Jiggle, Edit in Unity and Upload work on the saved prefab.") { style = { whiteSpace = WhiteSpace.Normal, color = Grey, fontSize = 11, marginTop = 6 } });
+        }
+
+        /// <summary>A section's name and its state: blocked (red), needs a look (yellow), done (green) or optional (grey).</summary>
+        (string name, string chip, Color color) SectionOf(Step s)
+        {
             var rows = rigRows.Concat(materialRows).ToList();
             var blocks = rows.Count(r => r.Severity == Severity.Blocks) + problems.Count;
             var differs = rows.Count(r => r.Severity == Severity.Differs);
-            var tabs = new VisualElement { style = { flexDirection = FlexDirection.Row, borderBottomWidth = 1, borderBottomColor = new Color(0.32f, 0.33f, 0.35f) } };
-            for (var i = 0; i < StepNames.Length; i++)
+            return s switch
             {
-                var s = (Step)i;
-                var current = s == step;
-                var enabled = source != null;
-                var tab = new VisualElement { style = { flexGrow = 1, flexDirection = FlexDirection.Row, justifyContent = Justify.Center, alignItems = Align.Center, height = 30, borderBottomWidth = 2, borderBottomColor = current ? Blue : Color.clear, marginBottom = -1 } };
-                var name = new Label(i == (int)Step.Save ? "Save" : StepNames[i]) { style = { color = current ? Color.white : enabled ? new Color(0.78f, 0.79f, 0.81f) : new Color(0.45f, 0.46f, 0.48f), unityFontStyleAndWeight = current ? FontStyle.Bold : FontStyle.Normal } };
-                tab.Add(name);
-                // The Check tab shows what it found: red blocks the Builder, yellow differs for others; the rest show done.
-                Color? dot = s == Step.Check && source != null ? blocks > 0 ? Red : differs > 0 ? Yellow : (Color?)null : null;
-                if (dot == null && enabled && Done(s)) tab.Add(new Label("✓") { style = { color = Green, marginLeft = 4, fontSize = 11 } });
-                else if (dot != null)
-                {
-                    var mark = new VisualElement { style = { width = 7, height = 7, marginLeft = 5, backgroundColor = dot.Value } };
-                    Round(mark, 3.5f);
-                    mark.tooltip = blocks > 0 ? $"{blocks} blocking" : $"{differs} difference(s) for others";
-                    tab.Add(mark);
-                }
-                if (enabled)
-                {
-                    tab.RegisterCallback<ClickEvent>(_ => { step = s; ShowPreview(); Refresh(); });
-                    if (!current)
-                    {
-                        tab.RegisterCallback<PointerEnterEvent>(_ => name.style.color = Color.white);
-                        tab.RegisterCallback<PointerLeaveEvent>(_ => name.style.color = new Color(0.78f, 0.79f, 0.81f));
-                    }
-                }
-                tabs.Add(tab);
-            }
-            rail.Add(tabs);
+                Step.Check when blocks > 0 => ("Setup", $"{blocks} blocking", Red),
+                Step.Check when SavedPrefab == null => ("Setup", "not saved", Yellow),
+                Step.Check when differs > 0 => ("Setup", "needs a look", Yellow),
+                Step.Check => ("Setup", "done", Green),
+                Step.Jiggle when SavedPrefab == null => ("Jiggle", "save first", Grey),
+                Step.Jiggle => ("Jiggle", Done(Step.Jiggle) ? "done" : "optional", Done(Step.Jiggle) ? Green : Grey),
+                _ => ("Moves", "try it", Grey),
+            };
         }
 
         bool Done(Step s) => s switch
@@ -228,10 +242,14 @@ namespace BS.AvatarCreator
             _ => false,
         };
 
+        /// <summary>
+        /// The sections, one open at a time: Setup (rig, look, eye, feet, then Save), Jiggle and Moves. The open one is the
+        /// step the 3D view follows.
+        /// </summary>
         void BuildPage()
         {
             CommitBodySpace();
-            page.Clear();
+            list.Clear();
             if (stage != null)
             {
                 stage.HighlightPaths = null;
@@ -241,13 +259,37 @@ namespace BS.AvatarCreator
                 stage.Circle = false;
                 if (step != Step.Check) stage.EyeEdit = false;
             }
-            if ((uint)step >= StepNames.Length) step = Step.Check;
-            switch (step)
+            if (step == Step.Save || (uint)step >= StepNames.Length) step = Step.Check;
+            if (source == null) return;
+            foreach (var s in new[] { Step.Check, Step.Jiggle, Step.Move })
             {
-                case Step.Check: if (source == null) EmptyPage(); else CheckPage(); break;
-                case Step.Jiggle: JigglePage(); break;
-                case Step.Move: MovePage(); break;
-                case Step.Save: SavePage(); break;
+                var open = s == step;
+                var (name, chip, color) = SectionOf(s);
+                var header = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, height = 32, marginTop = 6, paddingLeft = 8, paddingRight = 4, backgroundColor = open ? Card : Color.clear, borderBottomWidth = 1, borderBottomColor = new Color(0.32f, 0.33f, 0.35f) } };
+                Round(header, 5);
+                header.Add(new Label(open ? "▾" : "▸") { style = { width = 14, color = Grey } });
+                header.Add(new Label(name) { style = { flexGrow = 1, unityFontStyleAndWeight = FontStyle.Bold, fontSize = 13 } });
+                header.Add(Chip(chip, color));
+                if (!open)
+                {
+                    header.RegisterCallback<ClickEvent>(_ => { step = s; ShowPreview(); Refresh(); });
+                    header.RegisterCallback<PointerEnterEvent>(_ => header.style.backgroundColor = new Color(Card.r, Card.g, Card.b, 0.5f));
+                    header.RegisterCallback<PointerLeaveEvent>(_ => header.style.backgroundColor = Color.clear);
+                }
+                list.Add(header);
+                if (!open) continue;
+                page = new VisualElement { style = { paddingLeft = 6, paddingTop = 8, paddingBottom = 6 } };
+                list.Add(page);
+                switch (s)
+                {
+                    case Step.Check:
+                        CheckPage();
+                        Heading("Save");
+                        SavePage();
+                        break;
+                    case Step.Jiggle: JigglePage(); break;
+                    case Step.Move: MovePage(); break;
+                }
             }
         }
 
@@ -274,15 +316,6 @@ namespace BS.AvatarCreator
             }, TrickleDown.TrickleDown);
         }
 
-        void EmptyPage()
-        {
-            Text("Drag an avatar FBX, VRM, VRChat prefab or a prefab made from one onto this page. Its rig is made Humanoid for you.");
-            var field = new ObjectField("Or pick") { objectType = typeof(GameObject), allowSceneObjects = false };
-            field.RegisterValueChangedCallback(e => SetSource(e.newValue as GameObject));
-            page.Add(field);
-            Text("Then: Check what players will see, add Jiggle, try it in Move, and Save the prefab for Upload. The Avatar Preview window shows it in 3D.");
-        }
-
         static GameObject Dropped()
         {
             var go = DragAndDrop.objectReferences.OfType<GameObject>().FirstOrDefault();
@@ -306,9 +339,6 @@ namespace BS.AvatarCreator
         /// <summary>Rig and look together: meters against each level, then what the skeleton and materials need.</summary>
         void CheckPage()
         {
-            var field = new ObjectField("Avatar") { objectType = typeof(GameObject), allowSceneObjects = false, value = source, style = { marginBottom = 8 } };
-            field.RegisterValueChangedCallback(e => SetSource(e.newValue as GameObject));
-            page.Add(field);
             var target = Target;
             if (!RigBlocked)
             {
@@ -344,6 +374,9 @@ namespace BS.AvatarCreator
 
             EyeControls();
             SoleControls();
+
+            Heading("First-person view");
+            page.Add(RowElement(FirstPersonHeadRow(target)));
 
             Heading("Materials");
             if (!string.IsNullOrEmpty(unpackedTo))
@@ -422,9 +455,6 @@ namespace BS.AvatarCreator
             }
             page.Add(new Button(() => EditorGUIUtility.PingObject(SavedPrefab)) { text = "Show prefab" });
             if (problems.Count > 0) Text($"{problems.Count} blocking problem(s) left: the Builder will refuse it until they are fixed (see Check).");
-            var open = new Button(OpenInBuilder) { text = "Upload it", tooltip = "The Avatars tab's Upload page, with this prefab in every slot it fits.", style = { marginTop = 6 } };
-            Primary(open);
-            page.Add(open);
             TestDriveControls();
         }
 
@@ -550,6 +580,28 @@ namespace BS.AvatarCreator
         {
             if (SavedPrefab != null && !BuilderWindow.ShowAvatarUpload(SavedPrefab))
                 Debug.LogWarning("[Avatar Creator] The Builder's Avatars tab isn't showing: sign in there (custom avatars need level 50), then press Upload again.");
+        }
+
+        /// <summary>What the wearer sees of their own head: the Builder splits it off (or hides whole head meshes) so it stays out of their view.</summary>
+        static CheckRow FirstPersonHeadRow(GameObject target)
+        {
+            var animator = target != null ? target.GetComponentInChildren<Animator>(true) : null;
+            var head = animator != null ? FirstPersonHeadMesh.HeadOf(animator) : null;
+            if (head == null)
+                return new CheckRow(Severity.Differs, "No head bone found: your own view would show the inside of your head. Map the Head bone in the rig.");
+            int split = 0, whole = 0;
+            foreach (var skin in animator.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skin.sharedMesh == null || skin.bones.Length == 0 || !FirstPersonHeadMesh.TouchesHead(skin, head, out var allHead)) continue;
+                if (allHead) whole++;
+                else split++;
+            }
+            var parts = new List<string>();
+            if (split > 0) parts.Add(split == 1 ? "1 mesh is split at the neck" : $"{split} meshes are split at the neck");
+            if (whole > 0) parts.Add(whole == 1 ? "1 head-only mesh is hidden" : $"{whole} head-only meshes are hidden");
+            if (parts.Count == 0)
+                return new CheckRow(Severity.Tip, "Nothing is skinned to the head bone, so nothing is hidden from your own view.");
+            return new CheckRow(Severity.Ok, $"Your own view leaves your head out: {string.Join(", ", parts)} when it builds{(split > 0 ? ", with the neck tucked in" : "")}. Others, mirrors and selfies see all of it.");
         }
 
         // ------------------------------------------------------------------ UI bits
