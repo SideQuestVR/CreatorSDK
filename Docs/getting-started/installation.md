@@ -41,7 +41,7 @@ The SDK and some of the packages it depends on (Ora, FlexaBody, Jiggle Physics, 
 ]
 ```
 
-!> **An update says `com.sidequest.flexabody` or `com.gator-dragon-games.jigglephysics` can't be found?** Your project's registry entry is from before the SDK depended on them. Add both names to its `"scopes"` list, as above, save `manifest.json`, then update again.
+!> **An update says `com.sidequest.flexabody` or `com.gator-dragon-games.jigglephysics` can't be found?** Your project's registry entry is from before the SDK depended on them. Add both names to its `"scopes"` list, as above, save `manifest.json`, then update again. Importing the installer package again adds them too, when the installer made the entry. From SDK 4.0.45 the SDK adds the names a newer version needs by itself (see **SDK version** below), so this only happens once.
 
 Then either:
 
@@ -58,6 +58,7 @@ The panel has buttons for the Builder and this documentation (which opens in a b
 
 | Item | | What it sets up |
 |------|-|-----------------|
+| SDK version | Recommended | Says when a newer SDK is out, and **Update** installs it (the same as Update in Package Manager). A version that needs a newer Unity says which. Once a session it also adds any package a newer version needs from the SideQuest registry to the registry's `"scopes"` in `Packages/manifest.json`, so the update can install. Only for an SDK installed from the registry. |
 | Android and Windows build support | Required | Spaces are built for both. Add missing modules in Unity Hub. |
 | SDK layers and tags | Required | Scenes store layer numbers, so each SDK layer has to be in the client's slot (Grabbable is 20). |
 | API compatibility level | Required | .NET Standard 2.1, which the SDK needs. |
@@ -70,7 +71,7 @@ The panel has buttons for the Builder and this documentation (which opens in a b
 | Visual Scripting nodes | Required | Puts BS components and the SDK's nodes in the fuzzy finder. |
 | Active Input Handling | Required | `Both`, which SDK Play mode needs for mouse, keyboard and browser input. Takes effect after a Unity restart. |
 
-**Fix All** runs every Required and Recommended fix. Each item also has its own button, and hovering over an item explains why it's needed, what goes wrong without it and what its fix changes. Items that need a step by hand (build support, one scene per project) have a button that takes you there instead, and Fix All leaves them to you. Nothing in the project changes until you press a button. When local multiplayer is available, the list also offers Multiplayer Play Mode (Optional) and Run In Background (Recommended); see [Testing Multiplayer Locally](../multiplayer/local-testing.md).
+**Fix All** runs every Required and Recommended fix. Each item also has its own button, and hovering over an item explains why it's needed, what goes wrong without it and what its fix changes. Items that need a step by hand (build support, one scene per project) have a button that takes you there instead, and Fix All leaves them to you, as it does an SDK update. Nothing in the project changes until you press a button, apart from the registry scopes the SDK version item adds. When local multiplayer is available, the list also offers Multiplayer Play Mode (Optional) and Run In Background (Recommended); see [Testing Multiplayer Locally](../multiplayer/local-testing.md).
 
 Below the checklist, **Tools** has the SDK's other windows and actions (the `Creator SDK` menu only lists Setup and Builder):
 

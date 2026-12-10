@@ -190,7 +190,12 @@ namespace BS.SDKEditor.Setup
             var heading = Element("checklist__heading");
             heading.Add(Text("Project setup", "checklist__title"));
             heading.Add(Element("checklist__spacer"));
-            var recheck = new Button(Refresh) { text = "Re-check" };
+            // Also asks the package registry again, which the SDK version row otherwise does once an hour.
+            var recheck = new Button(() =>
+            {
+                SdkUpdates.Forget();
+                Refresh();
+            }) { text = "Re-check" };
             recheck.AddToClassList("checklist__recheck");
             heading.Add(recheck);
             _fixAll = new Button(FixAll);
@@ -211,7 +216,7 @@ namespace BS.SDKEditor.Setup
             _list = Element("checklist__list");
             section.Add(_list);
             section.Add(Text("Hover over an item to see why it's needed and what its fix changes. Fix All runs the Required and " +
-                             "Recommended fixes; Optional ones only run from their own button.", "sdk-setup__hint"));
+                             "Recommended fixes; an SDK update and the Optional ones only run from their own button.", "sdk-setup__hint"));
             return section;
         }
 
