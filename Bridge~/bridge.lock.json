@@ -730,7 +730,8 @@
     {"name": "POINTER_MOVE", "code": "pmv!"},
     {"name": "POINTER_EXIT", "code": "pex!"},
     {"name": "WATCH_POINTER", "code": "!wptr!"},
-    {"name": "PLAYER_ANOMALY", "code": "pan!"}
+    {"name": "PLAYER_ANOMALY", "code": "pan!"},
+    {"name": "SHOW_TOAST", "code": "!toast!"}
   ],
   "uiCommands": [
     {"name": "CREATE_UI_ELEMENT", "code": "!cui!"},

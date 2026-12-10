@@ -259,4 +259,11 @@ public class APICommands
     // Unity -> page: a BS Movement Watch report (scene "player-anomaly"), as one JSON object: uid, kind, value, limit,
     // seconds, source ("self" or "seen"), seenBy.
     public const string PLAYER_ANOMALY = "pan!";
+
+    /// <summary>
+    /// Page -> Unity, no reply (scene.ShowToast): show the local player a toast.
+    /// Payload: timeoutMs¶delayMs¶r¶g¶b¶a¶message, the message wire-text encoded (WireText) and last.
+    /// Raises BSSceneEvents.OnToast, as the Add Toast Message node does.
+    /// </summary>
+    public const string SHOW_TOAST = "!toast!";
 }

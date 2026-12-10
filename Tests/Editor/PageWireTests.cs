@@ -385,6 +385,40 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void ShowToast_RaisesOnToastWithTheDecodedMessage()
+        {
+            var got = new List<string>();
+            _link.scene.events.OnToast.AddListener((message, timeoutMs, delayMs, color) =>
+                got.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}={1},{2},{3},{4},{5},{6}",
+                    message, timeoutMs, delayMs, color.r, color.g, color.b, color.a)));
+
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_TOAST, "5000" + P + "0" + P + "0" + P + "0" + P + "0" + P + "0" + P + "Welcome!"));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_TOAST, "2500" + P + "1000" + P + "1" + P + "0.5" + P + "0" + P + "1" + P + "\"a\\u007cb\\u00a7c\\u00b6d\""));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_TOAST, "0" + P + "0" + P + "0" + P + "0" + P + "0" + P + "0" + P + "\"\\\"quoted\\\"\""));
+            RunQueued();
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "Welcome!=5000,0,0,0,0,0",
+                "a|b" + S + "c" + P + "d=2500,1000,1,0.5,0,1",
+                "\"quoted\"=0,0,0,0,0,0",
+            }, got);
+        }
+
+        [Test]
+        public void ShowToast_IgnoresAMalformedMessage()
+        {
+            var got = 0;
+            _link.scene.events.OnToast.AddListener((message, timeoutMs, delayMs, color) => got++);
+            LogAssert.Expect(LogType.Warning, new Regex("ShowToast message is malformed"));
+
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_TOAST, "5000" + P + "0" + P + "hello"));
+            RunQueued();
+
+            Assert.AreEqual(0, got);
+        }
+
+        [Test]
         public void AiImageAndBase64ToCdn_DecodeTheirTextField()
         {
             _link.scene.data.UnsupportedRequests.Clear();

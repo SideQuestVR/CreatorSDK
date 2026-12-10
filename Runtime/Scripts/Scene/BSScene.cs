@@ -822,6 +822,30 @@ namespace BS
         }
 
         /// <summary>
+        /// The page's scene.ShowToast: "timeoutMs¶delayMs¶r¶g¶b¶a¶message", the message wire-text encoded and last.
+        /// Raises <see cref="BSSceneEvents.OnToast"/> on the main thread, exactly as the Add Toast Message node does;
+        /// what a toast looks like is the app's. Unanswered (the page sends it without a reply).
+        /// </summary>
+        public void ShowToast(string msg)
+        {
+            var parts = msg.Split(MessageDelimiters.PRIMARY, 7);
+            if (parts.Length < 7
+                || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var timeoutMs)
+                || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var delayMs)
+                || !NumberFormat.TryParse(parts[2], out var r) || !NumberFormat.TryParse(parts[3], out var g)
+                || !NumberFormat.TryParse(parts[4], out var b) || !NumberFormat.TryParse(parts[5], out var a))
+            {
+                Debug.LogWarning("[Banter] ShowToast message is malformed: " + msg);
+                return;
+            }
+            var message = WireText.Decode(parts[6]);
+            var color = new Color(Mathf.Clamp01(r), Mathf.Clamp01(g), Mathf.Clamp01(b), Mathf.Clamp01(a));
+            UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(
+                () => events.OnToast.Invoke(message, Math.Max(0, timeoutMs), Math.Max(0, delayMs), color),
+                $"{nameof(BSScene)}.{nameof(ShowToast)}"));
+        }
+
+        /// <summary>
         /// Reads a RELEASE_GRAB payload, "side¶unityId": side is a <see cref="HandSide"/> value or -1 for both hands
         /// (anything else counts as both), unityId the page's id of the object to let go of, or empty for whatever is
         /// held. False for a malformed payload.
