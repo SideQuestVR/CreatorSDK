@@ -302,7 +302,11 @@ namespace BS.AvatarCreator
             // As in the app: limbs posed far from the bind pose are not culled.
             foreach (var r in copy.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
             Worn = copy;
-            Group(copy, body.GetComponentInParent<FlexabodyPlayer>().transform.root.gameObject);
+            var playerRoot = body.GetComponentInParent<FlexabodyPlayer>().transform.root;
+            Group(copy, playerRoot.gameObject);
+            // In a headset, the wearer's own camera leaves the head out, as the app does.
+            OwnHead.Clear();
+            if (VR) OwnHead.Apply(copy, playerRoot);
             MakeOthers();
             RenderPipelineManager.beginContextRendering -= BeforeRender;
             RenderPipelineManager.beginContextRendering += BeforeRender;
@@ -311,6 +315,7 @@ namespace BS.AvatarCreator
 
         static void End()
         {
+            OwnHead.Clear();
             EditorApplication.update -= WaitForPlayer;
             RenderPipelineManager.beginContextRendering -= BeforeRender;
             pendingPath = null;
@@ -491,6 +496,130 @@ namespace BS.AvatarCreator
             var type = manager.GetType();
             type.GetMethod("StopSubsystems")?.Invoke(manager, null);
             type.GetMethod("DeinitializeLoader")?.Invoke(manager, null);
+        }
+
+        /// <summary>
+        /// The worn avatar's head left out of the wearer's own camera (in the player), as the app does: renderers that are all
+        /// head draw only their shadow, and a skin that is partly head gets a split copy whose head sub-meshes take a stand-in
+        /// that draws only the shadow, with the neck tucked in round the cut. Every other camera, mirrors too, sees all of it.
+        /// </summary>
+        static class OwnHead
+        {
+            sealed class Split
+            {
+                public SkinnedMeshRenderer Renderer;
+                public Material[] Shown, Hidden;
+            }
+
+            /// <summary>Passes the stand-in leaves out; its shadow stays.</summary>
+            static readonly string[] DrawnPasses =
+            {
+                "UniversalForward", "UniversalForwardOnly", "SRPDefaultUnlit", "UniversalGBuffer",
+                "DepthOnly", "DepthNormals", "DepthNormalsOnly", "MotionVectors",
+            };
+
+            static readonly List<Split> splits = new List<Split>();
+            static readonly List<(Renderer renderer, ShadowCastingMode mode)> whole = new List<(Renderer, ShadowCastingMode)>();
+            static readonly List<Object> made = new List<Object>();
+            static Transform player;
+            static bool hidden;
+
+            internal static void Apply(GameObject avatar, Transform playerRoot)
+            {
+                var animator = avatar.GetComponentsInChildren<Animator>(true).FirstOrDefault(a => a.avatar != null && a.avatar.isHuman);
+                var head = animator != null ? FirstPersonHeadMesh.HeadOf(animator) : null;
+                if (head == null) return;
+                player = playerRoot;
+                var standIns = new Dictionary<Material, Material>();
+                Material StandIn(Material material)
+                {
+                    if (material == null) return null;
+                    if (standIns.TryGetValue(material, out var copy)) return copy;
+                    copy = new Material(material) { name = material.name + " (first person, hidden)", hideFlags = HideFlags.DontSave };
+                    foreach (var pass in DrawnPasses) copy.SetShaderPassEnabled(pass, false);
+                    made.Add(copy);
+                    return standIns[material] = copy;
+                }
+                foreach (var r in avatar.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r is SkinnedMeshRenderer skin && skin.sharedMesh != null && skin.bones.Length > 0)
+                    {
+                        try
+                        {
+                            if (!FirstPersonHeadMesh.TouchesHead(skin, head, out var all)) continue;
+                            if (all)
+                            {
+                                whole.Add((skin, skin.shadowCastingMode));
+                                continue;
+                            }
+                            var n = skin.sharedMesh.subMeshCount;
+                            var original = skin.sharedMaterials;
+                            var triangles = FirstPersonHeadMesh.HeadTriangles(skin, head, out var count);
+                            if (triangles == null || original.Length != n) continue;
+                            var mesh = FirstPersonHeadMesh.Split(skin, head, triangles, count);
+                            if (mesh == null) continue;
+                            mesh.hideFlags = HideFlags.DontSave;
+                            made.Add(mesh);
+                            bool tucked = mesh.subMeshCount == n * 3;
+                            var shown = new Material[n * 2];
+                            var hiddenSet = new Material[n * (tucked ? 3 : 2)];
+                            for (int s = 0; s < n; s++)
+                            {
+                                shown[s] = shown[n + s] = hiddenSet[s] = original[s];
+                                hiddenSet[n + s] = StandIn(original[s]);
+                                if (tucked) hiddenSet[2 * n + s] = original[s];
+                            }
+                            skin.sharedMesh = mesh;
+                            skin.sharedMaterials = shown;
+                            splits.Add(new Split { Renderer = skin, Shown = shown, Hidden = hiddenSet });
+                        }
+                        catch (Exception e) { Debug.LogWarning($"[Avatar Creator] {skin.name}: its head stays in first person ({e.Message})."); }
+                    }
+                    else if (r.transform.IsChildOf(head)) whole.Add((r, r.shadowCastingMode));
+                }
+                RenderPipelineManager.beginCameraRendering += Begin;
+                RenderPipelineManager.endCameraRendering += Finish;
+            }
+
+            static bool Own(Camera camera) => player != null && camera != null && camera.cameraType == CameraType.Game && camera.transform.IsChildOf(player);
+
+            static void Begin(ScriptableRenderContext context, Camera camera)
+            {
+                if (hidden || !Own(camera)) return;
+                foreach (var (renderer, _) in whole)
+                    if (renderer != null) renderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                foreach (var split in splits)
+                    if (split.Renderer != null) split.Renderer.sharedMaterials = split.Hidden;
+                hidden = true;
+            }
+
+            static void Finish(ScriptableRenderContext context, Camera camera)
+            {
+                if (hidden && Own(camera)) Show();
+            }
+
+            static void Show()
+            {
+                if (!hidden) return;
+                foreach (var (renderer, mode) in whole)
+                    if (renderer != null) renderer.shadowCastingMode = mode;
+                foreach (var split in splits)
+                    if (split.Renderer != null) split.Renderer.sharedMaterials = split.Shown;
+                hidden = false;
+            }
+
+            internal static void Clear()
+            {
+                RenderPipelineManager.beginCameraRendering -= Begin;
+                RenderPipelineManager.endCameraRendering -= Finish;
+                Show();
+                splits.Clear();
+                whole.Clear();
+                foreach (var o in made)
+                    if (o != null) Object.Destroy(o);
+                made.Clear();
+                player = null;
+            }
         }
     }
 }

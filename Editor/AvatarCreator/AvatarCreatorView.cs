@@ -126,6 +126,14 @@ namespace BS.AvatarCreator
             panel.Add(previewSlot);
             previewSlot.schedule.Execute(NextGesture).Every(1600);
             AcceptDrops(panel);
+            // The first Refresh runs before the Builder shows the page: fill it in as soon as it does.
+            panel.RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                if (rail == null || rail.panel == null) return;
+                BuildRail();
+                BuildPage();
+                BuildPreviewBar();
+            });
             EmbedPreview();
             Refresh();
             return panel;

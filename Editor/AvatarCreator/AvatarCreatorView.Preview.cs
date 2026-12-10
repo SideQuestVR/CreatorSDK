@@ -500,14 +500,7 @@ namespace BS.AvatarCreator
             var legSlider = new SliderInt("Leg space", 0, 10) { value = leg, showInputField = true, tooltip = "Feet further apart and knees out (thick thighs, skirts, armour)." };
             void Changed()
             {
-                // FlexaBody does the spacing: the preview switches to it. Nothing is saved until the slider is let go.
-                if (stage.Mode != AvatarPreviewStage.PreviewMode.VR) stage.Mode = AvatarPreviewStage.PreviewMode.VR;
-                // A 2D player's body comes from the clips alone, as in the app: the headset player shows the spacing.
-                if (stage.Desktop)
-                {
-                    stage.Desktop = false;
-                    Later(Refresh);
-                }
+                // The preview keeps what it shows. Nothing is saved until the slider is let go.
                 try
                 {
                     stage.SetBodySpace(armSlider.value, legSlider.value);
@@ -533,7 +526,7 @@ namespace BS.AvatarCreator
                 page.Add(show);
                 page.Add(new Button(() => SaveBodySpace(prefab, arm, leg, true)) { text = "Fit the body shape again", tooltip = "After changing the mesh." });
             }
-            Help("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody for a headset player (the preview switches to one; in 2D the clips pose the body): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
+            Help("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody for a headset player (see it in the Locomotion preview with Player: VR headset; in 2D the clips pose the body): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
         }
 
         (int arm, int leg)? pendingSpace;
