@@ -23,7 +23,6 @@ namespace BS.AvatarCreator
 
         [SerializeField] int styleIndex, clipIndex;
         [SerializeField] int handSide;
-        [SerializeField] bool poseArms = true;
         [SerializeField] AnimationClip ownClip;
         Slider timeSlider;
         /// <summary>The bone a new jiggle starts at; the jiggling bone being tuned.</summary>
@@ -462,20 +461,8 @@ namespace BS.AvatarCreator
                 grid.Add(button);
             }
             page.Add(grid);
-            if (stage.Mode == AvatarPreviewStage.PreviewMode.VR)
-            {
-                stage.ShowGestureArms = poseArms;
-                var arms = new Toggle("Arms show the gesture") { value = poseArms, tooltip = stage.Desktop
-                    ? "Lifts the arm to where a player holds a hand to show it (in the app's 2D play only the fingers change)."
-                    : "Moves the controllers where a player holds a hand to show it (the head and controller handles then stay for you to adjust)." };
-                arms.RegisterValueChangedCallback(e => { poseArms = e.newValue; stage.ShowGestureArms = e.newValue; });
-                page.Add(arms);
-            }
             foreach (var problem in stage.FingerProblems)
                 page.Add(RowElement(new CheckRow(Severity.Differs, problem + " Check that finger's bone roll in your 3D app.")));
-            var close = new Toggle("Close-up on hands") { value = stage.FocusHands };
-            close.RegisterValueChangedCallback(e => stage.FocusHands = e.newValue);
-            page.Add(close);
         }
 
         void BodyControls()
@@ -1000,7 +987,7 @@ namespace BS.AvatarCreator
 
         void PoseArmsFor(int gesture)
         {
-            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR || !poseArms || stage.Desktop) return;
+            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR || stage.Desktop) return;
             var names = AppOnlyPreview.GestureNames;
             if (gesture < 0 && gestureHandles)
             {

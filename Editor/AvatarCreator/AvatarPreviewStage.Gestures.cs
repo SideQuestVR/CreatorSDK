@@ -36,7 +36,11 @@ namespace BS.AvatarCreator
                 Pose? target = ShowGestureArms && gesture >= 0 && GestureArm != null ? GestureArm(side, gesture) : null;
                 if (target != null) gestureAt[side] = target.Value;
                 gestureLift[side] = Mathf.MoveTowards(gestureLift[side], target != null ? 1f : 0f, dt / GestureEase);
-                if (gestureLift[side] <= 0f) continue;
+                if (gestureLift[side] <= 0f)
+                {
+                    HandOutOfThigh(side);
+                    continue;
+                }
                 var upper = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
                 var lower = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm);
                 var hand = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
@@ -59,6 +63,105 @@ namespace BS.AvatarCreator
                 lower.rotation = Quaternion.Slerp(fromLower, lower.rotation, w);
                 hand.rotation = Quaternion.Slerp(fromHand, handTo, w);
                 ShareWristRoll(lower, hand, Quaternion.Inverse(fromLower) * fromHand);
+            }
+        }
+
+        // Each thigh's radius (its skin's distance from the thigh bone, up its top half), measured once per avatar.
+        readonly float[] thighRadius = new float[2];
+        GameObject thighsOf;
+
+        /// <summary>
+        /// A hanging arm (the clip's) swings out until the hand clears its thigh: a clip made for slim legs otherwise puts the
+        /// hand inside wide hips or loose trousers.
+        /// </summary>
+        void HandOutOfThigh(int side)
+        {
+            if (thighsOf != instance) MeasureThighs();
+            float radius = thighRadius[side];
+            if (radius <= 0f) return;
+            var upper = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
+            var hand = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+            var middle = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftMiddleProximal : HumanBodyBones.RightMiddleProximal);
+            var index = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftIndexProximal : HumanBodyBones.RightIndexProximal);
+            var little = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLittleProximal : HumanBodyBones.RightLittleProximal);
+            var hip = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+            var knee = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+            if (upper == null || hand == null || hip == null || knee == null) return;
+            // Half the palm's thickness, about a third of its width.
+            float palm = index != null && little != null ? 0.35f * Vector3.Distance(index.position, little.position) : 0.15f * radius;
+            var forward = instance.transform.forward;
+            var outward = (side == 0 ? -1f : 1f) * instance.transform.right;
+            float turned = 0f;
+            for (int pass = 0; pass < 3; pass++)
+            {
+                float deficit = 0f;
+                foreach (var point in new[] { hand, middle })
+                {
+                    if (point == null) continue;
+                    var on = ClosestOnSegment(hip.position, knee.position, point.position);
+                    var away = Vector3.ProjectOnPlane(point.position - on, forward);
+                    // Only a hand beside the thigh, on its outer side or inside it: one in front or behind passes.
+                    float lateral = Vector3.Dot(away, outward);
+                    deficit = Mathf.Max(deficit, radius + palm - lateral);
+                }
+                if (deficit <= 0.001f) return;
+                var arm = hand.position - upper.position;
+                float angle = Mathf.Min(deficit / Mathf.Max(0.01f, arm.magnitude) * Mathf.Rad2Deg, 40f - turned);
+                if (angle <= 0f) return;
+                // Turn about the body's forward axis, the way that takes the hand outward.
+                float sign = Vector3.Dot(Vector3.Cross(forward, arm), outward) >= 0f ? 1f : -1f;
+                upper.rotation = Quaternion.AngleAxis(sign * angle, forward) * upper.rotation;
+                turned += angle;
+            }
+        }
+
+        static Vector3 ClosestOnSegment(Vector3 a, Vector3 b, Vector3 p)
+        {
+            var ab = b - a;
+            float t = ab.sqrMagnitude < 1e-8f ? 0f : Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude);
+            return a + ab * t;
+        }
+
+        /// <summary>
+        /// Each thigh's radius: how far the skin mostly weighted to the upper leg lies from the bone, on the thigh's top half
+        /// (where a hanging hand reaches), taken at the 95th percentile so a stray vertex doesn't widen it.
+        /// </summary>
+        void MeasureThighs()
+        {
+            thighsOf = instance;
+            thighRadius[0] = thighRadius[1] = 0f;
+            for (int side = 0; side < 2; side++)
+            {
+                var hip = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+                var knee = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+                if (hip == null || knee == null) continue;
+                var kneeLocal = hip.InverseTransformPoint(knee.position);
+                float scale = hip.lossyScale.x;
+                var radii = new System.Collections.Generic.List<float>();
+                foreach (var skin in instance.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    var mesh = skin.sharedMesh;
+                    if (mesh == null || !mesh.isReadable) continue;
+                    int bone = Array.IndexOf(skin.bones, hip);
+                    if (bone < 0 || bone >= mesh.bindposes.Length) continue;
+                    var bind = mesh.bindposes[bone];
+                    var weights = mesh.boneWeights;
+                    var vertices = mesh.vertices;
+                    for (int v = 0; v < vertices.Length && v < weights.Length; v++)
+                    {
+                        var w = weights[v];
+                        float on = (w.boneIndex0 == bone ? w.weight0 : 0f) + (w.boneIndex1 == bone ? w.weight1 : 0f)
+                            + (w.boneIndex2 == bone ? w.weight2 : 0f) + (w.boneIndex3 == bone ? w.weight3 : 0f);
+                        if (on < 0.5f) continue;
+                        var local = bind.MultiplyPoint3x4(vertices[v]);
+                        float t = Vector3.Dot(local, kneeLocal) / kneeLocal.sqrMagnitude;
+                        if (t < 0.05f || t > 0.5f) continue;
+                        radii.Add(Vector3.Distance(local, kneeLocal * t) * scale);
+                    }
+                }
+                if (radii.Count < 8) continue;
+                radii.Sort();
+                thighRadius[side] = radii[(int)(0.95f * (radii.Count - 1))];
             }
         }
 
