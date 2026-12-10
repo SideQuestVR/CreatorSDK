@@ -91,7 +91,7 @@ namespace BS.SDKEditor.Objects
             else
             {
                 if (skin.sharedMaterials.Length != source.subMeshCount) return null;
-                mesh = FirstPersonHeadMesh.Split(source, triangles, headCount);
+                mesh = FirstPersonHeadMesh.Split(skin, head, triangles, headCount);
                 if (mesh == null) return null;
                 first = source.subMeshCount;
             }
