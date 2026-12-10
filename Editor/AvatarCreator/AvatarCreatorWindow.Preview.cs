@@ -22,7 +22,6 @@ namespace BS.AvatarCreator
         static readonly string[] Moves = { "Idle", "Walk", "Run", "StrafeWalk_Left", "StrafeWalk_Right", "Turn_Left", "Jump" };
 
         [SerializeField] int styleIndex, clipIndex;
-        [SerializeField] string clipName;
         [SerializeField] int handSide;
         [SerializeField] bool poseArms = true;
         [SerializeField] AnimationClip ownClip;
@@ -40,6 +39,24 @@ namespace BS.AvatarCreator
         bool heldEye;
         string poseName = "";
         [SerializeField] string recordingPath;
+        /// <summary>The VR preview's default motion: a player in a headset, recorded in the app.</summary>
+        const string DefaultRecording = Motion + "/Recordings/Headset.csv";
+        /// <summary>The same player going down: crouch, crawl, sitting, lying on the belly and the back (Body estimation's floor poses).</summary>
+        const string FloorRecording = Motion + "/Recordings/Floor.csv";
+
+        void LoadRecording(string path)
+        {
+            try
+            {
+                stage.Recording = MotionRecording.Load(path);
+                recordingPath = path;
+            }
+            catch (System.Exception ex)
+            {
+                stage.Recording = null;
+                recordingError = $"Couldn't read {Path.GetFileName(path)}: {ex.Message}";
+            }
+        }
         string recordingError;
 
         void DrawPreview()
@@ -85,8 +102,11 @@ namespace BS.AvatarCreator
                         else if (pan) stage.PanBy(e.delta, rect.height);
                         else
                         {
-                            // Turns the avatar itself (the camera stays), so jiggle swings with it.
-                            stage.Spin -= e.delta.x * 0.5f;
+                            // Move: the camera goes round (the avatar turns with Q/E, as a player). Elsewhere it turns the avatar, so jiggle swings.
+                            // A desktop player turns with the mouse; the camera stays behind.
+                            if (step == Step.Move && stage.Desktop) stage.Spin += e.delta.x * 0.3f;
+                            else if (step == Step.Move) stage.Yaw += e.delta.x * 0.5f;
+                            else stage.Spin -= e.delta.x * 0.5f;
                             stage.Pitch = Mathf.Clamp(stage.Pitch + e.delta.y * 0.3f, -30f, 60f);
                         }
                         e.Use();
@@ -134,19 +154,52 @@ namespace BS.AvatarCreator
                 stage.Frame();
                 e.Use();
             }
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Space && JumpClip() is AnimationClip jumpNow && stage.Mode == AvatarPreviewStage.PreviewMode.Animation)
-            {
-                Jump(jumpNow);
-                e.Use();
-            }
+            DriveKeys(e);
             if (e.type == EventType.Repaint)
             {
                 stage.ViewShift = visible.center.x - rect.center.x;
                 stage.Draw(rect);
             }
             var hint = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.LowerCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } };
-            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), "Drag to turn the avatar · right-drag to pan · scroll to zoom · F to frame · Space to jump", hint);
+            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), stage.Mode == AvatarPreviewStage.PreviewMode.VR && step == Step.Move
+                ? stage.Desktop
+                    ? "WASD walk · Shift runs · drag turns · C crouch · Space jump · Home back · scroll zooms"
+                    : "WASD walk · Shift runs · Q/E turn · C crouch · Space jump · Home back · drag orbits · F frames"
+                : "Drag to turn the avatar · right-drag to pan · scroll to zoom · F to frame", hint);
         }
+
+        static readonly KeyCode[] DriveKeyCodes = { KeyCode.W, KeyCode.A, KeyCode.S, KeyCode.D, KeyCode.Q, KeyCode.E, KeyCode.C, KeyCode.Space };
+
+        /// <summary>The Move step's FlexaBody preview walks with the keyboard, as a player does.</summary>
+        void DriveKeys(Event e)
+        {
+            if (step != Step.Move || stage.Mode != AvatarPreviewStage.PreviewMode.VR || (stage.Handles && !stage.Desktop)) return;
+            if (e.type != EventType.KeyDown && e.type != EventType.KeyUp) return;
+            stage.Run = e.shift;
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Home)
+            {
+                stage.ResetDrive();
+                e.Use();
+                return;
+            }
+            if (Array.IndexOf(DriveKeyCodes, e.keyCode) < 0) return;
+            bool wasShowing = stage.ShowSlot != null;
+            if (e.type == EventType.KeyDown)
+            {
+                // Held keys repeat: only the first press counts for C and Space.
+                if (!heldKeys.Add(e.keyCode) && (e.keyCode == KeyCode.C || e.keyCode == KeyCode.Space)) { e.Use(); return; }
+                stage.KeyDown(e.keyCode);
+            }
+            else
+            {
+                heldKeys.Remove(e.keyCode);
+                stage.KeyUp(e.keyCode);
+            }
+            if (wasShowing) Refresh();
+            e.Use();
+        }
+
+        readonly HashSet<KeyCode> heldKeys = new HashSet<KeyCode>();
 
         /// <summary>The part of the view the floating panels leave free.</summary>
         static Rect VisibleRect(Rect rect) =>
@@ -185,96 +238,18 @@ namespace BS.AvatarCreator
                 Text("Fix the skeleton in the Check step first.");
                 return;
             }
-            var modes = new VisualElement { style = { flexDirection = FlexDirection.Row, marginBottom = 6 } };
-            foreach (var m in new[] { AvatarPreviewStage.PreviewMode.Animation, AvatarPreviewStage.PreviewMode.VR })
+            // The Move step is the app's body: FlexaBody for a headset, the locomotion clips for a desktop player.
+            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR)
             {
-                var pick = m;
-                var button = new Button(() =>
-                {
-                    stage.Mode = pick;
-                    if (pick == AvatarPreviewStage.PreviewMode.VR) stage.Playing = true;
-                    else if (ownClip != null) stage.Play(ownClip, true);
-                    else PlayBuiltIn(true);
-                    Refresh();
-                }) { text = m == AvatarPreviewStage.PreviewMode.VR ? "VR (FlexaBody)" : "Animation", style = { flexGrow = 1, height = 24 } };
-                if (stage.Mode == m) button.style.backgroundColor = new Color(0.27f, 0.45f, 0.75f);
-                modes.Add(button);
+                stage.Mode = AvatarPreviewStage.PreviewMode.VR;
+                stage.Playing = true;
             }
-            page.Add(modes);
-            if (stage.Mode == AvatarPreviewStage.PreviewMode.VR) VrControls();
-            else AnimationControls();
+            VrControls();
+            LocomotionControls();
             HandControls();
             MenuControls();
             BodyControls();
             ViewControls();
-        }
-
-        void AnimationControls()
-        {
-            var clips = BuiltInClips();
-            var style = new PopupField<string>("Walk style", Styles.ToList(), Mathf.Clamp(styleIndex, 0, Styles.Length - 1));
-            style.RegisterValueChangedCallback(e =>
-            {
-                styleIndex = Styles.ToList().IndexOf(e.newValue);
-                var again = BuiltInClips().FindIndex(c => c.name == clipName);
-                clipIndex = again >= 0 ? again : 0;
-                if (ownClip == null) PlayBuiltIn(stage.Playing);
-                Refresh();
-            });
-            page.Add(style);
-            if (clips.Count > 0)
-            {
-                var names = clips.Select(c => c.name).ToList();
-                clipIndex = Mathf.Clamp(clipIndex, 0, names.Count - 1);
-                var pick = new PopupField<string>("Animation", names, clipIndex);
-                pick.RegisterValueChangedCallback(e =>
-                {
-                    clipIndex = names.IndexOf(e.newValue);
-                    clipName = e.newValue;
-                    ownClip = null;
-                    PlayBuiltIn(true);
-                    Refresh();
-                });
-                page.Add(pick);
-            }
-            var own = new ObjectField("Or your clip") { objectType = typeof(AnimationClip), allowSceneObjects = false, value = ownClip };
-            own.RegisterValueChangedCallback(e =>
-            {
-                ownClip = e.newValue as AnimationClip;
-                if (ownClip != null && ownClip.legacy)
-                {
-                    Debug.LogWarning($"[Avatar Creator] {ownClip.name} is a legacy clip; set its rig to Humanoid to preview it.");
-                    ownClip = null;
-                }
-                if (ownClip != null && !ownClip.humanMotion) Debug.LogWarning($"[Avatar Creator] {ownClip.name} isn't a humanoid clip: it only plays on the rig it was made for.");
-                if (ownClip != null) stage.Play(ownClip, true);
-                else PlayBuiltIn(true);
-                Refresh();
-            });
-            page.Add(own);
-
-            var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 6 } };
-            buttons.Add(new Button(() => { stage.Stop(); Refresh(); }) { text = "Stop (relaxed pose)" });
-            page.Add(buttons);
-
-            var speed = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
-            speed.RegisterValueChangedCallback(e => stage.Speed = e.newValue);
-            page.Add(speed);
-            timeSlider = new Slider("Time", 0f, Mathf.Max(0.01f, stage.Clip != null ? stage.Clip.length : 1f)) { value = stage.Time };
-            timeSlider.RegisterValueChangedCallback(e =>
-            {
-                if (Mathf.Abs(e.newValue - stage.Time) < 0.001f) return;
-                stage.Playing = false;
-                stage.ShowFrame = true;
-                stage.Time = e.newValue;
-            });
-            page.Add(timeSlider);
-            var loop = new Toggle("Loop") { value = stage.Loop };
-            loop.RegisterValueChangedCallback(e => stage.Loop = e.newValue);
-            page.Add(loop);
-            var travel = new Toggle("Walk forward with it") { value = stage.MoveWithClip, tooltip = "Moves the avatar at the clip's speed, so jiggle trails behind as it would in the app." };
-            travel.RegisterValueChangedCallback(e => stage.MoveWithClip = e.newValue);
-            page.Add(travel);
         }
 
         void VrControls()
@@ -284,50 +259,62 @@ namespace BS.AvatarCreator
                 Text("FlexaBody can't drive this avatar: " + stage.VrError);
                 return;
             }
+            const string headsetPlayer = "VR headset", desktopPlayer = "Desktop (2D)";
+            var who = new PopupField<string>("Player", new List<string> { headsetPlayer, desktopPlayer }, stage.Desktop ? 1 : 0)
+            {
+                tooltip = "Players in a headset get FlexaBody's tracked body; players on a desktop get the locomotion clips on the whole body.",
+            };
+            who.RegisterValueChangedCallback(e => { stage.Desktop = e.newValue == desktopPlayer; Refresh(); });
+            page.Add(who);
+            if (stage.Desktop)
+            {
+                Text("A player without a headset: the locomotion clips below pose the whole body, as the app does in 2D. Click the view, then W A S D walk (Shift runs), Q and E turn, C crouches, Space jumps.");
+                var pace = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
+                pace.RegisterValueChangedCallback(e => stage.Speed = e.newValue);
+                page.Add(pace);
+                return;
+            }
             Text("Head and controllers move as a player's would; FlexaBody solves the body as in the app. The orange dot is the eye point: where the player's view sits.");
             var style = Styles[Mathf.Clamp(styleIndex, 0, Styles.Length - 1)];
             stage.WalkClip = ClipIn($"{Packs}/{style}/Walk.fbx");
             stage.IdleClip = ClipIn($"{Packs}/{style}/Idle.fbx");
-            // Pose it by hand, a scripted track, or a body recording made in the app (Menu > Debug > Body recording).
-            const string byHand = "Pose it yourself (drag the dots)", load = "Load a recording…";
-            var recordings = Directory.Exists(MotionRecording.Folder)
-                ? Directory.GetFiles(MotionRecording.Folder, "*.csv").Where(f => !Path.GetFileNameWithoutExtension(f).Contains(".")).OrderByDescending(File.GetLastWriteTime).ToList()
-                : new List<string>();
-            if (stage.Recording != null && !recordings.Contains(recordingPath) && !string.IsNullOrEmpty(recordingPath)) recordings.Insert(0, recordingPath);
-            var options = new List<string> { byHand };
-            options.AddRange(MotionTracks.Names);
-            options.AddRange(recordings.Select(f => "Recorded: " + Path.GetFileNameWithoutExtension(f)));
+            // One headset recording (the default), walking with the stick, posing by hand, or a recording of your own.
+            const string headset = "Headset recording", floor = "Floor: crawl, sit, lie down", walk = "Walk with stick", byHand = "Pose it yourself (drag the dots)", load = "Load a recording…";
+            var defaultPath = Path.GetFullPath(DefaultRecording);
+            var floorPath = Path.GetFullPath(FloorRecording);
+            bool onFloor = stage.Recording != null && string.Equals(recordingPath, floorPath, System.StringComparison.OrdinalIgnoreCase);
+            if (!stage.Handles && stage.Recording == null && stage.Track != MotionTracks.Walk) LoadRecording(defaultPath);
+            var own = stage.Recording != null && !onFloor && !string.Equals(recordingPath, defaultPath, System.StringComparison.OrdinalIgnoreCase);
+            var options = new List<string> { headset, floor, walk, byHand };
+            if (own) options.Insert(1, "Recorded: " + stage.Recording.Name);
             options.Add(load);
-            var current = stage.Handles ? 0 : stage.Recording != null ? 1 + MotionTracks.Names.Length + Mathf.Max(0, recordings.IndexOf(recordingPath)) : 1 + Mathf.Clamp(stage.Track, 0, MotionTracks.Names.Length - 1);
+            var current = stage.Handles ? byHand : stage.Recording == null ? walk : own ? options[1] : onFloor ? floor : headset;
             var motion = new PopupField<string>("Motion", options, current);
             motion.RegisterValueChangedCallback(e =>
             {
-                var i = options.IndexOf(e.newValue);
                 stage.TrackTime = 0f;
                 stage.Playing = true;
                 stage.Handles = false;
-                stage.Recording = null;
+                gestureHandles = false;
+                stage.ResetDrive();
                 recordingError = null;
-                if (i == 0)
+                if (e.newValue == byHand)
                 {
+                    stage.Recording = null;
                     stage.Handles = true;
                     stage.ResetHandles();
                 }
-                else if (i <= MotionTracks.Names.Length) stage.Track = i - 1;
-                else
+                else if (e.newValue == walk)
                 {
-                    var path = e.newValue == load
-                        ? EditorUtility.OpenFilePanel("Body recording", Directory.Exists(MotionRecording.Folder) ? MotionRecording.Folder : "", "csv")
-                        : recordings[i - 1 - MotionTracks.Names.Length];
-                    if (!string.IsNullOrEmpty(path))
-                    {
-                        try
-                        {
-                            stage.Recording = MotionRecording.Load(path);
-                            recordingPath = path;
-                        }
-                        catch (System.Exception ex) { recordingError = $"Couldn't read {Path.GetFileName(path)}: {ex.Message}"; }
-                    }
+                    stage.Recording = null;
+                    stage.Track = MotionTracks.Walk;
+                }
+                else if (e.newValue == headset) LoadRecording(defaultPath);
+                else if (e.newValue == floor) LoadRecording(floorPath);
+                else if (e.newValue == load)
+                {
+                    var path = EditorUtility.OpenFilePanel("Body recording", Directory.Exists(MotionRecording.Folder) ? MotionRecording.Folder : "", "csv");
+                    if (!string.IsNullOrEmpty(path)) LoadRecording(path);
                 }
                 Refresh();
             });
@@ -339,6 +326,10 @@ namespace BS.AvatarCreator
                 if (stage.Recording != null)
                 {
                     Text($"{stage.Recording.Name}: {stage.Recording.Length:0} s of a player in VR. Walking and turning with the stick are left out; the moves in the room play.");
+                    if (string.Equals(recordingPath, Path.GetFullPath(FloorRecording), System.StringComparison.OrdinalIgnoreCase))
+                        Text(stage.BodyEstimation
+                            ? "Body estimation reads the floor poses from the head and hands, as in the app: crawling, sitting, lying on the belly and the back."
+                            : "Body estimation is off: players with it off keep standing legs. Turn it on below to see the floor poses.");
                     if (stage.Recording.HeadTravel < 0.05f)
                         page.Add(RowElement(new CheckRow(Severity.Differs, "The head hardly moves in this recording: it was made without a headset. Record one in VR (Menu > Debug > Body recording).")));
                 }
@@ -346,6 +337,29 @@ namespace BS.AvatarCreator
             var speed = new Slider("Speed", 0.1f, 2f) { value = stage.Speed, showInputField = true };
             speed.RegisterValueChangedCallback(e => stage.Speed = e.newValue);
             page.Add(speed);
+            var estimation = new Toggle("Body estimation")
+            {
+                value = stage.BodyEstimation,
+                tooltip = "The player's Body Estimation setting (Comfort tab): the hips and legs follow the real body, kneeling and crawling too. Off: the procedural walk.",
+            };
+            estimation.RegisterValueChangedCallback(e => { stage.BodyEstimation = e.newValue; Refresh(); });
+            page.Add(estimation);
+            var sit = new Toggle("Sit on a seat")
+            {
+                value = stage.Seated,
+                tooltip = "Seated as on an app seat without a pose of its own: the head and hands keep the motion. W A S D stands up.",
+            };
+            sit.RegisterValueChangedCallback(e => { stage.Seated = e.newValue; Refresh(); });
+            var fly = new Toggle("Fly")
+            {
+                value = stage.Flying,
+                tooltip = "Flying with wings, as the app's bird flight: arms spread, the body lies along the flight. A and D bank.",
+            };
+            fly.RegisterValueChangedCallback(e => { stage.Flying = e.newValue; Refresh(); });
+            page.Add(fly);
+            stage.SeatChanged -= Refresh;
+            stage.SeatChanged += Refresh;
+            page.Add(sit);
             var eye = new Toggle("Show eye point") { value = stage.ShowEye };
             eye.RegisterValueChangedCallback(e => stage.ShowEye = e.newValue);
             page.Add(eye);
@@ -447,8 +461,11 @@ namespace BS.AvatarCreator
             page.Add(grid);
             if (stage.Mode == AvatarPreviewStage.PreviewMode.VR)
             {
-                var arms = new Toggle("Arms show the gesture") { value = poseArms, tooltip = "Moves the controllers where a player holds a hand to show it (the head and controller handles then stay for you to adjust)." };
-                arms.RegisterValueChangedCallback(e => poseArms = e.newValue);
+                stage.ShowGestureArms = poseArms;
+                var arms = new Toggle("Arms show the gesture") { value = poseArms, tooltip = stage.Desktop
+                    ? "Lifts the arm to where a player holds a hand to show it (in the app's 2D play only the fingers change)."
+                    : "Moves the controllers where a player holds a hand to show it (the head and controller handles then stay for you to adjust)." };
+                arms.RegisterValueChangedCallback(e => { poseArms = e.newValue; stage.ShowGestureArms = e.newValue; });
                 page.Add(arms);
             }
             if (stage.FingerProblems.Count == 0) Text("Fingers: all close into a fist the right way.");
@@ -475,6 +492,12 @@ namespace BS.AvatarCreator
             {
                 // FlexaBody does the spacing: the preview switches to it. Nothing is saved until the slider is let go.
                 if (stage.Mode != AvatarPreviewStage.PreviewMode.VR) stage.Mode = AvatarPreviewStage.PreviewMode.VR;
+                // A 2D player's body comes from the clips alone, as in the app: the headset player shows the spacing.
+                if (stage.Desktop)
+                {
+                    stage.Desktop = false;
+                    rootVisualElement.schedule.Execute(Refresh);
+                }
                 try
                 {
                     stage.SetBodySpace(armSlider.value, legSlider.value);
@@ -500,7 +523,7 @@ namespace BS.AvatarCreator
                 page.Add(show);
                 page.Add(new Button(() => SaveBodySpace(prefab, arm, leg, true)) { text = "Fit the body shape again", tooltip = "After changing the mesh." });
             }
-            Text("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody (the preview switches to VR): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
+            Text("Like Mixamo's Character Arm-Space and Leg-Space, done by FlexaBody for a headset player (the preview switches to one; in 2D the clips pose the body): hands and elbows keep that far from the body, feet and knees go out. Others see the result. Try a hand handle on the belly.");
         }
 
         (int arm, int leg)? pendingSpace;
@@ -728,15 +751,6 @@ namespace BS.AvatarCreator
             stage.Play(idle, play);
         }
 
-        AnimationClip JumpClip() => ClipIn($"{Packs}/{Styles[Mathf.Clamp(styleIndex, 0, Styles.Length - 1)]}/Jump.fbx");
-
-        void Jump(AnimationClip jump)
-        {
-            stage.PlayOnce(jump);
-            stage.Ended = BuildTransport;
-            BuildTransport();
-        }
-
         /// <summary>The play / pause icon under the avatar: shown when there is something to animate.</summary>
         void BuildTransport()
         {
@@ -745,7 +759,7 @@ namespace BS.AvatarCreator
             play.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
             if (!shown) return;
             play.style.backgroundImage = new StyleBackground((Texture2D)EditorGUIUtility.IconContent(stage.Playing ? "PauseButton" : "PlayButton").image);
-            play.tooltip = (stage.Playing ? "Pause" : "Animate") + " (Space jumps)";
+            play.tooltip = stage.Playing ? "Pause" : "Animate";
         }
 
         void TogglePlay()
@@ -827,12 +841,24 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>Puts the controllers where a player shows the gesture: the arms follow through FlexaBody.</summary>
+        // The handles are on because a gesture posed the arms (not "Pose it yourself").
+        bool gestureHandles;
+
         void PoseArmsFor(int gesture)
         {
-            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR || !poseArms) return;
+            if (stage.Mode != AvatarPreviewStage.PreviewMode.VR || !poseArms || stage.Desktop) return;
             var names = AppOnlyPreview.GestureNames;
+            if (gesture < 0 && gestureHandles)
+            {
+                // Off: the handles the gesture brought go, and the motion plays again.
+                gestureHandles = false;
+                stage.Handles = false;
+                LoadRecording(Path.GetFullPath(DefaultRecording));
+                return;
+            }
             if (!stage.Handles)
             {
+                gestureHandles = true;
                 stage.Handles = true;
                 stage.Recording = null;
                 stage.ResetHandles();

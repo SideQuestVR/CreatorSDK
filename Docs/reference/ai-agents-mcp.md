@@ -396,7 +396,7 @@ The log also has other people's names and ids in it. Keep it to yourself, and qu
 
 ### Page developer tools on a Quest
 
-The world's page on a Quest can be inspected from the computer, like a page in Chrome on an Android phone. Open `chrome://inspect` in desktop Chrome for the full developer tools, or connect an agent to the same thing:
+The world's page on a Quest can be inspected from the computer, like a page in Chrome on an Android phone. Open `chrome://inspect` in desktop Chrome for the full developer tools, or connect an agent to the same thing. In the released app this works in your own world, or one you moderate, once you are in its room, in any world whose owner turned on **Anyone may use developer tools** ([All settings](../settings/all-settings.md)), and on a page that isn't a registered world yet, such as one on your own server:
 
 ```sh
 adb shell pidof com.SideQuest.AltspaceVR

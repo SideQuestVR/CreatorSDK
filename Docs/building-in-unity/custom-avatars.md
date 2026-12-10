@@ -72,11 +72,23 @@ wearer's usual look instead.
 | Lights | 1, point or spot, reaching 5 m |
 | Audio sources | 2, heard up to 10 m |
 | Particle systems | 6, with 1,000 particles at once between them |
+| Trail and line renderers | 4 between them; a trail lasts up to 2 s, a line has up to 64 points (scripts are held to both) |
+| Constraints | 100, waiting on each other at most 20 deep (a constraint waits on its sources and on constrained parts above it), no loops |
+| Animator, Script Machine | One of each, on the prefab's root |
 | Jiggle rigs | 8 |
 | Size | 3 m tall and 4 m across before it is scaled to you |
 | Textures and meshes, in memory | 64 MB on each platform |
 | Sound, compressed | 5 MB on each platform |
 | File size | 100,000,000 bytes, for Windows and Quest together |
+
+## Walking, Running and Jumping
+
+In the Avatar Creator's **Move** step, **Locomotion** picks the app's walk style for your avatar (Male, Female, Robot or
+Zombie) and lets you put your own humanoid clip in any of its 16 slots: idle, walk, jog, run, walking back, strafing,
+turning, crouching, and the jump's start, fall and landing. A slot you leave as it is plays the style's clip. The Creator
+measures how fast each of your clips travels on your avatar, so its feet keep to the ground. Your own clips have the same
+rules as emotes: humanoid, up to 30 s, moving only the body. In the VR (FlexaBody) preview, click the view and walk with
+W A S D (Shift runs), turn with Q and E, crouch with C and jump with Space.
 
 ## What Other Players See
 

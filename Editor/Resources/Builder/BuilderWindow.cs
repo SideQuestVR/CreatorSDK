@@ -931,6 +931,22 @@ public class BuilderWindow : EditorWindow
         // Avatars: build and upload the custom avatar in the account's one slot (not the inventory); below it, the local build of a file (for avatars that ship with the app).
         var avatarsPage = tabPages[BuilderTab.Avatars];
         avatarsPage.style.flexDirection = FlexDirection.Column;
+        // Making the avatar comes first: the Avatar Creator (its assembly sets the hook; without it there is no button).
+        if (BS.SDKEditor.AvatarBuilderView.OpenAvatarCreator != null)
+        {
+            var creator = new Button(() => BS.SDKEditor.AvatarBuilderView.OpenAvatarCreator?.Invoke(null))
+            {
+                text = "Open the Avatar Creator",
+                tooltip = "Check the rig, set up jiggle, try moves and hands, test-drive it in Play mode, and save the avatar prefab to put in a slot below.",
+            };
+            creator.AddToClassList("builder__primary-button");
+            creator.style.alignSelf = Align.FlexStart;
+            creator.style.marginLeft = 18;
+            creator.style.marginTop = 4;
+            creator.style.marginBottom = 8;
+            creator.style.flexShrink = 0;
+            avatarsPage.Add(creator);
+        }
         var upload = new VisualElement { name = "AvatarUpload" };
         upload.style.flexGrow = 1;
         avatarsPage.Add(upload);

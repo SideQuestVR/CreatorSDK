@@ -10,33 +10,149 @@ using FlexaAvatar = SideQuest.FlexaBody.Avatar;
 namespace BS.AvatarCreator
 {
     /// <summary>
-    /// FlexaBody's player rig in a preview scene, posing an avatar copy from scripted head and controller poses, as
-    /// FlexaBody's own EditMode tests run it: true pose, then the avatar solve. No physics or locomotion; the feet step
-    /// under the head when it moves away or turns.
+    /// FlexaBody's player in a preview scene, posing an avatar copy from scripted head and controller poses. Its whole
+    /// frame runs as in the app (<see cref="FlexaLoop"/>): physics on the scene's own floor, locomotion, feet and hands.
     /// </summary>
     internal sealed class FlexaPreview : IDisposable, IAvatarLegSource
     {
         const string PlayerPrefab = "Packages/com.sidequest.flexabody/Prefabs/FlexabodyPlayerComplete.prefab";
-        const float FeetApart = 0.11f, StepAfter = 0.25f, TurnAfter = 40f;
 
-        readonly GameObject player, xrHolder;
+        readonly GameObject player, xrHolder, floor;
+        readonly FlexaLoop loop;
+        readonly ActionsData actions;
+        readonly PhysicsData physicsData;
+        readonly Teleporter teleporter;
+        readonly LocoBallSystem loco;
+
+        /// <summary>The stick as the app's actions hand it on: move (x right, y forward), turn, run, jump.</summary>
+        internal Vector2 Move, Turn;
+        internal bool Run, Jump;
+
+        /// <summary>The body stands on the ground (FlexaBody's own check).</summary>
+        internal bool Grounded => physicsData == null || physicsData.GroundDetected;
+
+        /// <summary>The body's velocity (world, m/s).</summary>
+        internal Vector3 BodyVelocity => loco != null && loco.TorsoRB != null ? loco.TorsoRB.linearVelocity : Vector3.zero;
+
+        /// <summary>Puts the player there, standing still, as the app's teleport does.</summary>
+        internal void PlaceAt(Vector3 position, Quaternion rotation)
+        {
+            if (teleporter != null) WithXR(() => teleporter.TeleportTo(position, rotation));
+        }
+
+        /// <summary>Holds the body there (flight, which the player has no system for): set every frame, null lets go.</summary>
+        internal Pose? Held;
+
+        void Input()
+        {
+            if (Held is Pose held && teleporter != null) teleporter.TeleportTo(held.position, held.rotation);
+            var locomotion = actions != null ? actions.Locomotion : null;
+            if (locomotion == null) return;
+            locomotion.Move = Move;
+            locomotion.Turn = Turn;
+            locomotion.Run = Run;
+            locomotion.Jump = Jump;
+        }
         readonly AvatarSystem system;
         readonly TruePoseSystem truePose;
         readonly XRTrackingData tracking;
         readonly PhysicsHands hands;
-        readonly FootData feet;
         readonly XRManager xr;
         readonly Transform rig;
+        readonly FlexableSystem flexable;
         FlexaAvatar avatar;
         readonly TruePoseData poseData;
         readonly Vector3[] legAnkles = new Vector3[2], legKnees = new Vector3[2];
         readonly Quaternion[] legFeet = { Quaternion.identity, Quaternion.identity };
         float legWeight;
-        Vector3 feetCentre;
-        float feetYaw;
-        bool feetPlaced, hipSeen, underHip;
+        bool hipSeen;
 
         internal Transform Head => avatar != null ? avatar.Head : null;
+
+        /// <summary>Seat height above the floor (metres, a 1.75 m player): the default seat pose's feet reach the floor from it.</summary>
+        internal const float SeatHeight = 0.6f;
+        Transform seat;
+        GameObject seatBox;
+
+        internal bool Seated => seat != null;
+
+        /// <summary>Flying: how much the torso lies along the travel (0..1), the travel in the rig's frame, the bank (-1..1).</summary>
+        internal float FlightWeight;
+        internal Vector3 FlightVelocity;
+        internal float FlightBank;
+
+        /// <summary>FlexaBody's flight body pose (TruePoseSystem.ApplyFlightBody), with the preview's own travel instead of the flight system's.</summary>
+        void FlightBody()
+        {
+            if (FlightWeight <= 0f) return;
+            var settings = player.GetComponent<FlexabodyPlayer>()?.Flight?.Settings;
+            float pitch = settings != null ? settings.MaximumBodyPitch : 170f, bankAngle = settings != null ? settings.BodyBankAngle : 25f;
+            var rotation = BirdFlightBodyPose.Rotation(FlightVelocity, poseData.BodyForwardQuat, FlightBank, pitch, bankAngle);
+            var lengths = new Vector3(Vector3.Distance(poseData.Neck.position, poseData.Chest.position),
+                Vector3.Distance(poseData.Chest.position, poseData.Spine.position), Vector3.Distance(poseData.Spine.position, poseData.Hip.position));
+            BirdFlightBodyPose.Apply(poseData, rotation, FlightWeight, lengths);
+        }
+
+        /// <summary>
+        /// Sits the player on a seat in front of the play space (the default seat pose, as an app seat without its own), or
+        /// stands them up. The seat frame is what FlexaMover publishes for a seated player; here it stands still.
+        /// </summary>
+        internal void Sit(bool on)
+        {
+            if (on == Seated) return;
+            var mover = player.GetComponentInChildren<FlexaMover>(true);
+            if (on)
+            {
+                // A seat as a world gives one: a body to sit on, attached by FlexaMover as in the app.
+                seat = EditorUtility.CreateGameObjectWithHideFlags("Seat", HideFlags.HideAndDontSave).transform;
+                SceneManager.MoveGameObjectToScene(seat.gameObject, player.scene);
+                var ahead = rig.rotation * Vector3.forward;
+                ahead.y = 0f;
+                var facing = ahead.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(ahead) : Quaternion.identity;
+                seat.SetPositionAndRotation(new Vector3(rig.position.x, SeatHeight, rig.position.z), facing);
+                var body = seat.gameObject.AddComponent<Rigidbody>();
+                body.isKinematic = true;
+                seatBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                seatBox.hideFlags = HideFlags.HideAndDontSave;
+                Object.DestroyImmediate(seatBox.GetComponent<Collider>());
+                SceneManager.MoveGameObjectToScene(seatBox, player.scene);
+                seatBox.transform.SetParent(seat, false);
+                seatBox.transform.localPosition = new Vector3(0f, -0.04f - (SeatHeight - 0.04f) * 0.5f, -0.04f);
+                seatBox.transform.localScale = new Vector3(0.5f, SeatHeight - 0.04f, 0.44f);
+                if (mover != null)
+                    WithXR(() => mover.AttachToSeat(body, seat, SideQuest.FlexaBody.SeatViewMode.FollowSeat,
+                        SideQuest.FlexaBody.SeatPose.Default, unseatOnMove: false, unseatOnJump: false));
+            }
+            else
+            {
+                if (mover != null) WithXR(mover.RemoveSeatJoint);
+                Object.DestroyImmediate(seat.gameObject);
+                seat = null;
+                seatBox = null;
+            }
+        }
+
+        /// <summary>The material the seat box is drawn with (the stage's ground material).</summary>
+        internal void SeatMaterial(Material material)
+        {
+            if (seatBox != null && material != null) seatBox.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
+        /// <summary>The app's Body Estimation setting (Comfort tab): Flexable draws the hips and legs from the real body. Off: the procedural walk.</summary>
+        internal bool BodyEstimation
+        {
+            get => flexable != null && flexable.enabled;
+            set
+            {
+                if (flexable == null || flexable.enabled == value) return;
+                flexable.enabled = value;
+                // Outside Play mode Unity calls neither: they register it on the player and reset it, as in the app.
+                Lifecycle(value ? "OnEnable" : "OnDisable");
+            }
+        }
+
+        void Lifecycle(string method) =>
+            typeof(FlexableSystem).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(flexable, null);
 
         /// <summary>Where the camera sits: the eye point FlexaBody found on the avatar.</summary>
         internal Vector3 EyeWorld => avatar != null && avatar.Head != null ? avatar.Head.TransformPoint(avatar.EyeRef) : Vector3.zero;
@@ -60,18 +176,32 @@ namespace BS.AvatarCreator
             settings.PlayerSettings.DeviceMode = PlayerDeviceMode.XR;
             settings.PlayerSettings.XRControlMode = PlayerXRControlMode.Controller;
             settings.PlayerProfile.Height = playerHeight;
+            settings.GrabSettings = new Settings_Grab(settings.GrabSettingsObject.Settings);
+            settings.GrappleSettings = settings.GrappleSettingsObject.Settings;
+            settings.UISettings = settings.UISettingsObject.Settings;
+
+            // The floor the player's physics stands on (the stage's ground disc is only drawn).
+            // The collider is added after the move: one made in another scene stays out of this scene's physics.
+            floor = EditorUtility.CreateGameObjectWithHideFlags("Floor", HideFlags.HideAndDontSave);
+            SceneManager.MoveGameObjectToScene(floor, scene);
+            floor.AddComponent<BoxCollider>();
+            int groundMask = settings.PhysicsSettings.GroundLayers.value;
+            for (int layer = 0; layer < 32; layer++)
+                if ((groundMask & (1 << layer)) != 0) { floor.layer = layer; break; }
+            var box = floor.GetComponent<BoxCollider>();
+            box.size = new Vector3(400f, 1f, 400f);
+            box.center = new Vector3(0f, -0.5f, 0f);
 
             system = player.GetComponentInChildren<AvatarSystem>(true);
             truePose = player.GetComponentInChildren<TruePoseSystem>(true);
             tracking = player.GetComponentInChildren<XRTrackingData>(true);
             hands = player.GetComponentInChildren<PhysicsHands>(true);
             poseData = player.GetComponentInChildren<TruePoseData>(true);
-            feet = player.GetComponentInChildren<FootData>(true);
             rig = (Transform)typeof(AvatarSystem).GetField("_vrRig", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(system);
             rig.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
             system.LegSource = this;
 
-            var flexable = EditorUtility.CreateGameObjectWithHideFlags("Flexable", HideFlags.HideAndDontSave).AddComponent<FlexableSystem>();
+            flexable = EditorUtility.CreateGameObjectWithHideFlags("Flexable", HideFlags.HideAndDontSave).AddComponent<FlexableSystem>();
             flexable.transform.SetParent(player.transform, false);
             player.GetComponent<FlexabodyPlayer>().Flexable = flexable;
 
@@ -83,6 +213,15 @@ namespace BS.AvatarCreator
             xr.WaistTracker = new TrackerDevice();
             xr.LeftFootTracker = new TrackerDevice();
             xr.RightFootTracker = new TrackerDevice();
+
+            actions = player.GetComponentInChildren<ActionsData>(true);
+            physicsData = player.GetComponentInChildren<PhysicsData>(true);
+            teleporter = player.GetComponentInChildren<Teleporter>(true);
+            loco = player.GetComponentInChildren<LocoBallSystem>(true);
+
+            // Everything runs as Unity runs it in the app; Awake to Start now, then a frame at each Tick.
+            loop = new FlexaLoop(player, scene);
+            WithXR(loop.Start);
             }
             catch
             {
@@ -101,7 +240,7 @@ namespace BS.AvatarCreator
                 system.SetAvatar(avatar);
                 system.OnLoadAvatar();
             });
-            feetPlaced = hipSeen = underHip = false;
+            hipSeen = false;
             return null;
         }
 
@@ -142,7 +281,7 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>One frame: <paramref name="head"/> and the controllers in the rig's frame (floor at y 0).</summary>
-        internal void Tick(Pose head, Pose left, Pose right)
+        internal void Tick(Pose head, Pose left, Pose right, float dt)
         {
             if (avatar == null) return;
             WithXR(() =>
@@ -151,59 +290,17 @@ namespace BS.AvatarCreator
                 tracking.HMD = head;
                 tracking.Controllers[0] = left;
                 tracking.Controllers[1] = right;
-                PlaceFeet(head);
-                truePose.PlayerUpdate(false);
-                for (int side = 0; side < 2; side++)
-                {
-                    var hand = hands.Hands[side].RB;
-                    var pose = side == 0 ? left : right;
-                    var position = rig.TransformPoint(pose.position);
-                    var rotation = rig.rotation * pose.rotation;
-                    hand.position = position;
-                    hand.rotation = rotation;
-                    hand.transform.SetPositionAndRotation(position, rotation);
-                }
-                system.PlayerLateUpdate();
+                loop.Frame(dt, Input, FlightBody);
                 hipSeen = true;
             });
         }
 
-        /// <summary>Forgets where the feet stand: the next tick places them under the rig again.</summary>
-        internal void ResetFeet() => feetPlaced = underHip = false;
+        /// <summary>The feet snap under the body on the next frame instead of stepping there (after a jump in place).</summary>
+        internal void ResetFeet() => player.GetComponentInChildren<FlexaMover>(true)?.RequestFootSnap();
 
         /// <summary>FlexaBody finds the avatar's body shape and space again (after they changed on the shown copy).</summary>
         internal void RescanBodyShape() =>
             typeof(AvatarSystem).GetField("_bodyVolumesOf", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(system, null);
-
-        /// <summary>Where the feet stand (between them, facing their way); they step when the head moves or turns far enough.</summary>
-        internal Pose Feet => feetPlaced ? new Pose(feetCentre, Quaternion.Euler(0f, feetYaw, 0f)) : new Pose(rig.position, rig.rotation);
-
-        void PlaceFeet(Pose head)
-        {
-            // Under the hip, as the app's foot rig stands them (FootPlacerSystem steps from FootData.WorldHipPose): under
-            // the head they would stand ahead of an avatar whose eyes sit far in front of its neck, and it would lean back.
-            // The first frame has no hip yet: the head stands in, and the feet move under the hip as soon as there is one.
-            var hip = feet.WorldHipPose.position;
-            var centre = hipSeen
-                ? new Vector3(hip.x, rig.position.y, hip.z)
-                : rig.TransformPoint(new Vector3(head.position.x, 0f, head.position.z));
-            if (hipSeen && !underHip)
-            {
-                feetPlaced = false;
-                underHip = true;
-            }
-            var forward = Vector3.ProjectOnPlane(rig.rotation * head.rotation * Vector3.forward, Vector3.up);
-            var yaw = forward.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(forward).eulerAngles.y : 0f;
-            if (!feetPlaced || (centre - feetCentre).magnitude > StepAfter || Mathf.Abs(Mathf.DeltaAngle(yaw, feetYaw)) > TurnAfter)
-            {
-                feetCentre = centre;
-                feetYaw = yaw;
-                feetPlaced = true;
-            }
-            var turn = Quaternion.Euler(0f, feetYaw, 0f);
-            for (int i = 0; i < 2; i++)
-                feet.Bases[i] = new Pose(feetCentre + turn * new Vector3(i == 0 ? -FeetApart : FeetApart, 0f, 0f), turn);
-        }
 
         void WithXR(Action body)
         {
@@ -220,8 +317,10 @@ namespace BS.AvatarCreator
 
         public void Dispose()
         {
+            if (seat != null) Object.DestroyImmediate(seat.gameObject);
             if (player != null) Object.DestroyImmediate(player);
             if (xrHolder != null) Object.DestroyImmediate(xrHolder);
+            if (floor != null) Object.DestroyImmediate(floor);
         }
     }
 }
