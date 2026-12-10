@@ -17,9 +17,9 @@ namespace BS.AvatarCreator
     /// </summary>
     public sealed partial class AvatarCreatorView : ScriptableObject
     {
-        enum Step { Check, Jiggle, Move, Save }
+        enum Step { Check, Jiggle, Move, Face, Save }
 
-        static readonly string[] StepNames = { "Check", "Jiggle", "Move", "Save prefab" };
+        static readonly string[] StepNames = { "Check", "Jiggle", "Move", "Face", "Save prefab" };
         static readonly Color Red = new Color(0.9f, 0.33f, 0.29f), Yellow = new Color(0.95f, 0.79f, 0.3f),
             Grey = new Color(0.6f, 0.63f, 0.65f), Green = new Color(0.48f, 0.85f, 0.56f), Blue = new Color(0.23f, 0.44f, 0.85f),
             RailBack = new Color(0.12f, 0.125f, 0.135f, 0.9f), Card = new Color(0.25f, 0.255f, 0.27f, 0.92f), BarBack = new Color(0.12f, 0.125f, 0.135f, 0.9f);
@@ -101,12 +101,12 @@ namespace BS.AvatarCreator
         {
             BS.SDKEditor.AvatarBuilderView.CreatorPanel = () => Instance.BuildPanel();
             BS.SDKEditor.AvatarBuilderView.CreatorFocused = () => { if (instance != null) instance.Refresh(); };
-            BS.SDKEditor.AvatarBuilderView.CreatorSteps = () => new[] { "Setup", "Jiggle", "Moves" };
+            BS.SDKEditor.AvatarBuilderView.CreatorSteps = () => new[] { "Setup", "Jiggle", "Moves", "Face" };
             BS.SDKEditor.AvatarBuilderView.CreatorStepShown = index => instance == null || instance.StepShown((Step)index);
             BS.SDKEditor.AvatarBuilderView.CreatorStep = () => instance != null ? (int)instance.step : 0;
             BS.SDKEditor.AvatarBuilderView.CreatorShowStep = index =>
             {
-                Instance.step = (Step)Mathf.Clamp(index, 0, (int)Step.Move);
+                Instance.step = (Step)Mathf.Clamp(index, 0, (int)Step.Face);
                 Instance.Refresh();
             };
             BS.SDKEditor.AvatarBuilderView.CreatorStepState = index =>
@@ -278,6 +278,7 @@ namespace BS.AvatarCreator
                 problems.RemoveAll(p => p.StartsWith("It needs a humanoid rig"));
             }
             hasJiggleBones = source != null && !RigBlocked && JiggleBonesIn(SavedPrefab != null ? SavedPrefab : Target);
+            hasFaceParts = source != null && !RigBlocked;
             if (!StepShown(step)) step = Step.Check;
             if (stage != null && stage.Source != Target) stage.Show(Target);
             if (stage != null) stage.RelaxAtRest = step == Step.Move;
@@ -345,17 +346,20 @@ namespace BS.AvatarCreator
                 Step.Check => ("Setup", "done", Green),
                 Step.Jiggle when SavedPrefab == null => ("Jiggle", "save first", Grey),
                 Step.Jiggle => ("Jiggle", Done(Step.Jiggle) ? "done" : "optional", Done(Step.Jiggle) ? Green : Grey),
+                Step.Face when SavedPrefab == null => ("Face", "save first", Grey),
+                Step.Face => ("Face", Done(Step.Face) ? "done" : "not set up", Done(Step.Face) ? Green : Yellow),
                 _ => ("Moves", "try it", Grey),
             };
         }
 
-        bool hasJiggleBones;
+        bool hasJiggleBones, hasFaceParts;
 
-        /// <summary>Setup always; Jiggle only with bones outside the skeleton (or jiggle already on); Moves once there is an avatar.</summary>
+        /// <summary>Setup always; Jiggle only with bones outside the skeleton (or jiggle already on); Moves and Face once there is an avatar.</summary>
         bool StepShown(Step s) => s switch
         {
             Step.Check => true,
             Step.Jiggle => hasJiggleBones,
+            Step.Face => hasFaceParts,
             _ => source != null,
         };
 
@@ -371,6 +375,7 @@ namespace BS.AvatarCreator
         {
             Step.Check => source != null && !RigBlocked && problems.Count == 0 && !MaterialsBlocked,
             Step.Jiggle => SavedPrefab != null && SavedPrefab.GetComponentsInChildren<GatorDragonGames.JigglePhysics.JiggleRig>(true).Length > 0,
+            Step.Face => SavedPrefab != null && SavedPrefab.TryGetComponent<BSAvatarFace>(out var face) && face.HasMouth,
             Step.Save => source != null && SavedPrefab != null,
             _ => false,
         };
@@ -406,6 +411,7 @@ namespace BS.AvatarCreator
                     break;
                 case Step.Jiggle: JigglePage(); break;
                 case Step.Move: MovePage(); break;
+                case Step.Face: FacePage(); break;
             }
         }
 

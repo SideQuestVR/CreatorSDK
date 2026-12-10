@@ -148,6 +148,7 @@ namespace BS.Security
             ["BS.BSAvatarMenu"] = ContentRole.Safe,
             ["BS.BSAvatarLocomotion"] = ContentRole.Safe,
             ["BS.BSLimbFollow"] = ContentRole.Safe,
+            ["BS.BSAvatarFace"] = ContentRole.Safe,
             ["UnityEngine.AudioSource"] = ContentRole.Balanced,
             ["UnityEngine.Light"] = ContentRole.Balanced,
             ["UnityEngine.Rendering.Universal.UniversalAdditionalLightData"] = ContentRole.Balanced,

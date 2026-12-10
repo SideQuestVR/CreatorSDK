@@ -24,7 +24,7 @@ namespace BS.AvatarCreator
     /// textures; the VRM's own bone list makes the humanoid Avatar (nothing guessed); MToon materials become BS/Mobile/Toon (Toon Outline with an outline),
     /// unlit ones BS/Mobile/Unlit, the rest BS/Mobile/PBR; spring bones and the licence go into a <see cref="VrmInfo"/> beside it.
     /// </summary>
-    [ScriptedImporter(1, "vrm")]
+    [ScriptedImporter(2, "vrm")]
     internal sealed class VrmImporter : ScriptedImporter
     {
         const string Toon = "BS/Mobile/Toon", ToonOutline = "BS/Mobile/Toon Outline", Pbr = "BS/Mobile/PBR", Unlit = "BS/Mobile/Unlit";
@@ -173,6 +173,14 @@ namespace BS.AvatarCreator
                 .Where(p => p.go != null)
                 .Select(p => new VrmInfo.Spring { Name = p.s.name, Group = p.s.group, Bone = AnimationUtility.CalculateTransformPath(p.go.transform, root.transform), Stiffness = p.s.stiffness })
                 .ToList();
+            foreach (var (preset, node, index, weight) in vrm.Expressions)
+            {
+                if (!instantiator.Nodes.TryGetValue((uint)node, out var go) || go == null) continue;
+                var skin = go.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                var mesh = skin != null ? skin.sharedMesh : null;
+                if (mesh == null || index < 0 || index >= mesh.blendShapeCount) continue;
+                info.Faces.Add(new VrmInfo.Face { Preset = preset, Renderer = AnimationUtility.CalculateTransformPath(skin.transform, root.transform), Shape = mesh.GetBlendShapeName(index), Weight = weight });
+            }
             ctx.AddObjectToAsset("vrm", info);
 
             ctx.AddObjectToAsset("root", root);
@@ -428,6 +436,12 @@ namespace BS.AvatarCreator
         internal bool IsVrm => vrm0 != null || vrm1 != null;
         internal readonly List<(string bone, int node)> HumanBones = new List<(string, int)>();
         internal readonly List<(string name, int node, float stiffness, string group)> Springs = new List<(string, int, float, string)>();
+        /// <summary>The mouth and blink expressions' shapes: preset (1.0's names, lower case), node, shape index, weight 0-1.</summary>
+        internal readonly List<(string preset, int node, int index, float weight)> Expressions = new List<(string, int, int, float)>();
+        static readonly Dictionary<string, string> Presets0 = new Dictionary<string, string>
+        {
+            ["a"] = "aa", ["i"] = "ih", ["u"] = "ou", ["e"] = "ee", ["o"] = "oh", ["blink"] = "blink", ["blink_l"] = "blinkleft", ["blink_r"] = "blinkright",
+        };
 
         internal VrmFile(JObject json)
         {
@@ -453,6 +467,28 @@ namespace BS.AvatarCreator
                         var pair = Regex.Replace(springName, @"([._ -]?(L|R|Left|Right))$|^(Left|Right)[._ -]?", "", RegexOptions.IgnoreCase);
                         Springs.Add((springName, (int)n, joints.Average(j => (float?)j["stiffness"] ?? 1f), "1:" + (pair.Length > 0 ? pair : springName + Springs.Count)));
                     }
+            if (vrm1?["expressions"]?["preset"] is JObject presets1)
+                foreach (var p in presets1.Properties())
+                {
+                    var preset = p.Name.ToLowerInvariant();
+                    if (!Presets0.ContainsValue(preset)) continue;
+                    foreach (var bind in p.Value["morphTargetBinds"] as JArray ?? new JArray())
+                        if (bind["node"] is JValue node && bind["index"] is JValue index)
+                            Expressions.Add((preset, (int)node, (int)index, Mathf.Clamp01((float?)bind["weight"] ?? 1f)));
+                }
+            if (vrm0?["blendShapeMaster"]?["blendShapeGroups"] is JArray groups0 && json["nodes"] is JArray nodes)
+                foreach (var group in groups0)
+                {
+                    if (!Presets0.TryGetValue(((string)group["presetName"] ?? "").ToLowerInvariant(), out var preset)) continue;
+                    foreach (var bind in group["binds"] as JArray ?? new JArray())
+                    {
+                        if (!(bind["mesh"] is JValue mesh) || !(bind["index"] is JValue index)) continue;
+                        // 0.x binds a mesh, not a node: every node that draws it.
+                        for (int n = 0; n < nodes.Count; n++)
+                            if (nodes[n]?["mesh"] is JValue m && (int)m == (int)mesh)
+                                Expressions.Add((preset, n, (int)index, Mathf.Clamp01(((float?)bind["weight"] ?? 100f) / 100f)));
+                    }
+                }
             if (vrm0?["secondaryAnimation"]?["boneGroups"] is JArray groups)
                 for (var i = 0; i < groups.Count; i++)
                     foreach (var n in groups[i]["bones"] as JArray ?? new JArray())

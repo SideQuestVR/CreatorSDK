@@ -54,6 +54,8 @@ component   BS.BSAvatarMenu                                              -      
 component   BS.BSAvatarLocomotion                                        -         safe
 # An extra limb copying a humanoid arm or leg (bones inside the avatar only).
 component   BS.BSLimbFollow                                              -         safe
+# How the mouth shows speech (blendshapes, jaw, bone poses or a mouth atlas), on the root only; everything it moves inside the avatar.
+component   BS.BSAvatarFace                                              -         safe
 asset       TMPro.TMP_FontAsset                                          safe      safe
 asset       TMPro.TMP_SpriteAsset                                        safe      safe
 asset       TMPro.TMP_ColorGradient                                      safe      safe

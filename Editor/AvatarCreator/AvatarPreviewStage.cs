@@ -848,6 +848,7 @@ namespace BS.AvatarCreator
                 }
                 Network(now);
                 FollowLimbs();
+                TickFace(dt);
                 TickJiggle(now);
                 Changed?.Invoke();
                 return;
@@ -894,13 +895,15 @@ namespace BS.AvatarCreator
                     }
                     if (eyeMarker != null && flexa != null)
                     {
-                        eyeMarker.SetActive(ShowEye);
+                        // Off while the face moves: it sits on the face.
+                        eyeMarker.SetActive(ShowEye && !Talk && !Eyes);
                         eyeMarker.transform.position = flexa.EyeWorld;
                     }
                 }
                 if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
                 Network(now);
                 FollowLimbs();
+                TickFace(dt);
                 TickJiggle(now);
                 Changed?.Invoke();
                 return;
@@ -928,6 +931,7 @@ namespace BS.AvatarCreator
             if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
             Network(now);
             FollowLimbs();
+            TickFace(dt);
             TickJiggle(now);
             Changed?.Invoke();
         }

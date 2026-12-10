@@ -85,6 +85,15 @@ wearer's usual look instead.
 | Sound, compressed | 5 MB on each platform |
 | File size | 100,000,000 bytes, for Windows and Quest together |
 
+## Talking
+
+When its wearer speaks, the avatar's mouth moves with the voice. The Avatar Creator's Face tab sets how (BS Avatar Face):
+Find it reads a VRChat avatar's lip sync, a VRM's vowel expressions, shapes named after Oculus visemes (`viseme_aa`,
+`vrc.v_aa`) or vowels (`A`, `lip_a`), ARKit face shapes (`jawOpen`, `mouthFunnel` ...), a single mouth-open shape, or the
+humanoid jaw bone. You can also set each viseme's shape by hand, pose mouth bones per viseme in prefab mode, or show cells
+of a mouth texture (a grid of mouths). Talk and Eyes under the preview show it speaking and blinking. Without the
+component, the app still finds shapes named after Oculus or VRChat visemes.
+
 ## Walking, Running and Jumping
 
 In the Avatar Creator's **Move** step, **Locomotion** picks the app's walk style for your avatar (Male, Female, Robot or

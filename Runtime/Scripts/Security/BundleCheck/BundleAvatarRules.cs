@@ -22,8 +22,9 @@ namespace BS.Security
         /// 5: one Animator and one Script Machine, on the root; trails and lines (count, trail time, line points); constraints
         /// (count and chain depth).
         /// 6: BS.BSAvatarLocomotion (a style and the avatar's own clips for its slots), on the root only.
-        /// 7: BS.BSLimbFollow (an extra limb copying a humanoid arm or leg), its bones inside the avatar.</remarks>
-        internal const int Version = 7;
+        /// 7: BS.BSLimbFollow (an extra limb copying a humanoid arm or leg), its bones inside the avatar.
+        /// 8: BS.BSAvatarFace (the mouth's visemes: blendshapes, jaw, bone poses or a mouth atlas), on the root only.</remarks>
+        internal const int Version = 8;
 
         internal const int MaxGameObjects = 1500;
         /// <summary>Everyone in the room draws it, Quest included: one limit for both platforms (one prefab builds both).</summary>
@@ -149,7 +150,8 @@ namespace BS.Security
                     }
                     var misplaced = BundleObjectRules.VariantsProblem(component, root) ?? FitProblem(component, root)
                                     ?? EmotesProblem(component, root) ?? LocomotionProblem(component, root)
-                                    ?? (component as BSLimbFollow)?.Problem(root.transform) ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
+                                    ?? (component as BSLimbFollow)?.Problem(root.transform) ?? (component as BSAvatarFace)?.Problem(root.transform)
+                                    ?? BundleObjectRules.CameraProblem(component as Camera, transform.name);
                     if (misplaced != null) placed.Add(misplaced);
                     if (name == BundleObjectRules.ScriptMachineType) scriptMachines.Add(component);
                     else if (component is Animator) animators.Add(component);

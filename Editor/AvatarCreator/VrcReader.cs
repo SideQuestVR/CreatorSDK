@@ -37,8 +37,14 @@ namespace BS.AvatarCreator
             public string DescriptorObject = "";
             /// <summary>The descriptor's view position, local to its object.</summary>
             public Vector3 ViewPosition;
+            /// <summary>VRChat's lip sync mode: 1 jaw bone, 2 jaw shape, 3 viseme shapes.</summary>
             public int LipSync, Layers;
             public string VisemeMesh;
+            /// <summary>Mode 3: the 15 shapes in Oculus's order. Mode 2: <see cref="MouthOpenShape"/>.</summary>
+            public List<string> VisemeShapes = new List<string>();
+            public string MouthOpenShape, JawBone;
+            /// <summary>Mode 1: the jaw bone's local rotation closed and open.</summary>
+            public Quaternion JawClosed = Quaternion.identity, JawOpen = Quaternion.identity;
             public bool EyeLook, Expressions;
             public readonly List<PhysBone> PhysBones = new List<PhysBone>();
             public int Colliders, OtherVrc, OtherScripts;
@@ -95,7 +101,7 @@ namespace BS.AvatarCreator
             {
                 var m = value != null ? Ref.Match(value) : Match.Empty;
                 if (!m.Success || !long.TryParse(m.Groups[1].Value, out var id) || id == 0 || !ids.TryGetValue(id, out var o)) return null;
-                var t = o as Transform ?? (o as GameObject)?.transform;
+                var t = (o as Component)?.transform ?? (o as GameObject)?.transform;
                 return t != null ? Join(prefix, AnimationUtility.CalculateTransformPath(t, root.transform)) : null;
             }
 
@@ -158,6 +164,11 @@ namespace BS.AvatarCreator
             avatar.ViewPosition = Vector(Get(doc, "ViewPosition"));
             avatar.LipSync = (int)Float(doc, "lipSync");
             avatar.VisemeMesh = pathOf(Get(doc, "VisemeSkinnedMesh"));
+            if (doc.Lists.TryGetValue("VisemeBlendShapes", out var shapes)) avatar.VisemeShapes = shapes.Select(s => s.Trim()).ToList();
+            avatar.MouthOpenShape = Get(doc, "MouthOpenBlendShapeName")?.Trim();
+            avatar.JawBone = pathOf(Get(doc, "lipSyncJawBone"));
+            avatar.JawClosed = Rotation(Get(doc, "lipSyncJawClosed"));
+            avatar.JawOpen = Rotation(Get(doc, "lipSyncJawOpen"));
             avatar.EyeLook = Float(doc, "enableEyeLook") > 0.5f;
             avatar.Expressions = Float(doc, "customExpressions") > 0.5f;
             if (Float(doc, "customizeAnimationLayers") > 0.5f && doc.Lists.TryGetValue("baseAnimationLayers", out var layers))
@@ -165,14 +176,14 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>
-        /// The file ID of every transform and game object under <paramref name="root"/>. An object from a nested prefab is
+        /// The file ID of every transform, game object and skinned mesh under <paramref name="root"/>. An object from a nested prefab is
         /// listed under its own ID and under the stripped ID it has in this file (instance ID XOR source ID).
         /// </summary>
         static Dictionary<long, Object> IdsOf(GameObject root)
         {
             var ids = new Dictionary<long, Object>();
             foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                foreach (var o in new Object[] { t, t.gameObject })
+                foreach (var o in new Object[] { t, t.gameObject }.Concat(t.GetComponents<SkinnedMeshRenderer>()))
                 {
                     if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(o, out _, out long id)) ids[id] = o;
                     var source = PrefabUtility.GetCorrespondingObjectFromSource(o);
@@ -233,6 +244,17 @@ namespace BS.AvatarCreator
                 if (float.TryParse(m.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) v[m.Groups[1].Value[0] - 'x'] = n;
             return v;
         }
+
+        static Quaternion Rotation(string value)
+        {
+            var q = Quaternion.identity;
+            if (value == null) return q;
+            foreach (Match m in Quat.Matches(value))
+                if (float.TryParse(m.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) q["xyzw".IndexOf(m.Groups[1].Value[0])] = n;
+            return q;
+        }
+
+        static readonly Regex Quat = new Regex(@"([xyzw]):\s*(-?[\d.eE+-]+)", RegexOptions.Compiled);
 
         static string Join(string a, string b) => a.Length == 0 ? b : b.Length == 0 ? a : a + "/" + b;
     }

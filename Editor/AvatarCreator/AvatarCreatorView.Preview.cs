@@ -780,6 +780,20 @@ namespace BS.AvatarCreator
                 previewBar.Add(slider);
                 previewBar.Add(info);
             }
+            // The face, when it has a mouth set up (the Face tab) or eyes to move.
+            if (stage != null && !previewOff)
+            {
+                Toggle FaceToggle(string label, bool on, string tip, System.Action<bool> set)
+                {
+                    var t = new Toggle(label) { value = on, tooltip = tip, style = { marginLeft = 12 } };
+                    t.labelElement.style.minWidth = StyleKeyword.Auto;
+                    t.RegisterValueChangedCallback(e => set(e.newValue));
+                    previewBar.Add(t);
+                    return t;
+                }
+                if (stage.CanTalk) FaceToggle("Talk", stage.Talk, "Says a phrase with the mouth set in the Face tab, as the app's lip sync does.", on => stage.Talk = on);
+                if (stage.CanMoveEyes) FaceToggle("Eyes", stage.Eyes, "Blinks and glances about, with its blink shapes and eye bones.", on => stage.Eyes = on);
+            }
         }
 
         /// <summary>
