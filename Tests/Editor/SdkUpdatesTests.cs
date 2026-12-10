@@ -151,6 +151,69 @@ namespace BS.SDKEditor.Tests
                 "        \"com.sidequest.ora\",\r\n        \"com.gator-dragon-games.jigglephysics\"\r\n")));
         }
 
+        [Test]
+        public void ReplacingACopyAddsTheInstallersRegistryWhenThereIsNone()
+        {
+            // A project that got the SDK as a folder, never through the installer: no registry, and the copy isn't
+            // a dependency either.
+            const string noRegistry =
+                "{\n" +
+                "  \"dependencies\": {\n" +
+                "    \"com.unity.render-pipelines.universal\": \"17.4.0\"\n" +
+                "  }\n" +
+                "}\n";
+            var text = SdkUpdates.WithSdk(noRegistry, "4.0.44",
+                new[] { "com.sidequest.creator-sdk", "com.sidequest.flexabody" }, out var added);
+
+            Assert.That(added, Is.EqualTo(new[] { "com.sidequest.creator-sdk", "com.sidequest.flexabody" }));
+            Assert.That(text, Is.EqualTo(
+                "{\n" +
+                "  \"dependencies\": {\n" +
+                "    \"com.unity.render-pipelines.universal\": \"17.4.0\",\n" +
+                "    \"com.sidequest.creator-sdk\": \"4.0.44\"\n" +
+                "  },\n" +
+                "  \"scopedRegistries\": [\n" +
+                "    {\n" +
+                "      \"name\": \"Greenfield-registry.sdq.st\",\n" +
+                "      \"url\": \"https://greenfield-registry.sdq.st/\",\n" +
+                "      \"scopes\": [\n" +
+                "        \"com.sidequest.creator-sdk\",\n" +
+                "        \"com.sidequest.flexabody\"\n" +
+                "      ]\n" +
+                "    }\n" +
+                "  ]\n" +
+                "}\n"));
+        }
+
+        [Test]
+        public void ReplacingACopyUsesTheRegistryAtTheInstallersAddress()
+        {
+            // The installer's entry is there but doesn't name the SDK: Replace adds to it rather than making a second
+            // entry for the same address.
+            var noSdkScope = Manifest.Replace("\"com.sidequest.creator-sdk\",\r\n        ", "");
+            var text = SdkUpdates.WithSdk(noSdkScope, "4.0.44",
+                new[] { "com.sidequest.creator-sdk", "com.sidequest.flexabody" }, out var added);
+
+            Assert.That(added, Is.EqualTo(new[] { "com.sidequest.creator-sdk", "com.sidequest.flexabody" }));
+            Assert.That(text, Is.EqualTo(noSdkScope
+                .Replace("\"com.sidequest.creator-sdk\": \"4.0.38\"", "\"com.sidequest.creator-sdk\": \"4.0.44\"")
+                .Replace("        \"com.sidequest.ora\"\r\n",
+                    "        \"com.sidequest.ora\",\r\n        \"com.sidequest.creator-sdk\",\r\n        \"com.sidequest.flexabody\"\r\n")));
+            Assert.That(SdkUpdates.WithSdk("not json", "4.0.44", new string[0], out _), Is.Null);
+        }
+
+        [Test]
+        public void ReplacingACopyKeepsTheRegistryThatAlreadyCoversTheSdk()
+        {
+            // The usual case: the installer's entry, and a copy in Packages hiding the version it installed.
+            var text = SdkUpdates.WithSdk(Manifest, "4.0.44", new[] { "com.sidequest.flexabody" }, out var added);
+
+            Assert.That(added, Is.EqualTo(new[] { "com.sidequest.flexabody" }));
+            Assert.That(text, Is.EqualTo(Manifest
+                .Replace("\"com.sidequest.creator-sdk\": \"4.0.38\"", "\"com.sidequest.creator-sdk\": \"4.0.44\"")
+                .Replace("        \"com.sidequest.ora\"\r\n", "        \"com.sidequest.ora\",\r\n        \"com.sidequest.flexabody\"\r\n")));
+        }
+
         // The result lives in SessionState as JSON, and JsonUtility reads a null string back as "": an up-to-date
         // project would otherwise be told "Version  is out".
         [Test]
@@ -162,7 +225,11 @@ namespace BS.SDKEditor.Tests
             Assert.That(upToDate.error, Is.Null);
             Assert.That(upToDate.newerNeedsUnity, Is.Null);
             Assert.That(upToDate.unityNeeded, Is.Null);
+            Assert.That(upToDate.installable, Is.Null);
+            Assert.That(upToDate.replacement, Is.Null);
+            Assert.That(upToDate.embedded, Is.False);
             Assert.That(upToDate.scopes, Is.Empty);
+            Assert.That(upToDate.hosted, Is.Empty);
 
             var behind = new SdkUpdates.Result { current = "4.0.38", target = "4.0.44" };
             behind.scopes.Add("com.sidequest.flexabody");
@@ -170,6 +237,17 @@ namespace BS.SDKEditor.Tests
             Assert.That(read.target, Is.EqualTo("4.0.44"));
             Assert.That(read.newerNeedsUnity, Is.Null);
             Assert.That(read.scopes, Is.EqualTo(new[] { "com.sidequest.flexabody" }));
+
+            var copy = new SdkUpdates.Result { current = "4.0.38", embedded = true, installable = "4.0.44", replacement = "4.0.44" };
+            copy.hosted.Add("com.basis.sdk");
+            var readCopy = SdkUpdates.Result.FromJson(JsonUtility.ToJson(copy));
+            Assert.That(readCopy.embedded, Is.True);
+            Assert.That(readCopy.replacement, Is.EqualTo("4.0.44"));
+            Assert.That(readCopy.hosted, Is.EqualTo(new[] { "com.basis.sdk" }));
+            // A result is only used for the install it was made for.
+            Assert.That(SdkUpdates.IsFor(readCopy, "4.0.38", embedded: true), Is.True);
+            Assert.That(SdkUpdates.IsFor(readCopy, "4.0.38", embedded: false), Is.False);
+            Assert.That(SdkUpdates.IsFor(readCopy, "4.0.44", embedded: true), Is.False);
         }
     }
 }

@@ -31,6 +31,12 @@ namespace BS
         /// <summary>Why <paramref name="url"/> can't be fetched for the current world, or null when it can.</summary>
         internal static string Problem(string url) => Problem(url, BSScene.Current?.CurrentUrl, InEditor);
 
+        /// <summary>
+        /// Whether the current world may reach the player's own machine or network at all: in the editor, or when the
+        /// world's own page is served from there. Read on the main thread.
+        /// </summary>
+        internal static bool OwnNetworkAllowed => InEditor || IsPrivate(BSScene.Current?.CurrentUrl);
+
         /// <summary>The rule, with the world's page and the platform given: for tests.</summary>
         internal static string Problem(string url, string worldUrl, bool editor)
         {

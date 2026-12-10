@@ -26,6 +26,7 @@ namespace BS
         public System.Boolean IsPrepared { get { return isPrepared; } set { isPrepared = value; UpdateCallback(new List<PropertyName> { PropertyName.isPrepared }); } }
         public System.Boolean IsMuted { get { return isMuted; } set { isMuted = value; UpdateCallback(new List<PropertyName> { PropertyName.isMuted }); } }
         public System.Single Duration { get { return duration; } set { duration = value; UpdateCallback(new List<PropertyName> { PropertyName.duration }); } }
+        public System.String Failure { get { return failure; } set { failure = value; UpdateCallback(new List<PropertyName> { PropertyName.failure }); } }
         [Header("SYNC VIDEOPLAYER TO JS")]
         public bool _time;
 
@@ -50,12 +51,12 @@ namespace BS
 
         internal override void ReSetup()
         {
-            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.time, PropertyName.url, PropertyName.volume, PropertyName.loop, PropertyName.playOnAwake, PropertyName.skipOnDrop, PropertyName.waitForFirstFrame, PropertyName.isPlaying, PropertyName.isLooping, PropertyName.isPrepared, PropertyName.isMuted, PropertyName.duration, };
+            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.time, PropertyName.url, PropertyName.volume, PropertyName.loop, PropertyName.playOnAwake, PropertyName.skipOnDrop, PropertyName.waitForFirstFrame, PropertyName.isPlaying, PropertyName.isLooping, PropertyName.isPrepared, PropertyName.isMuted, PropertyName.duration, PropertyName.failure, };
             UpdateCallback(changedProperties);
         }
         internal override string GetSignature()
         {
-            return "VideoPlayer" +  PropertyName.time + time + PropertyName.url + url + PropertyName.volume + volume + PropertyName.loop + loop + PropertyName.playOnAwake + playOnAwake + PropertyName.skipOnDrop + skipOnDrop + PropertyName.waitForFirstFrame + waitForFirstFrame + PropertyName.isPlaying + isPlaying + PropertyName.isLooping + isLooping + PropertyName.isPrepared + isPrepared + PropertyName.isMuted + isMuted + PropertyName.duration + duration;
+            return "VideoPlayer" +  PropertyName.time + time + PropertyName.url + url + PropertyName.volume + volume + PropertyName.loop + loop + PropertyName.playOnAwake + playOnAwake + PropertyName.skipOnDrop + skipOnDrop + PropertyName.waitForFirstFrame + waitForFirstFrame + PropertyName.isPlaying + isPlaying + PropertyName.isLooping + isLooping + PropertyName.isPrepared + isPrepared + PropertyName.isMuted + isMuted + PropertyName.duration + duration + PropertyName.failure + failure;
         }
 
         internal override void Init(List<object> constructorProperties = null)
@@ -238,6 +239,15 @@ namespace BS
                         changedProperties.Add(PropertyName.duration);
                     }
                 }
+                if (values[i] is BSString)
+                {
+                    var valfailure = (BSString)values[i];
+                    if (valfailure.n == PropertyName.failure)
+                    {
+                        failure = valfailure.x;
+                        changedProperties.Add(PropertyName.failure);
+                    }
+                }
             }
             if (values.Count > 0) { UpdateCallback(changedProperties); }
         }
@@ -384,6 +394,18 @@ namespace BS
                     name = PropertyName.duration,
                     type = PropertyType.Float,
                     value = duration,
+                    componentType = ComponentType.VideoPlayer,
+                    oid = oid,
+                    cid = cid
+                });
+            }
+            if (force)
+            {
+                updates.Add(new BSComponentPropertyUpdate()
+                {
+                    name = PropertyName.failure,
+                    type = PropertyType.String,
+                    value = failure,
                     componentType = ComponentType.VideoPlayer,
                     oid = oid,
                     cid = cid

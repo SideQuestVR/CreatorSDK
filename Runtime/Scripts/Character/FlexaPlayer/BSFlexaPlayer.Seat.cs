@@ -275,10 +275,14 @@ namespace BS
         void RestoreSeatCollisions()
         {
             foreach (var pair in _seatExitPairs)
-                if (pair.player != null && pair.body != null)
+                if (InLoadedScene(pair.player) && InLoadedScene(pair.body))
                     Physics.IgnoreCollision(pair.body, pair.player, false);
             _seatExitPairs.Clear();
         }
+
+        // As Play ends the player goes after the world has started unloading, and Unity logs an error for a collider
+        // already out of its scene instead of changing it.
+        static bool InLoadedScene(Collider collider) => collider != null && collider.gameObject.scene.isLoaded;
 
         /// <summary>Whether a player who has just got off a seat is still inside the seat's body.</summary>
         internal static class SeatExitClearance

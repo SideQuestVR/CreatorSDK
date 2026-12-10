@@ -36,26 +36,9 @@ namespace BS
             float distanceToClipPlane = 0f;
             if (!ComputeRayAndDistance(eventData, ref ray, ref displayIndex, ref distanceToClipPlane))
                 return;
-
-            int count = Physics.RaycastNonAlloc(ray, _hits, Mathf.Max(MaxDistance, BSPointerRange.DefaultDistance), Layers);
-            float bestDistance = float.MaxValue;
-            int best = -1;
-            for (int i = 0; i < count; i++)
-            {
-                var hit = _hits[i];
-                if (hit.collider == null) continue;
-                if (!BSPointerRange.IsInRange(hit.collider.gameObject, hit.point)) continue;
-                // A world UI Toolkit panel's collider: its raycaster declined it (no pickable element there), so the
-                // pointer passes through the empty part of the panel.
-                if (hit.collider.GetComponentInParent<UIDocument>() != null) continue;
-                if (hit.distance >= bestDistance) continue;
-                bestDistance = hit.distance;
-                best = i;
-            }
-            if (best < 0)
+            if (!NearestHit(ray, _hits, null, out var nearest))
                 return;
 
-            var nearest = _hits[best];
             resultAppendList.Add(new RaycastResult
             {
                 gameObject = nearest.collider.gameObject,
@@ -67,6 +50,33 @@ namespace BS
                 displayIndex = displayIndex,
                 index = resultAppendList.Count,
             });
+        }
+
+        /// <summary>
+        /// The nearest world target along <paramref name="ray"/>, as the app's pointers find it: the mouse here, a hand
+        /// in a headset (<see cref="BSXRClickDispatcher"/>). Colliders under <paramref name="ignore"/> (the player's own
+        /// rig) don't count.
+        /// </summary>
+        internal static bool NearestHit(Ray ray, RaycastHit[] buffer, Transform ignore, out RaycastHit nearest)
+        {
+            int count = Physics.RaycastNonAlloc(ray, buffer, Mathf.Max(MaxDistance, BSPointerRange.DefaultDistance), Layers);
+            float bestDistance = float.MaxValue;
+            int best = -1;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = buffer[i];
+                if (hit.collider == null) continue;
+                if (ignore != null && hit.collider.transform.IsChildOf(ignore)) continue;
+                if (!BSPointerRange.IsInRange(hit.collider.gameObject, hit.point)) continue;
+                // A world UI Toolkit panel's collider: its raycaster declined it (no pickable element there), so the
+                // pointer passes through the empty part of the panel.
+                if (hit.collider.GetComponentInParent<UIDocument>() != null) continue;
+                if (hit.distance >= bestDistance) continue;
+                bestDistance = hit.distance;
+                best = i;
+            }
+            nearest = best >= 0 ? buffer[best] : default;
+            return best >= 0;
         }
     }
 }

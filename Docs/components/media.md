@@ -50,7 +50,7 @@ Plays a video on the object's own mesh: give the object a shape first, such as a
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `url` | string | "" | Address of the video: an MP4 file, or an HLS (`.m3u8`) or MPEG-TS stream, on demand or live |
+| `url` | string | "" | Address of the video: an MP4 file, or an HLS (`.m3u8`) or MPEG-TS stream, on demand or live. It can also be an HLS playlist your script wrote, as a `data:` URL (see [Your own playlist](#your-own-playlist)) |
 | `volume` | number | 0.5 | Volume, 0 to 1 |
 | `loop` | boolean | false | Start again at the end |
 | `playOnAwake` | boolean | true | Play as soon as the `url` is set; when off, the video is only loaded and waits for `PlayToggle()` |
@@ -59,6 +59,7 @@ Plays a video on the object's own mesh: give the object a shape first, such as a
 | `time` | number | 0 | Playback position in seconds; set it to seek |
 | `isPlaying`, `isLooping`, `isPrepared`, `isMuted` | boolean | — | Read-only: the player's state |
 | `duration` | number | — | Read-only: the video's length in seconds |
+| `failure` | string | "" | Read-only: why a `url` video stopped for good, or "" while nothing is wrong. Kept up to date for you (see [When a video fails](#when-a-video-fails)) |
 
 <div class="docs-tabs">
 
@@ -95,9 +96,71 @@ const playing = await video.GetProperty(BS.PN.isPlaying); // Read the live state
 video.WatchProperties([BS.PN.time]);                      // Keep video.time up to date (about once a second)
 ```
 
-The read-only properties keep the value they had when your script last asked, so read them with `GetProperty` (or `time` with `WatchProperties`) rather than straight off the component.
+The read-only properties keep the value they had when your script last asked, so read them with `GetProperty` (or `time` with `WatchProperties`) rather than straight off the component. `failure` is the exception: it reaches your script by itself whenever it changes.
 
 **What plays:** MP4 files, which start and seek without downloading the whole file, and HLS playlists and MPEG-TS streams, on demand or live. The picture can be H.264 anywhere, or HEVC where the device has a decoder for it; the device's own hardware decoder plays it. A live stream has a `duration` of 0, ignores `loop` and can't seek. Pausing a live stream and playing it again picks it up where it is now.
+
+### Your own playlist
+
+When your script finds the addresses of a video's parts itself, it can write the HLS playlist for them and play it straight away, with no server to host the playlist. Give `url` the playlist text as a `data:` URL:
+
+```js
+const videoUrl = "https://media.example.com/video.mp4";   // fragmented MP4, read in byte ranges
+const media = [
+    "#EXTM3U",
+    "#EXT-X-VERSION:7",
+    "#EXT-X-TARGETDURATION:6",
+    "#EXT-X-PLAYLIST-TYPE:VOD",
+    `#EXT-X-MAP:URI="${videoUrl}",BYTERANGE="741@0"`,
+    "#EXTINF:5.0,",
+    "#EXT-X-BYTERANGE:200000@741",
+    videoUrl,
+    "#EXTINF:5.0,",
+    "#EXT-X-BYTERANGE:180000@200741",
+    videoUrl,
+    "#EXT-X-ENDLIST"
+].join("\n");
+
+const asDataUrl = text => "data:application/vnd.apple.mpegurl;base64," + btoa(text);
+video.url = asDataUrl(media);
+```
+
+The playlists a playlist names can be `data:` URLs too: a master playlist's variants, a separate sound playlist (`#EXT-X-MEDIA:TYPE=AUDIO,...,URI="data:..."`) and an `EXT-X-MAP`. For example, a picture-only stream with its sound in its own playlist:
+
+```js
+const master = [
+    "#EXTM3U",
+    `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="sound",DEFAULT=YES,AUTOSELECT=YES,URI="${asDataUrl(soundPlaylist)}"`,
+    `#EXT-X-STREAM-INF:BANDWIDTH=2500000,CODECS="avc1.640028,mp4a.40.2",AUDIO="a"`,
+    asDataUrl(picturePlaylist)
+].join("\n");
+video.url = asDataUrl(master);
+```
+
+- Base64 and plain percent-encoded text (`"data:," + encodeURIComponent(text)`) both work. `btoa` only takes Latin-1 text, which is fine for playlists of ordinary URLs.
+- Every other address in the playlist must be a full `http` or `https` URL. A `data:` playlist has no address of its own, so a relative one such as `seg1.ts` is refused, and `failure` says so. As with `url` itself, addresses on the player's own machine or network (such as `192.168.1.1` or `localhost`) don't load unless your world's page is served from there too; this holds for every address a video fetches, redirects included.
+- The `data:` URL you give `url` must hold a playlist (text starting with `#EXTM3U`), not the video itself.
+- Each playlist can be up to 4 MB once its own `data:` URLs are taken out, and all of them together up to 8 MB (the `url` itself counts, nested playlists included), in up to 64 `data:` URLs, nested at most 4 deep.
+- Each video player keeps its playlists to itself, and lets them go when the video stops or its `url` changes. In a `failure`, a playlist of yours is named `data-url.invalid`.
+
+### When a video fails
+
+When a `url` video stops for good, `failure` says why in one short sentence, such as `this stream can't be played: ...`, `the connection to media.example.com keeps dropping` or `the video decoder failed`. It names a website at most, never a full address. It goes back to "" whenever the `url` is set, so a new reason always arrives as a change, even one that reads the same as the last. The same reason is in the log as a line starting `[BSVideoPlayer]`.
+
+`failure` reaches your script by itself, with an `object-update` event on the video's GameObject, so you can try another source:
+
+```js
+let triedFallback = false;
+obj.On("object-update", () => {
+    if (video.failure && !triedFallback) {
+        console.log("The video stopped:", video.failure);
+        triedFallback = true;          // so a fallback that fails too isn't retried forever
+        video.url = fallbackUrl;
+    }
+});
+```
+
+A sound that stops while the picture carries on is not a failure: the video keeps playing without it, and only the log says so.
 
 The picture is also a texture for other materials to show: `asset_video_` followed by the video player's `unityId`, from its first frame on. See [Textures](../browser/textures.md) for putting a texture reference on a material.
 

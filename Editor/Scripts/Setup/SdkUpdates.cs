@@ -28,14 +28,22 @@ namespace BS.SDKEditor.Setup
     /// hosts, and adds any that no scope covers yet to the registry entry the SDK comes from. That keeps both the
     /// panel's Update button and Package Manager's own Update working. It can't help a project whose installed SDK
     /// predates it: that one needs the names added by hand once (the installation guide says how).
+    ///
+    /// An SDK copied into the project's Packages folder (Package Manager lists it as Custom) is never updated: Package
+    /// Manager uses the folder instead of the registry. For one of those the check finds the registry's newest version
+    /// instead, and Replace (after asking) moves the copy, and copies of the packages that version needs from the same
+    /// registry, out of Packages (into Library/Removed packages) and installs it.
     /// </remarks>
     public static class SdkUpdates
     {
         const string LogTag = "[Creator SDK]";
         const string PackageName = PackageManagerUtility.PACKAGE_NAME;
         const string ManifestPath = "Packages/manifest.json";
-        // Where the installer points the registry; used to look when the manifest names no registry for the SDK.
-        const string DefaultRegistryUrl = "https://greenfield-registry.sdq.st";
+        // The installer's registry entry. Replace writes the same name and address, so importing the installer
+        // afterwards adds to that entry instead of failing on a second one. Also where a check looks when the manifest
+        // names no registry for the SDK.
+        const string InstallerRegistryName = "Greenfield-registry.sdq.st";
+        const string DefaultRegistryUrl = "https://greenfield-registry.sdq.st/";
         // Per editor session, so domain reloads don't ask the registry again.
         const string ResultKey = "BS.SDK.Update.Result";
         const string UpdatingKey = "BS.SDK.Update.Target";
@@ -45,6 +53,7 @@ namespace BS.SDKEditor.Setup
 
         static readonly TimeSpan RecheckAfter = TimeSpan.FromHours(1);
         static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(1);
+        static readonly TimeSpan CopyRecheckAfter = TimeSpan.FromMinutes(5);
 
         static bool s_Checking;
         static double s_CheckStarted;
@@ -52,9 +61,19 @@ namespace BS.SDKEditor.Setup
         // The update downloaded and Unity is importing it. Statics reset when scripts reload, which is when it's done.
         static bool s_Landing;
         static bool s_AddScopesAfterPlay;
+        // Replace moved the copy away and asked Package Manager to resolve; scripts reload when the registry's version lands.
+        static bool s_Replacing;
+        static double s_ReplaceStarted;
 
         /// <summary>For a test that drives a real check and update from a batch-mode editor; nothing else sets it.</summary>
         internal static bool RunInBatchMode;
+
+        // The SDK's own project embeds it as a submodule and works on it there.
+#if GREENFIELD_PROJECT
+        internal static readonly bool InGreenfield = true;
+#else
+        internal static readonly bool InGreenfield = false;
+#endif
 
         /// <summary>What the last check found.</summary>
         [Serializable]
@@ -71,8 +90,22 @@ namespace BS.SDKEditor.Setup
             public string newerNeedsUnity;
             /// <summary>The Unity version <see cref="newerNeedsUnity"/> needs, e.g. 6000.3.21f1.</summary>
             public string unityNeeded;
-            /// <summary>Packages <see cref="target"/> needs from the registry that no scope covered when it was checked.</summary>
+            /// <summary>Whether the check ran for an SDK copied into the Packages folder rather than one from the registry.</summary>
+            public bool embedded;
+            /// <summary>The registry's newest version this editor can install.</summary>
+            public string installable;
+            /// <summary>
+            /// For an SDK copied into the Packages folder: <see cref="installable"/>, to replace the copy with, when it's
+            /// the copy's version or newer. Never older: that would take away components the project may use.
+            /// </summary>
+            public string replacement;
+            /// <summary>
+            /// Packages <see cref="target"/> (or <see cref="replacement"/>) needs from the registry that no scope covered
+            /// when it was checked; the SDK itself too when no scope covers it.
+            /// </summary>
             public List<string> scopes = new List<string>();
+            /// <summary>Every package that version needs from the same registry, the SDK not included.</summary>
+            public List<string> hosted = new List<string>();
 
             internal DateTime CheckedAt =>
                 DateTime.TryParse(checkedAtUtc, null, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : DateTime.MinValue;
@@ -89,7 +122,10 @@ namespace BS.SDKEditor.Setup
                 result.target = NullIfEmpty(result.target);
                 result.newerNeedsUnity = NullIfEmpty(result.newerNeedsUnity);
                 result.unityNeeded = NullIfEmpty(result.unityNeeded);
+                result.installable = NullIfEmpty(result.installable);
+                result.replacement = NullIfEmpty(result.replacement);
                 result.scopes ??= new List<string>();
+                result.hosted ??= new List<string>();
                 return result;
             }
 
@@ -155,6 +191,48 @@ namespace BS.SDKEditor.Setup
         /// <summary>Whether the SDK comes from a package registry, the only kind of install this updates.</summary>
         internal static bool FromRegistry => PackageManagerUtility.localPackageInfo?.source == PackageSource.Registry;
 
+        /// <summary>
+        /// Whether the SDK is a copy in the project's Packages folder (Package Manager lists it as Custom) that Replace can
+        /// swap for the registry's version: not a Git checkout or a link, and not in the SDK's own project.
+        /// </summary>
+        internal static bool IsEmbeddedCopy
+        {
+            get
+            {
+                var package = PackageManagerUtility.localPackageInfo;
+                return !InGreenfield && package?.source == PackageSource.Embedded && WhyLeftAlone(package.resolvedPath) == null;
+            }
+        }
+
+        /// <summary>
+        /// Why Replace mustn't move a package folder, or null when it may. Someone works on a Git checkout (the SDK's
+        /// repository, a fork), and a link (symbolic link, junction) points at a folder that belongs somewhere else:
+        /// moving either could lose work.
+        /// </summary>
+        internal static string WhyLeftAlone(string folder)
+        {
+            if (string.IsNullOrEmpty(folder))
+                return "a folder Unity can't locate";
+            try
+            {
+                if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
+                    return "a link to a folder elsewhere";
+            }
+            catch (Exception)
+            {
+                return "a folder Unity can't locate";
+            }
+            if (Directory.Exists(Path.Combine(folder, ".git")) || File.Exists(Path.Combine(folder, ".git")))
+                return "a Git checkout";
+            return null;
+        }
+
+        /// <summary>A package folder as the creator sees it, e.g. "Packages/com.sidequest.creator-sdk".</summary>
+        internal static string FolderName(string resolvedPath) => "Packages/" + Path.GetFileName(resolvedPath?.TrimEnd('/', '\\') ?? "");
+
+        /// <summary>Replace is under way: the copy is gone and Package Manager is installing the registry's version.</summary>
+        internal static bool Replacing => s_Replacing && EditorApplication.timeSinceStartup - s_ReplaceStarted < 600;
+
         // Only the editor a creator works in: not batch runs (tests, builds), import workers, the standalone Profiler or
         // Multiplayer Play Mode's players, which would each ask the registry and could each write the manifest.
         static bool InCreatorsEditor =>
@@ -164,20 +242,28 @@ namespace BS.SDKEditor.Setup
         /// <summary>Starts a check when there's no recent result for the installed version. Returns at once.</summary>
         internal static void CheckIfDue()
         {
-            if (Checking || s_Add != null || EditorApplication.isPlayingOrWillChangePlaymode || !InCreatorsEditor || !FromRegistry)
+            if (Checking || s_Add != null || Replacing || EditorApplication.isPlayingOrWillChangePlaymode || !InCreatorsEditor)
+                return;
+            var embedded = IsEmbeddedCopy;
+            if (!FromRegistry && !embedded)
                 return;
             var last = Last;
             var current = PackageManagerUtility.currentVersion;
-            if (last != null && last.current == current)
+            if (IsFor(last, current, embedded))
             {
+                // A copy is checked more often: Replace removes it on the strength of the result.
                 var age = DateTime.UtcNow - last.CheckedAt;
-                if (age < (string.IsNullOrEmpty(last.error) ? RecheckAfter : RetryAfter))
+                if (age < (last.error != null ? RetryAfter : embedded ? CopyRecheckAfter : RecheckAfter))
                     return;
             }
             s_Checking = true;
             s_CheckStarted = EditorApplication.timeSinceStartup;
-            EditorCoroutineUtility.StartCoroutineOwnerless(Check(current));
+            EditorCoroutineUtility.StartCoroutineOwnerless(Check(current, embedded));
         }
+
+        /// <summary>Whether a result is for the SDK installed now: the same version, installed the same way.</summary>
+        internal static bool IsFor(Result result, string current, bool embedded) =>
+            result != null && result.current == current && result.embedded == embedded;
 
         /// <summary>Drops the last result, so the next look asks the registry again (the Setup panel's Re-check).</summary>
         internal static void Forget()
@@ -186,9 +272,9 @@ namespace BS.SDKEditor.Setup
                 SessionState.EraseString(ResultKey);
         }
 
-        static IEnumerator Check(string current)
+        static IEnumerator Check(string current, bool embedded)
         {
-            var result = new Result { current = current };
+            var result = new Result { current = current, embedded = embedded };
             var stored = false;
             try
             {
@@ -216,7 +302,13 @@ namespace BS.SDKEditor.Setup
                     else
                     {
                         var (newest, installable) = PickVersions(sdk, Application.unityVersion);
-                        if (installable != null && CompareVersions(installable, current) > 0)
+                        result.installable = installable;
+                        if (embedded)
+                        {
+                            if (installable != null && CompareVersions(installable, current) >= 0)
+                                result.replacement = installable;
+                        }
+                        else if (installable != null && CompareVersions(installable, current) > 0)
                             result.target = installable;
                         if (newest != null && newest != installable && CompareVersions(newest, current) > 0)
                         {
@@ -227,10 +319,14 @@ namespace BS.SDKEditor.Setup
 
                     // Every package the update would install from this registry, followed through their own dependencies.
                     // Unity's packages come from Unity's registry, so they're not looked up.
-                    if (result.target != null)
+                    var version = result.target ?? result.replacement;
+                    if (version != null)
                     {
                         var scopes = AllScopes(manifest);
-                        var queue = new Queue<KeyValuePair<string, string>>(Dependencies(sdk, result.target));
+                        // Only for a copy: a registry install came from a registry whose scopes cover it.
+                        if (!IsCovered(PackageName, scopes))
+                            result.scopes.Add(PackageName);
+                        var queue = new Queue<KeyValuePair<string, string>>(Dependencies(sdk, version));
                         var seen = new HashSet<string>(StringComparer.Ordinal);
                         while (queue.Count > 0 && result.error == null)
                         {
@@ -246,6 +342,7 @@ namespace BS.SDKEditor.Setup
                                     result.error = error;
                                 continue;
                             }
+                            result.hosted.Add(dependency.Key);
                             if (!IsCovered(dependency.Key, scopes))
                                 result.scopes.Add(dependency.Key);
                             foreach (var next in Dependencies(package, dependency.Value))
@@ -300,7 +397,7 @@ namespace BS.SDKEditor.Setup
             EditorApplication.playModeStateChanged -= AfterPlay;
             s_AddScopesAfterPlay = false;
             var last = Last;
-            if (last != null && last.error == null && last.target != null && last.current == PackageManagerUtility.currentVersion)
+            if (IsFor(last, PackageManagerUtility.currentVersion, false) && FromRegistry && last.error == null && last.target != null)
                 AddScopes(last);
         }
 
@@ -308,8 +405,8 @@ namespace BS.SDKEditor.Setup
         internal static bool StartUpdate()
         {
             var last = Last;
-            if (s_Add != null || !InCreatorsEditor || EditorApplication.isPlayingOrWillChangePlaymode ||
-                last?.target == null || last.current != PackageManagerUtility.currentVersion)
+            if (s_Add != null || !InCreatorsEditor || EditorApplication.isPlayingOrWillChangePlaymode || !FromRegistry ||
+                !IsFor(last, PackageManagerUtility.currentVersion, false) || last.target == null)
                 return false;
             // Normally done when the check ran; again in case the manifest was put back since.
             if (last.scopes.Count > 0)
@@ -350,6 +447,170 @@ namespace BS.SDKEditor.Setup
             }
             s_Add = null;
             ProjectSetup.NotifyChanged();
+        }
+
+        /// <summary>A package folder in Packages that Replace would move out of Packages.</summary>
+        internal readonly struct PackageCopy
+        {
+            public readonly string Name;
+            public readonly string Version;
+            /// <summary>The package's asset path, "Packages/" and its name, whatever its folder is called.</summary>
+            public readonly string AssetPath;
+            /// <summary>The folder on disk.</summary>
+            public readonly string Folder;
+            /// <summary><see cref="WhyLeftAlone"/> for the folder: null when Replace may move it.</summary>
+            public readonly string LeftAlone;
+
+            public PackageCopy(string name, string version, string assetPath, string folder)
+            {
+                Name = name;
+                Version = version;
+                AssetPath = assetPath;
+                Folder = folder;
+                LeftAlone = WhyLeftAlone(folder);
+            }
+
+            /// <summary>The folder as the creator sees it, e.g. "Packages/com.sidequest.creator-sdk".</summary>
+            public string Display => FolderName(Folder);
+
+            public override string ToString() => $"{Display} ({Version})";
+        }
+
+        /// <summary>
+        /// The copies in Packages Replace moves away: the SDK's, and any of the packages the replacement needs from the
+        /// same registry (a copy of an older one would stay in use and could break the new SDK). The SDK comes first.
+        /// </summary>
+        internal static List<PackageCopy> CopiesToReplace(Result result)
+        {
+            var names = new HashSet<string>(result?.hosted ?? new List<string>(), StringComparer.Ordinal) { PackageName };
+            return UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages()
+                .Where(package => package.source == PackageSource.Embedded && names.Contains(package.name))
+                .OrderBy(package => package.name == PackageName ? 0 : 1)
+                .ThenBy(package => package.name, StringComparer.Ordinal)
+                .Select(package => new PackageCopy(package.name, package.version, package.assetPath, package.resolvedPath))
+                .ToList();
+        }
+
+        /// <summary>
+        /// Where Replace puts the copies: out of Packages, so Package Manager stops using them, and kept, so nothing is lost.
+        /// Unity never loads anything from Library, and version control leaves it out.
+        /// </summary>
+        internal const string RemovedPackagesFolder = "Library/Removed packages";
+
+        /// <summary>
+        /// Moves a copy into <see cref="RemovedPackagesFolder"/> by renaming it, which moves all of it or none of it,
+        /// even with one of its native plugins loaded. Unity's trash moved such a folder piece by piece and left part of
+        /// it behind. Returns where it went, or null with <paramref name="error"/>.
+        /// </summary>
+        static string MoveOut(PackageCopy copy, out string error)
+        {
+            error = null;
+            try
+            {
+                var removed = Path.GetFullPath(RemovedPackagesFolder);
+                Directory.CreateDirectory(removed);
+                var name = $"{Path.GetFileName(copy.Folder.TrimEnd('/', '\\'))} {copy.Version}";
+                var destination = Path.Combine(removed, name);
+                for (var i = 2; Directory.Exists(destination) || File.Exists(destination); i++)
+                    destination = Path.Combine(removed, $"{name} ({i})");
+                Directory.Move(copy.Folder, destination);
+                return $"{RemovedPackagesFolder}/{Path.GetFileName(destination)}";
+            }
+            catch (Exception e)
+            {
+                error = e.Message;
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// For an SDK copied into Packages: moves the copies <see cref="CopiesToReplace"/> lists out of Packages (into
+        /// <see cref="RemovedPackagesFolder"/>) and installs the version the last check found from the registry, adding the
+        /// registry and the scopes it needs to the manifest. Asks first when <paramref name="ask"/>. Returns whether it
+        /// started; when it didn't, the project is as it was.
+        /// </summary>
+        internal static bool StartReplace(bool ask)
+        {
+            var last = Last;
+            if (s_Add != null || Replacing || !InCreatorsEditor || EditorApplication.isPlayingOrWillChangePlaymode || !IsEmbeddedCopy ||
+                !IsFor(last, PackageManagerUtility.currentVersion, true) || last.replacement == null || last.error != null)
+                return false;
+            var copies = CopiesToReplace(last);
+            if (copies.Count == 0 || copies[0].Name != PackageName || copies.Any(copy => copy.LeftAlone != null))
+                return false;
+
+            if (ask && !EditorUtility.DisplayDialog("Replace the SDK copy in Packages?",
+                    "Package Manager uses these folders in your project's Packages folder instead of the SideQuest package " +
+                    "registry, and never updates them:\n\n" + string.Join("\n", copies.Select(copy => "  " + copy)) + "\n\n" +
+                    $"Replace moves them out of Packages into {RemovedPackagesFolder} and installs Creator SDK {last.replacement} " +
+                    "from the registry. Unity doesn't use anything there, so changes you or someone else made in these folders " +
+                    "stop applying. Scenes keep their SDK components. Delete that folder once the new SDK works, or move the " +
+                    "folders back to undo this.\n\nIf you changed the SDK on purpose, press Cancel.",
+                    "Replace", "Cancel"))
+                return false;
+
+            // The manifest first, so the resolve after the folders go installs from the registry; put back as it was when
+            // the SDK's folder can't move.
+            string original;
+            string updated;
+            List<string> added;
+            try
+            {
+                original = File.ReadAllText(ManifestPath);
+                updated = WithSdk(original, last.replacement, last.scopes, out added);
+                if (updated == null)
+                {
+                    Debug.LogError($"{LogTag} Packages/manifest.json isn't valid JSON, so the SDK copy wasn't replaced. Fix the file, then try again.");
+                    return false;
+                }
+                File.WriteAllText(ManifestPath, updated, new UTF8Encoding(false));
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"{LogTag} Couldn't change Packages/manifest.json ({e.Message}), so the SDK copy wasn't replaced.");
+                return false;
+            }
+            // The SDK's copy on its own first: if it can't go, nothing else changes.
+            var sdkMovedTo = MoveOut(copies[0], out var sdkError);
+            if (sdkMovedTo == null)
+            {
+                string restore = null;
+                try
+                {
+                    File.WriteAllText(ManifestPath, original, new UTF8Encoding(false));
+                }
+                catch (Exception e)
+                {
+                    restore = e.Message;
+                }
+                var message = $"{copies[0].Display} couldn't be moved ({sdkError}). Close anything that has its files open, or restart " +
+                              "Unity, then press Replace again." +
+                              (restore != null ? $" Packages/manifest.json couldn't be put back as it was ({restore})." : " Nothing was changed.");
+                Debug.LogError($"{LogTag} Didn't replace the SDK copy: {message}");
+                if (ask)
+                    EditorUtility.DisplayDialog("The SDK copy wasn't replaced", message, "OK");
+                return false;
+            }
+            if (added.Count > 0)
+                Debug.Log($"{LogTag} Added {string.Join(", ", added)} to the SideQuest package registry's scopes in Packages/manifest.json.");
+            var moved = new List<string> { $"{copies[0]} to {sdkMovedTo}" };
+            foreach (var copy in copies.Skip(1))
+            {
+                var to = MoveOut(copy, out var error);
+                if (to != null)
+                    moved.Add($"{copy} to {to}");
+                else
+                    Debug.LogError($"{LogTag} Couldn't move {copy.Display} out of Packages ({error}), so the new SDK may use that copy " +
+                                   "instead of the registry's version. Close Unity, move the folder out of Packages, then open the project again.");
+            }
+            Debug.Log($"{LogTag} Moved {string.Join(", ", moved)}. Installing Creator SDK {last.replacement} from the SideQuest package " +
+                      $"registry; Unity imports it and recompiles. Delete {RemovedPackagesFolder} once it works, or move the folders back " +
+                      "to Packages to undo this.");
+            s_Replacing = true;
+            s_ReplaceStarted = EditorApplication.timeSinceStartup;
+            Client.Resolve();
+            ProjectSetup.NotifyChanged();
+            return true;
         }
 
         static void AddScopes(Result result)
@@ -513,8 +774,43 @@ namespace BS.SDKEditor.Setup
             if (!TryParse(manifestText, out var manifest))
                 return null;
             var registry = SdkRegistry(manifest);
-            if (registry == null)
+            if (registry == null || !AddToScopes(manifest, registry, scopes, added))
                 return null;
+            return Serialize(manifest, manifestText);
+        }
+
+        /// <summary>
+        /// For Replace: the manifest with the SDK's dependency set to <paramref name="version"/> and
+        /// <paramref name="scopes"/> added to the registry the SDK comes from. With no registry covering the SDK it uses
+        /// the entry at the installer's address, or adds the installer's entry. Null when the text isn't a JSON object.
+        /// </summary>
+        internal static string WithSdk(string manifestText, string version, IEnumerable<string> scopes, out List<string> added)
+        {
+            added = new List<string>();
+            if (!TryParse(manifestText, out var manifest))
+                return null;
+            var registry = SdkRegistry(manifest) ?? Registries(manifest).FirstOrDefault(entry =>
+                string.Equals(Text(entry["url"])?.TrimEnd('/'), DefaultRegistryUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
+            var newRegistry = registry == null;
+            if (newRegistry)
+                registry = new JObject { ["name"] = InstallerRegistryName, ["url"] = DefaultRegistryUrl, ["scopes"] = new JArray() };
+            // The SDK's own name too, in case the scope covering it went from the manifest since the check.
+            scopes = new[] { PackageName }.Concat(scopes ?? Enumerable.Empty<string>());
+            if (AddToScopes(manifest, registry, scopes, added) && newRegistry)
+            {
+                if (!(manifest["scopedRegistries"] is JArray registries))
+                    manifest["scopedRegistries"] = registries = new JArray();
+                registries.Add(registry);
+            }
+            if (!(manifest["dependencies"] is JObject dependencies))
+                manifest["dependencies"] = dependencies = new JObject();
+            dependencies[PackageName] = version;
+            return Serialize(manifest, manifestText);
+        }
+
+        // Adds the scopes no registry covers yet to the registry's list. Returns whether it added any.
+        static bool AddToScopes(JObject manifest, JObject registry, IEnumerable<string> scopes, List<string> added)
+        {
             var covered = AllScopes(manifest);
             if (!(registry["scopes"] is JArray list))
                 registry["scopes"] = list = new JArray();
@@ -525,9 +821,12 @@ namespace BS.SDKEditor.Setup
                 list.Add(scope);
                 added.Add(scope);
             }
-            if (added.Count == 0)
-                return null;
+            return added.Count > 0;
+        }
 
+        // Indented as Unity writes the manifest, with the original's line endings and final newline.
+        static string Serialize(JObject manifest, string manifestText)
+        {
             var newline = manifestText.Contains("\r\n") ? "\r\n" : "\n";
             var text = manifest.ToString(Formatting.Indented).Replace("\r\n", "\n");
             if (newline != "\n")
@@ -653,29 +952,46 @@ namespace BS.SDKEditor.Setup
 #endif
     }
 
-    /// <summary>The installed SDK version, and an Update button when a newer one is out.</summary>
+    /// <summary>
+    /// The installed SDK version, and an Update button when a newer one is out; for a copy in the Packages folder, a
+    /// Replace button that swaps it for the registry's version.
+    /// </summary>
     sealed class SdkUpdateSetupCheck : SetupCheck
     {
         public override string Id => "sdk.update";
         public override string Title => "SDK version";
         public override int Order => 1;
         public override SetupImportance Importance => SetupImportance.Recommended;
-        // A version change reimports and recompiles the SDK: only ever on its own button.
+        // A version change reimports and recompiles the SDK, and Replace deletes folders: only ever on its own button.
         public override bool InFixAll => false;
-        public override string FixLabel => "Update";
+        public override string FixLabel => SdkUpdates.IsEmbeddedCopy ? "Replace..." : "Update";
         public override string Why => "Each SDK version fixes problems and adds components, and the app keeps up with the newest one.";
         public override string WithoutIt => "Your world is built with the SDK you have: newer components and fixes aren't in it.";
         public override string FixChanges =>
             "Updates com.sidequest.creator-sdk in Packages/manifest.json to the newest version this Unity can install, with the packages " +
             "it depends on, the same as Update in Package Manager. Unity then imports it and recompiles. Packages it needs from the " +
-            "SideQuest registry that the registry's scopes don't name yet are added to them when the check runs.";
+            "SideQuest registry that the registry's scopes don't name yet are added to them when the check runs.\n\n" +
+            "For an SDK copied into the Packages folder (Package Manager lists it as Custom), Replace asks first, then moves the copy, " +
+            "and any copies there of packages the new version needs from the SideQuest registry, out of Packages into Library/Removed packages, where you can get them back. " +
+            "It sets the SDK's version in Packages/manifest.json, adding the registry and its scopes when they're missing, and Unity " +
+            "installs it from the registry.";
+
+        // What a creator can do by hand when Replace can't.
+        static string ReplaceByHand(string folder) =>
+            $"Close Unity, move the folder {folder} out of the project, open it again and install the SDK with the installer " +
+            "package (see Installation in the documentation).";
 
         public override SetupStatus Evaluate()
         {
+            // Before looking the package up: while it's replaced there's briefly none.
+            if (SdkUpdates.Replacing)
+                return SetupStatus.Working("Replacing the copy with the package registry's version...");
             var package = PackageManagerUtility.localPackageInfo;
             if (package == null)
                 return SetupStatus.Done("Couldn't tell which version is installed.");
             var current = package.version;
+            if (package.source == PackageSource.Embedded && !SdkUpdates.InGreenfield)
+                return EvaluateCopy(package);
             if (package.source != PackageSource.Registry)
                 return SetupStatus.Done($"Version {current}, from {SourceText(package.source)}: it isn't updated from the package registry.");
 
@@ -684,7 +1000,7 @@ namespace BS.SDKEditor.Setup
                 return SetupStatus.Working($"Updating to {updating}...");
             SdkUpdates.CheckIfDue();
             var last = SdkUpdates.Last;
-            if (last == null || last.current != current)
+            if (!SdkUpdates.IsFor(last, current, false))
                 return SdkUpdates.Checking
                     ? SetupStatus.Working("Checking for a newer version...")
                     : SetupStatus.Done($"Version {current}.");
@@ -707,7 +1023,45 @@ namespace BS.SDKEditor.Setup
             return SetupStatus.Done($"Version {current}, the newest.");
         }
 
-        public override bool Fix() => SdkUpdates.StartUpdate();
+        static SetupStatus EvaluateCopy(UnityEditor.PackageManager.PackageInfo package)
+        {
+            var current = package.version;
+            var folder = SdkUpdates.FolderName(package.resolvedPath);
+            var summary = $"Version {current} is a copy in the Packages folder, so it can't update";
+            var leftAlone = SdkUpdates.WhyLeftAlone(package.resolvedPath);
+            if (leftAlone != null)
+                return SetupStatus.Done($"Version {current}, {leftAlone} in the Packages folder: it isn't updated from the package registry.");
+            SdkUpdates.CheckIfDue();
+            var last = SdkUpdates.Last;
+            if (!SdkUpdates.IsFor(last, current, true))
+                return SdkUpdates.Checking
+                    ? SetupStatus.Working("Checking the package registry...")
+                    : SetupStatus.NeedsManualFix(summary, ReplaceByHand(folder));
+            if (last.error != null)
+                return SetupStatus.NeedsManualFix(summary,
+                    $"Couldn't check the package registry: {last.error}. Press Re-check to try again, or: {ReplaceByHand(folder)}");
+            if (last.replacement == null)
+            {
+                // Never offered: a version older than the copy would take away components the project may use.
+                var unity = last.newerNeedsUnity != null ? $" Version {last.newerNeedsUnity} needs Unity {last.unityNeeded} or later." : "";
+                return SetupStatus.NeedsManualFix(summary, last.installable != null
+                    ? $"The newest version Unity {Application.unityVersion} can install from the package registry is {last.installable}, " +
+                      $"older than this copy, so Replace isn't offered.{unity}"
+                    : $"The package registry has no SDK version Unity {Application.unityVersion} can install.{unity}");
+            }
+            var copies = SdkUpdates.CopiesToReplace(last);
+            var kept = copies.Where(copy => copy.LeftAlone != null).ToList();
+            if (kept.Count > 0)
+                return SetupStatus.NeedsManualFix(summary,
+                    string.Join("; ", kept.Select(copy => $"{copy.Display} is {copy.LeftAlone}")) +
+                    ", so Replace leaves it alone. Move it out of the Packages folder yourself, then press Re-check.");
+            return SetupStatus.NeedsFix(summary,
+                "Package Manager uses a package's folder in Packages instead of the registry (it lists it as Custom), and never updates it. " +
+                $"Replace moves {string.Join(", ", copies)} out of Packages and installs version {last.replacement} from the " +
+                "SideQuest package registry. It asks first.");
+        }
+
+        public override bool Fix() => SdkUpdates.IsEmbeddedCopy ? SdkUpdates.StartReplace(ask: true) : SdkUpdates.StartUpdate();
 
         static string SourceText(PackageSource source)
         {

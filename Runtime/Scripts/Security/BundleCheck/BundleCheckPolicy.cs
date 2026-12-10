@@ -99,7 +99,7 @@ namespace BS.Security
         internal static readonly string[] ExtraDeniedTypes =
         {
             "BS.Security.BundleLayoutProbe", "BS.BSStarterUpper", "BS.BSLink", "BS.Get", "BS.QuestHomeLoader", "BS.UI.Bridge.UIElementBridge",
-            "BS.BSFlexaPlayer", "BS.BSFlexaInputRelay", "BS.BSSceneClickDispatcher", "BS.BSWorldRaycaster", "BS.SdkAttachments",
+            "BS.BSFlexaPlayer", "BS.BSFlexaInputRelay", "BS.BSSceneClickDispatcher", "BS.BSXRClickDispatcher", "BS.BSWorldRaycaster", "BS.SdkAttachments",
             "BS.LoadingBarManager", "BS.FlexaHead",
             "UserData", "AvatarRef", "FlexaPose", "NameGenerator", "LegacyUserAttachmentHelper",
             "SideQuest.FlexaBody.PhysicsHand", "SideQuest.FlexaBody.GrabHand",

@@ -14,7 +14,8 @@ namespace BS
     /// Plays a video. A URL (MP4, HLS or MPEG-TS, on demand or live) plays on the SDK's own engine: the system's hardware
     /// decoders, sound through Audio Sources and the app's mixer, the picture on this object's renderer (or wherever this
     /// object's own Video Player points). A Video Clip stored in the world, with no URL, plays on Unity's Video Player as
-    /// it always has, and this component passes its controls on to it.
+    /// it always has, and this component passes its controls on to it. A page can also give an HLS playlist it wrote itself,
+    /// as a <c>data:</c> URL (see <see cref="DataPlaylist"/>), and reads why a URL video stopped from <c>failure</c>.
     /// </summary>
     [DefaultExecutionOrder(-1)]
     [RequireComponent(typeof(BSObjectId))]
@@ -57,6 +58,10 @@ namespace BS
 
         [Tooltip("The total duration of the video in seconds.")]
         [See(initial = "0")][SerializeField] internal float duration = 0;
+
+        [Tooltip("Read only: why a URL video stopped for good (refused, unreachable, not a video this player can play), or empty. " +
+                 "It names a host at most, never a full address. Sent to the page as it changes.")]
+        [See(initial = "")][SerializeField] internal string failure = "";
 
         // Opt-in, authoring-only, and deliberately without [See]/[Watch]: it is not part of the JS
         // wire and the codegen must leave it alone.
@@ -253,11 +258,21 @@ namespace BS
             var urlChanged = changedProperties.Contains(PropertyName.url);
             if (urlChanged)
             {
-                var address = PageUrl.Refuse(url, nameof(BSVideoPlayer)) ? "" : url;
+                // A new url starts with no failure, so a page hears a new one even when it reads the same as the last.
+                ReportFailure("");
+                // A data: URL is a playlist the page wrote itself (see DataPlaylist): nothing is fetched for it, and the
+                // addresses inside it go through the engine's checks like any playlist's.
+                string refusal = null;
+                if (!DataPlaylist.IsDataUrl(url) && PageUrl.Refuse(url, nameof(BSVideoPlayer)))
+                {
+                    refusal = PageUrl.Problem(url) ?? BSAssetKey.WebAddressesOnly;
+                }
+                var address = refusal != null ? "" : url;
                 var wasPlaying = _usingEngine ? _engine.IsPlaying : hasClip && _clip.isPlaying;
                 if (string.IsNullOrEmpty(address))
                 {
                     StopEngine();
+                    ReportFailure(refusal ?? "");
                 }
                 else
                 {
@@ -345,6 +360,57 @@ namespace BS
             _engine.Open(address, settings, play && isActiveAndEnabled, startSeconds);
             // Set while inactive: it plays once enabled.
             _resumeOnEnable = play && !isActiveAndEnabled;
+            // Empty for a new video, or why it couldn't even start (a broken data: URL).
+            ReportFailure(_engine.Failure);
+        }
+
+        const int MaxFailureChars = 200;
+
+        // The last reason shortened, kept so the per-frame check in ReadEngine doesn't make a new string each frame.
+        string _shortenedFrom, _shortened;
+
+        // A refusal can quote a little of a playlist (an encryption method's name): one short sentence is enough.
+        string Shortened(string reason)
+        {
+            reason = reason ?? "";
+            if (reason.Length <= MaxFailureChars)
+            {
+                return reason;
+            }
+            if (!ReferenceEquals(reason, _shortenedFrom))
+            {
+                _shortenedFrom = reason;
+                _shortened = reason.Substring(0, MaxFailureChars - 3) + "...";
+            }
+            return _shortened;
+        }
+
+        // Sent to the page as soon as it changes. A [See] property otherwise reaches the page only when it asks (Q) or the
+        // scene is replayed to it, and a page that falls back to another player needs to hear at once.
+        void ReportFailure(string reason)
+        {
+            reason = Shortened(reason);
+            if (failure == reason)
+            {
+                return;
+            }
+            failure = reason;
+            if (scene == null)
+            {
+                return;
+            }
+            scene.SetFromUnityProperties(new List<BSComponentPropertyUpdate>
+            {
+                new BSComponentPropertyUpdate
+                {
+                    name = PropertyName.failure,
+                    type = PropertyType.String,
+                    value = failure,
+                    componentType = ComponentType.VideoPlayer,
+                    oid = oid,
+                    cid = cid
+                }
+            });
         }
 
         // A URL video pauses while its object is inactive (its sound sources stop with it) and carries on when it comes back.
@@ -761,6 +827,10 @@ namespace BS
             if (isMuted != _engine.Muted)
             {
                 isMuted = _engine.Muted;
+            }
+            if (failure != Shortened(_engine.Failure))
+            {
+                ReportFailure(_engine.Failure);
             }
         }
 

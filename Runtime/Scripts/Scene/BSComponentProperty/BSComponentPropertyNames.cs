@@ -366,5 +366,6 @@ namespace BS
         unloadWhen,
         useCustomUserAgent,
         userAgent,
+        failure,
     }
 }
