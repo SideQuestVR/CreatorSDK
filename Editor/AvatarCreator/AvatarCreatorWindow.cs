@@ -470,7 +470,7 @@ namespace BS.AvatarCreator
                     if (m == null || (!builtIn && VrcSetup.ToonFamily(m) == null)) return m;
                     if (copies.TryGetValue(m, out var copy)) return copy;
                     copy = new Material(m) { name = m.name };
-                    if (!(builtIn ? MobileShaders.ConvertToAppShader(copy) : VrcSetup.ToToon(copy))) { Object.DestroyImmediate(copy); return copies[m] = m; }
+                    if (!(builtIn ? MobileShaders.ConvertToAppShader(copy) : VrcSetup.ToToon(copy, m))) { Object.DestroyImmediate(copy); return copies[m] = m; }
                     if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(System.IO.Path.GetDirectoryName(folder).Replace('\\', '/'), System.IO.Path.GetFileName(folder));
                     // A second Save refreshes its earlier copy (same GUID) rather than adding another.
                     var at = $"{folder}/{m.name}.mat";
