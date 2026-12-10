@@ -408,11 +408,18 @@ namespace BS.AvatarCreator
             {
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(source, scene);
                 instance.name = System.IO.Path.GetFileNameWithoutExtension(path);
+                var view = VrcSetup.ViewPosition(source);
+                if (view != null) VrcCopy(instance, path);
                 SkinFollow.Apply(instance);
                 SolePoints.Write(instance);
-                EyeFinder.Write(instance);
+                EyeFinder.Write(instance, view);
                 PrefabUtility.SaveAsPrefabAsset(instance, path, out var ok);
                 if (!ok) Debug.LogError($"[Avatar Creator] Couldn't save {path}.");
+                else if (view != null)
+                {
+                    var left = VrcSetup.AddPhysBones(AssetDatabase.LoadAssetAtPath<GameObject>(path), source);
+                    if (left.Count > 0) Debug.Log($"[Avatar Creator] Its PhysBones became jiggle rigs, all but {string.Join(", ", left)}: those would pass Full Trust's jiggle bones.");
+                }
                 else if (VrmSetup.InfoOf(source) is VrmInfo vrm && vrm.Springs.Count > 0)
                 {
                     var left = VrmSetup.AddSprings(AssetDatabase.LoadAssetAtPath<GameObject>(path), vrm);
@@ -424,6 +431,39 @@ namespace BS.AvatarCreator
             {
                 EditorSceneManager.ClosePreviewScene(scene);
             }
+        }
+
+        /// <summary>
+        /// A VRChat avatar's copy stands alone (not a variant of its prefab, whose VRChat scripts are missing here): unpacked,
+        /// its missing scripts dropped, its Poiyomi and lilToon materials copied beside it as our Toon.
+        /// </summary>
+        static void VrcCopy(GameObject instance, string path)
+        {
+            PrefabUtility.UnpackPrefabInstance(instance, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            foreach (var t in instance.GetComponentsInChildren<Transform>(true))
+                GameObjectUtility.RemoveMonoBehavioursWithMissingScript(t.gameObject);
+            var folder = System.IO.Path.GetDirectoryName(path).Replace('\\', '/') + "/" + instance.name + " Materials";
+            var copies = new Dictionary<Material, Material>();
+            foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
+                renderer.sharedMaterials = renderer.sharedMaterials.Select(m =>
+                {
+                    if (m == null || VrcSetup.ToonFamily(m) == null) return m;
+                    if (copies.TryGetValue(m, out var copy)) return copy;
+                    copy = new Material(m) { name = m.name };
+                    if (!VrcSetup.ToToon(copy)) { Object.DestroyImmediate(copy); return copies[m] = m; }
+                    if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(System.IO.Path.GetDirectoryName(folder).Replace('\\', '/'), System.IO.Path.GetFileName(folder));
+                    // A second Save refreshes its earlier copy (same GUID) rather than adding another.
+                    var at = $"{folder}/{m.name}.mat";
+                    var earlier = AssetDatabase.LoadAssetAtPath<Material>(at);
+                    if (earlier != null && !copies.ContainsValue(earlier))
+                    {
+                        EditorUtility.CopySerialized(copy, earlier);
+                        Object.DestroyImmediate(copy);
+                        return copies[m] = earlier;
+                    }
+                    AssetDatabase.CreateAsset(copy, AssetDatabase.GenerateUniqueAssetPath(at));
+                    return copies[m] = copy;
+                }).ToArray();
         }
 
         void OpenInBuilder()

@@ -144,6 +144,7 @@ namespace BS.AvatarCreator
             var rows = new List<CheckRow>();
             if (target == null) return rows;
             VrmSetup.Rows(rows, target);
+            VrcSetup.Rows(rows, target);
             var importer = ImporterOf(target);
             var animator = target.GetComponent<Animator>();
 
