@@ -25,7 +25,7 @@ namespace BS
     {
         public ShaderType shaderType = ShaderType.Custom;
         MeshRenderer _renderer;
-        [Tooltip("The name of the shader to use for this material.")]
+        [Tooltip("The name of the shader to use for this material. The BS/Mobile shaders (BS/Mobile/Standard Lit, PBR, Toon...) take the texture, tiling, colour, side and normal map, and draw transparent when the colour's alpha is below 1; the roughness and AO maps are for the Unlit/Diffuse shaders only.")]
         [See(initial = "\"Unlit/Diffuse\"")][SerializeField] internal string shaderName = "Unlit/Diffuse";
 
         [Tooltip("The texture to apply to the material. Provide a valid URL, asset reference or a registered scheme reference such as cc0:{slug}/basecolor/{size}.")]
@@ -76,6 +76,13 @@ namespace BS
         static readonly int CullId = Shader.PropertyToID("_Cull");
         static readonly int NormalStrengthId = Shader.PropertyToID("_NormalStrength");
         static readonly int TriplanarScaleId = Shader.PropertyToID("_TriplanarScale");
+        // The BS/Mobile shaders' names for the same roles (URP's): see MainSlot and NormalSlot.
+        static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+        static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
+        static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
+        static readonly int RenderModeId = Shader.PropertyToID("_RenderMode");
+        // At or above this the colour is opaque; the float has been through the wire.
+        const float OpaqueAlpha = 0.999f;
         const string KeywordNormalMap = "_BS_NORMALMAP";
         const string KeywordMaskMaps = "_BS_MASKMAPS";
 
@@ -267,10 +274,10 @@ namespace BS
                 if (!string.IsNullOrEmpty(reference) && reference.StartsWith("asset_"))
                     tasks.Add(SetTextureSlot(material, propertyId, reference, linear, isMain));
             }
-            Follow(NormalMapId, normalMap, true, false);
+            Follow(NormalSlot(material), normalMap, true, false);
             Follow(RoughnessMapId, roughnessMap, true, false);
             Follow(AOMapId, aoMap, true, false);
-            Follow(MainTexId, texture, false, true);
+            Follow(MainSlot(material), texture, false, true);
             await Task.WhenAll(tasks);
             return true;
         }
@@ -289,9 +296,10 @@ namespace BS
             {
                 material.SetFloat(CullId, 2 - (int)side);
             }
-            if (material.HasProperty(MainTexId))
+            var mainSlot = MainSlot(material);
+            if (material.HasProperty(mainSlot))
             {
-                material.SetTextureScale(MainTexId, new Vector2(textureScale, textureScale));
+                material.SetTextureScale(mainSlot, new Vector2(textureScale, textureScale));
             }
             if (material.HasProperty(TriplanarScaleId))
             {
@@ -303,16 +311,56 @@ namespace BS
             }
             SetKeyword(material, KeywordNormalMap, !string.IsNullOrEmpty(normalMap));
             SetKeyword(material, KeywordMaskMaps, !string.IsNullOrEmpty(roughnessMap) || !string.IsNullOrEmpty(aoMap));
+            if (IsMobile(material))
+            {
+                ApplyMobileState(material);
+            }
 
-            _ = SetTextureSlot(material, NormalMapId, normalMap, linear: true, isMain: false);
+            // Roughness and AO stay on the old shaders' names: no BS/Mobile shader reads separate maps, so on those the
+            // slots are absent and SetTextureSlot leaves them.
+            _ = SetTextureSlot(material, NormalSlot(material), normalMap, linear: true, isMain: false);
             _ = SetTextureSlot(material, RoughnessMapId, roughnessMap, linear: true, isMain: false);
             _ = SetTextureSlot(material, AOMapId, aoMap, linear: true, isMain: false);
-            var loaded = await SetTextureSlot(material, MainTexId, texture, linear: false, isMain: true, waitForTexture);
+            var loaded = await SetTextureSlot(material, mainSlot, texture, linear: false, isMain: true, waitForTexture);
             if (!loaded)
             {
                 materialCache.Remove(signature);
             }
             return loaded;
+        }
+
+        /// <summary>Whether <paramref name="material"/> draws with one of the BS/Mobile shaders.</summary>
+        static bool IsMobile(Material material) =>
+            material != null && material.shader != null && MobileShaders.IsMobile(material.shader.name);
+
+        /// <summary>
+        /// The slot <see cref="texture"/> goes in: <c>_BaseMap</c> on the BS/Mobile shaders, <c>_MainTex</c> on the rest.
+        /// Mapped here by role rather than renaming the shaders' properties, which uploaded avatars and inventory objects
+        /// already use.
+        /// </summary>
+        static int MainSlot(Material material) => IsMobile(material) ? BaseMapId : MainTexId;
+
+        /// <summary>The slot <see cref="normalMap"/> goes in: <c>_BumpMap</c> on the BS/Mobile shaders, <c>_NormalMap</c> on the rest.</summary>
+        static int NormalSlot(Material material) => IsMobile(material) ? BumpMapId : NormalMapId;
+
+        /// <summary>
+        /// What a BS/Mobile material needs beyond the shared properties: the normal strength under its own name, the
+        /// render mode (transparent when the colour isn't fully opaque, as the editor's transparent twins are), then the
+        /// keywords and render state that follow from them. Those shaders do nothing for themselves: without this every
+        /// one is opaque, and a normal map shows only once <see cref="Assign"/> runs the setup again.
+        /// </summary>
+        void ApplyMobileState(Material material)
+        {
+            if (material.HasProperty(BumpScaleId))
+            {
+                material.SetFloat(BumpScaleId, normalStrength);
+            }
+            if (material.HasProperty(RenderModeId))
+            {
+                var mode = color.w < OpaqueAlpha ? MobileShaders.RenderMode.Transparent : MobileShaders.RenderMode.Opaque;
+                material.SetFloat(RenderModeId, (float)mode);
+            }
+            MobileShaders.SetupKeywordsAndRenderState(material);
         }
 
         static void SetKeyword(Material material, string keyword, bool enabled)
@@ -361,7 +409,7 @@ namespace BS
             if (_renderer == null || _renderer.sharedMaterial == null) return;
             if (string.IsNullOrEmpty(texture) || !DrawsCachedMaterial())
             {
-                await SetTextureSlot(_renderer.sharedMaterial, MainTexId, texture, linear: false, isMain: true);
+                await SetTextureSlot(_renderer.sharedMaterial, MainSlot(_renderer.sharedMaterial), texture, linear: false, isMain: true);
                 return;
             }
             var request = ++textureRequest;
@@ -531,6 +579,11 @@ namespace BS
             // so the null check is on IT, not on this - every object sharing it swaps together.
             if (material == null || tex == null) return;
             material.SetTexture(propertyId, tex);
+            // A BS/Mobile shader's normal-map keyword follows the texture being there (SetupKeywordsAndRenderState).
+            if (propertyId == BumpMapId && IsMobile(material))
+            {
+                MobileShaders.SetupKeywordsAndRenderState(material);
+            }
             if (isMain)
             {
                 mainTex = tex;

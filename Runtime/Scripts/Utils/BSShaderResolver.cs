@@ -65,6 +65,17 @@ namespace BS
                 shaderName = fallbackName;
             }
 
+            // A BS/Mobile name is always the app's own copy. Shader.Find could return a shader of the same name from a
+            // world's bundle, and the cache below would then keep it for every later world.
+            if (MobileShaders.IsMobile(shaderName))
+            {
+                var app = MobileShaders.AppShader(shaderName);
+                if (app != null)
+                {
+                    return app;
+                }
+            }
+
             // Cached entries can be destroyed on scene teardown, so re-resolve if that happened.
             if (cache.TryGetValue(shaderName, out var cached) && cached != null)
             {
