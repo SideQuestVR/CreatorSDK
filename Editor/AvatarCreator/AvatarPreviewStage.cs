@@ -120,6 +120,8 @@ namespace BS.AvatarCreator
         internal readonly Pose[] HandlePoses = new Pose[3];
         internal readonly int[] Gesture = { -1, -1 };
         internal bool FocusHands, ShowEye;
+        /// <summary>Draws the humanoid skeleton, fingers too, over the mesh.</summary>
+        internal bool ShowBones;
         internal int FocusSide = 1;
         /// <summary>2D hand close-ups: degrees round from the front view (90: from the avatar's right).</summary>
         internal float HandYaw;
@@ -725,6 +727,23 @@ namespace BS.AvatarCreator
             DrawHandles();
             DrawEye();
             DrawChain();
+            DrawSkeleton();
+        }
+
+        void DrawSkeleton()
+        {
+            if (!ShowBones || animator == null || animator.avatar == null || !animator.avatar.isHuman) return;
+            dotColor ??= new MaterialPropertyBlock();
+            var left = new Color(0.35f, 0.62f, 1f, 0.9f);
+            var right = new Color(1f, 0.45f, 0.72f, 0.9f);
+            var centre = new Color(0.45f, 0.92f, 0.72f, 0.9f);
+            for (var b = HumanBodyBones.Hips; b < HumanBodyBones.LastBone; b++)
+            {
+                var bone = animator.GetBoneTransform(b);
+                if (bone == null) continue;
+                var name = b.ToString();
+                DrawBone(bone, name.StartsWith("Left") ? left : name.StartsWith("Right") ? right : centre, 0.6f);
+            }
         }
 
         void EnsureChainMaterial()
