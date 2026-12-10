@@ -82,6 +82,20 @@ namespace BS
         /// </summary>
         public static Func<BSSeat, bool> OccupiedByOtherResolver { get; set; }
 
+        /// <summary>
+        /// When this says true for a seat, clicking it doesn't sit you: set by an in-world editor, for the seats it is
+        /// building while it is open, so pointing at one to select it doesn't sit the builder down or show the sit
+        /// holograms. A page's scripted
+        /// Sit is not gated, and every other seat works as ever (as <see cref="Portal.Held"/> for portals).
+        /// </summary>
+        public static Func<BSSeat, bool> Held { get; set; }
+
+        bool IsHeld()
+        {
+            try { return Held != null && Held(this); }
+            catch (Exception) { return false; }
+        }
+
         /// <summary>Whether someone other than the local player is sitting on this seat (see <see cref="OccupiedByOtherResolver"/>).</summary>
         public bool IsOccupiedByOther
         {
@@ -331,7 +345,8 @@ namespace BS
                 {
                     // BSScene.Click rechecks the actual collider's shared range policy on release.
                     // Someone else is on it: the click was most likely aimed at them, not the seat.
-                    if (isActiveAndEnabled && !IsOccupiedByOther) _Sit();
+                    // Held by an editor building it: the click selects it rather than sitting down.
+                    if (isActiveAndEnabled && !IsOccupiedByOther && !IsHeld()) _Sit();
                 };
             }
             foreach (var col in GetComponentsInChildren<Collider>(true))
