@@ -74,6 +74,8 @@ namespace BS.VideoStream
 
         VideoPlaybackSettings _settings = new VideoPlaybackSettings();
         string _url = "";
+        // A page's own playlist (a data: URL), decoded once when the url is opened; null for a web address.
+        DataPlaylist _dataPlaylist;
         CancellationTokenSource _cancel;
         VideoSession _session;
         NativeVideoOutput _video;
@@ -249,6 +251,20 @@ namespace BS.VideoStream
             _wantPlay = play;
             _startMediaUs = (long)(Math.Max(0, startSeconds) * 1e6);
             _reclaims = 0;
+            _dataPlaylist = null;
+            if (DataPlaylist.IsDataUrl(_url))
+            {
+                _dataPlaylist = DataPlaylist.Create(_url, HttpStreamTransport.Shared, out var problem);
+                if (_dataPlaylist == null)
+                {
+                    Warn("[BSVideoPlayer] " + _name + ": Stopped: " + problem + ".");
+                    _failed = true;
+                    Failure = problem;
+                    State = VideoPlaybackState.Failed;
+                    Failed?.Invoke(problem);
+                    return;
+                }
+            }
             StartSession(_startMediaUs);
             VideoFrameDriver.Register(this);
         }
@@ -262,7 +278,7 @@ namespace BS.VideoStream
             _video = video ? new NativeVideoOutput(cpu ? 1920 : 4096, cpu ? 1088 : 4096) : null;
             var options = _options = new VideoSessionOptions
             {
-                Url = _url,
+                Url = _dataPlaylist != null ? _dataPlaylist.Entry : _url,
                 Layout = ChannelLayouts.Of(_settings.MaxChannels),
                 AudioEnabled = _settings.Audio,
                 VideoEnabled = video,
@@ -274,7 +290,7 @@ namespace BS.VideoStream
                 Log = Warn,
             };
             var output = NewOutput(!_wantPlay);
-            _session = new VideoSession(options, HttpStreamTransport.Shared, output, (IVideoOutput)_video ?? new NoVideo(), _cancel.Token);
+            _session = new VideoSession(options, (IStreamTransport)_dataPlaylist ?? HttpStreamTransport.Shared, output, (IVideoOutput)_video ?? new NoVideo(), _cancel.Token);
             var thread = new Thread(_session.Run) { IsBackground = true, Name = "BSVideoPlayer" };
             thread.Start();
             ResetClock();

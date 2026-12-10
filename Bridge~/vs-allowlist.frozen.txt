@@ -3082,6 +3082,7 @@ BS.BSVideoPlayer.CompareTag
 BS.BSVideoPlayer.Destroy
 BS.BSVideoPlayer.Duration
 BS.BSVideoPlayer.Equals
+BS.BSVideoPlayer.Failure
 BS.BSVideoPlayer.GetComponent
 BS.BSVideoPlayer.GetComponentInChildren
 BS.BSVideoPlayer.GetComponentInParent
@@ -6242,6 +6243,7 @@ BS.BanterVideoPlayer.CompareTag
 BS.BanterVideoPlayer.Destroy
 BS.BanterVideoPlayer.Duration
 BS.BanterVideoPlayer.Equals
+BS.BanterVideoPlayer.Failure
 BS.BanterVideoPlayer.GetComponent
 BS.BanterVideoPlayer.GetComponentInChildren
 BS.BanterVideoPlayer.GetComponentInParent
@@ -9532,6 +9534,7 @@ Banter.SDK.BSVideoPlayer.CompareTag
 Banter.SDK.BSVideoPlayer.Destroy
 Banter.SDK.BSVideoPlayer.Duration
 Banter.SDK.BSVideoPlayer.Equals
+Banter.SDK.BSVideoPlayer.Failure
 Banter.SDK.BSVideoPlayer.GetComponent
 Banter.SDK.BSVideoPlayer.GetComponentInChildren
 Banter.SDK.BSVideoPlayer.GetComponentInParent
@@ -12692,6 +12695,7 @@ Banter.SDK.BanterVideoPlayer.CompareTag
 Banter.SDK.BanterVideoPlayer.Destroy
 Banter.SDK.BanterVideoPlayer.Duration
 Banter.SDK.BanterVideoPlayer.Equals
+Banter.SDK.BanterVideoPlayer.Failure
 Banter.SDK.BanterVideoPlayer.GetComponent
 Banter.SDK.BanterVideoPlayer.GetComponentInChildren
 Banter.SDK.BanterVideoPlayer.GetComponentInParent

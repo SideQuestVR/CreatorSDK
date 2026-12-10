@@ -46,7 +46,7 @@ namespace BS.SDKEditor
 
             return BSComponentInspector.Build(
                 editor,
-                new string[] { "url", "volume", "loop", "playOnAwake", "skipOnDrop", "waitForFirstFrame", "isPlaying", "isLooping", "isPrepared", "isMuted", "duration" },
+                new string[] { "url", "volume", "loop", "playOnAwake", "skipOnDrop", "waitForFirstFrame", "isPlaying", "isLooping", "isPrepared", "isMuted", "duration", "failure" },
                 new string[] { "time" }, syncSection);
         }
     }

@@ -458,7 +458,8 @@
     {"id": 360, "name": "unloadDelay", "retired": true},
     {"id": 361, "name": "unloadWhen", "retired": true},
     {"id": 362, "name": "useCustomUserAgent"},
-    {"id": 363, "name": "userAgent"}
+    {"id": 363, "name": "userAgent"},
+    {"id": 364, "name": "failure"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -3134,14 +3135,15 @@
         {"name": "isLooping", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 238, "initial": "false"},
         {"name": "isPrepared", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 239, "initial": "false"},
         {"name": "isMuted", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 240, "initial": "false"},
-        {"name": "duration", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 241, "initial": "0"}
+        {"name": "duration", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 241, "initial": "0"},
+        {"name": "failure", "attr": "See", "type": "System.String", "wire": "String", "propId": 364}
       ],
       "methods": [
         {"name": "_PlayToggle", "returns": "System.Void", "params": []},
         {"name": "_MuteToggle", "returns": "System.Void", "params": []},
         {"name": "_Stop", "returns": "System.Void", "params": []}
       ],
-      "tsConstructor": ["url: String | any = new String()", "volume: number = 0.5", "loop: boolean = false", "playOnAwake: boolean = true", "skipOnDrop: boolean = true", "waitForFirstFrame: boolean = true", "isPlaying: boolean = false", "isLooping: boolean = false", "isPrepared: boolean = false", "isMuted: boolean = false", "duration: number = 0", "time: number = 0"]
+      "tsConstructor": ["url: String | any = new String()", "volume: number = 0.5", "loop: boolean = false", "playOnAwake: boolean = true", "skipOnDrop: boolean = true", "waitForFirstFrame: boolean = true", "isPlaying: boolean = false", "isLooping: boolean = false", "isPrepared: boolean = false", "isMuted: boolean = false", "duration: number = 0", "failure: String = new String()", "time: number = 0"]
     },
     {"name": "WorldObject", "cs": "BS.BSWorldObject", "base": "BS.BSComponentBase", "fields": [], "methods": [], "tsConstructor": []},
     {
