@@ -23,6 +23,8 @@ namespace BS.Security
     internal sealed class SafetyLimits
     {
         internal int Triangles, Materials, ParticleSystems, Particles, Lights, AudioSources, JiggleBones;
+        /// <summary>Trail and line renderers together; -1: no count of their own (objects).</summary>
+        internal int TrailsAndLines = -1;
         internal long DataBytes;
     }
 
@@ -30,7 +32,7 @@ namespace BS.Security
     internal sealed class SafetyMeasure
     {
         internal long Triangles, Particles, DataBytes;
-        internal int Materials, ParticleSystems, Lights, AudioSources, JiggleBones;
+        internal int Materials, ParticleSystems, Lights, AudioSources, JiggleBones, TrailsAndLines;
     }
 
     /// <summary>What can keep a version from a level: what can't be taken off a copy.</summary>
@@ -87,9 +89,9 @@ namespace BS.Security
         static readonly SafetyLimits[] avatarLimits =
         {
             null,
-            new SafetyLimits { Triangles = 32000, Materials = 4, ParticleSystems = 1, Particles = 30, Lights = 0, AudioSources = 0, JiggleBones = 12, DataBytes = 32 * MB },
-            new SafetyLimits { Triangles = 50000, Materials = 8, ParticleSystems = 2, Particles = 200, Lights = 1, AudioSources = 2, JiggleBones = 16, DataBytes = 48 * MB },
-            new SafetyLimits { Triangles = 70000, Materials = 16, ParticleSystems = 4, Particles = 300, Lights = 1, AudioSources = 2, JiggleBones = 24, DataBytes = 64 * MB },
+            new SafetyLimits { Triangles = 32000, Materials = 4, ParticleSystems = 1, Particles = 30, Lights = 0, AudioSources = 0, JiggleBones = 12, TrailsAndLines = 0, DataBytes = 32 * MB },
+            new SafetyLimits { Triangles = 50000, Materials = 8, ParticleSystems = 2, Particles = 200, Lights = 1, AudioSources = 2, JiggleBones = 16, TrailsAndLines = 2, DataBytes = 48 * MB },
+            new SafetyLimits { Triangles = 70000, Materials = 16, ParticleSystems = 4, Particles = 300, Lights = 1, AudioSources = 2, JiggleBones = 24, TrailsAndLines = 4, DataBytes = 64 * MB },
         };
 
         static readonly SafetyLimits[] objectLimits =
@@ -283,6 +285,7 @@ namespace BS.Security
                     case Renderer renderer:
                         foreach (var material in renderer.sharedMaterials)
                             if (material != null) materials.Add(material);
+                        if (renderer is TrailRenderer || renderer is LineRenderer) m.TrailsAndLines++;
                         if (renderer is SkinnedMeshRenderer skinned) m.Triangles += BundleObjectRules.TrianglesOf(skinned.sharedMesh);
                         break;
                     case MeshFilter filter:
@@ -424,7 +427,7 @@ namespace BS.Security
 
         /// <summary>
         /// Takes off another player's copy (inactive, not yet woken) what <paramref name="level"/> doesn't keep: components above
-        /// the level (by the content table), then lights, sounds, particle systems and jiggle rigs past the level's counts (in
+        /// the level (by the content table), then lights, sounds, particle systems, jiggle rigs, trails and lines past the level's counts (in
         /// hierarchy order), and clamps particle counts. Scripts at Safe go with their components. <paramref name="notes"/> gets
         /// one line for each kind of thing taken off. Never call it on the owner's own copy.
         /// </summary>
@@ -458,6 +461,8 @@ namespace BS.Security
             var particlesLeft = (long)limits.Particles;
             var bones = 0;
             var rigsOff = new List<Component>();
+            var drawn = 0;
+            var drawnOff = new List<Component>();
             foreach (var component in content.GetComponentsInChildren<Component>(true))
             {
                 switch (component)
@@ -467,6 +472,10 @@ namespace BS.Security
                         break;
                     case AudioSource sound:
                         if (++sounds > limits.AudioSources) soundsOff.Add(sound);
+                        break;
+                    case TrailRenderer _:
+                    case LineRenderer _:
+                        if (limits.TrailsAndLines >= 0 && ++drawn > limits.TrailsAndLines) drawnOff.Add(component);
                         break;
                     case ParticleSystem particles:
                         if (++systems > limits.ParticleSystems || particlesLeft <= 0)
@@ -491,6 +500,7 @@ namespace BS.Security
             Off(soundsOff, "sound(s)");
             Off(systemsOff, "particle system(s)");
             Off(rigsOff, "jiggle rig(s)");
+            Off(drawnOff, "trail(s) and line(s)");
 
             void Off(List<Component> extras, string what)
             {

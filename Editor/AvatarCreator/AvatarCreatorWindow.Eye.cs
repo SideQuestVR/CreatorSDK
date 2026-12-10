@@ -34,7 +34,7 @@ namespace BS.AvatarCreator
                     stage.Stop();
                     stage.FocusHands = false;
                     stage.Spin = 0f;
-                    stage.Yaw = 90f;
+                    stage.Yaw = 180f;
                     stage.Pitch = 0f;
                     stage.Zoom = 1f;
                     stage.Pan = Vector2.zero;

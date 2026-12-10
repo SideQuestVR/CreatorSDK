@@ -38,8 +38,14 @@ namespace BS.AvatarCreator
         VisualElement rail, page;
         Button play;
 
-        [MenuItem("Creator SDK/Avatar Creator (Prototype)", false, 2)]
         static void Open() => GetWindow<AvatarCreatorWindow>("Avatar Creator").minSize = new Vector2(900, 560);
+
+        [InitializeOnLoadMethod]
+        static void OfferToBuilder() => BS.SDKEditor.AvatarBuilderView.OpenAvatarCreator = prefab =>
+        {
+            Open();
+            if (prefab != null) GetWindow<AvatarCreatorWindow>().SetSource(prefab);
+        };
 
         string PrefabPath => $"{Folder}/{avatarName}/{avatarName}.prefab";
         bool SourceIsModel => source != null && PrefabUtility.GetPrefabAssetType(source) == PrefabAssetType.Model;
@@ -54,6 +60,7 @@ namespace BS.AvatarCreator
 
         void OnDisable()
         {
+            AvatarTestDrive.Changed -= DriveChanged;
             stage?.Dispose();
             stage = null;
         }
@@ -69,9 +76,13 @@ namespace BS.AvatarCreator
             var root = rootVisualElement;
             stage?.Dispose();
             stage = new AvatarPreviewStage();
+            stage.GestureArm = (side, gesture) => gesture < AppOnlyPreview.GestureNames.Length ? GesturePose(AppOnlyPreview.GestureNames[gesture], side, 0f) : null;
             stage.Changed += () => { view?.MarkDirtyRepaint(); UpdateTimeSlider(); };
             stage.EmoteEnded = () => rootVisualElement.schedule.Execute(Refresh);
+            AvatarTestDrive.Changed -= DriveChanged;
+            AvatarTestDrive.Changed += DriveChanged;
             view = new IMGUIContainer(DrawPreview) { focusable = true, style = { position = Position.Absolute, left = 0, top = 0, right = 0, bottom = 0 } };
+            view.RegisterCallback<FocusOutEvent>(_ => { heldKeys.Clear(); stage?.ReleaseKeys(); });
             root.Add(view);
 
             // One panel on the right: the avatar's name, the steps as tabs, then the step's page.
@@ -359,6 +370,7 @@ namespace BS.AvatarCreator
             var open = new Button(OpenInBuilder) { text = "Open in Builder (Avatars)", style = { marginTop = 6 } };
             Primary(open);
             page.Add(open);
+            TestDriveControls();
         }
 
         void SavePrefab()

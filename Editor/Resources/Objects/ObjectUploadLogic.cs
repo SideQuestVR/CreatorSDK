@@ -245,6 +245,8 @@ namespace BS.SDKEditor.Objects
             Past(measure.Lights, limits.Lights, "UnityEngine.Light", "light", "lights");
             Past(measure.AudioSources, limits.AudioSources, "UnityEngine.AudioSource", "audio source", "audio sources");
             Past(measure.ParticleSystems, limits.ParticleSystems, "UnityEngine.ParticleSystem", "particle system", "particle systems");
+            if (limits.TrailsAndLines >= 0)
+                Past(measure.TrailsAndLines, limits.TrailsAndLines, "UnityEngine.TrailRenderer", "trail or line renderer", "trail and line renderers");
             if (limits.ParticleSystems > 0 && measure.Particles > limits.Particles && Keeps("UnityEngine.ParticleSystem"))
                 lines.Add($"Its particle systems hold up to {measure.Particles:N0} particles; other players' copies at {name} hold up to {limits.Particles:N0}.");
             if (measure.JiggleBones > limits.JiggleBones && Keeps(BundleObjectRules.JiggleRigType))

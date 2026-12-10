@@ -82,7 +82,9 @@ namespace BS.AvatarCreator
         HandGesturePoses handPoses;
         GameObject others, eyeMarker;
         Material eyeMaterial, chainMaterial, groundMaterial;
-        Texture2D groundTexture;
+        Texture2D groundTexture, gridTexture;
+        /// <summary>Metres between the floor's grid lines: they stay put as the avatar walks, so walking shows.</summary>
+        const float GridCell = 0.5f;
         GameObject ground;
         static readonly Color Backdrop = new Color(0.25f, 0.26f, 0.29f);
 
@@ -128,7 +130,6 @@ namespace BS.AvatarCreator
         readonly Quaternion[] footFrames = new Quaternion[2];
         readonly Vector3[] legAnkles = new Vector3[2], legKnees = new Vector3[2];
         readonly Quaternion[] legFeet = new Quaternion[2];
-        const float WalkLoop = 4f;
         float walkAlong;
 
         /// <summary>Fingers that bend backwards or don't close in a fist (FingerCheck).</summary>
@@ -190,6 +191,7 @@ namespace BS.AvatarCreator
         {
             var clipBefore = clip;
             ClearInstance();
+            ForgetDrive();
             circleAlong = 0f;
             Source = source;
             if (source == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
@@ -242,7 +244,9 @@ namespace BS.AvatarCreator
             try
             {
                 flexa = new FlexaPreview(utility.camera.scene, PlayerHeight);
+                flexa.BodyEstimation = bodyEstimation;
                 VrError = flexa.Bind(instance);
+                if (VrError == null && seated) SitFlexa();
             }
             catch (Exception e)
             {
@@ -286,6 +290,18 @@ namespace BS.AvatarCreator
             groundTexture.Apply();
             groundMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit")) { hideFlags = HideFlags.HideAndDontSave };
             groundMaterial.SetTexture("_BaseMap", groundTexture);
+            // The grid, as a detail map (albedo x2: 0.5 is no change), so it can slide under the fade.
+            const int cell = 32;
+            gridTexture = new Texture2D(cell, cell, TextureFormat.RGBA32, true) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+            var grid = new Color32[cell * cell];
+            for (int y = 0; y < cell; y++)
+            for (int x = 0; x < cell; x++)
+                grid[y * cell + x] = x == 0 || y == 0 ? new Color32(96, 96, 96, 255) : new Color32(128, 128, 128, 255);
+            gridTexture.SetPixels32(grid);
+            gridTexture.Apply(true);
+            groundMaterial.SetTexture("_DetailAlbedoMap", gridTexture);
+            groundMaterial.SetFloat("_DetailAlbedoMapScale", 1f);
+            groundMaterial.EnableKeyword("_DETAIL_MULX2");
             groundMaterial.SetColor("_BaseColor", new Color(0.5f, 0.51f, 0.54f));
             groundMaterial.SetFloat("_Smoothness", 0.15f);
             groundMaterial.SetFloat("_Surface", 1f);
@@ -417,11 +433,37 @@ namespace BS.AvatarCreator
             DrawLabels(rect);
         }
 
+        double lastAim;
+        Vector3 followAt;
+        bool followSet;
+
         /// <summary>Places the camera, lights and floor for the next render.</summary>
         void Aim()
         {
             var center = instance.transform.position + Vector3.up * height * 0.55f;
-            var distance = height * 2.2f * Zoom;
+            // A desktop player: the app's third-person camera, behind the avatar and turning with it.
+            bool thirdPerson = mode == PreviewMode.VR && desktop && others == null && FocusPoint == null && !EyeEdit && !FocusHands;
+            var aimNow = EditorApplication.timeSinceStartup;
+            float aimDt = (float)Math.Min(0.1, aimNow - lastAim);
+            lastAim = aimNow;
+            if (thirdPerson)
+            {
+                // Follows like a game camera: it eases after the avatar's turns and steps instead of being bolted on.
+                float ease = 1f - Mathf.Exp(-6f * aimDt);
+                // Standing and showing a gesture: round to the front, where the hands can be seen.
+                Yaw = Mathf.LerpAngle(Yaw, ShowsGestureFront ? Spin + 180f : Spin, ease);
+                Pitch = Mathf.Clamp(Pitch, 5f, 40f);
+                Pan = Vector2.zero;
+                var target = instance.transform.position + Vector3.up * height * 0.65f;
+                followAt = followSet && (target - followAt).sqrMagnitude < 25f ? Vector3.Lerp(followAt, target, 1f - Mathf.Exp(-8f * aimDt)) : target;
+                followSet = true;
+                center = followAt;
+            }
+            else followSet = false;
+            // Flying, the body hangs level behind the head: the camera looks at the hips.
+            var flyingHips = flying && animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
+            if (flyingHips != null) center = flyingHips.position;
+            var distance = height * (thirdPerson ? 2f : 2.2f) * Zoom;
             if (others != null)
             {
                 center = Vector3.Lerp(center, others.transform.position + Vector3.up * height * 0.55f, 0.5f);
@@ -445,6 +487,8 @@ namespace BS.AvatarCreator
                 bool together = Vector3.Distance(left, right) < 0.35f;
                 center = together ? Vector3.Lerp(left, right, 0.5f) : FocusSide == 0 ? left : right;
                 distance = (together ? 0.75f : 0.5f) * Zoom;
+                // 2D: the camera isn't orbited by hand there; the hands are seen from the front.
+                if (desktop) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f, 1f - Mathf.Exp(-6f * aimDt));
             }
             var rotation = Quaternion.Euler(Pitch, Yaw, 0f);
             var camera = utility.camera;
@@ -463,7 +507,12 @@ namespace BS.AvatarCreator
                 var floor = new Vector3(ground0.x, rootStart.y + 0.001f, ground0.z);
                 if (FocusHands) floor = new Vector3(instance.transform.position.x, rootStart.y + 0.001f, instance.transform.position.z);
                 ground.transform.SetPositionAndRotation(floor, Quaternion.Euler(90f, 0f, 0f));
-                ground.transform.localScale = Vector3.one * (height * 2.6f + span);
+                var across = height * 2.6f + span;
+                ground.transform.localScale = Vector3.one * across;
+                // The grid stays where it is in the world while the disc follows the avatar.
+                var tiles = across / GridCell;
+                groundMaterial.SetTextureScale("_DetailAlbedoMap", new Vector2(tiles, tiles));
+                groundMaterial.SetTextureOffset("_DetailAlbedoMap", new Vector2((floor.x - rootStart.x) / GridCell - tiles * 0.5f, (floor.z - rootStart.z) / GridCell - tiles * 0.5f));
             }
         }
 
@@ -707,6 +756,19 @@ namespace BS.AvatarCreator
                     }
                 }
             }
+            if (mode == PreviewMode.VR && Desktop && DriveDesktop(dt))
+            {
+                if (eyeMarker != null) eyeMarker.SetActive(false);
+                if (!ApplyEmote(Playing ? dt : 0f))
+                {
+                    ShowGestures(dt);
+                    PoseHands();
+                }
+                Network(now);
+                TickJiggle(now);
+                Changed?.Invoke();
+                return;
+            }
             if (mode == PreviewMode.VR)
             {
                 if (flexa != null)
@@ -723,14 +785,19 @@ namespace BS.AvatarCreator
                         if (Playing) TrackTime += dt * Speed;
                         if (Recording != null) Recording.Evaluate(TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
                         else MotionTracks.Evaluate(Track, TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
+                        DriveHead(ref head, ref left, ref right, dt);
+                        SeatHead(ref head, ref left, ref right);
+                        FlyPoses(ref head, ref left, ref right, dt);
                     }
-                    flexa.RigRotation = SpinTurn;
                     legsLive = false;
-                    WalkLegs();
+                    if (seated || flying) flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
+                    else if (Handles || !Drive(dt)) WalkLegs();
                     if (Handles) PosedLegs();
                     try
                     {
-                        flexa.Tick(head, left, right);
+                        flexa.Tick(head, left, right, dt);
+                        // The player turns with the stick (Q/E): the view and the 2D camera follow FlexaBody's rig.
+                        Spin = flexa.RigRotation.eulerAngles.y;
                         var hips = animator != null && animator.avatar != null && animator.avatar.isHuman ? animator.GetBoneTransform(HumanBodyBones.Hips) : null;
                         if (hips != null && float.IsNaN(hips.position.x)) throw new InvalidOperationException("it posed the avatar at an invalid position (NaN). See the Check step.");
                     }
@@ -786,61 +853,15 @@ namespace BS.AvatarCreator
 
         void WalkLegs()
         {
-            bool walking = Track == MotionTracks.Walk && WalkClip != null && Recording == null && !Handles;
-            var legClip = walking ? WalkClip : IdleClip;
-            if (legClip == null || animator == null || animator.avatar == null || !animator.avatar.isHuman)
+            // "Walk with stick": the stick held forward, the walk slot on the legs; else FlexaBody's own standing feet.
+            bool walking = Track == MotionTracks.Walk && Recording == null && !Handles;
+            if (walking && SlotClip != null)
             {
-                if (walkGraph.IsValid())
-                {
-                    walkGraph.Destroy();
-                    flexa.RigPosition = rootStart;
-                    flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
-                }
-                return;
+                driving = true;
+                ShowSlot = BS.BSAvatarLocomotion.Slot.Walk;
+                if (Drive(UnityEngine.Time.deltaTime > 0f ? Mathf.Min(0.1f, UnityEngine.Time.deltaTime) : 0.016f)) return;
             }
-            if (!walkGraph.IsValid() || walkPlayable.GetAnimationClip() != legClip)
-            {
-                if (walkGraph.IsValid()) walkGraph.Destroy();
-                walkGraph = PlayableGraph.Create("Avatar Creator legs");
-                walkGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-                walkPlayable = AnimationClipPlayable.Create(walkGraph, legClip);
-                walkPlayable.SetApplyFootIK(true);
-                AnimationPlayableOutput.Create(walkGraph, "Walk", animator).SetSourcePlayable(walkPlayable);
-            }
-            if (!walking)
-            {
-                // Standing: the clip's legs under the feet FlexaBody last stepped to.
-                if (walkAlong > 0f)
-                {
-                    // Back from a walk: the feet stood up to 4 m ahead, and jiggle would read the jump as a swing.
-                    walkAlong = 0f;
-                    flexa.RigPosition = rootStart;
-                    flexa.ResetFeet();
-                    StopJiggle();
-                    StartJiggle();
-                }
-                instance.transform.SetPositionAndRotation(rootStart, SpinTurn);
-                var feet = flexa.Feet;
-                var toFeet = feet.rotation * Quaternion.Inverse(instance.transform.rotation);
-                SampleLegs(Mathf.Repeat(TrackTime, Mathf.Max(0.01f, legClip.length)),
-                    () => Legs(p => feet.position + toFeet * (p - instance.transform.position), r => toFeet * r, feet.rotation * Vector3.forward));
-                return;
-            }
-            // A humanoid clip's speed is in human units: scaled to this avatar, as the app's locomotion does.
-            float speed = WalkClip.averageSpeed.magnitude * (WalkClip.humanMotion ? animator.humanScale * instance.transform.lossyScale.y : 1f);
-            if (speed < 0.2f) speed = 1.3f;
-            var forward = SpinTurn * Vector3.forward;
-            float along = Mathf.Repeat(TrackTime * speed, WalkLoop);
-            if (along < walkAlong)
-            {
-                // Back to the start: jiggle would read the jump as a 4 m swing.
-                StopJiggle();
-                StartJiggle();
-            }
-            walkAlong = along;
-            flexa.RigPosition = rootStart + forward * along;
-            instance.transform.position = flexa.RigPosition;
-            SampleLegs(Mathf.Repeat(TrackTime, Mathf.Max(0.01f, WalkClip.length)), () => Legs(p => p, r => r, forward));
+            flexa.SetLegs(legAnkles, legKnees, legFeet, 0f);
         }
 
         Transform[] humanBones;
@@ -950,6 +971,7 @@ namespace BS.AvatarCreator
             if (menu.emotes == null || index < 0 || index >= menu.emotes.Length) return false;
             emoteLayer = AvatarEmoteLayer.Create(animator, menu.emotes[index]);
             if (emoteLayer == null) return false;
+            emoteFrom = null;
             EmoteIndex = index;
             playingBeforeEmote = Playing;
             Playing = true;
@@ -965,6 +987,18 @@ namespace BS.AvatarCreator
             EmoteIndex = -1;
         }
 
+        // Where the avatar stood when the emote began (AvatarMenuPlayer: a full-body or legs emote ends when the wearer moves).
+        Vector3? emoteFrom;
+        const float EmoteMoveEnds = 0.6f;
+
+        bool MovedOff(float dt)
+        {
+            var at = instance.transform.position;
+            var from = emoteFrom ?? at;
+            emoteFrom = at;
+            return dt > 0f && new Vector2(at.x - from.x, at.z - from.z).magnitude / dt > EmoteMoveEnds;
+        }
+
         // Paused before the emote: paused (relaxed) again after it.
         bool playingBeforeEmote;
 
@@ -974,6 +1008,12 @@ namespace BS.AvatarCreator
             if (instance != null && instance.TryGetComponent<BSAvatarMenu>(out var menu))
                 menu.Apply(MenuToggles < 0 ? menu.DefaultToggles() : MenuToggles, EmoteIndex);
             if (emoteLayer == null) return false;
+            if (emoteLayer.Emote.part != BSAvatarMenu.Part.UpperBody && MovedOff(dt))
+            {
+                StopEmote();
+                EmoteEnded?.Invoke();
+                return false;
+            }
             emoteLayer.Apply(dt * Speed, 1f);
             var arms = emoteLayer.Emote.part != BSAvatarMenu.Part.Legs;
             if (emoteLayer.Finished)
@@ -1117,6 +1157,7 @@ namespace BS.AvatarCreator
             StopJiggle();
             rigs = Array.Empty<JiggleRig>();
             if (walkGraph.IsValid()) walkGraph.Destroy();
+            StopSlots();
             flexa?.Dispose();
             flexa = null;
             if (eyeMarker != null) Object.DestroyImmediate(eyeMarker);
@@ -1149,6 +1190,7 @@ namespace BS.AvatarCreator
             if (chainMaterial != null) Object.DestroyImmediate(chainMaterial);
             if (groundMaterial != null) Object.DestroyImmediate(groundMaterial);
             if (groundTexture != null) Object.DestroyImmediate(groundTexture);
+            if (gridTexture != null) Object.DestroyImmediate(gridTexture);
             utility.Cleanup();
         }
     }
