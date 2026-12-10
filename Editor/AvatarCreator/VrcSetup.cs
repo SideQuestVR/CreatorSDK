@@ -15,14 +15,21 @@ namespace BS.AvatarCreator
     /// </summary>
     internal static class VrcSetup
     {
-        /// <summary>The descriptor's eye point, local to <paramref name="target"/>'s root; null for anything but a VRChat avatar.</summary>
-        internal static Vector3? ViewPosition(GameObject target)
+        /// <summary>
+        /// Path from <paramref name="source"/>'s root to the object the VRChat descriptor is on: the avatar itself. "" when it is
+        /// the root; null for anything but a VRChat avatar. A prefab can wrap the avatar with a light or a camera target.
+        /// </summary>
+        internal static string AvatarRoot(GameObject source)
         {
-            var avatar = VrcReader.Read(target);
-            if (avatar == null || !avatar.HasDescriptor) return null;
-            if (avatar.DescriptorObject.Length == 0) return avatar.ViewPosition;
-            var holder = target.transform.Find(avatar.DescriptorObject);
-            return holder != null ? target.transform.InverseTransformPoint(holder.TransformPoint(avatar.ViewPosition)) : avatar.ViewPosition;
+            var avatar = VrcReader.Read(source);
+            return avatar == null ? null : avatar.HasDescriptor ? avatar.DescriptorObject : "";
+        }
+
+        /// <summary>The descriptor's eye point, local to the avatar (<see cref="AvatarRoot"/>); null for anything but a VRChat avatar.</summary>
+        internal static Vector3? ViewPosition(GameObject source)
+        {
+            var avatar = VrcReader.Read(source);
+            return avatar != null && avatar.HasDescriptor ? avatar.ViewPosition : (Vector3?)null;
         }
 
         internal static void Rows(List<CheckRow> rows, GameObject target)
@@ -63,11 +70,18 @@ namespace BS.AvatarCreator
                 var most = SdkBridge.LimitsFor(SafetyLevel.FullTrust).JiggleBones;
                 var used = SdkBridge.MeasureOf(savedPrefab).JiggleBones;
                 var humanoid = AvatarRigCheck.HumanoidBones(savedPrefab);
+                // Paths start at the source's root: from a prefab saved from the avatar under a wrapper, leave the wrapper out.
+                var wrapper = avatar.HasDescriptor && avatar.DescriptorObject.Length > 0 && savedPrefab.transform.Find(avatar.DescriptorObject) == null
+                    ? avatar.DescriptorObject + "/" : null;
+                string Local(string path) => wrapper == null ? path : path == avatar.DescriptorObject ? "" : path.StartsWith(wrapper, StringComparison.Ordinal) ? path.Substring(wrapper.Length) : "\u0000";
                 foreach (var physBone in avatar.PhysBones)
                 {
-                    var root = Find(savedPrefab, physBone.Root);
+                    // The reader's result is cached: work on copies of its paths.
+                    var rootPath = Local(physBone.Root);
+                    var ignore = physBone.Ignore.Select(Local).ToList();
+                    var root = Find(savedPrefab, rootPath);
                     var label = root != null ? root.name : physBone.Root.Substring(physBone.Root.LastIndexOf('/') + 1);
-                    var bones = root == null ? new List<Transform>() : Starts(root, physBone, savedPrefab, humanoid);
+                    var bones = root == null ? new List<Transform>() : Starts(root, ignore, savedPrefab, humanoid);
                     var adding = bones.Where(b => !JiggleSetup.Jiggled(savedPrefab, b)).ToList();
                     if (bones.Count > 0 && adding.Count == 0) continue;
                     // Each save reimports the prefab: skip a PhysBone that can't fit before adding any of it.
@@ -109,9 +123,9 @@ namespace BS.AvatarCreator
         /// Where a PhysBone's jiggle starts: its root, or, when the root is a body bone (a head with hair strands), each of
         /// the root's children that isn't a body bone or left out by the PhysBone.
         /// </summary>
-        static List<Transform> Starts(Transform root, VrcReader.PhysBone physBone, GameObject prefab, HashSet<Transform> humanoid)
+        static List<Transform> Starts(Transform root, List<string> ignore, GameObject prefab, HashSet<Transform> humanoid)
         {
-            var ignored = new HashSet<Transform>(physBone.Ignore.Select(p => Find(prefab, p)).Where(t => t != null));
+            var ignored = new HashSet<Transform>(ignore.Select(p => Find(prefab, p)).Where(t => t != null));
             if (!humanoid.Contains(root) && root != prefab.transform) return new List<Transform> { root };
             return root.Cast<Transform>().Where(c => !humanoid.Contains(c) && !ignored.Contains(c) && !humanoid.Any(h => h.IsChildOf(c))).ToList();
         }
