@@ -11,7 +11,7 @@ Your own copy is never limited: the avatar you wear and the objects you spawn al
 | **Who uses it** | The default on Quest | The default on PC | Players who choose it, for people they trust |
 | **Scripts** | Don't run | Run, but only on the object's or avatar's own parts | Run as they do on the owner's copy |
 | **Components** | The Safe set: meshes, animation, constraints, jiggle bones, text, physics on objects | The Safe set plus sound, lights, trails, lines, cloth, Timeline, seats and scripts | Everything the owner's copy has, including browsers, video, web media and cameras |
-| **Shaders** | The 14 built-in shaders only, as you chose them in the Builder | Your own shaders | Your own shaders |
+| **Shaders** | The 15 built-in shaders only, as you chose them in the Builder | Your own shaders | Your own shaders |
 | **Triangles** | 32,000 | 50,000 | 70,000 |
 | **Material slots** | 4 | 8 | 16 |
 | **Particle systems / particles** | Avatars 1 / 30, objects none | Avatars 2 / 200, objects 1 / 100 | Avatars 4 / 300, objects 2 / 200 |
@@ -20,7 +20,13 @@ Your own copy is never limited: the avatar you wear and the objects you spawn al
 | **Trail and line renderers** | None | Avatars 2 | Avatars 4 |
 | **Meshes and textures** | 32 MB | 48 MB | 64 MB |
 
-The same rules apply on PC and Quest.
+The same rules apply on PC and Quest, and they are counted the same way on both, so a version fits a level on every platform or on none:
+
+- **Triangles** include particles drawn as meshes: each particle counts its mesh's triangles, up to the particles the level keeps.
+- **Meshes and textures:** a compressed texture counts 4 bits a pixel (about Quest's ASTC 6x6) whatever format it is compressed to; an uncompressed one counts its full size. Mipmaps count. A mesh counts every vertex value at full size, and its triangles.
+- **Baked lightmaps don't count.** The lightmaps the Builder takes with a prefab (a BS Baked Lighting component with **Include Lightmaps** on) are free at every level, so bake your light.
+
+When something is over a level's limits, players at that level get your next safer version. If there is none, an object shows a placeholder; holding the pointer on it opens a card that lists the limits it is over.
 
 Full Trust is the riskiest level: other players' content can then load web pages, video and sounds from the internet (which tells those servers the viewer's IP address), look through cameras, and read where the viewer is. Players only choose it for people they trust.
 

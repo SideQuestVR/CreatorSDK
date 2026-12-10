@@ -34,6 +34,8 @@ namespace BS
         public const string ToonOutline = "BS/Mobile/Toon Outline";
         public const string MatCapLit = "BS/Mobile/MatCap Lit";
         public const string Unlit = "BS/Mobile/Unlit";
+        /// <summary>Unlit for stereo pictures and video: each eye draws its own half of the base map.</summary>
+        public const string Stereo = "BS/Mobile/Stereo";
         public const string ParticlesAdditive = "BS/Mobile/Particles/Additive";
         public const string ParticlesMultiply = "BS/Mobile/Particles/Multiply";
         public const string ParticlesAlphaBlended = "BS/Mobile/Particles/Alpha Blended";
@@ -45,7 +47,7 @@ namespace BS
         public static readonly IReadOnlyList<string> Names = new[]
         {
             StandardLit, PBR, Diffuse, BumpedDiffuse, BumpedSpecular, Parallax, ToonLit, Toon, ToonOutline, MatCapLit,
-            Unlit, ParticlesAdditive, ParticlesMultiply, ParticlesAlphaBlended,
+            Unlit, Stereo, ParticlesAdditive, ParticlesMultiply, ParticlesAlphaBlended,
         };
 
         /// <summary>The surface shaders' <c>_RenderMode</c> values. Particle shaders have a fixed blend instead.</summary>

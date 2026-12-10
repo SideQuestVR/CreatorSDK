@@ -36,6 +36,7 @@ namespace BS.SDKEditor
         static readonly (string title, string toggle, string[] properties)[] Sections =
         {
             ("Base", null, new[] { "_BaseMap", "_AlphaOnly", "_VertexColor" }),
+            ("Stereo", null, new[] { "_StereoLayout", "_SwapEyes" }),
             ("Normal Map", null, new[] { "_BumpMap" }),
             ("Surface", null, new[] { "_MaskMap", "_Metallic", "_Smoothness", "_OcclusionStrength", "_SpecularHighlights", "_EnvironmentReflections" }),
             ("Specular", null, new[] { "_SpecColor", "_GlossFromBaseAlpha" }),

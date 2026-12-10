@@ -126,6 +126,96 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void EveryLimitAVersionIsOver_IsSaid_AndOneRootIsJudgedOnce()
+        {
+            var limits = ContentSafety.LimitsFor(PlayerContentKind.Object, SafetyLevel.Safe);
+            var heavy = new SafetyMeasure { Triangles = 40000, Materials = 6, DataBytes = 40L * 1024 * 1024 };
+            var over = ContentSafety.Excesses(heavy, limits);
+            CollectionAssert.AreEqual(new[] { SafetyLimit.Triangles, SafetyLimit.Materials, SafetyLimit.DataBytes }, over.ConvertAll(e => e.Limit));
+            Assert.AreEqual(6, over[1].Has);
+            Assert.AreEqual(4, over[1].Allows);
+            var problem = ContentSafety.FitProblem(heavy, limits, "Safe");
+            StringAssert.StartsWith("has ", problem);
+            StringAssert.Contains(", 6 materials (Safe allows 4) and 40 MB of meshes and textures (Safe allows 32 MB)", problem);
+            Assert.IsNull(ContentSafety.FitProblem(new SafetyMeasure(), limits, "Safe"));
+            Assert.AreEqual(33, ContentSafety.Megabytes(32L * 1024 * 1024 + 1), "a byte over 32 MB doesn't read as 32");
+
+            // Made before the levels: the one prefab is every slot, and one verdict.
+            var middling = OldRoot("middling", 6);
+            Assert.AreSame(middling, ContentSafety.Choose(middling, PlayerContentKind.Object, SafetyLevel.Balanced).Version);
+            var choice = ContentSafety.Choose(middling, PlayerContentKind.Object, SafetyLevel.Safe);
+            Assert.IsNull(choice.Version);
+            Assert.IsTrue(choice.OneVersion);
+            Assert.AreEqual("it has 6 materials (Safe allows 4)", choice.Reason);
+            Assert.AreEqual(SafetyLevel.Balanced, ContentSafety.ShownFrom(middling, PlayerContentKind.Object, SafetyLevel.Safe));
+            Assert.AreEqual(SafetyLevel.FullTrust, ContentSafety.ShownFrom(middling, PlayerContentKind.Object, SafetyLevel.Balanced), "only the levels above it");
+
+            var heavyRoot = OldRoot("heavy", 20);
+            choice = ContentSafety.Choose(heavyRoot, PlayerContentKind.Object, SafetyLevel.FullTrust);
+            Assert.IsNull(choice.Version);
+            Assert.AreEqual(1, choice.Refused.Count, "three slots, one prefab: judged once");
+            Assert.AreEqual(SafetyLevel.FullTrust, choice.Refused[0].Slot);
+            Assert.AreEqual("it has 20 materials (Full Trust allows 16)", choice.Reason);
+            Assert.IsNull(ContentSafety.ShownFrom(heavyRoot, PlayerContentKind.Object, SafetyLevel.Safe), "over Full Trust: no level shows it");
+            Assert.IsNull(ContentSafety.ShownFrom(heavyRoot, PlayerContentKind.Object, SafetyLevel.FullTrust), "nothing above Full Trust");
+        }
+
+        [Test]
+        public void MeshParticles_CountTheirTriangles_AsTheLevelsCopyDrawsThem()
+        {
+            var root = Make("sparks");
+            var particles = root.AddComponent<ParticleSystem>();
+            var main = particles.main;
+            main.maxParticles = 500;
+            var drawn = root.GetComponent<ParticleSystemRenderer>();
+            drawn.renderMode = ParticleSystemRenderMode.Mesh;
+            var mesh = new Mesh { vertices = new Vector3[30], triangles = new int[30] }; // 10 triangles
+            made.Add(mesh);
+            drawn.SetMeshes(new[] { mesh });
+
+            Assert.AreEqual(5000, ContentSafety.MeasureOf(root).Triangles, "as made: every particle");
+            // Objects at Balanced keep one system of 100 particles, at Safe none.
+            Assert.AreEqual(1000, ContentSafety.MeasureFor(root, ContentSafety.LimitsFor(PlayerContentKind.Object, SafetyLevel.Balanced)).Triangles);
+            Assert.AreEqual(0, ContentSafety.MeasureFor(root, ContentSafety.LimitsFor(PlayerContentKind.Object, SafetyLevel.Safe)).Triangles);
+
+            drawn.renderMode = ParticleSystemRenderMode.Billboard;
+            Assert.AreEqual(0, ContentSafety.MeasureOf(root).Triangles, "billboards aren't meshes");
+        }
+
+        [Test]
+        public void TextureData_CountsAlikeOnEveryPlatform()
+        {
+            var dxt1 = new Texture2D(256, 256, TextureFormat.DXT1, false);
+            var dxt5 = new Texture2D(256, 256, TextureFormat.DXT5, false);
+            var raw = new Texture2D(256, 256, TextureFormat.RGBA32, false);
+            made.Add(dxt1);
+            made.Add(dxt5);
+            made.Add(raw);
+            Assert.AreEqual(256 * 256 / 2, BundleObjectRules.LevelBytesOf(dxt1), "compressed: 4 bits a pixel");
+            Assert.AreEqual(BundleObjectRules.LevelBytesOf(dxt1), BundleObjectRules.LevelBytesOf(dxt5), "whatever it is compressed to");
+            Assert.AreEqual(256 * 256 * 4, BundleObjectRules.LevelBytesOf(raw), "uncompressed: its own size");
+            Assert.AreEqual(256 * 256, BundleObjectRules.BytesOf(dxt5), "the memory budget still counts the real format");
+
+            var mesh = new Mesh { vertices = new Vector3[3], triangles = new[] { 0, 1, 2 } };
+            made.Add(mesh);
+            Assert.AreEqual(3 * 12 + 3 * 2, BundleObjectRules.LevelBytesOf(mesh), "positions at 32 bits, 16-bit indices");
+        }
+
+        /// <summary>A loaded root made before the levels (no variants): one renderer of <paramref name="materials"/> materials.</summary>
+        GameObject OldRoot(string name, int materials)
+        {
+            var root = Make(name);
+            var list = new Material[materials];
+            for (var i = 0; i < materials; i++)
+            {
+                list[i] = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                made.Add(list[i]);
+            }
+            root.AddComponent<MeshRenderer>().sharedMaterials = list;
+            return root;
+        }
+
+        [Test]
         public void AnOldSingleRootIsEveryVersion()
         {
             var root = Make("old");

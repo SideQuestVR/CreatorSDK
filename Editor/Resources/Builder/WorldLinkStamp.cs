@@ -52,6 +52,12 @@ namespace BS.SDKEditor
         /// </remarks>
         public static void Stamp(Scene scene, string worldId, string slug)
         {
+            // Never in Play mode. Entering it rebuilds the Builder, whose world-list refresh lands
+            // here, and the scene it finds then is the Play-mode copy: CustomSceneProcessor has
+            // stripped its link (scene processors run on Play-mode loads too), so this would add a
+            // holder to a copy thrown away on exit, and MarkSceneDirty throws in Play mode. That
+            // error stops Play at once for anyone with the Console's Error Pause on.
+            if (EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode) return;
             if (!scene.IsValid() || !scene.isLoaded) return;
             if (string.IsNullOrEmpty(worldId)) return;
 

@@ -11,7 +11,7 @@ namespace BS.Security
     /// </summary>
     public enum SafetyLevel : byte
     {
-        /// <summary>Remote copies: no scripts, the Safe components, the 14 built-in shaders.</summary>
+        /// <summary>Remote copies: no scripts, the Safe components, the 15 built-in shaders.</summary>
         Safe = 1,
         /// <summary>Remote copies: scripts (owner-only nodes stay the owner's), the Balanced components, their own shaders.</summary>
         Balanced = 2,
@@ -35,6 +35,30 @@ namespace BS.Security
         internal int Materials, ParticleSystems, Lights, AudioSources, JiggleBones, TrailsAndLines;
     }
 
+    /// <summary>What can keep a version from a level: what can't be taken off a copy.</summary>
+    internal enum SafetyLimit
+    {
+        Triangles,
+        Materials,
+        DataBytes,
+    }
+
+    /// <summary>One limit of a level that a version is over: what it has, and what the level allows.</summary>
+    internal struct SafetyExcess
+    {
+        internal SafetyLimit Limit;
+        internal long Has, Allows;
+    }
+
+    /// <summary>One slot looked at for a viewer: no version made for it, or the limits of the viewer's level its version is over.</summary>
+    internal sealed class SafetyVerdict
+    {
+        internal SafetyLevel Slot;
+        internal bool Missing;
+        /// <summary>Empty: it fits (or is <see cref="Missing"/>).</summary>
+        internal List<SafetyExcess> Over = new List<SafetyExcess>();
+    }
+
     /// <summary>The version a viewer gets, and why when there is none or it isn't the one for their level.</summary>
     internal struct SafetyChoice
     {
@@ -44,6 +68,13 @@ namespace BS.Security
         internal SafetyLevel MadeFor;
         /// <summary>Empty when the viewer's own level's version was used.</summary>
         internal string Reason;
+        /// <summary>
+        /// The slots that were missing or didn't fit, the viewer's own first, then the safer ones. A prefab in a second slot isn't
+        /// judged again: one root made before the levels is one verdict.
+        /// </summary>
+        internal List<SafetyVerdict> Refused;
+        /// <summary>The root has no versions of its own (made before the levels): one prefab in every slot.</summary>
+        internal bool OneVersion;
     }
 
     /// <summary>
@@ -93,7 +124,7 @@ namespace BS.Security
         /// <summary>Whether another player's copy runs the nodes marked for the owner's copy (attach, haptics, the player's info).</summary>
         internal static bool RemoteRunsOwnerNodes(SafetyLevel level) => level >= SafetyLevel.FullTrust;
 
-        /// <summary>Whether another player's copy keeps its own shaders; at Safe it is drawn with the 14 built-in ones.</summary>
+        /// <summary>Whether another player's copy keeps its own shaders; at Safe it is drawn with the 15 built-in ones.</summary>
         internal static bool RemoteKeepsShaders(SafetyLevel level) => level >= SafetyLevel.Balanced;
 
         internal static string Name(SafetyLevel level) =>
@@ -108,24 +139,31 @@ namespace BS.Security
         /// </summary>
         internal static SafetyChoice Choose(GameObject loadedRoot, PlayerContentKind kind, SafetyLevel level)
         {
-            var choice = new SafetyChoice();
+            var choice = new SafetyChoice { Reason = "", Refused = new List<SafetyVerdict>() };
             if (loadedRoot == null) return choice;
             var variants = loadedRoot.GetComponent<BSContentVariants>();
+            choice.OneVersion = variants == null;
             var limits = LimitsFor(kind, level);
             var reasons = new List<string>();
+            var judged = new List<GameObject>();
             for (var at = Clamp(level); at >= 1; at--)
             {
                 var made = (SafetyLevel)at;
                 var candidate = variants != null ? variants.For(made) : loadedRoot;
                 if (candidate == null)
                 {
+                    choice.Refused.Add(new SafetyVerdict { Slot = made, Missing = true });
                     reasons.Add("no " + Name(made) + " version");
                     continue;
                 }
-                var problem = FitProblem(MeasureOf(candidate), limits, Name(level));
-                if (problem != null)
+                // The same prefab in a safer slot too: it didn't fit above, and the limits are the viewer's either way.
+                if (judged.Contains(candidate)) continue;
+                judged.Add(candidate);
+                var over = Excesses(MeasureFor(candidate, limits), limits);
+                if (over.Count > 0)
                 {
-                    reasons.Add("the " + Name(made) + " version " + problem);
+                    choice.Refused.Add(new SafetyVerdict { Slot = made, Over = over });
+                    reasons.Add((choice.OneVersion ? "it " : "the " + Name(made) + " version ") + Describe(over, Name(level)));
                     continue;
                 }
                 choice.Version = candidate;
@@ -135,6 +173,19 @@ namespace BS.Security
             }
             choice.Reason = string.Join("; ", reasons);
             return choice;
+        }
+
+        /// <summary>
+        /// The least trusting level above <paramref name="level"/> at which another player would get one of a loaded root's
+        /// versions; null when none would, Full Trust included.
+        /// </summary>
+        internal static SafetyLevel? ShownFrom(GameObject loadedRoot, PlayerContentKind kind, SafetyLevel level)
+        {
+            for (var at = Clamp(level) + 1; at <= 3; at++)
+            {
+                if (Choose(loadedRoot, kind, (SafetyLevel)at).Version != null) return (SafetyLevel)at;
+            }
+            return null;
         }
 
         /// <summary>The version the owner's own copy is: the most trusting one there is (no level limits apply to it).</summary>
@@ -155,27 +206,78 @@ namespace BS.Security
         }
 
         /// <summary>
-        /// What keeps a version from a level, in plain words ("has 82,000 triangles; Safe allows 32,000"); null when it fits. Only
-        /// what can't be taken off counts: triangles, materials, data. Lights, sounds, particles and jiggle bones past the
-        /// level's counts are taken off the copy instead (<see cref="Strip"/>).
+        /// Every limit of a level a version is over, triangles first; empty when it fits. Only what can't be taken off counts:
+        /// triangles, materials, data. Lights, sounds, particles and jiggle bones past the level's counts are taken off the copy
+        /// instead (<see cref="Strip"/>).
+        /// </summary>
+        internal static List<SafetyExcess> Excesses(SafetyMeasure measure, SafetyLimits limits)
+        {
+            var over = new List<SafetyExcess>();
+            if (measure.Triangles > limits.Triangles) over.Add(new SafetyExcess { Limit = SafetyLimit.Triangles, Has = measure.Triangles, Allows = limits.Triangles });
+            if (measure.Materials > limits.Materials) over.Add(new SafetyExcess { Limit = SafetyLimit.Materials, Has = measure.Materials, Allows = limits.Materials });
+            if (measure.DataBytes > limits.DataBytes) over.Add(new SafetyExcess { Limit = SafetyLimit.DataBytes, Has = measure.DataBytes, Allows = limits.DataBytes });
+            return over;
+        }
+
+        /// <summary>
+        /// What keeps a version from a level, in plain words ("has 82,000 triangles (Safe allows 32,000) and 6 materials (Safe
+        /// allows 4)"); null when it fits.
         /// </summary>
         internal static string FitProblem(SafetyMeasure measure, SafetyLimits limits, string levelName)
         {
-            if (measure.Triangles > limits.Triangles) return $"has {measure.Triangles:N0} triangles; {levelName} allows {limits.Triangles:N0}";
-            if (measure.Materials > limits.Materials) return $"has {measure.Materials} materials; {levelName} allows {limits.Materials}";
-            if (measure.DataBytes > limits.DataBytes) return $"comes to {measure.DataBytes / MB} MB of meshes and textures; {levelName} allows {limits.DataBytes / MB} MB";
-            return null;
+            var over = Excesses(measure, limits);
+            return over.Count == 0 ? null : Describe(over, levelName);
         }
 
-        internal static string FitProblem(GameObject version, PlayerContentKind kind, SafetyLevel level) =>
-            FitProblem(MeasureOf(version), LimitsFor(kind, level), Name(level));
+        /// <summary>"has 82,000 triangles (Safe allows 32,000), 6 materials (Safe allows 4) and 40 MB of meshes and textures (Safe allows 32 MB)".</summary>
+        static string Describe(List<SafetyExcess> over, string levelName)
+        {
+            var parts = new List<string>(over.Count);
+            foreach (var excess in over)
+            {
+                switch (excess.Limit)
+                {
+                    case SafetyLimit.Triangles:
+                        parts.Add($"{excess.Has:N0} triangles ({levelName} allows {excess.Allows:N0})");
+                        break;
+                    case SafetyLimit.Materials:
+                        parts.Add($"{excess.Has} materials ({levelName} allows {excess.Allows})");
+                        break;
+                    default:
+                        parts.Add($"{Megabytes(excess.Has)} MB of meshes and textures ({levelName} allows {Megabytes(excess.Allows)} MB)");
+                        break;
+                }
+            }
+            var last = parts.Count - 1;
+            return "has " + (last == 0 ? parts[0] : string.Join(", ", parts.GetRange(0, last)) + " and " + parts[last]);
+        }
 
-        /// <summary>Measures a prefab, or a copy that has not woken (inactive parts included).</summary>
-        internal static SafetyMeasure MeasureOf(GameObject root)
+        /// <summary>Whole megabytes, rounded up: 64 MB and a byte is over 64 MB, so it can't read as 64.</summary>
+        internal static long Megabytes(long bytes) => (bytes + MB - 1) / MB;
+
+        internal static string FitProblem(GameObject version, PlayerContentKind kind, SafetyLevel level) =>
+            FitProblem(MeasureFor(version, LimitsFor(kind, level)), LimitsFor(kind, level), Name(level));
+
+        /// <summary>
+        /// Measures a prefab, or a copy that has not woken (inactive parts included), as made: mesh particles count at their
+        /// systems' full Max Particles. (One method of this name: the Avatar Creator finds it by name.)
+        /// </summary>
+        internal static SafetyMeasure MeasureOf(GameObject root) => Measure(root, null);
+
+        /// <summary>
+        /// The same, as another player's copy at a level with <paramref name="limits"/> comes out: mesh particles count as that
+        /// copy draws them, its particle systems past the level's count taken off and their particles clamped, as
+        /// <see cref="Strip"/> does.
+        /// </summary>
+        internal static SafetyMeasure MeasureFor(GameObject root, SafetyLimits limits) => Measure(root, limits);
+
+        static SafetyMeasure Measure(GameObject root, SafetyLimits limits)
         {
             var m = new SafetyMeasure();
             if (root == null) return m;
             var materials = new HashSet<Material>();
+            var systems = 0;
+            var particlesLeft = limits != null ? (long)limits.Particles : long.MaxValue;
             foreach (var component in root.GetComponentsInChildren<Component>(true))
             {
                 switch (component)
@@ -197,13 +299,27 @@ namespace BS.Security
                         break;
                     case ParticleSystem particles:
                         m.ParticleSystems++;
-                        m.Particles += Math.Max(0, particles.main.maxParticles);
+                        var made = (long)Math.Max(0, particles.main.maxParticles);
+                        m.Particles += made;
+                        // Each particle drawn as a mesh is that mesh's triangles; Strip's order and clamping.
+                        var drawn = made;
+                        if (limits != null)
+                        {
+                            if (++systems > limits.ParticleSystems || particlesLeft <= 0) drawn = 0;
+                            else
+                            {
+                                drawn = Math.Min(made, particlesLeft);
+                                particlesLeft -= drawn;
+                            }
+                        }
+                        if (drawn > 0) m.Triangles += BundleObjectRules.MeshParticleTrianglesOf(particles.GetComponent<ParticleSystemRenderer>()) * drawn;
                         break;
                 }
                 if (component != null && component.GetType().FullName == BundleObjectRules.JiggleRigType) m.JiggleBones += JiggleBonesOf(component);
             }
             m.Materials = materials.Count;
-            m.DataBytes = BundleObjectRules.BytesOf(root);
+            // Alike on every platform, so a PC, a Quest and the Builder agree.
+            m.DataBytes = BundleObjectRules.LevelBytesOf(root);
             return m;
         }
 

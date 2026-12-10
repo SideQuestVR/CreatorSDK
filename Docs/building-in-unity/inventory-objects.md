@@ -53,7 +53,7 @@ A few things change when an object is spawned, so that it behaves in anyone's wo
 - **Placement.** It is spawned standing on the floor in front of the player, its blue axis towards them.
 - **Grabbing.** If you add no Grababble or Grab Handle, it can be held anywhere it has a collider. Grababble and Held Events never block the player's buttons.
 - **Geometry** has at most 64 segments a side (and a knot 8 turns), sizes up to 30 m, and point lists up to 4,096 characters, however it was set.
-- **Shaders at Safe.** On other players' copies at the Safe [safety level](../safety-levels/overview.md) (the default on Quest), only the [14 built-in shaders](../safety-levels/shaders.md) run: each of yours is drawn with the one you picked for it in the Builder. Balanced and Full Trust copies, and your own copy, keep every shader you built it with.
+- **Shaders at Safe.** On other players' copies at the Safe [safety level](../safety-levels/overview.md) (the default on Quest), only the [15 built-in shaders](../safety-levels/shaders.md) run: each of yours is drawn with the one you picked for it in the Builder. Balanced and Full Trust copies, and your own copy, keep every shader you built it with.
 
 ## Safety Levels
 

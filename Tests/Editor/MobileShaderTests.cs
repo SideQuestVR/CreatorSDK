@@ -223,8 +223,9 @@ namespace BS.SDKEditor.Tests
                                     problems.AppendLine($"{pass.Name} {stage}: {field.Name} at {field.Index}, elsewhere at {offset}");
                                 layout[field.Name] = field.Index;
                             }
+                            // A texture's _ST (tiling and offset) and _TexelSize are set by Unity from the texture property.
                             foreach (ShaderData.ConstantInfo field in buffer.Fields)
-                                if (!properties.Contains(field.Name) && !(field.Name.EndsWith("_ST") && properties.Contains(field.Name.Substring(0, field.Name.Length - 3))))
+                                if (!properties.Contains(field.Name) && !OfTextureProperty(field.Name, "_ST", properties) && !OfTextureProperty(field.Name, "_TexelSize", properties))
                                     problems.AppendLine($"{pass.Name} {stage}: {field.Name} is in UnityPerMaterial but not a property");
                         }
                         else
@@ -249,6 +250,11 @@ namespace BS.SDKEditor.Tests
             if (result != 0 && why != null && why.IndexOf("not initialized", StringComparison.OrdinalIgnoreCase) >= 0)
                 return;
             Assert.AreEqual(0, result, name + ": " + why);
+        }
+
+        static bool OfTextureProperty(string field, string suffix, HashSet<string> properties)
+        {
+            return field.EndsWith(suffix, StringComparison.Ordinal) && properties.Contains(field.Substring(0, field.Length - suffix.Length));
         }
 
         // -------------------------------------------------------------------------------------------------------------

@@ -152,10 +152,10 @@ How many players share an instance of your world isn't a page setting: `MaxOccup
 
 - `EnableHandHold`: players will be able to hold other players' hands.
 - `EnableRadar`: a marker over other players, so they can be found through walls.
-- `EnablePortals`: players will be able to drop portals to other spaces from the menu. Portals you place already work.
-- `EnableDevTools`: whether players can open your page's developer tools in the app.
 - `PhysicsFreeFallAngularDrag`: how quickly a tumbling player's spin slows. The app applies it, but players don't tumble yet.
 - `EnableQuaternionPose`, `EnableControllerExtras`: extra pose data for A-Frame pages.
+
+`EnablePortals` and `EnableDevTools` do nothing either: whether players can open portals from their menu, and whether everyone can open your page's developer tools, are your world's settings on altvr.app ([All settings](../settings/all-settings.md)).
 
 ## Scene Physics Methods
 
