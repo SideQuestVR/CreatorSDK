@@ -12,7 +12,7 @@ using UnityEngine.UIElements;
 namespace BS.AvatarCreator
 {
     /// <summary>The live preview, the Move step's clip player and the Jiggle step.</summary>
-    public sealed partial class AvatarCreatorWindow
+    public sealed partial class AvatarCreatorView
     {
         // The app's own locomotion and fidget clips, shipped with the Creator.
         const string Motion = "Packages/com.sidequest.creator-sdk/Editor/AvatarCreator/Motion";
@@ -201,9 +201,8 @@ namespace BS.AvatarCreator
 
         readonly HashSet<KeyCode> heldKeys = new HashSet<KeyCode>();
 
-        /// <summary>The part of the view the floating panels leave free.</summary>
-        static Rect VisibleRect(Rect rect) =>
-            Rect.MinMaxRect(rect.x, rect.y, rect.xMax - Margin * 2 - PageWidth, rect.yMax);
+        /// <summary>The part of the view nothing floats over: all of it, since the steps moved to the Builder.</summary>
+        static Rect VisibleRect(Rect rect) => rect;
 
         /// <summary>A click in the view: on the Jiggle step it picks the bone under the cursor.</summary>
         void ClickInView(Vector2 at, Rect rect)
@@ -496,7 +495,7 @@ namespace BS.AvatarCreator
                 if (stage.Desktop)
                 {
                     stage.Desktop = false;
-                    rootVisualElement.schedule.Execute(Refresh);
+                    Later(Refresh);
                 }
                 try
                 {
@@ -537,7 +536,7 @@ namespace BS.AvatarCreator
             if (prefab == null || BodyVolumes.SpaceOf(prefab) == (arm, leg)) return;
             // The shown copy has it already; it's built again only when the body shape comes or goes.
             bool shapeChanges = BodyVolumes.HasShape(prefab) != (arm > 0);
-            rootVisualElement.schedule.Execute(() => SaveBodySpace(prefab, arm, leg, false, shapeChanges));
+            Later(() => SaveBodySpace(prefab, arm, leg, false, shapeChanges));
         }
 
         void SaveBodySpace(GameObject prefab, int arm, int leg, bool refit, bool rebuild = true)
@@ -826,7 +825,7 @@ namespace BS.AvatarCreator
         /// Where a player holds a hand to show <paramref name="gesture"/> (an app gesture name), in the play space with eyes at
         /// <paramref name="eye"/>; null for none (the hand stays where it is). <paramref name="side"/> 0 is left.
         /// </summary>
-        static Pose? GesturePose(string gesture, int side, float eye)
+        internal static Pose? GesturePose(string gesture, int side, float eye)
         {
             (Vector3 at, Vector3 euler)? p = GestureArms.TryGetValue(gesture, out var arm) ? arm : null;
             if (p == null) return null;

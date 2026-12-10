@@ -10,7 +10,7 @@ using Style = BS.BSAvatarLocomotion.Style;
 
 namespace BS.AvatarCreator
 {
-    public sealed partial class AvatarCreatorWindow
+    public sealed partial class AvatarCreatorView
     {
         const string Shared = Motion + "/Shared";
         static readonly Slot[] AllSlots = (Slot[])Enum.GetValues(typeof(Slot));
@@ -64,7 +64,7 @@ namespace BS.AvatarCreator
             return shared != null ? $"{Shared}/{shared}.fbx" : null;
         }
 
-        static AnimationClip StyleClip(Style style, Slot slot)
+        internal static AnimationClip StyleClip(Style style, Slot slot)
         {
             var path = StylePath(style, slot);
             return path != null ? ClipIn(path) : null;
@@ -181,7 +181,7 @@ namespace BS.AvatarCreator
             var clips = ownSlots.Where(kv => kv.Value != null)
                 .Select(kv => new BSAvatarLocomotion.Clip { slot = kv.Key, clip = kv.Value, speed = stage.SpeedOf(kv.Value, kv.Key) })
                 .OrderBy(c => c.slot).ToArray();
-            rootVisualElement.schedule.Execute(() =>
+            Later(() =>
             {
                 JiggleSetup.EditPrefab(prefab, root =>
                 {

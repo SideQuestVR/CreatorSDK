@@ -7,9 +7,9 @@ using UnityEngine.UIElements;
 
 namespace BS.AvatarCreator
 {
-    public sealed partial class AvatarCreatorWindow
+    public sealed partial class AvatarCreatorView
     {
-        void DriveChanged() => rootVisualElement.schedule.Execute(Refresh);
+        void DriveChanged() => Later(Refresh);
 
         /// <summary>The Save step's test drive: the saved avatar on the real player in Play mode, and the network it is seen over.</summary>
         void TestDriveControls()

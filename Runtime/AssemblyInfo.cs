@@ -8,6 +8,8 @@ using System.Runtime.CompilerServices;
 
 // The Builder writes the asset manifest the runtime reads.
 [assembly: InternalsVisibleTo("BS.SDKEditor")]
+// The Avatar Creator checks avatars with the Builder's own rules and safety limits.
+[assembly: InternalsVisibleTo("BS.AvatarCreator.Editor")]
 // Edit-mode tests set components' internal (serialized) fields directly.
 [assembly: InternalsVisibleTo("BS.SDKEditor.Tests")]
 // The typed page API reads which scene is the current world's.

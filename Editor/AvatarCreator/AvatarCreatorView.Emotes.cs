@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace BS.AvatarCreator
 {
-    public sealed partial class AvatarCreatorWindow
+    public sealed partial class AvatarCreatorView
     {
         static readonly string[] PartNames = { "Full body", "Upper body", "Legs" };
         static readonly string[] PartTips =
@@ -232,7 +232,7 @@ namespace BS.AvatarCreator
 
         void SaveMenu(GameObject prefab, List<EmoteRow> emotes, List<ToggleRow> toggles)
         {
-            rootVisualElement.schedule.Execute(() =>
+            Later(() =>
             {
                 var lost = new List<string>();
                 JiggleSetup.EditPrefab(prefab, root =>

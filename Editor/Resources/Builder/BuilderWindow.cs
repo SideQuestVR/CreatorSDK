@@ -274,6 +274,7 @@ public class BuilderWindow : EditorWindow
         // The Inventory and Avatars tabs pick up a sign-in or sign-out made here, or in another window.
         objectsView?.Focus();
         avatarsView?.Focus();
+        if (activeTab == BuilderTab.Avatars) BS.SDKEditor.AvatarBuilderView.CreatorFocused?.Invoke();
         // While signed out, coming back to the window makes sure the code on screen is still
         // redeemable and that we're listening for its approval (see LoginManager.OnWindowFocused).
         loginManager?.OnWindowFocused();
@@ -931,37 +932,86 @@ public class BuilderWindow : EditorWindow
         // Avatars: build and upload the custom avatar in the account's one slot (not the inventory); below it, the local build of a file (for avatars that ship with the app).
         var avatarsPage = tabPages[BuilderTab.Avatars];
         avatarsPage.style.flexDirection = FlexDirection.Column;
-        // Making the avatar comes first: the Avatar Creator (its assembly sets the hook; without it there is no button).
-        if (BS.SDKEditor.AvatarBuilderView.OpenAvatarCreator != null)
+        // Two pages: Make (the Avatar Creator: its assembly sets the hook; without it there is only Upload) and Upload.
+        var creator = BS.SDKEditor.AvatarBuilderView.CreatorPanel?.Invoke();
+        avatarsMake = null;
+        avatarsPageButtons.Clear();
+        if (creator != null)
         {
-            var creator = new Button(() => BS.SDKEditor.AvatarBuilderView.OpenAvatarCreator?.Invoke(null))
+            var pages = new VisualElement { name = "AvatarsPages" };
+            pages.AddToClassList("builder__tabs");
+            pages.style.flexShrink = 0;
+            foreach (var make in new[] { true, false })
             {
-                text = "Open the Avatar Creator",
-                tooltip = "Check the rig, set up jiggle, try moves and hands, test-drive it in Play mode, and save the avatar prefab to put in a slot below.",
-            };
-            creator.AddToClassList("builder__primary-button");
-            creator.style.alignSelf = Align.FlexStart;
-            creator.style.marginLeft = 18;
-            creator.style.marginTop = 4;
-            creator.style.marginBottom = 8;
-            creator.style.flexShrink = 0;
-            avatarsPage.Add(creator);
+                var button = new Button(() => ShowAvatarsSub(make))
+                {
+                    text = make ? "Make" : "Upload",
+                    tooltip = make
+                        ? "The Avatar Creator: check the rig, set up jiggle, try moves and hands, and save the avatar prefab."
+                        : "Build the avatar and upload it to your slot.",
+                };
+                button.AddToClassList("builder__tab");
+                pages.Add(button);
+                avatarsPageButtons[make] = button;
+            }
+            avatarsPage.Add(pages);
+            avatarsMake = new VisualElement { name = "AvatarMake" };
+            avatarsMake.style.flexGrow = 1;
+            avatarsMake.Add(creator);
+            avatarsPage.Add(avatarsMake);
         }
+        avatarsUpload = new VisualElement { name = "AvatarUploadPage" };
+        avatarsUpload.style.flexGrow = 1;
+        avatarsPage.Add(avatarsUpload);
         var upload = new VisualElement { name = "AvatarUpload" };
         upload.style.flexGrow = 1;
-        avatarsPage.Add(upload);
+        avatarsUpload.Add(upload);
         if (avatarsView == null || !avatarsView.IsAvatars) avatarsView = BS.SDKEditor.Objects.ObjectsView.ForAvatars();
         avatarsView.Enable();
         avatarsView.Build(upload, this);
         var fileOnly = new Foldout { text = "Build a file only (no checks, no upload: for avatars that ship with the app)", value = false };
         fileOnly.style.flexShrink = 0;
-        avatarsPage.Add(fileOnly);
+        avatarsUpload.Add(fileOnly);
         avatarBuilderView.Build(fileOnly.contentContainer);
+        ShowAvatarsSub(EditorPrefs.GetBool(AvatarsMakePref, true));
 
         var saved = EditorPrefs.GetString(ActiveTabPref, nameof(BuilderTab.World));
         SelectTab(Enum.TryParse(saved, out BuilderTab restored) ? restored : BuilderTab.World);
         // The level arrives with the Inventory tab's account; it can also change while the window is open.
         rootVisualElement.schedule.Execute(UpdateAvatarsTab).Every(1000);
+    }
+
+    const string AvatarsMakePref = "BS.Builder.AvatarsMake";
+    VisualElement avatarsMake, avatarsUpload;
+    readonly Dictionary<bool, Button> avatarsPageButtons = new Dictionary<bool, Button>();
+
+    /// <summary>The Avatars tab's Make page (the Avatar Creator) or its Upload page.</summary>
+    void ShowAvatarsSub(bool make)
+    {
+        if (avatarsMake == null) make = false;
+        EditorPrefs.SetBool(AvatarsMakePref, make);
+        if (avatarsMake != null) avatarsMake.style.display = make ? DisplayStyle.Flex : DisplayStyle.None;
+        if (avatarsUpload != null) avatarsUpload.style.display = make ? DisplayStyle.None : DisplayStyle.Flex;
+        foreach (var pair in avatarsPageButtons) pair.Value.EnableInClassList("builder__tab--active", pair.Key == make);
+    }
+
+    /// <summary>Opens the Avatars tab on its Make or Upload page.</summary>
+    internal static void ShowAvatarsPage(bool make)
+    {
+        var window = OpenWindow();
+        window.SelectTab(BuilderTab.Avatars);
+        window.ShowAvatarsSub(make);
+    }
+
+    /// <summary>The Avatars tab's Upload page with <paramref name="prefab"/> in every slot it fits. False when the tab isn't showing.</summary>
+    internal static bool ShowAvatarUpload(GameObject prefab)
+    {
+        var window = OpenWindow();
+        window.SelectTab(BuilderTab.Avatars);
+        window.ShowAvatarsSub(false);
+        if (window.avatarsView == null) return false;
+        window.avatarsView.SetPrefab(prefab, true);
+        return window.activeTab == BuilderTab.Avatars;
     }
 
     static string TabTitle(BuilderTab tab) => tab switch

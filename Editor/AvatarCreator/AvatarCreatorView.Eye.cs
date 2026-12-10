@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace BS.AvatarCreator
 {
     /// <summary>Check step: where the player's view sits on the avatar, placed by dragging a dot on the face.</summary>
-    public sealed partial class AvatarCreatorWindow
+    public sealed partial class AvatarCreatorView
     {
         void EyeControls()
         {

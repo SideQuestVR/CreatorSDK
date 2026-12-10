@@ -24,6 +24,10 @@ namespace BS.SDKEditor
     {
         /// <summary>Opens the Avatar Creator on an avatar prefab (null: empty). Set by the Avatar Creator's assembly.</summary>
         public static Action<GameObject> OpenAvatarCreator;
+        /// <summary>The Avatar Creator's page for the Avatars tab (Make); null without the Creator's assembly.</summary>
+        internal static Func<VisualElement> CreatorPanel;
+        /// <summary>The Builder came back into focus on its Avatars tab: the Creator checks the avatar again.</summary>
+        internal static Action CreatorFocused;
 
         /// <summary>The avatar's prefab asset (the Avatar Creator works on prefabs), or null.</summary>
         static GameObject PrefabOf(GameObject go)
