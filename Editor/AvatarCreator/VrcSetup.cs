@@ -281,6 +281,9 @@ namespace BS.AvatarCreator
             var color = saved.Colors.TryGetValue("_Color", out var c) && (vrc == null || standardLite) ? c : Color.white;
             if (vrc == null && color.maxColorComponent <= 0f && main.texture != null) color = Color.white;
             if (shader.FindPropertyIndex("_BaseColor") >= 0) material.SetColor("_BaseColor", color);
+            // VRChat's Quest shaders, but Lightmapped and the particles, multiply by vertex colour: vrcfox paints its colours that way.
+            if (vrc != null && !vrc.Contains("Lightmapped") && !vrc.Contains("Particles") && shader.FindPropertyIndex("_VertexColor") >= 0)
+                material.SetFloat("_VertexColor", 1f);
             if (vrc != null && !standardLite)
             {
                 if (shader.FindPropertyIndex("_EmissionColor") >= 0) material.SetColor("_EmissionColor", Color.black);
