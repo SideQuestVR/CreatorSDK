@@ -94,7 +94,7 @@ BS.ButtonType.GRAB_ACTION      // 5: the hand's grab, from any device
 BS.ButtonType.TRIGGER_ACTION   // 6: the hand's trigger, from any device
 ```
 
-`TRIGGER` to `THUMBSTICKCLICK` are a VR controller's own buttons, so they come only from a VR controller.
+`TRIGGER` to `THUMBSTICKCLICK` are a VR controller's own buttons. A gamepad also sends `PRIMARY`, `SECONDARY` and `THUMBSTICKCLICK`, a touchscreen `PRIMARY` and `THUMBSTICKCLICK`, and the desktop keyboard none of them: see [Which device sends what](../javascript-api/scene-settings.md#which-device-sends-what).
 `GRAB_ACTION` and `TRIGGER_ACTION` are what the player does with each hand on whatever they are using: a controller's
 grip and trigger, a hand-tracked grab and pinch, a gamepad's shoulders and triggers, the desktop and touchscreen controls.
 A controller sends both (its grip as `GRIP` and `GRAB_ACTION`). The actions are not sent while something has that hand's
