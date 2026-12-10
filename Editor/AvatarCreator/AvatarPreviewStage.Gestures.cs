@@ -58,7 +58,36 @@ namespace BS.AvatarCreator
                 upper.rotation = Quaternion.Slerp(fromUpper, upper.rotation, w);
                 lower.rotation = Quaternion.Slerp(fromLower, lower.rotation, w);
                 hand.rotation = Quaternion.Slerp(fromHand, handTo, w);
+                ShareWristRoll(lower, hand, Quaternion.Inverse(fromLower) * fromHand);
             }
+        }
+
+        /// <summary>Of the hand's roll against its forearm, the part the forearm takes (as FlexaBody shares it in VR).</summary>
+        const float ForearmRollShare = 0.5f;
+
+        /// <summary>
+        /// Hands part of the wrist's roll to the forearm, keeping the hand where it is: all of it at the wrist pinches the skin
+        /// there on rigs without twist bones. The roll is measured from <paramref name="restLocal"/> (the hand against the
+        /// forearm before the gesture), so a hand modelled rolled against its forearm isn't turned back.
+        /// </summary>
+        static void ShareWristRoll(Transform lower, Transform hand, Quaternion restLocal)
+        {
+            var axis = hand.position - lower.position;
+            if (axis.sqrMagnitude < 1e-8f) return;
+            var handWorld = hand.rotation;
+            var toLower = Quaternion.Inverse(lower.rotation);
+            var localAxis = (toLower * axis).normalized;
+            var turn = toLower * handWorld * Quaternion.Inverse(restLocal);
+            // The twist part of the turn about the forearm (swing-twist).
+            var along = Vector3.Project(new Vector3(turn.x, turn.y, turn.z), localAxis);
+            var twist = new Quaternion(along.x, along.y, along.z, turn.w);
+            float length = Mathf.Sqrt(twist.x * twist.x + twist.y * twist.y + twist.z * twist.z + twist.w * twist.w);
+            if (length < 1e-6f) return;
+            twist.ToAngleAxis(out var angle, out var about);
+            if (Vector3.Dot(about, localAxis) < 0f) angle = -angle;
+            angle = Mathf.DeltaAngle(0f, angle);
+            lower.rotation *= Quaternion.AngleAxis(angle * ForearmRollShare, localAxis);
+            hand.rotation = handWorld;
         }
 
         /// <summary>
