@@ -18,4 +18,4 @@ Every GameObject has a transform controlling its position, rotation, and scale i
 Large content loads straight from a URL that you give a component: a [Material](../components/rendering.md#material)'s texture, a [GLTF](../components/media.md#gltf) model, a [VideoPlayer](../components/media.md#videoplayer)'s video. Materials can also show live web pages; see [Browser Textures](../browser/textures.md).
 
 ## Node Graphs
-Worlds can also be scripted without JavaScript, using node graphs authored in the Unity Editor. See [Visual Scripting](../visual-scripting/overview.md).
+Worlds can also be scripted without JavaScript, using node graphs authored in the Unity Editor, and the two can work together. See [Getting Started with Graphs](../visual-scripting/getting-started.md) and [JavaScript and Graphs](../visual-scripting/javascript.md). The [Glossary](../reference/glossary.md) explains the terms these docs use.

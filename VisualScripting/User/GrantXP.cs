@@ -5,7 +5,7 @@ namespace BS.VisualScripting
 {
     /// <summary>
     /// Gives the local player XP for something they did in this world, by event key. The same path as the
-    /// <see cref="BSGrantXP"/> component and <c>scene.GrantXp</c> in a page: the world sends only the key,
+    /// <see cref="BSGrantXP"/> component (which a page script reaches as <c>BS.Unity.GrantXP</c>): the world sends only the key,
     /// and the server rule an admin wrote for that key decides whether it pays, how much and how often.
     /// </summary>
     [UnitTitle("Grant XP")]

@@ -31,7 +31,7 @@ Both **Android** and **Windows** Build Support have to be installed (see [Instal
 | Physics | Rigidbody, and box, sphere, capsule and mesh colliders |
 | Constraints | Position, Rotation, Scale, Parent, Aim and Look At |
 | Jiggle bones | Jiggle Rigs, up to 24 bones in all (fewer at Safe and Balanced: see [Safety Levels](../safety-levels/overview.md)) |
-| BS components | Text, Billboard, Light, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Held Events, Geometry, Object Id, and Attached Object (see [Your copy](#your-copy-and-everyone-elses)) |
+| BS components | Text, Billboard, Light, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Held Events, Geometry, Object Id, and Attached Object (see [Your copy](#your-copy-and-everyone-else39s)) |
 | Visual Scripting graphs | **One Script Machine at most, on the prefab's root.** Made of the nodes on the object list. Scripts in objects are not switched on for everyone yet: until they are, they stay off |
 
 The one-Animator, one-Script-Machine rule holds in every version and at every safety level. The Builder won't upload a version with two of either, or one on a child, and the app won't show one.

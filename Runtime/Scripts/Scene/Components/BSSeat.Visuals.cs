@@ -34,7 +34,7 @@ namespace BS
                 return false;
             }
         }
-        bool CanShowHolograms => isActiveAndEnabled && IsHovered && !seated && !IsOccupiedByOther;
+        bool CanShowHolograms => isActiveAndEnabled && IsHovered && !seated && !IsOccupiedByOther && !IsHeld();
         public bool IsVisible => showRuntimeVisual && CanShowHolograms;
         public bool IsLegHologramVisible => showLegHologram && CanShowHolograms;
 

@@ -96,6 +96,31 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void AHeldSeat_ShowsNoHolograms_AndABrokenHoldBlocksNothing()
+        {
+            var held = BSSeat.Held;
+            var resolver = BSSeat.OccupiedByOtherResolver;
+            try
+            {
+                BSSeat.OccupiedByOtherResolver = _ => false;
+                visual.ShowRuntimeVisual = true;
+                visual.ShowLegHologram = true;
+                BSSeat.Held = seat => seat == visual;
+                visual.OnPointerEnter(left);
+                Assert.That(visual.IsVisible || visual.IsLegHologramVisible, Is.False);
+                BSSeat.Held = _ => throw new System.InvalidOperationException("a broken hold never blocks a seat");
+                Assert.That(visual.IsVisible, Is.True);
+                BSSeat.Held = null;
+                Assert.That(visual.IsVisible, Is.True);
+            }
+            finally
+            {
+                BSSeat.Held = held;
+                BSSeat.OccupiedByOtherResolver = resolver;
+            }
+        }
+
+        [Test]
         public void LeavingSeatTargetDisposesTheOwnedLegPreview()
         {
             visual.ShowLegHologram = true;

@@ -237,7 +237,7 @@ try {
 ```
 
 `app_unavailable` means nothing in the app handles state: you get it in Play mode without local
-multiplayer.
+multiplayer, and for [world state](user-multiplayer.md#world-state) in Play mode even with it.
 
 ### What "protected" means
 

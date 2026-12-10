@@ -11,6 +11,7 @@ Each player loads their own copy of your scene and runs their own copy of your p
 | [Synced objects](#synced-objects) | An object's position and rotation, sent by its owner | Physics props, things players grab, vehicles |
 | [One-shots](#one-shots) | A short message to everyone in the room right now | "The button was pressed", "play this sound" |
 | [Space state](#space-state) | Named values for the whole space, kept for 24 hours | Scores, the game's phase, a door that is open |
+| [World state](../javascript-api/user-multiplayer.md#world-state) | Named values shared by the public instance and all its overflows | An event's title, whether the stage is open |
 | [User state](#user-state) | Named values for each player | A team, a ready flag, a loadout |
 | [Shared time](#shared-time) | A clock every player agrees on | Animation and motion in step, with nothing sent |
 
@@ -18,7 +19,7 @@ Players join the room once the space has loaded, and leave it when they leave th
 
 ## Rooms and instances
 
-A world has one **public instance**, the room everyone lands in whatever address of your world they opened: the query string (`?room=a`) no longer makes a separate room. When the public instance is full, players are placed in an **overflow** of it.
+A world has one **public instance**, the room everyone lands in whatever address of your world they opened: the query string (`?room=a`) no longer makes a separate room. When the public instance is full, players are placed in an **overflow** of it. An overflow is a room of its own, with its own space state; [world state](../javascript-api/user-multiplayer.md#world-state) is what the public instance and all its overflows share.
 
 A **private instance** is a separate room of your world for up to 10 people, created by a player from the menu or by your script. Separate instances share nothing: no players, voice, one-shots, space state or synced objects. See [Private Instances](../javascript-api/private-instances.md).
 
@@ -262,6 +263,7 @@ window.addEventListener("bs-loaded", () => {
 | Public space state | Anyone | Everyone | 24 h after the last change | Every value |
 | Protected space state | The world's owner, Owners and Moderators of the world's group or community, SideQuest admins | Everyone | 24 h after the last change | Every value |
 | User state | The player it belongs to | Everyone | Until 30 s after the player leaves | Everyone's values |
+| World state | As space state, public or protected | Everyone in the public instance and its overflows | While anyone is in the world | Every value |
 
 ## Shared time
 
