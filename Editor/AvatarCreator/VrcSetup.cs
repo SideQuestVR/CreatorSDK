@@ -275,8 +275,17 @@ namespace BS.AvatarCreator
                 material.SetTextureScale("_BaseMap", main.scale);
                 material.SetTextureOffset("_BaseMap", main.offset);
             }
-            if (shader.FindPropertyIndex("_BaseColor") >= 0)
-                material.SetColor("_BaseColor", saved.Colors.TryGetValue("_Color", out var color) ? color : Color.white);
+            // A material keeps values from shaders it had before. Of VRChat's Quest shaders only Standard Lite reads a colour
+            // and emission, and only it and the Bumped ones a normal map: a Toon Lit material can carry Standard's black _Color.
+            var standardLite = vrc == "VRChat/Mobile/Standard Lite";
+            var color = saved.Colors.TryGetValue("_Color", out var c) && (vrc == null || standardLite) ? c : Color.white;
+            if (vrc == null && color.maxColorComponent <= 0f && main.texture != null) color = Color.white;
+            if (shader.FindPropertyIndex("_BaseColor") >= 0) material.SetColor("_BaseColor", color);
+            if (vrc != null && !standardLite)
+            {
+                if (shader.FindPropertyIndex("_EmissionColor") >= 0) material.SetColor("_EmissionColor", Color.black);
+                if (!vrc.Contains("Bumped") && shader.FindPropertyIndex("_BumpMap") >= 0) material.SetTexture("_BumpMap", null);
+            }
             if (shader.FindPropertyIndex("_Smoothness") >= 0 && saved.Floats.TryGetValue("_Glossiness", out var gloss))
                 material.SetFloat("_Smoothness", gloss);
             if (shader.FindPropertyIndex("_MaskMap") >= 0 && saved.Textures.TryGetValue("_MetallicGlossMap", out var metal) && metal.texture != null)
@@ -362,6 +371,9 @@ namespace BS.AvatarCreator
             {
                 var saved = new Saved();
                 var serialized = new SerializedObject(material);
+                var old = serialized.FindProperty("m_ShaderKeywords");
+                if (old != null && old.propertyType == SerializedPropertyType.String)
+                    saved.Keywords.UnionWith(old.stringValue.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries));
                 foreach (var list in new[] { "m_ValidKeywords", "m_InvalidKeywords" })
                 {
                     var keywords = serialized.FindProperty(list);
