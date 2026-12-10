@@ -119,7 +119,7 @@ namespace BS.AvatarCreator
         /// <summary>The handles' poses in the play space (floor at y 0): head, left controller, right controller.</summary>
         internal readonly Pose[] HandlePoses = new Pose[3];
         internal readonly int[] Gesture = { -1, -1 };
-        internal bool FocusHands, ShowEye = true;
+        internal bool FocusHands, ShowEye;
         internal int FocusSide = 1;
         /// <summary>2D hand close-ups: degrees round from the front view (90: from the avatar's right).</summary>
         internal float HandYaw;
@@ -869,7 +869,7 @@ namespace BS.AvatarCreator
                         if (Playing) TrackTime += dt * Speed;
                         if (Recording != null) Recording.Evaluate(TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
                         else MotionTracks.Evaluate(Track, TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
-                        if (Recording == null && Track == MotionTracks.Idle) HangHands(ref left, ref right);
+                        if (Recording == null && Track == MotionTracks.Idle) HangHands(ref left, ref right, dt);
                         DriveHead(ref head, ref left, ref right, dt);
                         SeatHead(ref head, ref left, ref right);
                         FlyPoses(ref head, ref left, ref right, dt);
@@ -1252,6 +1252,7 @@ namespace BS.AvatarCreator
         void ClearInstance()
         {
             StopEmote();
+            Array.Clear(hangGrip, 0, hangGrip.Length);
             humanBones = null;
             StopGraph();
             StopJiggle();

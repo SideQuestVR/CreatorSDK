@@ -51,7 +51,7 @@ namespace BS.AvatarCreator
         // How far each controller sits from the hand FlexaBody holds at it (the grip), learnt frame by frame.
         readonly Vector3[] hangGrip = new Vector3[2];
 
-        void HangHands(ref Pose left, ref Pose right)
+        void HangHands(ref Pose left, ref Pose right, float dt)
         {
             if (flexa == null) return;
             var toRig = Quaternion.Inverse(flexa.RigRotation);
@@ -69,7 +69,13 @@ namespace BS.AvatarCreator
                 var wanted = new Vector3(x, shoulder.y - drop, shoulder.z + pose.position.z);
                 // The hand is held a grip away from the controller: aim the controller so the hand lands on the spot.
                 var landed = toRig * (hand.position - flexa.RigPosition);
-                hangGrip[side] = Vector3.ClampMagnitude(hangGrip[side] + 0.2f * (wanted - landed), 0.25f);
+                // Learnt over about a second, and only from misses a grip can explain (about 12 cm): a bigger one is the body
+                // in the hand's way, and learning from it winds the controller off until the arms swing. A big miss lets the
+                // correction fade instead, so it learns again from near nothing.
+                var miss = wanted - landed;
+                if (miss.magnitude < 0.15f) hangGrip[side] += miss * Mathf.Min(1f, 4f * dt);
+                else hangGrip[side] *= 1f - Mathf.Min(1f, 2f * dt);
+                hangGrip[side] = Vector3.ClampMagnitude(hangGrip[side], 0.15f);
                 pose.position = wanted + hangGrip[side];
             }
         }
