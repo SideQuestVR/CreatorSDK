@@ -649,7 +649,7 @@ namespace BS.SDKEditor.Objects
             ShowProgress("Building for Windows and Quest", 0f);
             // A moment for the window to show it: Unity stops while it builds.
             await Task.Delay(50);
-            using (var built = await ObjectBundleBuilder.Build(_safe, _balanced, _fullTrust, ObjectUploadLogic.PicksToBuild(_shaders, _picks), upload.Name, FitsToBuild()))
+            using (var built = await ObjectBundleBuilder.Build(_safe, _balanced, _fullTrust, ObjectUploadLogic.PicksToBuild(_shaders, _picks), upload.Name, FitsToBuild(), _avatars))
             {
                 if (built.Error != null)
                 {

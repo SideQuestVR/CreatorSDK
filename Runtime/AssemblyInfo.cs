@@ -24,6 +24,8 @@ using System.Runtime.CompilerServices;
 // The Greenfield client loads and places players' inventory objects, with the same checks worlds get.
 [assembly: InternalsVisibleTo("Greenfield.Inventory")]
 [assembly: InternalsVisibleTo("Greenfield.Avatar")]
+// The wearer's own camera skips a custom avatar's head (FirstPersonHeadMesh).
+[assembly: InternalsVisibleTo("Greenfield.AvatarUI")]
 [assembly: InternalsVisibleTo("Greenfield.Tests.Inventory.Editor")]
 
 // The URL video engine's play-mode tests drive VideoPlayback directly.
