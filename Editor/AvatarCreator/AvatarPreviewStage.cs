@@ -121,6 +121,8 @@ namespace BS.AvatarCreator
         internal int FocusSide = 1;
         /// <summary>2D hand close-ups: degrees round from the front view (90: from the avatar's right).</summary>
         internal float HandYaw;
+        /// <summary>How far the framed hand(s) reach towards the camera: nearer than that is cut away.</summary>
+        float handReach = 0.2f;
         internal string VrError { get; private set; }
 
         /// <summary>The walk clip whose legs "Walk with stick" uses; the play space moves forward at its speed.</summary>
@@ -505,13 +507,14 @@ namespace BS.AvatarCreator
                 bool together = Vector3.Distance(left, right) < 0.35f;
                 center = together ? Vector3.Lerp(left, right, 0.5f) : FocusSide == 0 ? left : right;
                 distance = (together ? 0.75f : 0.5f) * Zoom;
+                handReach = (together ? 0.2f : 0.12f) * Zoom;
                 // 2D: the camera isn't orbited by hand there; the hands are seen from the front.
                 if (desktop) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f + HandYaw, 1f - Mathf.Exp(-6f * aimDt));
             }
             var rotation = Quaternion.Euler(Pitch, Yaw, 0f);
             var camera = utility.camera;
             // Close on a hand, whatever stands between it and the camera (the head, hair, a hat) is cut away.
-            camera.nearClipPlane = FocusHands && !EyeEdit && FocusPoint == null ? Mathf.Max(0.05f, distance - 0.2f * Zoom) : 0.05f;
+            camera.nearClipPlane = FocusHands && !EyeEdit && FocusPoint == null ? Mathf.Max(0.05f, distance - handReach) : 0.05f;
             // Placing the eye point: a flat (orthographic) front or side view, like a drawing board.
             camera.orthographic = EyeEdit && FocusPoint == null;
             camera.orthographicSize = 0.17f * Zoom * height / PlayerHeight;
