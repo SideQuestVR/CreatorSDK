@@ -21,9 +21,34 @@ public class AddPanelStuff : MonoBehaviour
     /// </summary>
     public static void NotifyPanelReady(IPanel panel) => PanelReady?.Invoke(panel);
 
+    /// <summary>
+    /// Fired when a panel announced with <see cref="PanelReady"/> goes: its AddPanelStuff is destroyed (the panel's
+    /// object, or BSUIPanel's teardown), or the document moved to a new panel (a wake), which is announced next.
+    /// Subscribers that keep panels drop it here: a panel kept after it went holds its whole visual tree, and
+    /// UIInputLock kept every world panel ever announced (Quest, 2026-12-10: 15 panels per reload of a snippet world).
+    /// </summary>
+    public static event Action<IPanel> PanelGone;
+
+    /// <summary>The counterpart of <see cref="NotifyPanelReady"/> for a panel bound manually.</summary>
+    public static void NotifyPanelGone(IPanel panel)
+    {
+        if (panel != null) PanelGone?.Invoke(panel);
+    }
+
+    // The panel this component last announced, so its going can be announced too.
+    private IPanel _announced;
+
     void Start()
     {
         Invoke(nameof(WaitForRuntimePanel), 1f);
+    }
+
+    void OnDestroy()
+    {
+        CancelInvoke();
+        var gone = _announced;
+        _announced = null;
+        NotifyPanelGone(gone);
     }
 
     public void Reset()
@@ -58,7 +83,13 @@ public class AddPanelStuff : MonoBehaviour
 
             uIDocument.runtimePanel.selectableGameObject = gameObject;
 
-            PanelReady?.Invoke(uIDocument.runtimePanel);
+            var panel = uIDocument.runtimePanel;
+            if (_announced != null && _announced != panel)
+            {
+                NotifyPanelGone(_announced); // the document's old panel (before a wake) is gone
+            }
+            _announced = panel;
+            PanelReady?.Invoke(panel);
         }
     }
 }
