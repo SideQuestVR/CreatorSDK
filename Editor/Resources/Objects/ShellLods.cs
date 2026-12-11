@@ -131,6 +131,8 @@ namespace BS.SDKEditor.Objects
             {
                 var m = new Matrix4x4();
                 var total = 0f;
+                var strongest = Matrix4x4.identity;
+                var most = 0f;
                 for (var k = 0; k < perVertex[v]; k++, w++)
                 {
                     var bone = weights[w].boneIndex;
@@ -138,9 +140,12 @@ namespace BS.SDKEditor.Objects
                     var p = pose[bone];
                     for (var e = 0; e < 16; e++) m[e] += p[e] * weights[w].weight;
                     total += weights[w].weight;
+                    if (weights[w].weight > most) { most = weights[w].weight; strongest = p; }
                 }
                 if (total <= 0f) m = Matrix4x4.identity;
                 else if (Mathf.Abs(total - 1f) > 1e-4f) for (var e = 0; e < 16; e++) m[e] /= total;
+                // Bones blended at opposing angles (a shoulder, a hip) can squash the blend flat: it can't be posed back from.
+                if (Mathf.Abs(m.determinant) < 0.1f * Mathf.Abs(strongest.determinant)) m = strongest;
                 matrices[v] = m;
                 positions[v] = m.MultiplyPoint3x4(bind[v]);
             }
