@@ -85,6 +85,7 @@ namespace BS
                 }
 
             }
+            ChartGrid(numberOfVertices, gridX1, 1, gridY1, gridX1);
             numberOfVertices += vertexCounter;
         }
         Vector3 MakePlaneVector(string u, string v, string w, float x, float y, float z)

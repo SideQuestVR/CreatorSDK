@@ -123,6 +123,7 @@ namespace BS
                 {
                     indices.Add(first + f);
                 }
+                ChartFlat(first, vlen);
                 if (end == 0)
                 {
                     ReverseLastTriangles(faces.Count);
@@ -193,6 +194,7 @@ namespace BS
             var from = new int[count];
             var to = new int[count];
             float at = 0;
+            var runStarts = new List<int>();
 
             for (int e = 0; e < count; e++)
             {
@@ -204,6 +206,7 @@ namespace BS
                 }
                 else
                 {
+                    runStarts.Add(columnPoint.Count);
                     from[e] = columnPoint.Count;
                     columnPoint.Add(e);
                     columnAt.Add(at);
@@ -226,6 +229,14 @@ namespace BS
                     uvs.Add(new Vector2(columnAt[c], along[s]));
                     normals.Add(Vector3.zero); // replaced by the caller
                 }
+            }
+
+            // One lightmap chart per run of columns between sharp corners, so the lighting break at a corner
+            // falls on a chart border. Its rows are the outline at each step.
+            for (int r = 0; r < runStarts.Count; r++)
+            {
+                int start = runStarts[r], end = r + 1 < runStarts.Count ? runStarts[r + 1] : columns;
+                ChartGrid(first + start, end - start, 1, steps + 1, columns);
             }
 
             for (int s = 0; s < steps; s++)

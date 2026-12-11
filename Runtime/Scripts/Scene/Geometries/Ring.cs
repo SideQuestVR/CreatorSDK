@@ -68,6 +68,15 @@ namespace BS
                 }
             }
 
+            // A thin ring laid flat is mostly hole; unrolled, its circles become rows of a strip.
+            if (innerRadius > 0.5f * outerRadius)
+            {
+                ChartGrid(0, thetaSegments + 1, 1, phiSegments + 1, thetaSegments + 1);
+            }
+            else if (TurnsOnceAtMost(thetaLength))
+            {
+                ChartFlat(0, vertices.Count);
+            }
             ConvertToUnityHandedness();
         }
     }

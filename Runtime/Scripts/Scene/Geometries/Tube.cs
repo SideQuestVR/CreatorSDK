@@ -50,6 +50,7 @@ namespace BS
 
             GenerateUVs(tubularSegments, radialSegments);
             GenerateIndices(tubularSegments, radialSegments);
+            ChartGrid(0, tubularSegments + 1, radialSegments + 1, radialSegments + 1, 1);
         }
 
         void GenerateSegment(Curve path, int tubularSegments, float radius, int radialSegments, bool closed, int i)

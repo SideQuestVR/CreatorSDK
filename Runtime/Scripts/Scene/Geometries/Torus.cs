@@ -77,6 +77,7 @@ namespace BS
 
             }
 
+            ChartGrid(0, tubularSegments + 1, 1, radialSegments + 1, tubularSegments + 1);
             ConvertToUnityHandedness();
         }
     }

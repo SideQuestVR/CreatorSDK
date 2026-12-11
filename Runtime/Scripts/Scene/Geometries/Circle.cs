@@ -45,6 +45,10 @@ namespace BS
                 indices.Add(0);
             }
 
+            if (TurnsOnceAtMost(thetaLength))
+            {
+                ChartFlat(0, vertices.Count);
+            }
             ConvertToUnityHandedness();
         }
     }

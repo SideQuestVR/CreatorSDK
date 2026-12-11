@@ -13,6 +13,7 @@ namespace BS
             vertices = cylinder.vertices;
             normals = cylinder.normals;
             uvs = cylinder.uvs;
+            lightmapCharts = cylinder.lightmapCharts;
         }
     }
 }
