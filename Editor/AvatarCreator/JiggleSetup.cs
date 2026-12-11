@@ -350,8 +350,7 @@ namespace BS.AvatarCreator
             {
                 var rig = (path.Length == 0 ? root.transform : root.transform.Find(path))?.GetComponents<JiggleRig>().ElementAtOrDefault(index);
                 if (rig == null) return;
-                if (PrefabUtility.IsPartOfPrefabInstance(rig) && !PrefabUtility.IsAddedComponentOverride(rig))
-                    throw new InvalidOperationException($"The rig on {rig.name} comes from the base prefab; remove it there.");
+                // In a level's version (a variant) a rig from the saved prefab is taken off as a removed-component override.
                 var rootBone = ((JiggleRigData)DataField.GetValue(rig)).rootBone;
                 UnityEngine.Object.DestroyImmediate(rig);
                 var tip = rootBone != null ? rootBone.Find(rootBone.name + TipSuffix) : null;

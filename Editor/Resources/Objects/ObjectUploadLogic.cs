@@ -116,14 +116,14 @@ namespace BS.SDKEditor.Objects
             var checks = new List<ObjectCheck>();
             foreach (var problem in problems) checks.Add(new ObjectCheck(ObjectCheckSeverity.Error, problem));
             if (unsavedPrefab)
-                checks.Add(new ObjectCheck(ObjectCheckSeverity.Warning, "The prefab is open with changes you haven't saved. Only what is saved gets built."));
+                checks.Add(new ObjectCheck(ObjectCheckSeverity.Warning, "Unsaved prefab changes · only saved gets built"));
             foreach (var warning in warnings) checks.Add(new ObjectCheck(ObjectCheckSeverity.Warning, warning));
             if (!hasRenderers)
-                checks.Add(new ObjectCheck(ObjectCheckSeverity.Warning, "Nothing on it draws, so there is nothing to see in its pictures."));
+                checks.Add(new ObjectCheck(ObjectCheckSeverity.Warning, "Nothing draws · empty pictures"));
             if (summary != null && summary.HasGraphs)
                 checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, "Its scripts run on your own copy, and on other players' copies at Balanced and Full Trust."));
             if (summary != null && summary.Colliders == 0)
-                checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, "It has no collider, so it gets a box to pick it up by. Nothing collides with the box, and the object stays where it is put: add your own collider to make it solid."));
+                checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, "No collider · gets a pick-up box, collides with nothing"));
             return checks;
         }
 
@@ -141,8 +141,7 @@ namespace BS.SDKEditor.Objects
         internal static string FactsText(BundleObjectRules.Summary summary)
         {
             var size = summary.Bounds.size;
-            return string.Format(CultureInfo.InvariantCulture, "{0:N0} triangles, {1:N0} {2}, {3:0.##} x {4:0.##} x {5:0.##} m",
-                summary.Triangles, summary.Materials, summary.Materials == 1 ? "material" : "materials", size.x, size.y, size.z);
+            return string.Format(CultureInfo.InvariantCulture, "Size {0:0.##} × {1:0.##} × {2:0.##} m", size.x, size.y, size.z);
         }
 
         internal static SqEditorInventoryStats StatsFor(BundleObjectRules.Summary summary, string unityVersion, string sdkVersion)
@@ -280,7 +279,7 @@ namespace BS.SDKEditor.Objects
         }
 
         /// <summary>For a slot holding the same prefab as a safer one, whose rows say the rest.</summary>
-        internal static string SameAsText(SafetyLevel first) => $"The same prefab as your {ContentSafety.Name(first)} version, which lists its other checks.";
+        internal static string SameAsText(SafetyLevel first) => $"Same prefab as {ContentSafety.Name(first)} · checks there";
 
         // ---------------------------------------------------------- Safe shaders
 

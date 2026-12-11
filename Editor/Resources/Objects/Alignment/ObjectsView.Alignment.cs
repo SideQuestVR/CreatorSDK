@@ -29,9 +29,9 @@ namespace BS.SDKEditor.Objects
             var iconName = fit == null ? "console.infoicon.sml" : outOfDate ? "console.warnicon.sml" : "TestPassed";
             if (EditorGUIUtility.IconContent(iconName).image is Texture2D image) icon.style.backgroundImage = new StyleBackground(image);
             var body = Element("checklist-row__body", row);
-            var text = Text(fit == null ? "Not aligned: FlexaBody uses the model's import pose."
-                : outOfDate ? "Aligned with the robot, but the model's pose has changed since. Align it again."
-                : "Aligned with the robot.", "objects__check", body);
+            var text = Text(fit == null ? "Not aligned · import pose"
+                : outOfDate ? "Pose changed since aligning · align again"
+                : "Aligned with robot", "objects__check", body);
             if (outOfDate) text.AddToClassList("alt-warning");
 
             var actions = Element("checklist-row__actions", row);

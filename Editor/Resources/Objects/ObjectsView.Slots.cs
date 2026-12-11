@@ -32,6 +32,7 @@ namespace BS.SDKEditor.Objects
             internal ObjectField Field;
             internal Label Facts;
             internal VisualElement List;
+            internal VisualElement Meters;
         }
 
         [NonSerialized] SlotView[] _slotViews;
@@ -90,10 +91,11 @@ namespace BS.SDKEditor.Objects
                 slot.Facts.AddToClassList("alt-muted");
                 slot.Facts.AddToClassList("objects__slot-facts");
                 slot.List = Element("checklist__list", block);
+                slot.Meters = Element("objects__meters", block);
                 _slotViews[i] = slot;
             }
-            Text(W("Players get the version for their safety level, or the next safer one there is. Leave out any you don't need; the same prefab can go in several. Everyone downloads all of them, so share meshes and textures between them to keep it small.",
-                   "Players get the version for their safety level, or the next safer one there is. Leave out any you don't need; the same prefab can go in several, and each needs its own humanoid rig. Everyone downloads all of them, so share meshes and textures between them to keep it small."),
+            Text(W("Own level's version, else next safer · empty slots OK · one prefab can fill several · everyone downloads all: share meshes + textures",
+                   "Own level's version, else next safer · empty slots OK · one prefab can fill several · each needs a humanoid rig · everyone downloads all: share meshes + textures"),
                 "checklist__hint", _checkSection);
 
             _shaderSection = Element("builder__checklist", content);
@@ -351,7 +353,7 @@ namespace BS.SDKEditor.Objects
                 var checks = new List<ObjectCheck>();
                 if (prefab == null)
                 {
-                    var note = ObjectUploadLogic.FallbackText(level, filled, _avatars);
+                    var note = FallbackNote(level, filled);
                     if (note != null) checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, note));
                 }
                 else
@@ -371,10 +373,8 @@ namespace BS.SDKEditor.Objects
                         hasRenderers = prefab.GetComponentsInChildren<Renderer>(true).Length > 0;
                         unsaved = IsOpenAndUnsaved(prefab);
                     }
-                    var fit = ObjectUploadLogic.FitText(prefab, Kind, level);
-                    // A warning: players at a more trusting level without their own version may still get it.
-                    if (fit != null) warnings.Insert(0, fit);
-                    warnings.AddRange(ObjectUploadLogic.TakenOff(prefab, Kind, level));
+                    // Over the level's triangles, materials, data or jiggle: the bars under the slot say it.
+                    warnings.AddRange(ObjectUploadLogic.TakenOff(prefab, Kind, level).Where(line => !line.StartsWith("Its jiggle rigs")));
                     checks = ObjectUploadLogic.Checks(problems, warnings, summary, hasRenderers, unsaved);
                     if (same) checks.Add(new ObjectCheck(ObjectCheckSeverity.Info, ObjectUploadLogic.SameAsText(firstIn)));
                 }
@@ -390,6 +390,10 @@ namespace BS.SDKEditor.Objects
                 Show(view.List, checks.Count > 0 || fitRow);
                 if (fitRow) view.List.Add(FitRow(prefab, checks.Count == 0));
                 for (var row = 0; row < checks.Count; row++) view.List.Add(CheckRow(checks[row], row == checks.Count - 1));
+                view.Meters.Clear();
+                if (prefab != null) LevelMeters(prefab, level, view.Meters);
+                else EmptySlotFit(level, view.Meters);
+                Show(view.Meters, view.Meters.childCount > 0);
             }
             var owner = OwnersPrefab;
             if (owner != null && summaries.TryGetValue(owner, out var ownSummary))
@@ -424,6 +428,127 @@ namespace BS.SDKEditor.Objects
                 problems.AddRange(ObjectUploadLogic.ScriptProblems(ValidateVisualScripting.CollectDisallowedInObject(prefab)));
             }
             return problems;
+        }
+
+        /// <summary>Who an empty slot leaves out and what they get, in a few words.</summary>
+        string FallbackNote(SafetyLevel empty, ICollection<SafetyLevel> filled)
+        {
+            if (filled.Count == 0) return null;
+            var who = ContentSafety.Name(empty) + (empty == SafetyLevel.Safe ? " (Quest default)" : empty == SafetyLevel.Balanced ? " (PC default)" : "");
+            for (var at = (int)empty - 1; at >= 1; at--)
+                if (filled.Contains((SafetyLevel)at)) return $"{who} → your {ContentSafety.Name((SafetyLevel)at)} version";
+            return who + W(" → placeholder box", " → your usual look");
+        }
+
+        // ---------------------------------------------------------- level meters
+
+        /// <summary>
+        /// The version against its level's limits, a bar each: triangles, materials, jiggle bones, meshes and textures. Over the
+        /// data limit, a button gives it smaller textures until it fits.
+        /// </summary>
+        void LevelMeters(GameObject prefab, SafetyLevel level, VisualElement parent)
+        {
+            var have = ContentSafety.MeasureOf(prefab);
+            var limits = ContentSafety.LimitsFor(Kind, level);
+            const float MB = 1024f * 1024f;
+            Meter("Triangles", have.Triangles, limits.Triangles, v => $"{v:N0}", true, parent);
+            Meter("Materials", have.Materials, limits.Materials, v => $"{v:0}", true, parent);
+            if (_avatars || have.JiggleBones > 0) Meter("Jiggle bones", have.JiggleBones, limits.JiggleBones, v => $"{v:0}", false, parent);
+            Meter("Meshes + textures", have.DataBytes / MB, limits.DataBytes / MB, v => $"{v:0.#} MB", true, parent);
+            if (have.DataBytes <= limits.DataBytes) return;
+            var fit = new Button(() => MakeFit(level))
+            {
+                text = $"Make it fit {ContentSafety.Name(level)}",
+                tooltip = Holds(prefab) && ObjectUploadLogic.Levels.Count(l => Slot(l) == prefab) > 1
+                    ? $"Makes a {ContentSafety.Name(level)} version of it with smaller copies of its largest textures; the other slots keep theirs."
+                    : "Gives it smaller copies of its largest textures until it fits.",
+            };
+            fit.AddToClassList("objects__meter-fit");
+            fit.SetEnabled(!_busy);
+            parent.Add(fit);
+        }
+
+        /// <summary>
+        /// An empty slot whose level a more trusting version misses only by its data (meshes and textures): a button that makes
+        /// this level a version of it with smaller textures.
+        /// </summary>
+        void EmptySlotFit(SafetyLevel level, VisualElement parent)
+        {
+            var from = FitSource(level);
+            if (from == null) return;
+            var have = ContentSafety.MeasureOf(from);
+            var limits = ContentSafety.LimitsFor(Kind, level);
+            if (have.Triangles > limits.Triangles || have.Materials > limits.Materials || have.DataBytes <= limits.DataBytes) return;
+            var fit = new Button(() => MakeFit(level))
+            {
+                text = $"Make a {ContentSafety.Name(level)} version that fits",
+                tooltip = $"{from.name} takes {ContentSafety.Megabytes(have.DataBytes)} MB of meshes and textures, {ContentSafety.Name(level)} allows {limits.DataBytes / (1024 * 1024)} MB: a version of it with smaller copies of its largest textures goes in this slot.",
+            };
+            fit.AddToClassList("objects__meter-fit");
+            fit.SetEnabled(!_busy);
+            parent.Add(fit);
+        }
+
+        /// <summary>The version a new one for <paramref name="level"/> is made from: the next more trusting slot's.</summary>
+        GameObject FitSource(SafetyLevel level)
+        {
+            foreach (var other in ObjectUploadLogic.Levels.Where(l => l > level).OrderBy(l => l))
+                if (Slot(other) != null) return Slot(other);
+            return null;
+        }
+
+        /// <summary>A value against one limit: a bar with the limit marked. Past it: red when the version is refused, yellow when the extra is taken off.</summary>
+        static void Meter(string label, float value, float limit, Func<float, string> format, bool refused, VisualElement parent)
+        {
+            var box = Element("objects__meter", parent);
+            var top = Element("objects__meter-top", box);
+            Text(label, "objects__meter-label", top);
+            var over = value > limit;
+            var text = Text($"{format(value)} of {format(limit)}{(over ? refused ? " · over" : " · the rest is taken off" : "")}", "objects__meter-value", top);
+            if (over) text.AddToClassList(refused ? "alt-negative" : "alt-warning");
+            var bar = Element("objects__meter-bar", box);
+            var scale = Mathf.Max(limit, value) * 1.1f;
+            var fill = Element("objects__meter-fill", bar);
+            fill.style.width = Length.Percent(scale > 0 ? Mathf.Clamp01(value / scale) * 100f : 0f);
+            fill.AddToClassList(!over ? "objects__meter-fill--fits" : refused ? "objects__meter-fill--over" : "objects__meter-fill--warn");
+            var mark = Element("objects__meter-mark", bar);
+            mark.style.left = Length.Percent(scale > 0 ? limit / scale * 100f : 0f);
+        }
+
+        /// <summary>
+        /// Brings the version in <paramref name="level"/>'s slot under that level's data limit. A prefab in other slots too gets a
+        /// version of its own for this level first (lined up as it was), so the others keep their textures.
+        /// </summary>
+        void MakeFit(SafetyLevel level)
+        {
+            var prefab = Slot(level) ?? FitSource(level);
+            if (prefab == null || _busy) return;
+            var version = prefab;
+            if (Slot(level) == null || ObjectUploadLogic.Levels.Any(l => l != level && Slot(l) == prefab))
+            {
+                version = LevelVersions.Make(prefab, level, prefab);
+                if (version == null)
+                {
+                    SetMessage($"Couldn't save a {ContentSafety.Name(level)} version of {prefab.name}.", true);
+                    return;
+                }
+                var before = Prefab;
+                if (level == SafetyLevel.Safe) _safe = version;
+                else if (level == SafetyLevel.Balanced) _balanced = version;
+                else _fullTrust = version;
+                Save($"Make a {ContentSafety.Name(level)} version");
+                if (_avatars && _setup != null && _setup.FitFor(prefab) is BSContentSetup.AvatarFit lined)
+                {
+                    Undo.RecordObject(_setup, "Line up the new version");
+                    _setup.SetFit(version, lined.bones);
+                    EditorUtility.SetDirty(_setup);
+                    AssetDatabase.SaveAssetIfDirty(_setup);
+                }
+                if (before != Prefab) SlotsChanged(before, false);
+            }
+            var problem = LevelVersions.FitData(version, Kind, level);
+            SetMessage(problem ?? $"{version.name} now fits {ContentSafety.Name(level)}: {ContentSafety.Megabytes(ContentSafety.MeasureOf(version).DataBytes)} MB.", problem != null);
+            ShowSlots();
         }
 
         // ---------------------------------------------------------- Safe shaders

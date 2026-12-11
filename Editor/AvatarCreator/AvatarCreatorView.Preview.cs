@@ -580,23 +580,23 @@ namespace BS.AvatarCreator
                 Text("Fix the skeleton in Setup first.");
                 return;
             }
-            var prefab = SavedPrefab;
-            if (prefab == null)
+            if (SavedPrefab == null)
             {
-                Text("Jiggle is stored in the avatar prefab: save it first.");
-                if (NameTaken) Text("That name is taken: change it at the end of Setup.");
-                else page.Add(new Button(SavePrefab) { text = $"Save prefab as {avatarName}", style = { height = 28 } });
+                Text("Needs the saved prefab · saved once the skeleton works");
                 return;
             }
 
-            var levels = new[] { SafetyLevel.Safe, SafetyLevel.Balanced, SafetyLevel.FullTrust };
+            // One level at a time: Full Trust is the saved prefab; Balanced and Safe may have versions of their own.
+            LevelTabs();
+            var prefab = LevelVersionControls();
+            if (prefab == null) return;
             var used = SdkBridge.MeasureOf(prefab).JiggleBones;
-            var most = SdkBridge.LimitsFor(SafetyLevel.FullTrust).JiggleBones;
-            page.Add(new Label($"Jiggle bones: {used} of {string.Join(" · ", levels.Select(l => $"{ObjectNames.NicifyVariableName(l.ToString())} {SdkBridge.LimitsFor(l).JiggleBones}"))}") { style = { marginBottom = 2 } });
+            var limit = SdkBridge.LimitsFor(jiggleLevel).JiggleBones;
+            page.Add(new Label($"Jiggle bones · {used} of {limit}") { style = { marginBottom = 2, color = used > limit ? new StyleColor(Yellow) : new StyleColor(StyleKeyword.Null) } });
             var bar = new VisualElement { style = { height = 8, backgroundColor = new Color(0.25f, 0.26f, 0.28f), marginBottom = 4 } };
-            bar.Add(new VisualElement { style = { height = 8, width = Length.Percent(Mathf.Min(100f, 100f * used / Mathf.Max(1, most))), backgroundColor = used > most ? Red : used > SdkBridge.LimitsFor(SafetyLevel.Safe).JiggleBones ? Yellow : Green } });
+            bar.Add(new VisualElement { style = { height = 8, width = Length.Percent(Mathf.Min(100f, 100f * used / Mathf.Max(1, limit))), backgroundColor = used > limit ? Yellow : Green } });
             page.Add(bar);
-            Help("Past a level's count, players at that level see those bones still. Jiggle runs on each viewer's device; it isn't sent.");
+            Help("Past the count: extra bones stay still for that level · runs on each viewer's device, not sent");
 
 
             var rigs = prefab.GetComponentsInChildren<JiggleRig>(true);
@@ -713,7 +713,7 @@ namespace BS.AvatarCreator
             if (rig == null) return;
             JiggleSetup.SetStiffness(prefab, rig, new Dictionary<string, float>(values));
             // A fresh copy of the saved prefab, so its jiggle runs with the new values; the view stays as it is.
-            stage.Show(Target);
+            stage.Show(PreviewTarget);
         }
 
 

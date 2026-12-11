@@ -200,7 +200,7 @@ namespace BS.Security
             if (warnings != null)
             {
                 if (summary.Triangles > WarnTriangles && summary.Triangles <= MaxTriangles)
-                    warnings.Add($"{summary.Triangles:N0} triangles is a lot for an avatar: under {WarnTriangles:N0} runs well on Quest when a room is full.");
+                    warnings.Add($"{summary.Triangles:N0} triangles · under {WarnTriangles:N0} for full rooms on Quest");
                 if (summary.Materials > WarnMaterials && summary.Materials <= MaxMaterials)
                     warnings.Add($"{summary.Materials} materials: each is drawn on its own. Combine them into an atlas where you can.");
             }

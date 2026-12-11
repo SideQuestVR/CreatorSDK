@@ -246,7 +246,7 @@ namespace BS.AvatarCreator
             if (rail != null) Refresh();
             else
             {
-                if (stage.Source != Target) stage.Show(Target);
+                if (stage.Source != PreviewTarget) stage.Show(PreviewTarget);
                 BuildTransport();
             }
         }
@@ -269,6 +269,8 @@ namespace BS.AvatarCreator
             if (this == null) return;
             if (source == null) step = Step.Check;
             rigRows = source != null ? AvatarRigCheck.Run(Target, Refresh) : new List<CheckRow>();
+            // Saving refreshes again, with the prefab as the target.
+            if (AutoSave()) return;
             materialRows = source != null ? AvatarMaterials.Run(Target, AvatarRigCheck.ImporterOf(source), Refresh) : new List<CheckRow>();
             problems = new List<string>();
             warnings = new List<string>();
@@ -280,7 +282,7 @@ namespace BS.AvatarCreator
             hasJiggleBones = source != null && !RigBlocked && JiggleBonesIn(SavedPrefab != null ? SavedPrefab : Target);
             hasFaceParts = source != null && !RigBlocked;
             if (!StepShown(step)) step = Step.Check;
-            if (stage != null && stage.Source != Target) stage.Show(Target);
+            if (stage != null && stage.Source != PreviewTarget) stage.Show(PreviewTarget);
             if (stage != null) stage.RelaxAtRest = step == Step.Move;
             if (rail != null && rail.panel != null)
             {
@@ -329,7 +331,7 @@ namespace BS.AvatarCreator
             }
             rail.Add(buttons);
             if (SavedPrefab == null)
-                rail.Add(new Label("Not saved yet: save it at the end of Setup.") { style = { whiteSpace = WhiteSpace.Normal, color = Grey, fontSize = 11, marginTop = 6 } });
+                rail.Add(new Label("Not saved · saved once the skeleton works") { style = { whiteSpace = WhiteSpace.Normal, color = Grey, fontSize = 11, marginTop = 6 } });
         }
 
         /// <summary>A section's name and its state: blocked (red), needs a look (yellow), done (green) or optional (grey).</summary>
@@ -449,9 +451,9 @@ namespace BS.AvatarCreator
             source = go != null ? go.transform.root.gameObject : null;
             unpackedTo = null;
             avatarName = source != null ? CleanName(source.name) : "";
+            // Another model's prefab under that name: the next free "Name 2", "Name 3"...
+            for (int n = 2; NameTaken; n++) avatarName = $"{CleanName(source.name)} {n}";
             unpackedTo = Prepare(source);
-            // A VRChat avatar is converted straight away: every check judges the copy, not the prefab with missing scripts.
-            if (SourceIsVrc && AtPrefabPath == null) SavePrefab();
             if (stage != null) stage.Frame();
             step = Step.Check;
             Refresh();
@@ -514,7 +516,7 @@ namespace BS.AvatarCreator
             }
         }
 
-        /// <summary>The avatar's size in one line, coloured by the safest level it fits; the meters per level fold out below it.</summary>
+        /// <summary>The avatar's size in one line, coloured by the safest level it fits.</summary>
         void SizeLine(GameObject target)
         {
             var have = SdkBridge.MeasureOf(target);
@@ -533,77 +535,29 @@ namespace BS.AvatarCreator
             line.Add(new Label(text) { style = { unityFontStyleAndWeight = FontStyle.Bold, color = color, marginRight = 8 } });
             line.Add(new Label($"{have.Triangles:N0} triangles · {have.Materials} material{(have.Materials == 1 ? "" : "s")} · {have.DataBytes / (1024f * 1024f):0.#} MB") { style = { color = Grey } });
             page.Add(line);
-            Group("Limits per level", null, () =>
-            {
-                page.Add(Meter("Triangles", have.Triangles, limits.Select(l => (float)l.Triangles).ToArray(), v => $"{v:N0}"));
-                page.Add(Meter("Materials", have.Materials, limits.Select(l => (float)l.Materials).ToArray(), v => $"{v:0}"));
-                page.Add(Meter("Jiggle bones", have.JiggleBones, limits.Select(l => (float)l.JiggleBones).ToArray(), v => $"{v:0}"));
-                page.Add(Meter("Meshes + textures", have.DataBytes / (1024f * 1024f), limits.Select(l => l.DataBytes / (1024f * 1024f)).ToArray(), v => $"{v:0.#} MB"));
-                Help("The marks are Safe, Balanced and Full Trust. Past a mark, players at that level see a safer version you make, or your usual look.");
-            }, open: fit != 0);
+            Help("Limits per version: Upload page");
         }
 
-        /// <summary>A value against the three levels' limits: a bar with a mark per level, green inside Safe, yellow inside Full Trust, red past it.</summary>
-        static VisualElement Meter(string label, float value, float[] limits, System.Func<float, string> format)
-        {
-            var box = new VisualElement { style = { marginBottom = 8 } };
-            var top = new VisualElement { style = { flexDirection = FlexDirection.Row } };
-            top.Add(new Label(label) { style = { flexGrow = 1 } });
-            var color = value <= limits[0] ? Green : value <= limits[2] ? Yellow : Red;
-            var fits = value <= limits[0] ? "fits Safe" : value <= limits[1] ? "fits Balanced" : value <= limits[2] ? "Full Trust only" : "over every level";
-            top.Add(new Label($"{format(value)}  ·  {fits}") { style = { unityFontStyleAndWeight = FontStyle.Bold, color = color } });
-            box.Add(top);
-            var scale = limits[2] * 1.15f;
-            var bar = new VisualElement { style = { height = 8, marginTop = 3, backgroundColor = new Color(0.3f, 0.31f, 0.33f) } };
-            Round(bar, 4);
-            var fill = new VisualElement { style = { position = Position.Absolute, left = 0, top = 0, bottom = 0, width = Length.Percent(Mathf.Clamp01(value / scale) * 100f), backgroundColor = color } };
-            Round(fill, 4);
-            bar.Add(fill);
-            foreach (var limit in limits)
-                bar.Add(new VisualElement { style = { position = Position.Absolute, top = -2, bottom = -2, width = 2, left = Length.Percent(limit / scale * 100f), backgroundColor = new Color(0.9f, 0.9f, 0.92f, 0.8f) } });
-            box.Add(bar);
-            var marks = new VisualElement { style = { flexDirection = FlexDirection.Row, height = 12 } };
-            for (int i = 0; i < limits.Length; i++)
-                marks.Add(new Label(format(limits[i])) { style = { position = Position.Absolute, left = Length.Percent(limits[i] / scale * 100f), translate = new Translate(Length.Percent(-50), 0), fontSize = 9, color = Grey } });
-            box.Add(marks);
-            return box;
-        }
-
-        /// <summary>Saving, while the avatar has no prefab yet; then the test drive.</summary>
+        /// <summary>The test drive, once the prefab is saved (as soon as the avatar loads with a working skeleton).</summary>
         void SavePage()
         {
-            if (SourceNeedsCopy && SavedPrefab == null)
-            {
-                Heading("Save");
-                var nameField = new TextField("Name") { value = avatarName };
-                page.Add(nameField);
-                var path = new Label(PrefabPath) { style = { whiteSpace = WhiteSpace.Normal, marginBottom = 6, color = Grey } };
-                page.Add(path);
-                if (SavedPrefab == null)
-                {
-                    var save = new Button(SavePrefab) { text = "Save prefab" };
-                    Primary(save);
-                    var taken = new Label("That name is taken. Pick another one.") { style = { color = Yellow, whiteSpace = WhiteSpace.Normal } };
-                    void Sync()
-                    {
-                        path.text = PrefabPath;
-                        taken.style.display = NameTaken ? DisplayStyle.Flex : DisplayStyle.None;
-                        save.SetEnabled((!RigBlocked || SourceIsVrc) && !NameTaken && AtPrefabPath == null);
-                    }
-                    // Only the path and the button change while typing: rebuilding the page would swallow the next click.
-                    nameField.RegisterValueChangedCallback(e =>
-                    {
-                        avatarName = CleanName(e.newValue);
-                        Sync();
-                    });
-                    Sync();
-                    page.Add(save);
-                    page.Add(taken);
-                    if (RigBlocked) Text("Fix the skeleton first.");
-                    return;
-                }
-            }
             if (SavedPrefab != null) TestDriveControls();
+            else if (RigBlocked) Text("Fix the skeleton · then saved to " + Folder);
+        }
+
+        /// <summary>The prefab path last tried, so a save that fails isn't retried on every refresh.</summary>
+        [System.NonSerialized] string autoSaved;
+
+        /// <summary>
+        /// A dropped model or VRChat avatar is saved as a prefab straight away (once its skeleton works): every step edits that
+        /// prefab, and the Upload page takes it.
+        /// </summary>
+        bool AutoSave()
+        {
+            if (source == null || !SourceNeedsCopy || AtPrefabPath != null || NameTaken || (RigBlocked && !SourceIsVrc) || autoSaved == PrefabPath) return false;
+            autoSaved = PrefabPath;
+            SavePrefab();
+            return true;
         }
 
         void SavePrefab()

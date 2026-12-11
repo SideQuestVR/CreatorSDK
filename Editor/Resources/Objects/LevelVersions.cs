@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BS.Security;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace BS.SDKEditor.Objects
+{
+    /// <summary>
+    /// A level's own version of a prefab: a prefab variant beside it, "&lt;name&gt; &lt;Level&gt;.prefab", so the level can
+    /// differ (fewer jiggle chains, smaller textures) while the rest follows the original. And making a version fit its
+    /// level's data limit by giving it smaller copies of its largest textures.
+    /// </summary>
+    internal static class LevelVersions
+    {
+        static string LevelWord(SafetyLevel level) => level == SafetyLevel.FullTrust ? "Full Trust" : level.ToString();
+
+        /// <summary>Where <paramref name="original"/>'s version for <paramref name="level"/> is kept.</summary>
+        internal static string PathFor(GameObject original, SafetyLevel level)
+        {
+            var path = AssetDatabase.GetAssetPath(original);
+            return $"{Path.GetDirectoryName(path).Replace('\\', '/')}/{original.name} {LevelWord(level)}.prefab";
+        }
+
+        /// <summary>
+        /// A new version for <paramref name="level"/> made from <paramref name="from"/>: a variant of it, or (when
+        /// <paramref name="from"/> is itself a variant of <paramref name="original"/>) a copy with its changes, so both follow
+        /// the original. Replaces the level's old version. Null when it couldn't be saved.
+        /// </summary>
+        internal static GameObject Make(GameObject original, SafetyLevel level, GameObject from)
+        {
+            if (original == null || from == null) return null;
+            var path = PathFor(original, level);
+            if (AssetDatabase.LoadMainAssetAtPath(path) != null) AssetDatabase.DeleteAsset(path);
+            if (from != original && PrefabUtility.GetCorrespondingObjectFromSource(from) == original)
+            {
+                if (!AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(from), path)) return null;
+                return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            }
+            var scene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(from, scene);
+                var saved = PrefabUtility.SaveAsPrefabAsset(instance, path, out var ok);
+                return ok ? saved : null;
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
+        /// <summary>Moves a level's own version, and the texture and material copies only it used, to the trash.</summary>
+        internal static void Delete(GameObject version)
+        {
+            if (version == null) return;
+            var path = AssetDatabase.GetAssetPath(version);
+            var copies = CopiesFolder(version);
+            AssetDatabase.MoveAssetToTrash(path);
+            if (AssetDatabase.IsValidFolder(copies)) AssetDatabase.MoveAssetToTrash(copies);
+        }
+
+        static string CopiesFolder(GameObject version)
+        {
+            var path = AssetDatabase.GetAssetPath(version);
+            return $"{Path.GetDirectoryName(path).Replace('\\', '/')}/{version.name} Textures";
+        }
+
+        /// <summary>Whether <paramref name="version"/> is over <paramref name="level"/>'s data limit for <paramref name="kind"/>.</summary>
+        internal static bool OverData(GameObject version, PlayerContentKind kind, SafetyLevel level) =>
+            version != null && ContentSafety.MeasureOf(version).DataBytes > ContentSafety.LimitsFor(kind, level).DataBytes;
+
+        /// <summary>
+        /// Brings <paramref name="version"/> under <paramref name="level"/>'s data limit: its largest textures get smaller copies
+        /// (compressed, then halved, largest first) in "&lt;version&gt; Textures", its materials copies that use them. Its
+        /// meshes are left as they are. Null when it fits; else why it couldn't.
+        /// </summary>
+        internal static string FitData(GameObject version, PlayerContentKind kind, SafetyLevel level)
+        {
+            var limit = ContentSafety.LimitsFor(kind, level).DataBytes;
+            for (var round = 0; round < 4; round++)
+            {
+                var have = ContentSafety.MeasureOf(version).DataBytes;
+                if (have <= limit) return null;
+                var textures = TexturesOf(version);
+                var textureBytes = textures.Sum(t => BundleObjectRules.LevelBytesOf(t));
+                var meshBytes = have - textureBytes;
+                if (meshBytes >= limit)
+                    return $"Its meshes alone take {ContentSafety.Megabytes(meshBytes)} MB of {ContentSafety.Name(level)}'s {limit / (1024 * 1024)} MB: smaller textures can't make it fit.";
+                // Aim a little under, so it still fits after the importer rounds.
+                var plan = Plan(textures, have - (long)(limit * 0.95));
+                if (plan.Count == 0) return "Its textures are as small as they go.";
+                Apply(version, plan);
+            }
+            return OverData(version, kind, level) ? "It is still over after four tries: lower its textures by hand." : null;
+        }
+
+        static List<Texture> TexturesOf(GameObject root)
+        {
+            var seen = new HashSet<Texture>();
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            foreach (var material in renderer.sharedMaterials)
+            {
+                if (material == null) continue;
+                foreach (var id in material.GetTexturePropertyNameIDs())
+                    if (material.GetTexture(id) is Texture texture && texture != null) seen.Add(texture);
+            }
+            return seen.ToList();
+        }
+
+        /// <summary>The new size and compression for each texture to change, so the total drops by at least <paramref name="cut"/> bytes.</summary>
+        static Dictionary<Texture, (int size, bool compress)> Plan(List<Texture> textures, long cut)
+        {
+            var plan = new Dictionary<Texture, (int size, bool compress)>();
+            var bytes = textures.ToDictionary(t => t, t => (double)BundleObjectRules.LevelBytesOf(t));
+            var state = textures.ToDictionary(t => t, t => (size: Mathf.Max(t.width, t.height), compress: false));
+            var saved = 0d;
+            // Uncompressed ones first: compressed, they take an eighth.
+            foreach (var t in textures)
+            {
+                if (saved >= cut) break;
+                if (UnityEngine.Experimental.Rendering.GraphicsFormatUtility.IsCompressedFormat(t.graphicsFormat) || !(AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t)) is TextureImporter)) continue;
+                var after = bytes[t] / 8d;
+                saved += bytes[t] - after;
+                bytes[t] = after;
+                state[t] = (state[t].size, true);
+                plan[t] = state[t];
+            }
+            // Then the largest halved, again and again, none under 256.
+            while (saved < cut)
+            {
+                var largest = textures.Where(t => state[t].size > 256 && AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(t)) is TextureImporter)
+                    .OrderByDescending(t => bytes[t]).FirstOrDefault();
+                if (largest == null) break;
+                saved += bytes[largest] * 0.75;
+                bytes[largest] *= 0.25;
+                state[largest] = (state[largest].size / 2, state[largest].compress);
+                plan[largest] = state[largest];
+            }
+            return plan;
+        }
+
+        static void Apply(GameObject version, Dictionary<Texture, (int size, bool compress)> plan)
+        {
+            var folder = CopiesFolder(version);
+            if (!AssetDatabase.IsValidFolder(folder))
+                AssetDatabase.CreateFolder(Path.GetDirectoryName(folder).Replace('\\', '/'), Path.GetFileName(folder));
+            var swaps = new Dictionary<Texture, Texture>();
+            foreach (var pair in plan)
+            {
+                var path = AssetDatabase.GetAssetPath(pair.Key);
+                // A copy this version made already is changed in place.
+                var copyPath = path.StartsWith(folder + "/") ? path : AssetDatabase.GenerateUniqueAssetPath($"{folder}/{Path.GetFileName(path)}");
+                if (copyPath != path && !AssetDatabase.CopyAsset(path, copyPath)) continue;
+                var importer = (TextureImporter)AssetImporter.GetAtPath(copyPath);
+                importer.maxTextureSize = Mathf.Min(importer.maxTextureSize, pair.Value.size);
+                if (pair.Value.compress) importer.textureCompression = TextureImporterCompression.Compressed;
+                foreach (var platform in new[] { "Standalone", "Android" })
+                {
+                    var settings = importer.GetPlatformTextureSettings(platform);
+                    if (!settings.overridden) continue;
+                    settings.maxTextureSize = Mathf.Min(settings.maxTextureSize, pair.Value.size);
+                    if (pair.Value.compress) settings.format = TextureImporterFormat.Automatic;
+                    importer.SetPlatformTextureSettings(settings);
+                }
+                importer.SaveAndReimport();
+                swaps[pair.Key] = AssetDatabase.LoadAssetAtPath<Texture>(copyPath);
+            }
+            SwapTextures(version, swaps, folder);
+        }
+
+        /// <summary>The version's materials that use a swapped texture get copies (in <paramref name="folder"/>) that use the smaller one.</summary>
+        static void SwapTextures(GameObject version, Dictionary<Texture, Texture> swaps, string folder)
+        {
+            var path = AssetDatabase.GetAssetPath(version);
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                var copies = new Dictionary<Material, Material>();
+                Material CopyOf(Material material)
+                {
+                    if (material == null) return null;
+                    if (copies.TryGetValue(material, out var copy)) return copy;
+                    var ids = material.GetTexturePropertyNameIDs();
+                    if (!ids.Any(id => material.GetTexture(id) is Texture t && t != null && swaps.ContainsKey(t))) return copies[material] = material;
+                    var at = AssetDatabase.GetAssetPath(material);
+                    if (at.StartsWith(folder + "/")) copy = material;
+                    else
+                    {
+                        copy = new Material(material) { name = material.name };
+                        AssetDatabase.CreateAsset(copy, AssetDatabase.GenerateUniqueAssetPath($"{folder}/{material.name}.mat"));
+                    }
+                    foreach (var id in ids)
+                        if (copy.GetTexture(id) is Texture t && t != null && swaps.TryGetValue(t, out var smaller) && smaller != null) copy.SetTexture(id, smaller);
+                    EditorUtility.SetDirty(copy);
+                    return copies[material] = copy;
+                }
+                foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    var materials = renderer.sharedMaterials;
+                    var changed = materials.Select(CopyOf).ToArray();
+                    if (!changed.SequenceEqual(materials)) renderer.sharedMaterials = changed;
+                }
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                AssetDatabase.SaveAssets();
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+    }
+}
