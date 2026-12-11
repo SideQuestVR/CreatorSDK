@@ -9,7 +9,8 @@ using UnityEngine.Rendering;
 namespace BS.SDKEditor.Objects
 {
     /// <summary>
-    /// Draws a version's meshes as one: every skinned and solid mesh goes into the face's skinned mesh (or the largest),
+    /// Draws a version's meshes as one: every skinned and solid mesh goes into the face's skinned mesh (else the one with the
+    /// most blend shapes, else the largest),
     /// one draw per material. A mesh attached to a bone rides that bone. Left as they are: parts a toggle or an animation
     /// switches, parts switched off, and a sprite face. Blend shapes keep their names (another mesh's get its name in front
     /// when they clash). The merged mesh is a new asset in "&lt;version&gt; Textures".
@@ -26,8 +27,10 @@ namespace BS.SDKEditor.Objects
                 var renderers = Mergeable(root);
                 if (renderers.Count < 2) return "meshes: nothing to merge";
                 var face = root.GetComponentInChildren<BSAvatarFace>(true);
+                // The face's mesh keeps its name and place, so what finds it by path (blinks, visemes) still does.
                 var target = renderers.OfType<SkinnedMeshRenderer>().FirstOrDefault(r => face != null && r == face.mouth)
-                             ?? renderers.OfType<SkinnedMeshRenderer>().OrderByDescending(r => r.sharedMesh.vertexCount).FirstOrDefault();
+                             ?? renderers.OfType<SkinnedMeshRenderer>().OrderByDescending(r => r.sharedMesh.blendShapeCount)
+                                 .ThenByDescending(r => r.sharedMesh.vertexCount).FirstOrDefault();
                 if (target == null) return "meshes: no skinned mesh to merge into";
                 var before = renderers.Count;
                 var mesh = Build(target, renderers, out var bones, out var materials);

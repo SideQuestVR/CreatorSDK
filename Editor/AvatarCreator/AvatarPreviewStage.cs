@@ -46,6 +46,8 @@ namespace BS.AvatarCreator
         internal bool Playing, Loop = true, MoveWithClip;
         /// <summary>Not playing, the avatar stands in a relaxed A-pose (the Move step) instead of its rest pose or a frame.</summary>
         internal bool RelaxAtRest;
+        /// <summary>Not playing, the avatar stands in the T-pose it is lined up with the robot in (the Setup step).</summary>
+        internal bool TPose;
         /// <summary>The paused clip's frame is shown (the time slider was moved), not the relaxed pose.</summary>
         internal bool ShowFrame;
         /// <summary>Walks the clip round a circle at its own speed: steady travel and turning, so jiggle shows without jumps.</summary>
@@ -1029,7 +1031,8 @@ namespace BS.AvatarCreator
                 Changed?.Invoke();
                 return;
             }
-            if (RelaxAtRest && !Playing && !ShowFrame && !jumping) Relax();
+            if (TPose && !Playing && !jumping) PoseT();
+            else if (RelaxAtRest && !Playing && !ShowFrame && !jumping) Relax();
             else if (graph.IsValid()) Evaluate();
 
             var root = rootStart;
@@ -1129,10 +1132,20 @@ namespace BS.AvatarCreator
         const float RelaxedArmDown = 62f, RelaxedArmForward = 6f, RelaxedElbow = 12f;
         (Transform bone, Vector3 position, Quaternion rotation)[] restBones;
 
-        /// <summary>The rest pose with the arms down by the sides, the elbows a little bent and the hands relaxed.</summary>
-        void Relax()
+        /// <summary>The rest pose turned onto the T-pose, as the Builder lines the avatar up with the robot.</summary>
+        void PoseT()
         {
-            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return;
+            if (!RestPose()) return;
+            var bones = BSAvatarFit.HumanBones(instance);
+            if (bones != null) AvatarAlignment.Align(instance.transform, bones, AvatarAlignment.TPose());
+            for (int side = 0; side < 2; side++)
+                if (handPoses != null && Gesture[side] < 0) handPoses.Apply(side, HandGesture.Neutral);
+        }
+
+        /// <summary>The avatar's own rest pose (its rig's skeleton). False when it isn't humanoid.</summary>
+        bool RestPose()
+        {
+            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return false;
             if (restBones == null || restBones.Length == 0 || restBones[0].bone == null)
             {
                 var byName = instance.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
@@ -1145,6 +1158,13 @@ namespace BS.AvatarCreator
                 bone.localPosition = position;
                 bone.localRotation = rotation;
             }
+            return true;
+        }
+
+        /// <summary>The rest pose with the arms down by the sides, the elbows a little bent and the hands relaxed.</summary>
+        void Relax()
+        {
+            if (!RestPose()) return;
             var frame = instance.transform;
             for (int side = 0; side < 2; side++)
             {

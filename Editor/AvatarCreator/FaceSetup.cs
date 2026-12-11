@@ -228,7 +228,7 @@ namespace BS.AvatarCreator
                 var blinks = vrm.Faces.Where(f => f.Preset == "blink").ToList();
                 if (blinks.Count == 0) blinks = vrm.Faces.Where(f => f.Preset == "blinkleft" || f.Preset == "blinkright").ToList();
                 foreach (var f in blinks)
-                    if (avatar.transform.Find(f.Renderer)?.GetComponent<SkinnedMeshRenderer>() is SkinnedMeshRenderer r && r.sharedMesh != null
+                    if (avatar.transform.Find(f.Renderer) is Transform at && at.TryGetComponent<SkinnedMeshRenderer>(out var r) && r.sharedMesh != null
                         && r.sharedMesh.GetBlendShapeIndex(f.Shape) is int i && i >= 0)
                         found.Add((r, i, f.Weight));
                 if (found.Count > 0) return found;

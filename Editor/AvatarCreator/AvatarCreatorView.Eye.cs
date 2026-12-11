@@ -40,7 +40,7 @@ namespace BS.AvatarCreator
                 }
                 else
                 {
-                    ShowPreview(previewShows);
+                    ApplyStepPreview();
                     stage.Frame();
                 }
                 Refresh();

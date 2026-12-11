@@ -101,8 +101,9 @@ namespace BS.AvatarCreator
                         else if (pan) stage.PanBy(e.delta, rect.height);
                         else
                         {
-                            // The camera goes round the avatar (it turns with Q/E, as a player).
-                            stage.Yaw += e.delta.x * 0.5f;
+                            // Jiggle: the avatar turns, so its jiggle swings; else the camera goes round it (Q/E turn it, as a player).
+                            if (step == Step.Jiggle) stage.Spin += e.delta.x * 0.6f;
+                            else stage.Yaw += e.delta.x * 0.5f;
                             stage.Pitch = Mathf.Clamp(stage.Pitch + e.delta.y * 0.3f, -30f, 60f);
                         }
                         e.Use();
@@ -157,8 +158,10 @@ namespace BS.AvatarCreator
                 stage.Draw(rect);
             }
             var hint = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.LowerCenter, normal = { textColor = new Color(1f, 1f, 1f, 0.55f) } };
-            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18), Showing == PreviewShows.Locomotion
-                ? "Click, then WASD walk · Shift runs · Q/E turn · C crouch · Space jump · drag orbits"
+            GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18),
+                step == Step.Jiggle ? "Drag to spin the avatar (jiggle swings) · right-drag to pan · scroll to zoom · F to frame"
+                : step == Step.Check ? "T-pose · drag to orbit · right-drag to pan · scroll to zoom · F to frame"
+                : Showing == PreviewShows.Locomotion ? "Click, then WASD walk · Shift runs · Q/E turn · C crouch · Space jump · drag orbits"
                 : "Drag to orbit · right-drag to pan · scroll to zoom · F to frame", hint);
         }
 
@@ -743,6 +746,8 @@ namespace BS.AvatarCreator
             BuildPreviewControls();
             if (previewOff || source == null) return;
             var shows = Showing;
+            // What the player does is picked on the Moves and Face steps; Setup and Jiggle stand still.
+            if (PlayerStep)
             foreach (PreviewShows option in System.Enum.GetValues(typeof(PreviewShows)))
             {
                 var label = option == PreviewShows.Hands ? "Hand gestures" : option.ToString();
@@ -801,7 +806,7 @@ namespace BS.AvatarCreator
                 ReadLocomotion(SavedPrefab);
                 stage.SlotClip = SlotClip;
             }
-            bool show = !previewOff && source != null && stage != null && Showing != PreviewShows.Idle && !RigBlocked;
+            bool show = !previewOff && source != null && stage != null && Showing != PreviewShows.Idle && !RigBlocked && PlayerStep;
             previewControls.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (!show) return;
             var outer = page;
@@ -889,6 +894,43 @@ namespace BS.AvatarCreator
             }
         }
 
+        /// <summary>The steps whose preview is the player (FlexaBody, locomotion, gestures); the others show the avatar standing.</summary>
+        bool PlayerStep => step == Step.Move || step == Step.Face;
+
+        /// <summary>The step the preview was last set up for.</summary>
+        Step? previewStep;
+
+        /// <summary>
+        /// The preview for the open step. Setup: the avatar alone in its T-pose. Jiggle: a relaxed A-pose that dragging spins,
+        /// so the jiggle swings. Moves and Face: the player, as picked under the preview.
+        /// </summary>
+        void ApplyStepPreview()
+        {
+            if (stage == null) return;
+            previewStep = step;
+            if (PlayerStep)
+            {
+                stage.TPose = false;
+                ShowPreview(previewShows);
+                return;
+            }
+            cycleGestures = false;
+            gestureHandles = false;
+            stage.FocusHands = false;
+            stage.ShowGestureArms = false;
+            stage.Gesture[0] = stage.Gesture[1] = -1;
+            stage.Handles = false;
+            stage.Desktop = false;
+            stage.Recording = null;
+            stage.Mode = AvatarPreviewStage.PreviewMode.Animation;
+            stage.Stop();
+            stage.TPose = step == Step.Check;
+            stage.RelaxAtRest = true;
+            stage.Spin = 0f;
+            stage.Yaw = 180f;
+            stage.Pitch = 8f;
+        }
+
         /// <summary>In the hand gestures preview: the next gesture on both hands.</summary>
         void NextGesture()
         {
@@ -907,7 +949,7 @@ namespace BS.AvatarCreator
         void BuildTransport()
         {
             if (play == null) return;
-            bool shown = stage != null && source != null && !RigBlocked;
+            bool shown = stage != null && source != null && !RigBlocked && PlayerStep;
             play.style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
             if (!shown) return;
             play.style.backgroundImage = new StyleBackground((Texture2D)EditorGUIUtility.IconContent(stage.Playing ? "PauseButton" : "PlayButton").image);

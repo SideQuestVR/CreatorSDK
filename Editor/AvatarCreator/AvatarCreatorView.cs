@@ -153,7 +153,7 @@ namespace BS.AvatarCreator
             stage.EmoteEnded = () => Later(Refresh);
             AvatarTestDrive.Changed -= DriveChanged;
             AvatarTestDrive.Changed += DriveChanged;
-            ShowPreview(previewShows);
+            ApplyStepPreview();
         }
 
         /// <summary>Runs <paramref name="action"/> once the current event is done.</summary>
@@ -283,7 +283,8 @@ namespace BS.AvatarCreator
             hasFaceParts = source != null && !RigBlocked;
             if (!StepShown(step)) step = Step.Check;
             if (stage != null && stage.Source != PreviewTarget) stage.Show(PreviewTarget);
-            if (stage != null) stage.RelaxAtRest = step == Step.Move;
+            if (stage != null && previewStep != step) ApplyStepPreview();
+            if (stage != null) stage.RelaxAtRest = step != Step.Face;
             if (rail != null && rail.panel != null)
             {
                 BuildRail();
@@ -456,8 +457,9 @@ namespace BS.AvatarCreator
             unpackedTo = Prepare(source);
             if (stage != null) stage.Frame();
             step = Step.Check;
+            previewShows = PreviewShows.Idle;
+            previewStep = null;
             Refresh();
-            ShowPreview(PreviewShows.Idle);
         }
 
         /// <summary>
