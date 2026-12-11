@@ -30,6 +30,9 @@ namespace BS.SDKEditor.Objects
 
         static readonly Color Backdrop = new Color(1f, 0f, 1f, 1f);
 
+        /// <summary>The second backdrop: where the base shot changes with it is backdrop (an avatar can wear the first one's colour).</summary>
+        static readonly Color OtherBackdrop = new Color(0f, 1f, 0f, 1f);
+
         /// <summary>The maps that get a picture, and what a material without one shows in its place.</summary>
         static readonly (string property, string fallback)[] Pictured =
         {
@@ -135,7 +138,16 @@ namespace BS.SDKEditor.Objects
                     utility.BeginStaticPreview(new Rect(0, 0, pixels, pixels));
                     utility.Render(true);
                     var shot = utility.EndStaticPreview();
-                    if (known == null) known = Backdropless(shot, pixels);
+                    if (known == null)
+                    {
+                        camera.backgroundColor = OtherBackdrop;
+                        utility.BeginStaticPreview(new Rect(0, 0, pixels, pixels));
+                        utility.Render(true);
+                        var other = utility.EndStaticPreview();
+                        camera.backgroundColor = Backdrop;
+                        known = Backdropless(shot, other, pixels);
+                        UnityEngine.Object.DestroyImmediate(other);
+                    }
                     images[property] = Dilated(shot, known, pixels);
                     UnityEngine.Object.DestroyImmediate(shot);
                 }
@@ -240,15 +252,16 @@ namespace BS.SDKEditor.Objects
             return result;
         }
 
-        /// <summary>Which pixels of the shot are the avatar: the backdrop is magenta, much more red and blue than green.</summary>
-        static bool[] Backdropless(Texture2D shot, int Pixels)
+        /// <summary>Which pixels of the shot are the avatar: the same on both backdrops.</summary>
+        static bool[] Backdropless(Texture2D shot, Texture2D other, int Pixels)
         {
             var known = new bool[Pixels * Pixels];
             for (var y = 0; y < Pixels; y++)
                 for (var x = 0; x < Pixels; x++)
                 {
                     var c = shot.GetPixelBilinear((x + 0.5f) / Pixels, (y + 0.5f) / Pixels);
-                    known[y * Pixels + x] = !(Mathf.Min(c.r, c.b) > 0.12f && c.g < Mathf.Min(c.r, c.b) * 0.5f);
+                    var d = other.GetPixelBilinear((x + 0.5f) / Pixels, (y + 0.5f) / Pixels);
+                    known[y * Pixels + x] = Mathf.Abs(c.r - d.r) + Mathf.Abs(c.g - d.g) + Mathf.Abs(c.b - d.b) < 0.06f;
                 }
             // The edge pixels are part backdrop: filled like it.
             var inner = (bool[])known.Clone();
