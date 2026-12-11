@@ -57,23 +57,28 @@ namespace BS.MeshShell
         readonly int[] triangles;
         readonly int[] main;
         readonly TriangleFinder everything;
+        // Work happens at unit size (longest side 1), so the fixed thresholds hold for meshes stored tiny or huge.
+        readonly Vector3 centre;
+        readonly float extent = 1f;
 
         /// <param name="positions">Every vertex position.</param>
         /// <param name="triangles">Every LOD 0 triangle, as absolute vertex indices.</param>
         /// <param name="mainTriangles">The part whose attributes colour the shell (the atlas one), absolute vertex indices.</param>
         public ShellSource(Vector3[] positions, int[] triangles, int[] mainTriangles)
         {
-            this.positions = positions ?? throw new ArgumentNullException(nameof(positions));
+            if (positions == null) throw new ArgumentNullException(nameof(positions));
             this.triangles = triangles ?? throw new ArgumentNullException(nameof(triangles));
             main = mainTriangles ?? Array.Empty<int>();
-            var size = 0.1f;
             if (triangles.Length > 0)
             {
                 var bounds = new Bounds(positions[triangles[0]], Vector3.zero);
                 foreach (var i in triangles) bounds.Encapsulate(positions[i]);
-                size = VolumeShell.Extent(bounds);
+                centre = bounds.center;
+                extent = VolumeShell.Extent(bounds);
             }
-            everything = new TriangleFinder(positions, triangles, size / 48f);
+            this.positions = new Vector3[positions.Length];
+            for (var v = 0; v < positions.Length; v++) this.positions[v] = (positions[v] - centre) / extent;
+            everything = new TriangleFinder(this.positions, triangles, 1f / 48f);
         }
 
         /// <summary>A closed shell of about <paramref name="target"/> triangles, or null when the mesh gives none.</summary>
@@ -137,7 +142,7 @@ namespace BS.MeshShell
                 for (var k = 0; k < 3; k++)
                 {
                     var v = tris[t * 3 + k];
-                    level.Positions[t * 3 + k] = at[v];
+                    level.Positions[t * 3 + k] = at[v] * extent + centre;
                     level.Normals[t * 3 + k] = smooth[v].normalized;
                     level.WeightsFrom[t * 3 + k] = weightsFrom[v];
                 }
@@ -152,7 +157,7 @@ namespace BS.MeshShell
     public static class VolumeShell
     {
         /// <summary>The avatar's size: its longest side (its height in any up axis; the robot's bind space is Z-up).</summary>
-        public static float Extent(Bounds bounds) => Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z, 0.1f);
+        public static float Extent(Bounds bounds) => Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z, 1e-6f);
 
         public static (Vector3[] positions, int[] triangles) Build(Vector3[] positions, int[] triangles, int resolution, out float cell, CancellationToken cancel = default)
         {
