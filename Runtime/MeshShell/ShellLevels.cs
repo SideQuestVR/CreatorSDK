@@ -16,12 +16,13 @@ namespace BS.MeshShell
         /// <summary>LOD levels under this many triangles get the shell.</summary>
         public const int MostTriangles = 3000;
 
-        /// <summary>Voxels along the avatar's height per square root of the level's triangles: coarser for fewer, so thin parts merge.</summary>
+        /// <summary>Voxels along the avatar's longest side per square root of the level's triangles: coarser for fewer, so thin parts merge.</summary>
         public const float VoxelsPerRoot = 2.8f;
 
-        /// <summary>The first level (never LOD 0) under <see cref="MostTriangles"/>, or -1 when none is.</summary>
+        /// <summary>The first level (never LOD 0) under <see cref="MostTriangles"/>, or -1 when none is (or LOD 0 already is).</summary>
         public static int FirstLevel(IReadOnlyList<int> lodTriangles)
         {
+            if (lodTriangles.Count == 0 || lodTriangles[0] < MostTriangles) return -1;
             for (var l = 1; l < lodTriangles.Count; l++)
                 if (lodTriangles[l] < MostTriangles) return l;
             return -1;
@@ -65,14 +66,14 @@ namespace BS.MeshShell
             this.positions = positions ?? throw new ArgumentNullException(nameof(positions));
             this.triangles = triangles ?? throw new ArgumentNullException(nameof(triangles));
             main = mainTriangles ?? Array.Empty<int>();
-            var height = 0.1f;
+            var size = 0.1f;
             if (triangles.Length > 0)
             {
-                float lo = float.MaxValue, hi = float.MinValue;
-                foreach (var i in triangles) { lo = Math.Min(lo, positions[i].y); hi = Math.Max(hi, positions[i].y); }
-                height = Math.Max(hi - lo, 0.1f);
+                var bounds = new Bounds(positions[triangles[0]], Vector3.zero);
+                foreach (var i in triangles) bounds.Encapsulate(positions[i]);
+                size = VolumeShell.Extent(bounds);
             }
-            everything = new TriangleFinder(positions, triangles, height / 48f);
+            everything = new TriangleFinder(positions, triangles, size / 48f);
         }
 
         /// <summary>A closed shell of about <paramref name="target"/> triangles, or null when the mesh gives none.</summary>
@@ -150,12 +151,15 @@ namespace BS.MeshShell
     /// <summary>The outside of a mesh as a volume: voxels it touches, filled inside, their surface (surface nets), smoothed.</summary>
     public static class VolumeShell
     {
+        /// <summary>The avatar's size: its longest side (its height in any up axis; the robot's bind space is Z-up).</summary>
+        public static float Extent(Bounds bounds) => Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z, 0.1f);
+
         public static (Vector3[] positions, int[] triangles) Build(Vector3[] positions, int[] triangles, int resolution, out float cell, CancellationToken cancel = default)
         {
             var used = triangles.Distinct().Select(i => positions[i]).ToList();
             var bounds = new Bounds(used[0], Vector3.zero);
             foreach (var p in used) bounds.Encapsulate(p);
-            cell = Mathf.Max(bounds.size.y, 0.1f) / resolution;
+            cell = Extent(bounds) / resolution;
             // Three empty cells round the mesh: one for the fills below, two for the surface.
             while ((long)(bounds.size.x / cell + 6) * (long)(bounds.size.y / cell + 6) * (long)(bounds.size.z / cell + 6) > 4_000_000) cell *= 1.25f;
             var origin = bounds.min - Vector3.one * cell * 3f;
@@ -284,44 +288,62 @@ namespace BS.MeshShell
         /// </summary>
         static void WellComposed(bool[] solid, int nx, int ny, int nz)
         {
+            int cx = nx - 1, cy = ny - 1, cz = nz - 1;
             int Index(int x, int y, int z) => (z * ny + y) * nx + x;
             var corner = new int[8];
-            for (var changed = true; changed;)
+            // The cell it filled (to look again at the cubes round it), or -1 when the cube was fine.
+            int Fix(int x, int y, int z)
             {
-                changed = false;
-                for (var z = 0; z < nz - 1; z++)
-                    for (var y = 0; y < ny - 1; y++)
-                        for (var x = 0; x < nx - 1; x++)
-                        {
-                            var count = 0;
-                            for (var k = 0; k < 8; k++)
-                            {
-                                corner[k] = Index(x + (k & 1), y + ((k >> 1) & 1), z + ((k >> 2) & 1));
-                                if (solid[corner[k]]) count++;
-                            }
-                            if (count == 0 || count == 8) continue;
-                            // The three faces at this cube's low corner (the other three are the next cubes' low faces, or the empty border).
-                            foreach (var (a, b, c, d) in Faces)
-                            {
-                                bool sa = solid[corner[a]], sd = solid[corner[d]];
-                                if (sa != sd || solid[corner[b]] != solid[corner[c]] || sa == solid[corner[b]]) continue;
-                                // A checkerboard: join the two solid cells through one of the empty ones.
-                                solid[corner[sa ? b : a]] = true;
-                                changed = true;
-                            }
-                            if (changed) continue;
-                            // Two cells on opposite corners, alone (solid or empty) in the cube.
-                            if (count != 2 && count != 6) continue;
-                            var lone = count == 2;
-                            for (var k = 0; k < 4; k++)
-                            {
-                                if (solid[corner[k]] != lone || solid[corner[7 - k]] != lone) continue;
-                                // Solid pair: join them through a neighbour; empty pair: fill one of the two.
-                                solid[lone ? corner[k ^ 1] : corner[k]] = true;
-                                changed = true;
-                                break;
-                            }
-                        }
+                var count = 0;
+                for (var k = 0; k < 8; k++)
+                {
+                    corner[k] = Index(x + (k & 1), y + ((k >> 1) & 1), z + ((k >> 2) & 1));
+                    if (solid[corner[k]]) count++;
+                }
+                if (count == 0 || count == 8) return -1;
+                // The three faces at this cube's low corner (the other three are the next cubes' low faces, or the empty border).
+                foreach (var (a, b, c, d) in Faces)
+                {
+                    bool sa = solid[corner[a]], sd = solid[corner[d]];
+                    if (sa != sd || solid[corner[b]] != solid[corner[c]] || sa == solid[corner[b]]) continue;
+                    // A checkerboard: join the two solid cells through one of the empty ones.
+                    var fill = corner[sa ? b : a];
+                    solid[fill] = true;
+                    return fill;
+                }
+                // Two cells on opposite corners, alone (solid or empty) in the cube.
+                if (count != 2 && count != 6) return -1;
+                var lone = count == 2;
+                for (var k = 0; k < 4; k++)
+                {
+                    if (solid[corner[k]] != lone || solid[corner[7 - k]] != lone) continue;
+                    // Solid pair: join them through a neighbour; empty pair: fill one of the two.
+                    var fill = lone ? corner[k ^ 1] : corner[k];
+                    solid[fill] = true;
+                    return fill;
+                }
+                return -1;
+            }
+            var queue = new Queue<int>();
+            void Around(int cell)
+            {
+                int x = cell % nx, y = cell / nx % ny, z = cell / (nx * ny);
+                for (var k = 0; k < 8; k++)
+                {
+                    int qx = x - (k & 1), qy = y - ((k >> 1) & 1), qz = z - ((k >> 2) & 1);
+                    if (qx >= 0 && qy >= 0 && qz >= 0 && qx < cx && qy < cy && qz < cz) queue.Enqueue((qz * cy + qy) * cx + qx);
+                }
+            }
+            // One pass over every cube, then only the cubes round each filled cell again.
+            for (var z = 0; z < cz; z++)
+                for (var y = 0; y < cy; y++)
+                    for (var x = 0; x < cx; x++)
+                        for (int fill; (fill = Fix(x, y, z)) >= 0;) Around(fill);
+            while (queue.Count > 0)
+            {
+                var q = queue.Dequeue();
+                var fill = Fix(q % cx, q / cx % cy, q / (cx * cy));
+                if (fill >= 0) Around(fill);
             }
         }
 
