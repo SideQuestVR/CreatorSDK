@@ -12,13 +12,20 @@ namespace BS.SDKEditor.Objects
     /// <summary>
     /// Merges a version's materials into fewer: materials of one BS/Mobile shader family and render state share one material
     /// whose textures are atlases. Colours, emission, shadow colour, metallic/smoothness, matcap and outline amounts go into the
-    /// atlases, so each part keeps its look; other settings that differ take the most common value. Meshes, materials and
-    /// atlases are new copies in "&lt;version&gt; Textures"; the originals stay as they are.
+    /// atlases, so each part keeps its look; other settings that differ take the most common value. Only the texture the UVs
+    /// use goes in: each UV island (with those it overlaps) gets a block cut from its texture, repeating textures included.
+    /// Meshes, materials and atlases are new copies in "&lt;version&gt; Textures"; the originals stay as they are.
     /// </summary>
     internal static class MaterialCombiner
     {
         const string Toon = "BS/Mobile/Toon", ToonOutline = "BS/Mobile/Toon Outline", Pbr = "BS/Mobile/PBR";
         const int Padding = 8;
+
+        // An island over this many texture repeats (a tiled floor, say) keeps its own material.
+        const float MostRepeats = 4f;
+
+        // Past this many blocks a material goes in whole: padding around each would cost more than it saves.
+        const int MostBlocks = 128;
 
         // Settings an atlas carries, or that the group key keeps equal.
         static readonly HashSet<string> Baked = new HashSet<string>
@@ -33,16 +40,30 @@ namespace BS.SDKEditor.Objects
         {
             internal Renderer Renderer;
             internal int Sub;
-            internal Vector2 Cell;
+            // Each vertex the part draws, and the island it is in (an index into the part's islands).
+            internal readonly Dictionary<int, int> Island = new Dictionary<int, int>();
+        }
+
+        /// <summary>A piece of a material's texture: where it is in the texture (after tiling and offset) and in the atlas.</summary>
+        sealed class Block
+        {
+            internal Rect Source;
+            internal Rect Target;
+            internal int Width, Height;
         }
 
         sealed class Part
         {
             internal Material Material;
             internal readonly List<Use> Uses = new List<Use>();
-            internal Rect Rect;
+            internal readonly List<Rect> Islands = new List<Rect>();
+            internal readonly List<Block> Blocks = new List<Block>();
+            internal int[] BlockOf;
             internal Vector4 St;
         }
+
+        // Texture space the atlases need against the whole textures, for the report.
+        static long _usedArea, _wholeArea;
 
         /// <summary>
         /// Merges <paramref name="version"/>'s materials. <paramref name="atlasSize"/> caps each atlas's side. With
@@ -58,6 +79,7 @@ namespace BS.SDKEditor.Objects
             try
             {
                 var before = Distinct(root);
+                _usedArea = _wholeArea = 0;
                 var parts = Parts(root);
                 var groups = Groups(parts.Values.Where(p => p.Uses.Count > 0), full);
                 if (groups.Count == 0) return $"{before} materials · none can share: other shaders, tiled UVs or one each";
@@ -75,7 +97,8 @@ namespace BS.SDKEditor.Objects
                 PrefabUtility.SaveAsPrefabAsset(root, path);
                 AssetDatabase.SaveAssets();
                 merged = true;
-                return $"Materials {before} → {Distinct(root)}";
+                var saved = _wholeArea > 0 ? Mathf.RoundToInt(100f * (1f - (float)_usedArea / _wholeArea)) : 0;
+                return $"Materials {before} → {Distinct(root)}" + (saved > 0 ? $" · texture space −{saved}%" : "");
             }
             finally
             {
@@ -108,24 +131,111 @@ namespace BS.SDKEditor.Objects
                     if (material == null) continue;
                     if (!fits || !Mergeable(material) || mesh.GetTopology(i) != MeshTopology.Triangles) { blocked.Add(material); continue; }
                     var st = material.HasProperty("_BaseMap") ? material.GetVector("_BaseMap_ST") : new Vector4(1, 1, 0, 0);
-                    // Drawn from one tile of the texture only: a repeating one can't share an atlas.
-                    var min = new Vector2(float.MaxValue, float.MaxValue);
-                    var max = new Vector2(float.MinValue, float.MinValue);
-                    foreach (var v in mesh.GetIndices(i))
-                    {
-                        var uv = new Vector2(uvs[v].x * st.x + st.z, uvs[v].y * st.y + st.w);
-                        min = Vector2.Min(min, uv);
-                        max = Vector2.Max(max, uv);
-                    }
-                    var cell = new Vector2(Mathf.Floor(min.x + 1e-4f), Mathf.Floor(min.y + 1e-4f));
-                    if (max.x - cell.x > 1.001f || max.y - cell.y > 1.001f) { blocked.Add(material); continue; }
                     if (!parts.TryGetValue(material, out var part)) parts[material] = part = new Part { Material = material, St = st };
-                    part.Uses.Add(new Use { Renderer = renderer, Sub = i, Cell = cell });
+                    var use = new Use { Renderer = renderer, Sub = i };
+                    if (!AddIslands(part, use, mesh.GetIndices(i), uvs)) { blocked.Add(material); continue; }
+                    part.Uses.Add(use);
                 }
             }
             foreach (var material in blocked)
                 if (parts.TryGetValue(material, out var part)) part.Uses.Clear();
+            foreach (var part in parts.Values.Where(p => p.Uses.Count > 0)) MakeBlocks(part);
             return parts;
+        }
+
+        /// <summary>
+        /// The islands of one drawn part: triangles joined by shared vertices, each with the texture area it covers. False
+        /// when one covers more than <see cref="MostRepeats"/> repeats of the texture.
+        /// </summary>
+        static bool AddIslands(Part part, Use use, int[] indices, List<Vector2> uvs)
+        {
+            var parent = new Dictionary<int, int>();
+            int Find(int v)
+            {
+                if (!parent.TryGetValue(v, out var p)) { parent[v] = v; return v; }
+                while (p != v) { var up = parent[p]; parent[v] = up; v = p; p = up; }
+                return v;
+            }
+            for (var t = 0; t + 2 < indices.Length; t += 3)
+            {
+                var a = Find(indices[t]);
+                var b = Find(indices[t + 1]);
+                var c = Find(indices[t + 2]);
+                parent[b] = a;
+                parent[Find(c)] = a;
+            }
+            var st = part.St;
+            var islandOf = new Dictionary<int, int>();
+            foreach (var v in parent.Keys.ToList())
+            {
+                var root = Find(v);
+                var uv = new Vector2(uvs[v].x * st.x + st.z, uvs[v].y * st.y + st.w);
+                if (!islandOf.TryGetValue(root, out var island))
+                {
+                    island = part.Islands.Count;
+                    islandOf[root] = island;
+                    part.Islands.Add(new Rect(uv, Vector2.zero));
+                }
+                var rect = part.Islands[island];
+                part.Islands[island] = Rect.MinMaxRect(Mathf.Min(rect.xMin, uv.x), Mathf.Min(rect.yMin, uv.y), Mathf.Max(rect.xMax, uv.x), Mathf.Max(rect.yMax, uv.y));
+                use.Island[v] = island;
+            }
+            return islandOf.Values.All(i => part.Islands[i].width * part.Islands[i].height <= MostRepeats);
+        }
+
+        /// <summary>
+        /// The part's blocks: its islands on the texel grid with a texel to spare, those that touch or overlap joined (mirrored
+        /// halves share one). Too many, and the whole used area is one block.
+        /// </summary>
+        static void MakeBlocks(Part part)
+        {
+            var size = BlockSize(part.Material);
+            var texel = 1f / size;
+            Rect Snap(Rect r) => Rect.MinMaxRect(Mathf.Floor(r.xMin / texel - 1f) * texel, Mathf.Floor(r.yMin / texel - 1f) * texel,
+                Mathf.Ceil(r.xMax / texel + 1f) * texel, Mathf.Ceil(r.yMax / texel + 1f) * texel);
+            var rects = part.Islands.Select(Snap).ToList();
+            var members = Enumerable.Range(0, rects.Count).Select(i => new List<int> { i }).ToList();
+            for (var changed = true; changed;)
+            {
+                changed = false;
+                var order = Enumerable.Range(0, rects.Count).OrderBy(i => rects[i].xMin).ToList();
+                var gone = new bool[rects.Count];
+                foreach (var a in order)
+                {
+                    if (gone[a]) continue;
+                    foreach (var b in order)
+                    {
+                        if (b == a || gone[b]) continue;
+                        if (rects[b].xMin > rects[a].xMax) break;
+                        if (rects[b].xMax < rects[a].xMin || rects[b].yMin > rects[a].yMax || rects[b].yMax < rects[a].yMin) continue;
+                        rects[a] = Rect.MinMaxRect(Mathf.Min(rects[a].xMin, rects[b].xMin), Mathf.Min(rects[a].yMin, rects[b].yMin),
+                            Mathf.Max(rects[a].xMax, rects[b].xMax), Mathf.Max(rects[a].yMax, rects[b].yMax));
+                        members[a].AddRange(members[b]);
+                        gone[b] = true;
+                        changed = true;
+                    }
+                }
+                var keep = Enumerable.Range(0, rects.Count).Where(i => !gone[i]).ToList();
+                rects = keep.Select(i => rects[i]).ToList();
+                members = keep.Select(i => members[i]).ToList();
+            }
+            if (rects.Count > MostBlocks)
+            {
+                var all = rects.Aggregate((x, y) => Rect.MinMaxRect(Mathf.Min(x.xMin, y.xMin), Mathf.Min(x.yMin, y.yMin), Mathf.Max(x.xMax, y.xMax), Mathf.Max(x.yMax, y.yMax)));
+                rects = new List<Rect> { all };
+                members = new List<List<int>> { Enumerable.Range(0, part.Islands.Count).ToList() };
+            }
+            part.BlockOf = new int[part.Islands.Count];
+            for (var b = 0; b < rects.Count; b++)
+            {
+                part.Blocks.Add(new Block
+                {
+                    Source = rects[b],
+                    Width = Mathf.Clamp(Mathf.CeilToInt(rects[b].width * size), 4, 4096),
+                    Height = Mathf.Clamp(Mathf.CeilToInt(rects[b].height * size), 4, 4096),
+                });
+                foreach (var island in members[b]) part.BlockOf[island] = b;
+            }
         }
 
         static bool Mergeable(Material material) =>
@@ -184,15 +294,18 @@ namespace BS.SDKEditor.Objects
             var result = new Material(lead) { name = name, shader = shader };
             Majority(result, group.Select(p => p.Material).Where(m => m.shader == shader).DefaultIfEmpty(lead).ToList());
 
-            // Layout: each part keeps its base map's size, the atlas shrinks them all when they don't fit.
-            var dummies = group.Select(p => new Texture2D(BlockSize(p.Material), BlockSize(p.Material), TextureFormat.Alpha8, false)).ToArray();
+            // Layout: each block keeps its base map's texel size, the atlas shrinks them all when they don't fit.
+            var blocks = group.SelectMany(p => p.Blocks).ToList();
+            var dummies = blocks.Select(b => new Texture2D(b.Width, b.Height, TextureFormat.Alpha8, false)).ToArray();
             var layout = new Texture2D(4, 4, TextureFormat.Alpha8, false);
             var rects = layout.PackTextures(dummies, Padding, atlasSize, false);
             var width = layout.width;
             var height = layout.height;
             foreach (var t in dummies) UnityEngine.Object.DestroyImmediate(t);
             UnityEngine.Object.DestroyImmediate(layout);
-            for (var i = 0; i < group.Count; i++) group[i].Rect = rects[i];
+            for (var i = 0; i < blocks.Count; i++) blocks[i].Target = rects[i];
+            _usedArea += blocks.Sum(b => (long)b.Width * b.Height);
+            _wholeArea += group.Sum(p => (long)BlockSize(p.Material) * BlockSize(p.Material));
 
             bool On(Material m, string keyword) => m.IsKeywordEnabled(keyword);
             float F(Material m, string p, float fallback = 0f) => m.HasProperty(p) ? m.GetFloat(p) : fallback;
@@ -358,16 +471,20 @@ namespace BS.SDKEditor.Objects
             foreach (var part in group)
             {
                 var m = part.Material;
-                var x0 = Mathf.RoundToInt(part.Rect.x * width);
-                var y0 = Mathf.RoundToInt(part.Rect.y * height);
-                var w = Mathf.Max(1, Mathf.RoundToInt(part.Rect.width * width));
-                var h = Mathf.Max(1, Mathf.RoundToInt(part.Rect.height * height));
                 var source = m.HasProperty(property) ? m.GetTexture(property) : null;
-                var block = Read(source, w, h, srgb, normal, missing);
-                var baked = new Color32[block.Length];
-                for (var i = 0; i < block.Length; i++)
+                var texture = Read(source, srgb, normal);
+                foreach (var piece in part.Blocks)
                 {
-                    var c = block[i];
+                var x0 = Mathf.RoundToInt(piece.Target.x * width);
+                var y0 = Mathf.RoundToInt(piece.Target.y * height);
+                var w = Mathf.Max(1, Mathf.RoundToInt(piece.Target.width * width));
+                var h = Mathf.Max(1, Mathf.RoundToInt(piece.Target.height * height));
+                var baked = new Color32[w * h];
+                for (var i = 0; i < baked.Length; i++)
+                {
+                    var u = piece.Source.xMin + (i % w + 0.5f) / w * piece.Source.width;
+                    var v = piece.Source.yMin + (i / w + 0.5f) / h * piece.Source.height;
+                    var c = texture.Pixels == null ? missing : texture.Sample(u, v);
                     if (srgb) c = new Color(Mathf.GammaToLinearSpace(c.r), Mathf.GammaToLinearSpace(c.g), Mathf.GammaToLinearSpace(c.b), c.a);
                     c = bake(m, c);
                     if (srgb) c = new Color(Mathf.LinearToGammaSpace(Mathf.Clamp01(c.r)), Mathf.LinearToGammaSpace(Mathf.Clamp01(c.g)), Mathf.LinearToGammaSpace(Mathf.Clamp01(c.b)), Mathf.Clamp01(c.a));
@@ -376,6 +493,7 @@ namespace BS.SDKEditor.Objects
                 for (var y = Mathf.Max(0, y0 - pad); y < Mathf.Min(height, y0 + h + pad); y++)
                 for (var x = Mathf.Max(0, x0 - pad); x < Mathf.Min(width, x0 + w + pad); x++)
                     pixels[y * width + x] = baked[Mathf.Clamp(y - y0, 0, h - 1) * w + Mathf.Clamp(x - x0, 0, w - 1)];
+                }
             }
             var atlas = new Texture2D(width, height, TextureFormat.RGBA32, false, !srgb);
             atlas.SetPixels32(pixels);
@@ -383,10 +501,53 @@ namespace BS.SDKEditor.Objects
             return atlas;
         }
 
-        /// <summary>A texture's pixels at <paramref name="w"/> × <paramref name="h"/>, read on the GPU so any format works.</summary>
-        static Color[] Read(Texture source, int w, int h, bool srgb, bool normal, Color missing)
+        /// <summary>A texture's pixels, to sample anywhere (its own repeat or clamp), filtered between texels.</summary>
+        sealed class TexturePixels
         {
-            if (source == null) return Enumerable.Repeat(missing, w * h).ToArray();
+            internal Color32[] Pixels;
+            internal int Width, Height;
+            internal TextureWrapMode WrapU, WrapV;
+
+            internal Color Sample(float u, float v)
+            {
+                var fx = u * Width - 0.5f;
+                var fy = v * Height - 0.5f;
+                var x = Mathf.FloorToInt(fx);
+                var y = Mathf.FloorToInt(fy);
+                var tx = fx - x;
+                var ty = fy - y;
+                int X(int i) => Wrap(i, Width, WrapU);
+                int Y(int i) => Wrap(i, Height, WrapV);
+                Color P(int px, int py) => Pixels[Y(py) * Width + X(px)];
+                return Color.Lerp(Color.Lerp(P(x, y), P(x + 1, y), tx), Color.Lerp(P(x, y + 1), P(x + 1, y + 1), tx), ty);
+            }
+
+            static int Wrap(int i, int n, TextureWrapMode mode)
+            {
+                switch (mode)
+                {
+                    case TextureWrapMode.Clamp: return Mathf.Clamp(i, 0, n - 1);
+                    case TextureWrapMode.Mirror:
+                    case TextureWrapMode.MirrorOnce:
+                        var m = ((i % (2 * n)) + 2 * n) % (2 * n);
+                        return m < n ? m : 2 * n - 1 - m;
+                    default: return ((i % n) + n) % n;
+                }
+            }
+        }
+
+        /// <summary>A texture's own pixels (up to 2048 a side), read on the GPU so any format works; none without one.</summary>
+        static TexturePixels Read(Texture source, bool srgb, bool normal)
+        {
+            if (source == null) return new TexturePixels();
+            var w = Mathf.Clamp(source.width, 1, 2048);
+            var h = Mathf.Clamp(source.height, 1, 2048);
+            var read = ReadAt(source, w, h, srgb, normal);
+            return new TexturePixels { Pixels = read.Select(c => (Color32)c).ToArray(), Width = w, Height = h, WrapU = source.wrapModeU, WrapV = source.wrapModeV };
+        }
+
+        static Color[] ReadAt(Texture source, int w, int h, bool srgb, bool normal)
+        {
             var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, srgb ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear);
             var active = RenderTexture.active;
             try
@@ -478,7 +639,7 @@ namespace BS.SDKEditor.Objects
             source.GetUVs(0, uvs);
             var map = new List<int>();
             var newUvs = new List<Vector2>();
-            var seen = new Dictionary<(int, int), int>();
+            var seen = new Dictionary<(int, int, int), int>();
             var subs = new List<(Material material, List<int> indices)>();
             for (var i = 0; i < materials.Length; i++)
             {
@@ -488,21 +649,22 @@ namespace BS.SDKEditor.Objects
                 var final = part != null ? replace[material] : material;
                 var target = subs.FindIndex(s => s.material == final && final != null);
                 if (target < 0) { subs.Add((final, new List<int>())); target = subs.Count - 1; }
-                // A vertex is the same vertex only within the same placement.
-                var placement = part == null ? -1 : i;
+                // A vertex is the same vertex only within the same placement (part and block).
                 foreach (var v in source.GetIndices(i))
                 {
-                    if (!seen.TryGetValue((v, placement), out var n))
+                    var block = part != null && use != null && use.Island.TryGetValue(v, out var island) ? part.Blocks[part.BlockOf[island]] : null;
+                    var placement = (part == null ? -1 : i, block == null ? -1 : part.Blocks.IndexOf(block));
+                    if (!seen.TryGetValue((v, placement.Item1, placement.Item2), out var n))
                     {
                         n = map.Count;
-                        seen[(v, placement)] = n;
+                        seen[(v, placement.Item1, placement.Item2)] = n;
                         map.Add(v);
                         var uv = uvs[v];
-                        if (part != null)
+                        if (block != null)
                         {
-                            var cell = use?.Cell ?? Vector2.zero;
-                            var local = new Vector2(uv.x * part.St.x + part.St.z - cell.x, uv.y * part.St.y + part.St.w - cell.y);
-                            uv = new Vector2(part.Rect.x + Mathf.Clamp01(local.x) * part.Rect.width, part.Rect.y + Mathf.Clamp01(local.y) * part.Rect.height);
+                            var local = new Vector2((uv.x * part.St.x + part.St.z - block.Source.xMin) / block.Source.width,
+                                (uv.y * part.St.y + part.St.w - block.Source.yMin) / block.Source.height);
+                            uv = new Vector2(block.Target.x + local.x * block.Target.width, block.Target.y + local.y * block.Target.height);
                         }
                         newUvs.Add(uv);
                     }
