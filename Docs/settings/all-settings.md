@@ -57,7 +57,7 @@ Set on altvr.app only.
 | Portals: players can open portals to other worlds from their menu, and see ones other players open. Your world's own BS Portals always work | `enable_portals` | on |
 | Gesture Effects: players' hand gestures (clap, heart, finger gun, the Altspace logo, fireworks, blown kiss) play effects everyone sees. Off, none play here | `enable_gesture_effects` | on |
 | Custom avatars: players' own uploaded avatars show here, for players who leave their Custom Avatars setting World Controlled. Off, they wear their usual look | `allow_custom_avatars` | on |
-| Custom avatar scripts: custom avatars run their scripts here. Each player still chooses how much of other players' avatars runs for them | `allow_custom_avatar_scripting` | off |
+| Custom avatar scripts: custom avatars run their scripts here. Each player still chooses how much of other players' avatars runs for them, and Full Trust runs them even where this is off | `allow_custom_avatar_scripting` | off |
 | Voice distance | `voice_distance_multiplier` | 1 (0.1 to 10) |
 | Megaphone | `megaphone` | `volumes` (`moderators`, `volumes` or `everyone`) |
 | Megaphone distance | `megaphone_distance_multiplier` | 0, which follows the voice distance (or 0.1 to 100) |

@@ -190,7 +190,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `enableDistanceLimit` | boolean | true | `EnableDistanceLimit`: a player 100 km or more from the world's origin is taken to be lost and put back at their spawn point (or wherever the world last moved them). Untick it for a world players travel far across (fast vehicles, space flight). Physics gets coarser the further out a player goes (positions 1.6 cm apart at 200 km, 6 cm at 1,000 km). A player whose physics breaks, or who is 10,000 km or more out, is still brought back. See [The 100 km distance limit](../building-in-unity/large-worlds.md#the-100-km-distance-limit) |
 | `enableObjectSpawning` | boolean | true | `EnableObjectSpawning`: players can spawn objects from their inventory in this space. Untick it to leave it to the space's moderators, who always can. See [Object spawning](../javascript-api/scene-settings.md#object-spawning) |
 | `customAvatarsAllowed` | boolean | true | `CustomAvatarsAllowed`: players' [custom avatars](../building-in-unity/custom-avatars.md) show here, for players whose Custom Avatars setting is World Controlled (the default). Off: they wear their usual look |
-| `customAvatarScriptingAllowed` | boolean | false | `CustomAvatarScriptingAllowed`: custom avatars run their scripts here |
+| `customAvatarScriptingAllowed` | boolean | false | `CustomAvatarScriptingAllowed`: custom avatars run their scripts here (players who give a wearer Full Trust run them anyway) |
 | `enableHandHold` | boolean | true | `EnableHandHold`: players can hold hands |
 | `enableRadar` | boolean | true | `EnableRadar`: the radar is shown |
 | `enableNametags` | boolean | true | `EnableNametags`: name tags show above players |
@@ -229,7 +229,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `isMegaphoneLocked` | boolean | false | Locks the megaphone: only moderators can megaphone people, and [Megaphone Volumes](special.md#megaphonevolume) and `enableMegaphone` stop working. Players can still turn their own megaphone off. Once on it stays on until the player leaves or rejoins the space: nothing can unlock it before then, this component included. |
 | `isObjectSpawningLocked` | boolean | false | Locks object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `enableObjectSpawning` says. Once on it stays on until the player leaves or rejoins the space: nothing can unlock it before then, this component included. |
 | `isCustomAvatarsLocked` | boolean | false | Turns custom avatars off, moderators' included, until the player leaves or rejoins the space: nothing in the world can turn them back on before then. Like `customAvatarsAllowed`, it decides for players whose Custom Avatars setting is World Controlled. |
-| `isCustomAvatarScriptingLocked` | boolean | false | Turns custom avatars' scripts off the same way. |
+| `isCustomAvatarScriptingLocked` | boolean | false | Turns custom avatars' scripts off the same way, except for players who give a wearer Full Trust. |
 
 Locks only ever lock: setting one back to `false` doesn't unlock the settings. A lock someone else set first also stops this component: it leaves those settings alone.
 
