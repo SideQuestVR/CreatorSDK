@@ -338,6 +338,7 @@ namespace BS
                 }
             }
 
+            ChartGrid(0, sliceCount, 1, stackCount, sliceCount);
             ConvertToUnityHandedness();
 
             // cross(du, dv) follows the parameterisation, not the surface, so it points inward

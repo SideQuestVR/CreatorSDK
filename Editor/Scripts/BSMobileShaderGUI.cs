@@ -36,7 +36,7 @@ namespace BS.SDKEditor
         // Sections, in order. A property is drawn by the first section that lists it.
         static readonly (string title, string toggle, string[] properties)[] Sections =
         {
-            ("Base", null, new[] { "_BaseMap", "_AlphaOnly", "_VertexColor" }),
+            ("Base", null, new[] { "_BaseMap", "_ScrollSpeed", "_AlphaOnly", "_VertexColor" }),
             ("Stereo", null, new[] { "_StereoLayout", "_SwapEyes" }),
             ("Normal Map", null, new[] { "_BumpMap" }),
             ("Surface", null, new[] { "_MaskMap", "_Metallic", "_Smoothness", "_OcclusionStrength", "_SpecularHighlights", "_EnvironmentReflections" }),
@@ -48,7 +48,12 @@ namespace BS.SDKEditor
             ("Rim Light", "_EnableRimLighting", new[] { "_RimLightColor", "_RimWidth", "_RimBlur", "_RimPower", "_RimBrightness", "_RimStrength" }),
             ("Emission", null, new[] { "_EmissionMap" }),
             ("Outline", null, new[] { "_LineWidth", "_LineColor", "_OutlineMask" }),
+            ("Wind", null, new[] { "_WindStrength", "_WindSpeed", "_WindMask" }),
         };
+
+        static readonly GUIContent ScrollSpeed = new GUIContent("Scroll Speed",
+            "Tiles a second added to the base map's UVs, after tiling and offset. The picture slides the other way: "
+            + "a positive X slides it left, a positive Y down. 0 stands still.");
 
         // Drawn by the surface options or never shown.
         static readonly HashSet<string> Handled = new HashSet<string>
@@ -156,6 +161,21 @@ namespace BS.SDKEditor
                     && !stepMode.hasMixedValue && Mathf.RoundToInt(stepMode.floatValue) != 1)
                     continue;
 
+                if (name == "_ScrollSpeed")
+                {
+                    // Only X and Y are read.
+                    EditorGUI.showMixedValue = p.hasMixedValue;
+                    EditorGUI.BeginChangeCheck();
+                    Vector2 speed = EditorGUILayout.Vector2Field(ScrollSpeed, p.vectorValue);
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        editor.RegisterPropertyChangeUndo(ScrollSpeed.text);
+                        p.vectorValue = new Vector4(speed.x, speed.y, 0f, 0f);
+                    }
+                    EditorGUI.showMixedValue = false;
+                    continue;
+                }
+
                 if (p.propertyType == UnityEngine.Rendering.ShaderPropertyType.Texture)
                 {
                     MaterialProperty pair = null;
@@ -164,12 +184,25 @@ namespace BS.SDKEditor
                     editor.TexturePropertySingleLine(new GUIContent(p.displayName), p, pair);
                     if (name == "_BaseMap")
                         editor.TextureScaleOffsetProperty(p);
+                    // Whether a lightmap bake takes the emission as light, on the shaders the bake can read (a Meta pass).
+                    if (name == "_EmissionMap" && HasMetaPass(editor.target as Material))
+                        editor.LightmapEmissionFlagsProperty(MaterialEditor.kMiniTextureFieldLabelIndentLevel, true);
                 }
                 else
                 {
                     editor.ShaderProperty(p, p.displayName);
                 }
             }
+        }
+
+        static bool HasMetaPass(Material material)
+        {
+            if (material == null)
+                return false;
+            for (int i = 0; i < material.passCount; i++)
+                if (string.Equals(material.GetPassName(i), "Meta", System.StringComparison.OrdinalIgnoreCase))
+                    return true;
+            return false;
         }
 
         static void Popup(MaterialEditor editor, MaterialProperty property, GUIContent label, GUIContent[] options)

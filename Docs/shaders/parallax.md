@@ -4,7 +4,7 @@
 
 **Use it in place of:** the built-in legacy Parallax Diffuse and Parallax Specular.
 
-**Cost:** middling: one more texture read than Bumped Specular. 64 instructions per pixel, 85 with every keyword feature on; 99 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
+**Cost:** middling: one more texture read than Bumped Specular. 66 instructions per pixel, 87 with every keyword feature on; 99 per vertex. With a baked lightmap, 122 per pixel and 93 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
 
 ## Properties
 
@@ -23,7 +23,9 @@
 
 And the [common settings](overview.md#common-settings).
 
-**Keywords:** `_ALPHATEST_ON` for Cutout.
+**Keywords:** `_ALPHATEST_ON` for Cutout, `LIGHTMAP_ON` on a mesh with a baked lightmap.
+
+**Baked lightmaps:** a mesh with a lightmap is lit by it in place of the light probes. The highlight still comes from the main light (from the baked sun on light baked in the app), and the normal map shapes the main light but not the baked light. See [Lighting](overview.md#lighting).
 
 ## Tips
 

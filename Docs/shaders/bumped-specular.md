@@ -4,7 +4,7 @@
 
 **Use it in place of:** VRChat/Mobile/Bumped Mapped Specular, and the built-in legacy and mobile Bumped Specular and Specular.
 
-**Cost:** low to middling. 55 instructions per pixel, 76 with every keyword feature on; 76 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
+**Cost:** low to middling. 57 instructions per pixel, 78 with every keyword feature on; 76 per vertex. With a baked lightmap, 113 per pixel and 70 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
 
 ## Properties
 
@@ -21,7 +21,9 @@
 
 And the [common settings](overview.md#common-settings).
 
-**Keywords:** `_ALPHATEST_ON` for Cutout.
+**Keywords:** `_ALPHATEST_ON` for Cutout, `LIGHTMAP_ON` on a mesh with a baked lightmap.
+
+**Baked lightmaps:** a mesh with a lightmap is lit by it in place of the light probes. The highlight still comes from the main light (from the baked sun on light baked in the app), and the normal map shapes the main light but not the baked light. See [Lighting](overview.md#lighting).
 
 ## Tips
 

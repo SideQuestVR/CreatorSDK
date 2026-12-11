@@ -18,6 +18,8 @@ namespace BS
             public bool Directional;
             public int First = -1;
             public readonly List<BSBakedLighting> Users = new List<BSBakedLighting>();
+            /// <summary>A set made at runtime (<see cref="BSRuntimeLightmaps"/>): told its first slot instead of users.</summary>
+            public System.Action<int> Placed;
         }
 
         static readonly List<Set> sets = new List<Set>();
@@ -62,6 +64,32 @@ namespace BS
             set.Users.Remove(lighting);
             if (lighting != null) lighting.ApplyLightmaps(-1);
             if (set.Users.Count > 0) return;
+            sets.Remove(set);
+            foreach (var texture in set.Color)
+            {
+                if (texture != null) released.Add(texture);
+            }
+            Sync();
+            if (sets.Count == 0) Unhook();
+        }
+
+        internal static void AddRuntime(Texture2D[] color, Texture2D[] mask, System.Action<int> placed)
+        {
+            Hook();
+            sets.Add(new Set
+            {
+                Color = color,
+                Dir = System.Array.Empty<Texture2D>(),
+                Mask = mask ?? System.Array.Empty<Texture2D>(),
+                Placed = placed,
+            });
+            Sync();
+        }
+
+        internal static void RemoveRuntime(Texture2D[] color)
+        {
+            var set = sets.Find(s => s.Placed != null && s.Color == color);
+            if (set == null) return;
             sets.Remove(set);
             foreach (var texture in set.Color)
             {
@@ -145,6 +173,7 @@ namespace BS
             {
                 set.Users.RemoveAll(user => user == null);
                 foreach (var user in set.Users) user.ApplyLightmaps(set.First);
+                set.Placed?.Invoke(set.First);
             }
         }
 
@@ -214,5 +243,36 @@ namespace BS
         static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Sync();
         static void OnSceneUnloaded(Scene scene) => Sync();
         static void OnActiveSceneChanged(Scene from, Scene to) => Sync();
+    }
+
+    /// <summary>
+    /// Lightmap slots for lightmaps made while the app runs (the scene editor's light baker). They sit beside the
+    /// scenes' own and those of <see cref="BSBakedLighting"/>, and are found or placed again after every scene change.
+    /// </summary>
+    internal static class BSRuntimeLightmaps
+    {
+        /// <summary>
+        /// Places the maps in consecutive slots of <see cref="LightmapSettings.lightmaps"/>. <paramref name="placed"/>
+        /// is told the index of the first one before this returns, and again whenever the slots move. Disposing the
+        /// result frees the slots; the textures stay the caller's.
+        /// </summary>
+        public static System.IDisposable Place(Texture2D[] color, Texture2D[] sunMask, System.Action<int> placed)
+        {
+            if (color == null || color.Length == 0 || placed == null) throw new System.ArgumentException("lightmaps and a callback are needed");
+            BakedLightingRegistry.AddRuntime(color, sunMask, placed);
+            return new Held { Color = color };
+        }
+
+        sealed class Held : System.IDisposable
+        {
+            public Texture2D[] Color;
+
+            public void Dispose()
+            {
+                if (Color == null) return;
+                BakedLightingRegistry.RemoveRuntime(Color);
+                Color = null;
+            }
+        }
     }
 }

@@ -93,6 +93,7 @@ namespace BS
                 }
             }
 
+            ChartGrid(0, radialSegments + 1, 1, rows, radialSegments + 1);
             ConvertToUnityHandedness();
         }
     }

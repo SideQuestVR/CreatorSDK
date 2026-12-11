@@ -115,8 +115,9 @@ Your avatar is only ever loaded from SideQuest, after SideQuest has checked that
 
 ## Scripts
 
-Scripts in your avatar always run on your own copy. On other players' copies they run only at Balanced and Full Trust, and
-only where the world allows avatar scripts (`customAvatarScriptingAllowed`). See [Scripts at Each Level](../safety-levels/scripts.md). They use
+Scripts in your avatar run where the world allows avatar scripts (`customAvatarScriptingAllowed`): on your own copy, and on
+other players' copies at Balanced and Full Trust. Players who give you Full Trust run them even where the world doesn't, and
+so does your own copy when your Custom Avatars setting for everyone is Full Trust. See [Scripts at Each Level](../safety-levels/scripts.md). They use
 the avatar list of nodes, which is the object list without physics and holding.
 
 Every player has their own copy of your avatar. **Your copy** is the one on your device. **Send Haptic Impulse** and **Set

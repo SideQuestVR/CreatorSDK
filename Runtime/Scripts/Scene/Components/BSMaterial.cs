@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -56,6 +57,22 @@ namespace BS
         [Tooltip("Normal map strength multiplier.")]
         [See(initial = "1")][SerializeField] internal float normalStrength = 1f;
 
+        [Tooltip("Values for the shader's own properties, as JSON: {\"_Smoothness\": 0.8, \"_EmissionColor\": [1, 0.5, 0, 1], \"_EmissionMap\": \"https://...\"}. A number, true or false, [x, y] up to [x, y, z, w], or a texture reference. Only properties the shader declares are written.")]
+        [See(initial = "")][SerializeField] internal string shaderProperties = "";
+
+        [Tooltip("The part of this object's kit asset the material goes on, in place of the object's own mesh: \"/\" for the mesh on the asset's root, \"/Door/Handle\" for one below it, \"@1\" after it for a mesh's second material slot, \"*\" for every part. Empty = this object's own mesh. With no texture set the part keeps its own; the texture \"none\" takes it off.")]
+        [See(initial = "")][SerializeField] internal string part = "";
+
+        /// <summary>The <see cref="texture"/> of a part material that takes the part's own texture off. An empty one keeps it.</summary>
+        public const string NoTexture = "none";
+        internal const int MaxPartLength = 512;
+
+        /// <summary>True when the material goes on a part of the object's kit asset (<see cref="part"/>), not on the object's own mesh.</summary>
+        internal bool IsPartMaterial => !string.IsNullOrEmpty(part);
+
+        // Said once: every change of a property comes back through the setup.
+        bool warnedNoKitAsset;
+
         /// <summary>The widest a picture on the SideQuest CDN is fetched for a material (Get.Sized).</summary>
 #if UNITY_ANDROID
         internal const int PictureMaxSize = 1024;
@@ -76,8 +93,15 @@ namespace BS
         static readonly int CullId = Shader.PropertyToID("_Cull");
         static readonly int NormalStrengthId = Shader.PropertyToID("_NormalStrength");
         static readonly int TriplanarScaleId = Shader.PropertyToID("_TriplanarScale");
+        // The BS/Mobile shaders' names for the main texture, the normal map and its strength (URP's).
+        static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+        static readonly int BumpMapId = Shader.PropertyToID("_BumpMap");
+        static readonly int BumpScaleId = Shader.PropertyToID("_BumpScale");
+        static readonly int RenderModeId = Shader.PropertyToID("_RenderMode");
         const string KeywordNormalMap = "_BS_NORMALMAP";
         const string KeywordMaskMaps = "_BS_MASKMAPS";
+        /// <summary>At or above this a colour's alpha is opaque (the value has been through float round trips).</summary>
+        const float OpaqueAlpha = 0.999f;
 
         Texture2D defaultTexture;
         Texture2D mainTex;
@@ -155,9 +179,10 @@ namespace BS
         /// every BSMaterial with the same signature (every [See] property) draws with the same
         /// instance, which is why nothing per-object is ever written to one after creation.
         /// </summary>
-        private Material GetCachedMaterial(out bool created)
+        private Material GetCachedMaterial(out bool created) => GetCachedMaterial(GetSignature(), out created);
+
+        private Material GetCachedMaterial(string signature, out bool created)
         {
-            var signature = GetSignature();
             if (materialCache.TryGetValue(signature, out var cached) && cached != null)
             {
                 created = false;
@@ -194,7 +219,8 @@ namespace BS
             shaderType == ShaderType.Custom && shaderName == "Unlit/Diffuse" && string.IsNullOrEmpty(texture) &&
             color == new Vector4(1, 1, 1, 1) && side == MaterialSide.Front && !generateMipMaps &&
             string.IsNullOrEmpty(cacheBust) && string.IsNullOrEmpty(normalMap) && string.IsNullOrEmpty(roughnessMap) &&
-            string.IsNullOrEmpty(aoMap) && textureScale == 1f && normalStrength == 1f;
+            string.IsNullOrEmpty(aoMap) && textureScale == 1f && normalStrength == 1f &&
+            string.IsNullOrEmpty(shaderProperties) && string.IsNullOrEmpty(part);
 
         internal override void UpdateStuff()
         {
@@ -203,6 +229,17 @@ namespace BS
         internal void UpdateCallback(List<PropertyName> changedProperties)
         {
             valuesApplied = true;
+            // Text past the limit is never read (ParseShaderProperties), so it isn't kept either: it would ride in
+            // every cache key this object makes.
+            if (shaderProperties != null && shaderProperties.Length > MaxShaderPropertiesLength)
+            {
+                shaderProperties = "";
+            }
+            // The same for a part: no kit asset has a name this long, and it rides in the cache key too.
+            if (part != null && part.Length > MaxPartLength)
+            {
+                part = "";
+            }
             _ = SetupMaterial(changedProperties);
         }
         async Task SetupMaterial(List<PropertyName> changedProperties = null)
@@ -213,6 +250,30 @@ namespace BS
                 if (defaultTexture == null)
                 {
                     defaultTexture = Resources.Load<Texture2D>("Images/GridBox_Default");
+                }
+                if (IsPartMaterial || (changedProperties != null && changedProperties.Contains(PropertyName.part)))
+                {
+                    // The kit asset shares its parts out again: this material's part, and any it has just left.
+                    var kit = GetComponent<BSKitAsset>();
+                    if (kit != null)
+                    {
+                        kit.ApplyPartMaterials();
+                    }
+                    else if (IsPartMaterial && !warnedNoKitAsset)
+                    {
+                        warnedNoKitAsset = true;
+                        Debug.LogWarning($"[BSMaterial] '{name}' names the part '{part}', but the object has no kit asset: the material goes on nothing until it has one.");
+                    }
+                }
+                if (IsPartMaterial)
+                {
+                    // Never the object's own renderer, which a kit asset's object does not have (and one must not be made).
+                    if (changedProperties != null && changedProperties.Contains(PropertyName.texture) && !string.IsNullOrEmpty(texture) && texture != NoTexture)
+                    {
+                        scene.link.Send(APICommands.EVENT + APICommands.LOADED + MessageDelimiters.PRIMARY + cid);
+                    }
+                    SetLoadedIfNot();
+                    return;
                 }
                 _renderer = GetComponent<MeshRenderer>();
                 if (_renderer == null)
@@ -266,11 +327,20 @@ namespace BS
             {
                 if (!string.IsNullOrEmpty(reference) && reference.StartsWith("asset_"))
                     tasks.Add(SetTextureSlot(material, propertyId, reference, linear, isMain));
+                else
+                    UnfollowAsset(propertyId); // it named an asset before, on a material this object has left
             }
-            Follow(NormalMapId, normalMap, true, false);
+            var slots = new Slots(material);
+            var values = ShaderValues(material);
+            UnfollowOtherSlots(slots, values);
+            Follow(slots.NormalMap, normalMap, true, false);
             Follow(RoughnessMapId, roughnessMap, true, false);
             Follow(AOMapId, aoMap, true, false);
-            Follow(MainTexId, texture, false, true);
+            foreach (var value in values)
+            {
+                if (value.Texture != null) Follow(value.Id, value.Texture, value.Linear, false);
+            }
+            Follow(slots.MainTex, texture, false, true);
             await Task.WhenAll(tasks);
             return true;
         }
@@ -281,38 +351,336 @@ namespace BS
         /// A material whose main texture never came leaves the cache, or the next request for it
         /// would find it and load nothing. False in that case.
         /// </summary>
-        async Task<bool> ApplyProperties(Material material, bool waitForTexture = false)
+        async Task<bool> ApplyProperties(Material material, bool waitForTexture = false, string cacheKey = null, Material partOriginal = null)
         {
-            var signature = GetSignature();
+            var signature = cacheKey ?? GetSignature();
+            var slots = new Slots(material);
             BSShaderResolver.SetColor(material, new Color(color.x, color.y, color.z, color.w));
             if (material.HasProperty(CullId))
             {
                 material.SetFloat(CullId, 2 - (int)side);
             }
-            if (material.HasProperty(MainTexId))
+            if (material.HasProperty(slots.MainTex))
             {
-                material.SetTextureScale(MainTexId, new Vector2(textureScale, textureScale));
+                material.SetTextureScale(slots.MainTex, new Vector2(textureScale, textureScale));
             }
             if (material.HasProperty(TriplanarScaleId))
             {
                 material.SetFloat(TriplanarScaleId, textureScale);
             }
-            if (material.HasProperty(NormalStrengthId))
+            // A part material with no texture of its own keeps the part's: a kit piece's colours are in it.
+            if (partOriginal != null && string.IsNullOrEmpty(texture) && material.HasProperty(slots.MainTex) &&
+                TryGetMainTexture(partOriginal, out var kept, out var tiling, out var offset))
             {
-                material.SetFloat(NormalStrengthId, normalStrength);
+                material.SetTexture(slots.MainTex, kept);
+                material.SetTextureScale(slots.MainTex, tiling * textureScale);
+                material.SetTextureOffset(slots.MainTex, offset);
+            }
+            if (material.HasProperty(slots.NormalStrength))
+            {
+                material.SetFloat(slots.NormalStrength, normalStrength);
             }
             SetKeyword(material, KeywordNormalMap, !string.IsNullOrEmpty(normalMap));
             SetKeyword(material, KeywordMaskMaps, !string.IsNullOrEmpty(roughnessMap) || !string.IsNullOrEmpty(aoMap));
 
-            _ = SetTextureSlot(material, NormalMapId, normalMap, linear: true, isMain: false);
+            var values = ShaderValues(material);
+            var blendGiven = false;
+            foreach (var value in values)
+            {
+                if (value.Texture != null) continue;
+                Write(material, value);
+                blendGiven |= value.Id == RenderModeId;
+            }
+            if (slots.Mobile)
+            {
+                // No blend mode given: see-through when the colour is, as the Unlit/Diffuse pair is picked by its alpha.
+                if (!blendGiven && material.HasProperty(RenderModeId))
+                {
+                    var mode = color.w < OpaqueAlpha ? MobileShaders.RenderMode.Transparent : MobileShaders.RenderMode.Opaque;
+                    material.SetFloat(RenderModeId, (float)mode);
+                }
+                MobileShaders.SetupKeywordsAndRenderState(material);
+            }
+
+            UnfollowOtherSlots(slots, values);
+            _ = SetTextureSlot(material, slots.NormalMap, normalMap, linear: true, isMain: false);
             _ = SetTextureSlot(material, RoughnessMapId, roughnessMap, linear: true, isMain: false);
             _ = SetTextureSlot(material, AOMapId, aoMap, linear: true, isMain: false);
-            var loaded = await SetTextureSlot(material, MainTexId, texture, linear: false, isMain: true, waitForTexture);
+            foreach (var value in values)
+            {
+                if (value.Texture != null) _ = SetTextureSlot(material, value.Id, value.Texture, value.Linear, isMain: false);
+            }
+            // "none" on a part material is no texture at all, not an address that failed.
+            var main = IsPartMaterial && texture == NoTexture ? "" : texture;
+            var loaded = await SetTextureSlot(material, slots.MainTex, main, linear: false, isMain: true, waitForTexture);
             if (!loaded)
             {
                 materialCache.Remove(signature);
             }
             return loaded;
+        }
+
+        // ------------------------------------------------------------------ a kit asset's parts
+
+        /// <summary>
+        /// The material this component puts on a part of the object's kit asset that drew <paramref name="original"/>
+        /// when the asset spawned. Shared like every other: the same values on parts that drew the same material are
+        /// one instance. Called by <see cref="BSKitAsset.ApplyPartMaterials"/>, which owns what each part draws.
+        /// </summary>
+        internal Material PartMaterial(Material original)
+        {
+            // The part's own texture is written on the material, so each texture kept is its own material.
+            var keeps = original != null && string.IsNullOrEmpty(texture);
+            var key = keeps ? GetSignature() + "|part" + original.GetInstanceID() : GetSignature();
+            var material = GetCachedMaterial(key, out var created);
+            _ = SetupPartMaterial(material, created, key, keeps ? original : null);
+            return material;
+        }
+
+        async Task SetupPartMaterial(Material material, bool created, string key, Material original)
+        {
+            try
+            {
+                if (created)
+                {
+                    await ApplyProperties(material, false, key, original);
+                }
+                else
+                {
+                    // As on the object's own renderer: a cached material can hold an asset_ texture nothing follows.
+                    // One component follows one material per slot, so of several parts the last one's is followed.
+                    await FollowAssetSlots(material);
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+        }
+
+        /// <summary>
+        /// A material's main texture with its tiling and offset: the property its shader marks [MainTexture], else
+        /// _BaseMap, else _MainTex. False when it has none or the slot is empty. (Material.mainTexture logs an error
+        /// on a shader with neither name, which some of the kit's graph shaders are.)
+        /// </summary>
+        internal static bool TryGetMainTexture(Material material, out Texture texture, out Vector2 tiling, out Vector2 offset)
+        {
+            texture = null;
+            tiling = Vector2.one;
+            offset = Vector2.zero;
+            if (material == null || material.shader == null) return false;
+            var shader = material.shader;
+            int id = -1;
+            for (int i = 0, count = shader.GetPropertyCount(); i < count; i++)
+            {
+                if (shader.GetPropertyType(i) != ShaderPropertyType.Texture) continue;
+                if ((shader.GetPropertyFlags(i) & ShaderPropertyFlags.MainTexture) == 0) continue;
+                id = shader.GetPropertyNameId(i);
+                break;
+            }
+            if (id < 0) id = material.HasProperty(BaseMapId) ? BaseMapId : material.HasProperty(MainTexId) ? MainTexId : -1;
+            if (id < 0) return false;
+            texture = material.GetTexture(id);
+            tiling = material.GetTextureScale(id);
+            offset = material.GetTextureOffset(id);
+            return texture != null;
+        }
+
+        // ------------------------------------------------------------------ the shader's own properties
+
+        /// <summary>
+        /// Where the fixed fields land on a material. The BS/Mobile shaders use URP's names (_BaseMap, _BumpMap,
+        /// _BumpScale); every other shader gets the names it always got.
+        /// </summary>
+        readonly struct Slots
+        {
+            public readonly bool Mobile;
+            public readonly int MainTex, NormalMap, NormalStrength;
+
+            public Slots(Material material)
+            {
+                Mobile = material != null && material.shader != null && MobileShaders.IsMobile(material.shader.name);
+                MainTex = Mobile ? BaseMapId : MainTexId;
+                NormalMap = Mobile ? BumpMapId : NormalMapId;
+                NormalStrength = Mobile ? BumpScaleId : NormalStrengthId;
+            }
+        }
+
+        /// <summary>One entry of <see cref="shaderProperties"/> that the material's shader declares.</summary>
+        internal struct ShaderValue
+        {
+            public int Id;
+            public ShaderPropertyType Type;
+            /// <summary>A number in x, or a colour or vector.</summary>
+            public Vector4 Value;
+            /// <summary>The reference of a texture property; null for the other types.</summary>
+            public string Texture;
+            public bool Linear;
+        }
+
+        internal const int MaxShaderPropertiesLength = 16384;
+        internal const int MaxShaderProperties = 64;
+        const float MaxNumber = 1000000f;
+        // Above 1 for emission that blooms; bounded so a page can't whiten the view.
+        const float MaxColourChannel = 64f;
+
+        // What the fixed fields write on each family: an entry for one of these would fight its field, so the field has it.
+        static readonly HashSet<string> FixedProperties = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "_MainTex", "_Color", "_BaseColor", "_Cull", "_NormalMap", "_NormalStrength", "_RoughnessMap", "_AOMap", "_TriplanarScale",
+        };
+        // And on the BS/Mobile shaders.
+        static readonly HashSet<string> FixedMobileProperties = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "_BaseMap", "_Color", "_BaseColor", "_Cull", "_BumpMap", "_BumpScale",
+        };
+        // Render state is never taken from a page, on any shader: blending, depth, culling and stencil decide what draws
+        // over what. The BS/Mobile shaders work theirs out from _RenderMode (MobileShaders.SetupKeywordsAndRenderState).
+        static readonly HashSet<string> RenderStateProperties = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "_SrcBlend", "_DstBlend", "_SrcBlendAlpha", "_DstBlendAlpha", "_BlendOp", "_ZWrite", "_ZTest", "_ZClip",
+            "_AlphaToMask", "_ColorMask", "_Cull", "_CullMode",
+        };
+
+        static bool IsRenderState(string name) =>
+            RenderStateProperties.Contains(name) || name.StartsWith("_Stencil", StringComparison.Ordinal);
+        // Words in a texture property's name that say it holds data, read without the sRGB curve.
+        static readonly string[] DataMapWords = { "bump", "normal", "mask", "parallax", "height", "rough", "metal", "occlusion", "smooth" };
+
+        static readonly List<ShaderValue> NoShaderValues = new List<ShaderValue>();
+        string parsedProperties;
+        Shader parsedShader;
+        List<ShaderValue> parsedValues;
+
+        /// <summary><see cref="shaderProperties"/> as the entries <paramref name="material"/>'s shader takes, read once per text and shader.</summary>
+        List<ShaderValue> ShaderValues(Material material)
+        {
+            if (string.IsNullOrEmpty(shaderProperties) || material == null || material.shader == null) return NoShaderValues;
+            if (parsedValues == null || parsedProperties != shaderProperties || parsedShader != material.shader)
+            {
+                parsedProperties = shaderProperties;
+                parsedShader = material.shader;
+                parsedValues = ParseShaderProperties(shaderProperties, material.shader);
+            }
+            return parsedValues;
+        }
+
+        /// <summary>
+        /// Reads a JSON map of shader property name to value, keeping what <paramref name="shader"/> declares with a
+        /// value of the declared kind: a number or true / false for a Float, Range (held to its limits) or Int; three or
+        /// four numbers for a Color; two to four for a Vector; a texture reference for a 2D Texture. Everything else is
+        /// left out without a word: the text comes from a page. The fixed fields' own properties are left to them.
+        /// </summary>
+        internal static List<ShaderValue> ParseShaderProperties(string json, Shader shader)
+        {
+            var values = new List<ShaderValue>();
+            if (string.IsNullOrEmpty(json) || json.Length > MaxShaderPropertiesLength || shader == null) return values;
+            JObject map;
+            try
+            {
+                map = JObject.Parse(json);
+            }
+            catch (Exception)
+            {
+                return values;
+            }
+            var taken = MobileShaders.IsMobile(shader.name) ? FixedMobileProperties : FixedProperties;
+            foreach (var entry in map)
+            {
+                if (values.Count >= MaxShaderProperties) break;
+                if (string.IsNullOrEmpty(entry.Key) || taken.Contains(entry.Key) || IsRenderState(entry.Key) || entry.Value == null) continue;
+                var index = shader.FindPropertyIndex(entry.Key);
+                if (index < 0) continue;
+                var value = new ShaderValue { Id = Shader.PropertyToID(entry.Key), Type = shader.GetPropertyType(index) };
+                switch (value.Type)
+                {
+                    case ShaderPropertyType.Float:
+                    case ShaderPropertyType.Int:
+                        if (!TryNumber(entry.Value, out var number)) continue;
+                        value.Value = new Vector4(Mathf.Clamp(number, -MaxNumber, MaxNumber), 0f, 0f, 0f);
+                        break;
+                    case ShaderPropertyType.Range:
+                        if (!TryNumber(entry.Value, out var inRange)) continue;
+                        var limits = shader.GetPropertyRangeLimits(index);
+                        value.Value = new Vector4(Mathf.Clamp(inRange, limits.x, limits.y), 0f, 0f, 0f);
+                        break;
+                    case ShaderPropertyType.Color:
+                        if (!TryNumbers(entry.Value, 3, 0f, MaxColourChannel, 1f, out var colour)) continue;
+                        value.Value = colour;
+                        break;
+                    case ShaderPropertyType.Vector:
+                        if (!TryNumbers(entry.Value, 2, -MaxNumber, MaxNumber, 0f, out var vector)) continue;
+                        value.Value = vector;
+                        break;
+                    case ShaderPropertyType.Texture:
+                        if (entry.Value.Type != JTokenType.String || shader.GetPropertyTextureDimension(index) != TextureDimension.Tex2D) continue;
+                        value.Texture = (string)entry.Value ?? "";
+                        value.Linear = IsDataMap(entry.Key);
+                        break;
+                    default:
+                        continue;
+                }
+                values.Add(value);
+            }
+            return values;
+        }
+
+        static bool TryNumber(JToken token, out float number)
+        {
+            number = 0f;
+            switch (token.Type)
+            {
+                case JTokenType.Boolean:
+                    number = (bool)token ? 1f : 0f;
+                    return true;
+                case JTokenType.Integer:
+                case JTokenType.Float:
+                    number = (float)(double)token;
+                    return !float.IsNaN(number) && !float.IsInfinity(number);
+                default:
+                    return false;
+            }
+        }
+
+        // An array of at least `least` and at most four numbers, each held between min and max; w is `missingW` when not given.
+        static bool TryNumbers(JToken token, int least, float min, float max, float missingW, out Vector4 numbers)
+        {
+            numbers = new Vector4(0f, 0f, 0f, missingW);
+            if (!(token is JArray array) || array.Count < least || array.Count > 4) return false;
+            for (var i = 0; i < array.Count; i++)
+            {
+                if (!TryNumber(array[i], out var number)) return false;
+                numbers[i] = Mathf.Clamp(number, min, max);
+            }
+            return true;
+        }
+
+        static bool IsDataMap(string propertyName)
+        {
+            foreach (var word in DataMapWords)
+            {
+                if (propertyName.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            }
+            return false;
+        }
+
+        static void Write(Material material, ShaderValue value)
+        {
+            switch (value.Type)
+            {
+                case ShaderPropertyType.Color:
+                    material.SetColor(value.Id, new Color(value.Value.x, value.Value.y, value.Value.z, value.Value.w));
+                    break;
+                case ShaderPropertyType.Vector:
+                    material.SetVector(value.Id, value.Value);
+                    break;
+                case ShaderPropertyType.Int:
+                    material.SetInteger(value.Id, Mathf.RoundToInt(value.Value.x));
+                    break;
+                default:
+                    material.SetFloat(value.Id, value.Value.x);
+                    break;
+            }
         }
 
         static void SetKeyword(Material material, string keyword, bool enabled)
@@ -361,7 +729,7 @@ namespace BS
             if (_renderer == null || _renderer.sharedMaterial == null) return;
             if (string.IsNullOrEmpty(texture) || !DrawsCachedMaterial())
             {
-                await SetTextureSlot(_renderer.sharedMaterial, MainTexId, texture, linear: false, isMain: true);
+                await SetTextureSlot(_renderer.sharedMaterial, new Slots(_renderer.sharedMaterial).MainTex, texture, linear: false, isMain: true);
                 return;
             }
             var request = ++textureRequest;
@@ -535,6 +903,12 @@ namespace BS
             {
                 mainTex = tex;
             }
+            // A BS/Mobile material turns its normal map keyword on by whether the map is there, so it is set up again
+            // now that a texture has arrived. Only a material made here: a creator's own keeps the state it was given.
+            if (cachedMaterials.Contains(material))
+            {
+                MobileShaders.SetupKeywordsAndRenderState(material);
+            }
         }
 
         void FollowAsset(Material material, int propertyId, string assetId, bool isMain)
@@ -569,6 +943,27 @@ namespace BS
             }
         }
 
+        /// <summary>
+        /// Stops following the assets of slots this object's values no longer fill. Which slots there are changes with
+        /// the shader (_MainTex or _BaseMap) and with <see cref="shaderProperties"/>, and a slot left followed keeps its
+        /// asset held and writes to a material this object no longer draws. The slots still filled are set by the
+        /// caller, each letting go of its own asset first.
+        /// </summary>
+        void UnfollowOtherSlots(Slots slots, List<ShaderValue> values)
+        {
+            if (assetFollowers.Count == 0) return;
+            List<int> gone = null;
+            foreach (var propertyId in assetFollowers.Keys)
+            {
+                if (propertyId == slots.MainTex || propertyId == slots.NormalMap || propertyId == RoughnessMapId || propertyId == AOMapId) continue;
+                var filled = false;
+                foreach (var value in values) filled |= value.Texture != null && value.Id == propertyId;
+                if (!filled) (gone ??= new List<int>()).Add(propertyId);
+            }
+            if (gone == null) return;
+            foreach (var propertyId in gone) UnfollowAsset(propertyId);
+        }
+
         internal override void DestroyStuff()
         {
             foreach (var unfollow in assetFollowers.Values) unfollow();
@@ -576,6 +971,15 @@ namespace BS
             if (_renderer != null)
             {
                 Destroy(_renderer);
+            }
+            if (IsPartMaterial)
+            {
+                // The part goes back to what it drew, or to another material that names it. Never destroyed: it is the asset's.
+                var kit = GetComponent<BSKitAsset>();
+                if (kit != null)
+                {
+                    kit.ApplyPartMaterials(this);
+                }
             }
         }
     }

@@ -3,6 +3,10 @@
 //
 // _MaskMap: R metallic, G occlusion, A smoothness (B unused). It is always read; left empty it reads white, so the
 // Metallic, Smoothness and Occlusion Strength sliders alone set the surface.
+//
+// LIGHTMAP_ON reads the renderer's baked lightmap per pixel in place of the probe light. On a complete bake
+// (BSMobileCore.hlsl) the lightmap is all of the diffuse light and the highlight is the baked sun's. The reflection
+// probe sample is the same either way.
 #ifndef BS_MOBILE_PBR_FORWARD_INCLUDED
 #define BS_MOBILE_PBR_FORWARD_INCLUDED
 
@@ -16,6 +20,9 @@ struct BSPBRAttributes
     float4 tangentOS  : TANGENT;
 #endif
     float2 texcoord   : TEXCOORD0;
+#if defined(LIGHTMAP_ON)
+    float2 texcoord1  : TEXCOORD1; // lightmap UV
+#endif
     half4 color       : COLOR;
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
@@ -30,6 +37,9 @@ struct BSPBRVaryings
     half3 addLights   : TEXCOORD4; // additional lights (Forward path)
 #if defined(_NORMALMAP)
     half4 tangentWS   : TEXCOORD5;
+#endif
+#if defined(LIGHTMAP_ON)
+    float2 lightmapUV : TEXCOORD6;
 #endif
     half4 color       : COLOR;
     UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -55,12 +65,18 @@ BSPBRVaryings BSPBRVertex(BSPBRAttributes input)
     output.tangentWS = BSTangentWS(input.tangentOS);
 #endif
 
+#if defined(LIGHTMAP_ON)
+    // The baked lightmap takes the place of the probe light, read per pixel.
+    output.lightmapUV = BSLightmapUV(input.texcoord1);
+    output.ambient = half4(0.0, 0.0, 0.0, ComputeFogFactor(output.positionCS.z));
+#else
     output.ambient = half4(BSAmbient(positionWS, normalWS), ComputeFogFactor(output.positionCS.z));
+#endif
     output.addLights = BSAdditionalLightsVertex(positionWS, normalWS, 0.0);
     return output;
 }
 
-half4 BSPBRFragment(BSPBRVaryings input) : SV_Target
+half4 BSPBRFragment(BSPBRVaryings input, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -80,25 +96,39 @@ half4 BSPBRFragment(BSPBRVaryings input) : SV_Target
 #else
     half3 normalWS = NormalizeNormalPerPixel(input.normalWS);
 #endif
+    normalWS = BSFaceNormal(normalWS, facing);
     half3 viewDirWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
 
     BRDFData brdf;
     half brdfAlpha = alpha;
     InitializeBRDFData(base.rgb, metallic, half3(0.0, 0.0, 0.0), smoothness, brdfAlpha, brdf);
 
-    // Indirect: probe light for diffuse, one reflection probe sample (or the flat environment colour) for specular.
+    // Indirect: probe light (or the baked lightmap) for diffuse, one reflection probe sample (or the flat environment
+    // colour) for specular.
     half fresnelTerm = Pow4(half(1.0) - saturate(dot(normalWS, viewDirWS)));
     half3 indirectSpecular = _GlossyEnvironmentColor.rgb;
     UNITY_BRANCH if (_EnvironmentReflections > 0.5)
         indirectSpecular = BSReflection(reflect(-viewDirWS, normalWS), brdf.perceptualRoughness);
-    half3 color = EnvironmentBRDF(brdf, input.ambient.rgb * occlusion, indirectSpecular * occlusion, fresnelTerm);
+#if defined(LIGHTMAP_ON)
+    half3 indirectDiffuse = BSBakedLight(input.lightmapUV, normalWS, half3(0.0, 0.0, 0.0));
+#else
+    half3 indirectDiffuse = input.ambient.rgb;
+#endif
+    half3 color = EnvironmentBRDF(brdf, indirectDiffuse * occlusion, indirectSpecular * occlusion, fresnelTerm);
 
     // Main light.
     Light mainLight = GetMainLight();
-    half3 radiance = BSMainLightColor(mainLight) * saturate(dot(normalWS, mainLight.direction));
+    half3 mainDirection = mainLight.direction;
+    half3 mainColor = BSMainLightColor(mainLight);
     half3 brdfColor = brdf.diffuse;
+#if defined(LIGHTMAP_ON)
+    // A complete bake holds the main light's diffuse light: only a highlight is added, and it is the baked sun's.
+    BSBakedSunHighlight(input.lightmapUV, mainDirection, mainColor);
+    brdfColor *= BSRealtimeLightShare();
+#endif
+    half3 radiance = mainColor * saturate(dot(normalWS, mainDirection));
     UNITY_BRANCH if (_SpecularHighlights > 0.5)
-        brdfColor += brdf.specular * DirectBRDFSpecular(brdf, normalWS, mainLight.direction, viewDirWS);
+        brdfColor += brdf.specular * DirectBRDFSpecular(brdf, normalWS, mainDirection, viewDirWS);
     color += brdfColor * radiance;
 
     // Additional lights: diffuse only.

@@ -10,6 +10,8 @@ namespace BS
     {
         List<Vector3> vertexBuffer = new List<Vector3>();
         List<Vector2> uvBuffer = new List<Vector2>();
+        readonly List<Vector3> chartNormals = new List<Vector3>();
+        readonly List<List<int>> chartVertices = new List<List<int>>();
 
         public Polyhedron(List<Vector3> sourceVertices, List<int> sourceIndices, float radius = 0.5f, float detail = 0)
         {
@@ -17,6 +19,11 @@ namespace BS
 
             // all vertices should lie on a conceptual sphere with a given radius
             ApplyRadius(radius);
+
+            foreach (var chart in chartVertices)
+            {
+                ChartFlat(chart);
+            }
 
             GenerateUVs();
 
@@ -64,7 +71,22 @@ namespace BS
                 var b = sourceVertices[sourceIndices[i + 1]];
                 var c = sourceVertices[sourceIndices[i + 2]];
 
+                int start = vertexBuffer.Count;
                 SubdivideFace(a, b, c, detail);
+
+                // Source faces on one plane (a dodecahedron's pentagon is three) are one lightmap chart.
+                var normal = Vector3.Cross(b - a, c - a).normalized;
+                int chart = chartNormals.FindIndex(other => Vector3.Dot(other, normal) > 0.9999f);
+                if (chart < 0)
+                {
+                    chart = chartNormals.Count;
+                    chartNormals.Add(normal);
+                    chartVertices.Add(new List<int>());
+                }
+                for (int v = start; v < vertexBuffer.Count; v++)
+                {
+                    chartVertices[chart].Add(v);
+                }
             }
         }
 

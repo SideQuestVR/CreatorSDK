@@ -32,3 +32,6 @@ using System.Runtime.CompilerServices;
 
 // The URL video engine's play-mode tests drive VideoPlayback directly.
 [assembly: InternalsVisibleTo("BS.SDK.Video.Tests")]
+
+// The scene editor's light baker takes its lightmap slots from the registry that places creators' own bakes.
+[assembly: InternalsVisibleTo("ShanesEditor")]

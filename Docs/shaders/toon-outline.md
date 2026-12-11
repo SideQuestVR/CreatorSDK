@@ -4,7 +4,7 @@
 
 **Use it in place of:** Poiyomi materials with outlines on, toon shaders with "outline" in their name, and VRChat/Mobile/Toon Standard (Outline).
 
-**Cost:** as [Toon](toon.md), plus the outline draw. 33 instructions per pixel with its matcap, rim light, highlight and ramp off, 177 with every feature on; 66 per vertex. The outline draw adds 8 to 30 per pixel and 42 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
+**Cost:** as [Toon](toon.md), plus the outline draw. 36 instructions per pixel with its matcap, rim light, highlight, ramp and shadow colour map off, 192 with every feature on; 68 per vertex. The outline draw adds 8 to 30 per pixel, 53 on a mesh with a baked lightmap, and 42 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
 
 ## Properties
 
@@ -17,6 +17,8 @@ Everything [Toon](toon.md) has, and:
 | **Outline Mask (R)** | `_OutlineMask` | Texture | White | Width multiplier, in red: black parts get no outline |
 
 **Keywords:** as Toon. The outline draw reads `_ALPHATEST_ON` too, so cutout parts have no outline where they have holes.
+
+**Baked lightmaps:** as Toon. The outline isn't lit by a lightmap baked in Unity: it takes the main light and the ambient light, as on a mesh without one. Under light baked in the app the outline takes the baked light and nothing realtime.
 
 ## Tips
 

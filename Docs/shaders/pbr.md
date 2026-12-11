@@ -4,7 +4,7 @@
 
 **Use it in place of:** URP Lit and Complex Lit, the built-in Standard shaders, and VRChat/Mobile/Standard Lite.
 
-**Cost:** higher than the other lit shaders, for its reflection and highlight. 93 instructions per pixel, 131 with every keyword feature on; 64 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
+**Cost:** higher than the other lit shaders, for its reflection and highlight. 95 instructions per pixel, 133 with every keyword feature on; 64 per vertex. With a baked lightmap, 150 per pixel and 58 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
 
 ## Properties
 
@@ -12,6 +12,7 @@
 |---|---|---|---|---|
 | **Base Map** | `_BaseMap` | Texture | White | Colour (RGB) and alpha (A) |
 | **Base Color** | `_BaseColor` | Color | White | Multiplies the base map |
+| **Vertex Color** | `_VertexColor` | Toggle | Off | Multiplies in the mesh's vertex colours |
 | **Mask Map (R Metallic, G Occlusion, A Smoothness)** | `_MaskMap` | Texture | White | Metallic in red, ambient occlusion in green, smoothness in alpha. Blue isn't read. Always read: left empty, it's white |
 | **Metallic** | `_Metallic` | Range 0 to 1 | 0 | Multiplies the mask's red |
 | **Smoothness** | `_Smoothness` | Range 0 to 1 | 0.5 | Multiplies the mask's alpha |
@@ -22,10 +23,13 @@
 | **Normal Scale** | `_BumpScale` | Float | 1 | Strength of the normal map |
 | **Emission Map** | `_EmissionMap` | Texture | White | Light the surface gives off, multiplied by Emission Color |
 | **Emission Color** | `_EmissionColor` | HDR Color | Black | Black turns emission off |
+| **Global Illumination** | | Popup | None | Shown under the emission. **Baked** has a lightmap bake take the emission as light for the things around it |
 
 And the [common settings](overview.md#common-settings).
 
-**Keywords:** `_NORMALMAP` when a normal map is set, `_EMISSION` when Emission Color isn't black, `_ALPHATEST_ON` for Cutout.
+**Keywords:** `_NORMALMAP` when a normal map is set, `_EMISSION` when Emission Color isn't black, `_ALPHATEST_ON` for Cutout, `LIGHTMAP_ON` on a mesh with a baked lightmap.
+
+**Baked lightmaps:** a mesh with a lightmap is lit by it in place of the light probes, dimmed by the mask's occlusion as the probe light is. Reflections are as usual. The highlight still comes from the main light (from the baked sun on light baked in the app), and the normal map shapes the main light but not the baked light. See [Lighting](overview.md#lighting).
 
 ## The Mask Map
 

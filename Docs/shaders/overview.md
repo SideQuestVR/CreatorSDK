@@ -17,22 +17,22 @@ The replacement keeps as much of the material's look as it can (see [What Carrie
 
 ## The Shaders
 
-Cost is the number of graphics-chip instructions per pixel, counted in the Direct3D 11 build of each shader, with every feature off and with every feature on. It's a rough guide for comparing the shaders with each other, not a Quest measurement. Cutout alone adds about 20, to smooth the cut edge under MSAA. Toon's lower figure has its matcap, rim light, highlight and ramp switched off. The lit shaders also run about 65 to 100 instructions per vertex, for the ambient and the other lights.
+Cost is the number of graphics-chip instructions per pixel, counted in the Direct3D 11 build of each shader, with every feature off and with every feature on. It's a rough guide for comparing the shaders with each other, not a Quest measurement. Cutout alone adds about 20, to smooth the cut edge under MSAA. Toon's lower figure has its matcap, rim light, highlight, ramp and shadow colour map switched off. The lit shaders also run about 65 to 100 instructions per vertex, for the ambient and the other lights. On the four shaders with [wind](#scroll-and-wind), about 24 of the per-vertex instructions are the sway, which is skipped while **Wind Strength** is 0. A [baked lightmap](#lighting) adds about 45 per pixel in this count, or about 55 on the shaders with a highlight. The count holds the code for both kinds of baked light, and a pixel runs only its own kind; most of the rest is a smoother lightmap read for PC, and on Quest the lightmap is one more texture read (two on a shader with a highlight, under light baked in the app). It takes about 6 off per vertex.
 
 | Shader | For | Instructions per pixel |
 |---|---|---|
 | [Unlit](unlit.md) | No lighting: signs, screens, glowing parts, text. Opaque, cutout, transparent, additive or multiply | 11 to 31 |
 | [Stereo](stereo.md) | Unlit for stereo (3D) pictures and video: each eye sees its own half of the texture | 11 to 31 |
-| [Diffuse](diffuse.md) | Matte surfaces with one texture | 17 to 37 |
-| [Bumped Diffuse](bumped-diffuse.md) | Matte surfaces with a normal map | 32 to 52 |
-| [Bumped Specular](bumped-specular.md) | Shiny surfaces with a normal map | 55 to 76 |
-| [Parallax](parallax.md) | Bumped Specular with depth from a height map: bricks, tiles, panels | 64 to 85 |
-| [Standard Lit](standard-lit.md) | Anything: texture, optional normal map, highlight and emission | 38 to 75 |
-| [PBR](pbr.md) | Metal, plastic, wood and other real materials, with a mask map and reflections | 93 to 131 |
-| [MatCap Lit](matcap-lit.md) | A lit surface with a matcap for shine | 47 to 67 |
-| [Toon Lit](toon-lit.md) | Flat cartoon colour with one hard shadow | 29 to 49 |
-| [Toon](toon.md) | Avatars and stylised objects: ramp or step shading, matcap, rim light, highlight | 33 to 177 |
-| [Toon Outline](toon-outline.md) | Toon with an outline. Draws the mesh twice | 33 to 177 |
+| [Diffuse](diffuse.md) | Matte surfaces with one texture | 19 to 39 |
+| [Bumped Diffuse](bumped-diffuse.md) | Matte surfaces with a normal map | 34 to 54 |
+| [Bumped Specular](bumped-specular.md) | Shiny surfaces with a normal map | 57 to 78 |
+| [Parallax](parallax.md) | Bumped Specular with depth from a height map: bricks, tiles, panels | 66 to 87 |
+| [Standard Lit](standard-lit.md) | Anything: texture, optional normal map, highlight and emission | 40 to 77 |
+| [PBR](pbr.md) | Metal, plastic, wood and other real materials, with a mask map and reflections | 95 to 133 |
+| [MatCap Lit](matcap-lit.md) | A lit surface with a matcap for shine | 49 to 69 |
+| [Toon Lit](toon-lit.md) | Flat cartoon colour with one hard shadow | 31 to 51 |
+| [Toon](toon.md) | Avatars and stylised objects: ramp or step shading, matcap, rim light, highlight | 36 to 192 |
+| [Toon Outline](toon-outline.md) | Toon with an outline. Draws the mesh twice | 36 to 192 |
 | [Particles/Additive](particles-additive.md) | Glows, sparks, fire | 5 |
 | [Particles/Multiply](particles-multiply.md) | Shadows, smoke that darkens, tints | 5 |
 | [Particles/Alpha Blended](particles-alpha-blended.md) | Smoke, dust, leaves | 5 |
@@ -46,7 +46,7 @@ Every shader but the particle ones has these, at the top of the material's Inspe
 | Inspector name | Property | Default | Description |
 |---|---|---|---|
 | **Render Mode** | `_RenderMode` | Opaque | Opaque, Cutout, Transparent, Additive or Multiply: see below |
-| **Render Face** | `_Cull` | Front Faces Only | Which sides are drawn: Front Faces Only, Back Faces Only or Both Sides. **Both Sides** for leaves, cloth and other thin surfaces |
+| **Render Face** | `_Cull` | Front Faces Only | Which sides are drawn: Front Faces Only, Back Faces Only or Both Sides. **Both Sides** for leaves, cloth and other thin surfaces: see [Lighting](#lighting) for how a back face is lit |
 | **Alpha Cutoff** | `_Cutoff` | 0.5 | Cutout only: the base alpha below which the surface has a hole |
 | **Sorting Priority** | `_QueueOffset` | 0 | -50 to 50. Moves the material earlier or later in drawing; mostly for ordering transparent materials |
 | **Enable GPU Instancing** | | Off | Draws many copies of the same mesh and material together |
@@ -68,15 +68,38 @@ The shaders light things as cheaply as they can:
 - **The main light** (the brightest directional light) is worked out for every pixel.
 - **Other lights** are worked out at each vertex on Quest and added as plain diffuse light, so a point light looks softer on a mesh with few vertices. On PC, where the app uses Forward+, they are worked out per pixel.
 - **Ambient light** comes from the world's light probes, or its Adaptive Probe Volumes, at each vertex.
+- **Baked lightmaps** are read by the ten lit shaders: [Standard Lit](standard-lit.md), [Diffuse](diffuse.md), [Bumped Diffuse](bumped-diffuse.md), [Bumped Specular](bumped-specular.md), [Parallax](parallax.md), [MatCap Lit](matcap-lit.md), [PBR](pbr.md), [Toon Lit](toon-lit.md), [Toon](toon.md) and [Toon Outline](toon-outline.md). On a mesh that has one, the lightmap takes the place of the ambient light and is read for every pixel; the main light and the other lights still add theirs. The bake takes the material's base colour for bounced light, and the emission of Standard Lit, PBR, Toon and Toon Outline when **Global Illumination** under the emission is set to **Baked**. Unlit, Stereo and the particle shaders take no light, baked or not. Bake with fully baked lights or in **Baked Indirect** mode. In Baked Indirect a Mixed light's own light stays realtime, and since these shaders don't receive shadows it reaches indoors too; a fully baked light keeps its shadows. Subtractive and Shadowmask aren't supported: shadow masks aren't read, and a Mixed light can be counted twice. On a material with **Render Face** on **Both Sides** or **Back**, the bake treats the surface as two-sided.
+- **Light baked in the app:** a world lit by the app's own light baker, in its scene editor, has lightmaps that hold all of the light: sun, sky, lamps, bounced light and soft shadows. A surface baked that way is lit by its lightmap alone. The realtime sun and lamps add nothing to it, and a highlight (Standard Lit, Bumped Specular, Parallax, PBR and Toon's highlight) comes from the baked sun. Matcaps, rim light, reflections and emission are as usual, and so is what each shader does with its light: PBR's occlusion map dims it, Toon and Toon Outline keep it between **Min Brightness** and **Max Brightness**, and Toon Outline's outline takes it too. A mesh in the same world with a bake from Unity is still lit as above.
 - **Reflections** (PBR only) are one sample of the nearest reflection probe on Quest, and of the sky on PC.
+- **Back faces** take the main light from their own side, so with **Render Face** on **Both Sides** the back of a leaf or the inside of a tent isn't lit as if it faced the sun. The ambient light, and on Quest the other lights, are worked out for the front and used on both sides.
 - **Shadows:** the lit shaders cast shadows; none of the shaders receive them.
-- **Not read:** baked lightmaps, light layers, light cookies and screen-space ambient occlusion. These shaders are made for things that move. For a world's static, light-mapped scenery, use URP's own shaders.
+- **Not read:** light layers, light cookies and screen-space ambient occlusion, and a bake's directional lightmaps and shadow masks. A normal map doesn't shape baked light. For light-mapped scenery that needs those, use URP's own shaders.
+
+## Scroll and Wind
+
+Two effects are built in. Both are off until you set them.
+
+**Scroll Speed** ([Unlit](unlit.md) and [Diffuse](diffuse.md)) slides the base map across the mesh, for flowing water, conveyor belts and moving signs. X and Y are in tiles a second, and are added to the UVs after the tiling and offset, so a positive X slides the picture left and a positive Y slides it down. In Cutout, the holes and the holes in the shadow move with the picture.
+
+**Wind** ([Unlit](unlit.md), [Diffuse](diffuse.md), [Standard Lit](standard-lit.md) and [Toon Lit](toon-lit.md)) sways the mesh from side to side. **Wind Strength** is about how far a vertex moves at its strongest, in metres, **Wind Speed** is how fast it sways, and **Wind Mask** picks the parts that move:
+
+| Wind Mask | Each vertex sways by |
+|---|---|
+| **Whole Mesh** | The full strength |
+| **Vertex Color Red** | The red of its vertex colour: paint a trunk black and its crown white |
+| **Vertex Color Alpha** | The alpha of its vertex colour |
+| **UV1 Y** | The height of its first UV: none at the bottom of the texture, the full strength at the top |
+| **UV2 Y** | The height of its second UV. A baked lightmap uses that UV too, so pick another mask for a light-mapped mesh |
+
+The mask works with **Vertex Color** on or off: that toggle only decides whether the vertex colours tint the surface. The sway's timing comes from where each vertex is in the world, so gusts travel across a field and two trees don't move in step. The mesh's shadow sways with it: the inspector, `BSMaterial` and `MobileShaders.SetupKeywordsAndRenderState` switch that on from **Wind Strength**. A script, animation or property block that raises the strength from 0 by itself moves the mesh and leaves its shadow still, so call `SetupKeywordsAndRenderState` on the material afterwards.
+
+Wind moves only what is drawn. Colliders stay where they are, and so do the bounds Unity culls the mesh by, so a mesh that sways a long way can vanish at the edge of the view: keep the strength small against the size of the mesh.
 
 ## Features and Keywords
 
-Some features turn on a shader keyword, so they cost nothing when they're off: an empty normal map slot, a black emission colour or a render mode other than Cutout leaves them out. The pages list them under **Keywords**. Every combination is in the app, so a material can use any of them.
+Some features turn on a shader keyword, so they cost nothing when they're off: an empty normal map slot, a black emission colour or a render mode other than Cutout leaves them out. The pages list them under **Keywords**. Every combination is in the app, so a material can use any of them. `LIGHTMAP_ON` is Unity's own: it's on for a mesh with a baked lightmap.
 
-Features without a keyword (the Toon shaders' matcap, rim light, highlight, ramp and shadow colour map) are skipped when they're off, which costs a little but not much.
+Features without a keyword (the Toon shaders' matcap, rim light, highlight, ramp and shadow colour map, and wind on the surface itself) are skipped when they're off, which costs a little but not much. Scroll is two instructions per vertex whether it's moving or not.
 
 ## Porting
 

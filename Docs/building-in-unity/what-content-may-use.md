@@ -497,7 +497,7 @@ run.
 
 ## Script graphs in avatars
 
-Scripts in custom avatars run only in spaces that allow them (`customAvatarScriptingAllowed`).
+Scripts in custom avatars run in spaces that allow them (`customAvatarScriptingAllowed`), and anywhere for players who give the wearer Full Trust.
 
 | Node | From | On other players' copies |
 | --- | --- | --- |

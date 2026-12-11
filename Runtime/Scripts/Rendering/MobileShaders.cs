@@ -83,6 +83,14 @@ namespace BS
         static readonly int ShadowColorTexId = Shader.PropertyToID("_ShadowColorTex");
         static readonly int ShadowColorMapOnId = Shader.PropertyToID("_ShadowColorMapOn");
         static readonly int LineWidthId = Shader.PropertyToID("_LineWidth");
+        static readonly int WindStrengthId = Shader.PropertyToID("_WindStrength");
+        static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int VertexColorId = Shader.PropertyToID("_VertexColor");
+        static readonly int AlphaOnlyId = Shader.PropertyToID("_AlphaOnly");
+        static readonly int CutoffId = Shader.PropertyToID("_Cutoff");
+        static readonly int EmissionMapId = Shader.PropertyToID("_EmissionMap");
+        static readonly int ScrollSpeedId = Shader.PropertyToID("_ScrollSpeed");
 
         /// <summary>Whether <paramref name="shaderName"/> is one of the BS/Mobile shaders (exact, case-sensitive).</summary>
         public static bool IsMobile(string shaderName)
@@ -740,14 +748,123 @@ namespace BS
         }
 
         // -------------------------------------------------------------------------------------------------------------
+        // Light baking
+
+        /// <summary>
+        /// What a light baker needs to know about a BS/Mobile material: the colour it bounces, how it blocks light,
+        /// the light it gives off, and whether it can show a baked lightmap. From <see cref="TryGetBakeSurface"/>.
+        /// </summary>
+        public struct BakeSurface
+        {
+            /// <summary>The base map (colour in RGB, opacity in A), or null when the material has none.</summary>
+            public Texture BaseMap;
+            /// <summary>The base map's tiling in xy and offset in zw: uv * xy + zw.</summary>
+            public Vector4 BaseMapST;
+            /// <summary>The base colour, linear. Multiplies the base map.</summary>
+            public Color BaseColor;
+            /// <summary>The mesh's vertex colours multiply the surface colour too.</summary>
+            public bool VertexColor;
+            /// <summary>The base map gives only the shape: the surface colour is <see cref="BaseColor"/> alone, its opacity the map's alpha.</summary>
+            public bool AlphaOnly;
+            /// <summary>How it draws. Opaque blocks light; Cutout blocks it where the opacity reaches <see cref="Cutoff"/>;
+            /// Transparent lets through what its opacity doesn't cover; Additive and Multiply block none.</summary>
+            public RenderMode Mode;
+            /// <summary>Opacity below this is a hole, in Cutout.</summary>
+            public float Cutoff;
+            /// <summary>Off: both sides are drawn. Back: front faces only. Front: back faces only.</summary>
+            public CullMode Cull;
+            /// <summary>Both sides are drawn.</summary>
+            public bool DoubleSided => Cull == CullMode.Off;
+            /// <summary>The light the surface gives off, linear and HDR; black for none. Multiplies <see cref="EmissionMap"/> when there is one.</summary>
+            public Color Emission;
+            /// <summary>Read with the base map's UVs, so <see cref="BaseMapST"/> applies to it too. Null for none.</summary>
+            public Texture EmissionMap;
+            /// <summary>False for Unlit, Stereo and the particle shaders: they show their colour whatever the light.</summary>
+            public bool Lit;
+            /// <summary>The mesh sways in the wind, so light baked onto it would not follow.</summary>
+            public bool Wind;
+            /// <summary>The base map scrolls, so its colour at a point changes over time.</summary>
+            public bool Scrolls;
+            /// <summary>
+            /// The surface can show a baked lightmap: its shader reads one (LIGHTMAP_ON), it draws solid (Opaque or
+            /// Cutout) and it stands still. The mesh still needs lightmap UVs in its second UV channel.
+            /// </summary>
+            public bool ReceivesLightmap;
+        }
+
+        /// <summary>
+        /// Describes <paramref name="m"/> for a light baker. False, and nothing filled in, when it isn't on a BS/Mobile
+        /// shader. Reads the material only: nothing is changed.
+        /// </summary>
+        public static bool TryGetBakeSurface(Material m, out BakeSurface surface)
+        {
+            surface = default;
+            Shader shader = SafeShader(m);
+            if (shader == null || !IsMobile(shader.name))
+                return false;
+
+            bool particles = shader.name.StartsWith(ParticlesPrefix, StringComparison.Ordinal);
+            surface.Lit = !particles && shader.name != Unlit && shader.name != Stereo;
+
+            surface.BaseMapST = new Vector4(1f, 1f, 0f, 0f);
+            if (Has(m, shader, "_BaseMap", true))
+            {
+                surface.BaseMap = m.GetTexture(BaseMapId);
+                Vector2 scale = SafeVector2(m.GetTextureScale(BaseMapId), Vector2.one);
+                Vector2 offset = SafeVector2(m.GetTextureOffset(BaseMapId), Vector2.zero);
+                surface.BaseMapST = new Vector4(scale.x, scale.y, offset.x, offset.y);
+            }
+            // The material holds the colour as it was picked (sRGB); light is worked out in linear.
+            // Each value is read as the kind the BS/Mobile shaders declare it: a shader that only carries one of their
+            // names can declare it as anything.
+            surface.BaseColor = Declared(shader, "_BaseColor", ShaderPropertyType.Color) ? SafeColor(m.GetColor(BaseColorId)).linear : Color.white;
+            surface.VertexColor = particles || FloatOn(m, shader, VertexColorId, "_VertexColor");
+            surface.AlphaOnly = FloatOn(m, shader, AlphaOnlyId, "_AlphaOnly");
+
+            if (particles)
+                surface.Mode = ParticleMode(shader.name);
+            else if (Declared(shader, "_RenderMode", ShaderPropertyType.Float))
+                surface.Mode = (RenderMode)RoundMode(m.GetFloat(RenderModeId), 0, (int)RenderMode.Multiply);
+            surface.Cutoff = Declared(shader, "_Cutoff", ShaderPropertyType.Float) ? Mathf.Clamp01(SafeFloat(m.GetFloat(CutoffId), 0.5f)) : 0.5f;
+            surface.Cull = Declared(shader, "_Cull", ShaderPropertyType.Float)
+                ? (CullMode)Mathf.Clamp(Mathf.RoundToInt(SafeFloat(m.GetFloat(CullId), 2f)), 0, 2)
+                : CullMode.Back;
+
+            if (Declared(shader, "_EmissionColor", ShaderPropertyType.Color))
+            {
+                surface.Emission = SafeColor(m.GetColor(EmissionColorId));
+                if (surface.Emission.maxColorComponent > 0f && Has(m, shader, "_EmissionMap", true))
+                    surface.EmissionMap = m.GetTexture(EmissionMapId);
+            }
+
+            surface.Wind = Declared(shader, "_WindStrength", ShaderPropertyType.Float) && SafeFloat(m.GetFloat(WindStrengthId), 0f) > 0f;
+            if (Declared(shader, "_ScrollSpeed", ShaderPropertyType.Vector))
+            {
+                Vector4 speed = m.GetVector(ScrollSpeedId);
+                surface.Scrolls = SafeFloat(speed.x, 0f) != 0f || SafeFloat(speed.y, 0f) != 0f;
+            }
+
+            surface.ReceivesLightmap = surface.Lit && !surface.Wind && surface.Mode <= RenderMode.Cutout
+                && shader.keywordSpace.FindKeyword("LIGHTMAP_ON").isValid;
+            return true;
+        }
+
+        static bool FloatOn(Material m, Shader shader, int id, string name)
+        {
+            return Declared(shader, name, ShaderPropertyType.Float) && SafeFloat(m.GetFloat(id), 0f) > 0.5f;
+        }
+
+        // -------------------------------------------------------------------------------------------------------------
         // Keywords and render state
 
         /// <summary>
         /// Sets a BS/Mobile material's keywords and render state from its properties: _ALPHATEST_ON for cutout,
-        /// _NORMALMAP when a normal map is assigned, _EMISSION when the emission colour isn't black (each only where the
-        /// shader declares it); _ShadowColorMapOn when a shadow colour map is assigned; blend factors, depth write,
+        /// _NORMALMAP when a normal map is assigned, _EMISSION when the emission colour isn't black, _WIND_ON (the shadow
+        /// sways with the mesh) when Wind Strength is above zero (each only where the shader declares it);
+        /// _ShadowColorMapOn when a shadow colour map is assigned; blend factors, depth write,
         /// alpha-to-coverage, render queue (with _QueueOffset) and RenderType for the render mode; the depth and shadow passes
-        /// off for blended modes; the outline pass off when blended or zero width. Does nothing for other shaders.
+        /// off for blended modes; the outline pass off when blended or zero width; double-sided global illumination (for a
+        /// bake in Unity) when the back faces are drawn. Does nothing for other shaders.
         /// </summary>
         public static void SetupKeywordsAndRenderState(Material m)
         {
@@ -793,7 +910,15 @@ namespace BS
             SetFloatIfDeclared(m, shader, ZWriteId, "_ZWrite", blended ? 0f : 1f);
             SetFloatIfDeclared(m, shader, AlphaToMaskId, "_AlphaToMask", mode == RenderMode.Cutout ? 1f : 0f);
             if (Has(m, shader, "_Cull", false))
-                m.SetFloat(CullId, Mathf.Clamp(Mathf.Round(SafeFloat(m.GetFloat(CullId), 2f)), 0f, 2f));
+            {
+                float cull = Mathf.Clamp(Mathf.Round(SafeFloat(m.GetFloat(CullId), 2f)), 0f, 2f);
+                m.SetFloat(CullId, cull);
+                // A bake in Unity lights and shadows a surface from both sides when its back is drawn (as URP's own
+                // shaders do); otherwise the back of a leaf or a tent wall counts as the inside of a solid.
+                bool bothSides = cull != (float)CullMode.Back;
+                if (m.doubleSidedGI != bothSides)
+                    m.doubleSidedGI = bothSides;
+            }
 
             m.renderQueue = BaseQueue(mode) + offset;
             m.SetOverrideTag("RenderType", blended ? "Transparent" : mode == RenderMode.Cutout ? "TransparentCutout" : "Opaque");
@@ -807,6 +932,7 @@ namespace BS
             SetKeyword(m, shader, "_ALPHATEST_ON", mode == RenderMode.Cutout);
             SetKeyword(m, shader, "_NORMALMAP", Has(m, shader, "_BumpMap", true) && m.GetTexture(BumpMapId) != null);
             SetKeyword(m, shader, "_EMISSION", Has(m, shader, "_EmissionColor", false) && SafeColor(m.GetColor(EmissionColorId)).maxColorComponent > 0f);
+            SetKeyword(m, shader, "_WIND_ON", Has(m, shader, "_WindStrength", false) && SafeFloat(m.GetFloat(WindStrengthId), 0f) > 0f);
             SetFloatIfDeclared(m, shader, ShadowColorMapOnId, "_ShadowColorMapOn",
                 Has(m, shader, "_ShadowColorTex", true) && m.GetTexture(ShadowColorTexId) != null ? 1f : 0f);
         }

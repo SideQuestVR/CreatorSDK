@@ -43,6 +43,7 @@ namespace BS
             var halfHeight = height / 2;
             // this will be used to calculate the normal
             var slope = (radiusBottom - radiusTop) / height;
+            int torsoStart = index;
 
             // generate vertices, normals and uvs
 
@@ -93,6 +94,7 @@ namespace BS
 
                 indexArray.Add(indexRow);
             }
+            ChartGrid(torsoStart, radialSegments + 1, 1, heightSegments + 1, radialSegments + 1);
 
             // generate indices
 
@@ -179,6 +181,11 @@ namespace BS
             }
 
             // generate indices
+
+            if (TurnsOnceAtMost(thetaLength))
+            {
+                ChartFlat(centerIndexStart, index - centerIndexStart);
+            }
 
             for (int x = 0; x < radialSegments; x++)
             {

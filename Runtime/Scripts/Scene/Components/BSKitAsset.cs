@@ -62,6 +62,88 @@ namespace BS
         /// <summary>Bumped by every setup and by destroy: a bundle load that finishes for an older one is dropped.</summary>
         int setupVersion;
 
+        /// <summary>The spawned asset, or null while there is none (not loaded yet, or the path gave nothing).</summary>
+        public GameObject Item => item;
+
+        // The parts of the asset now spawned, worked out when first asked for and never after a material has gone on
+        // one: each part keeps what it drew when the asset spawned, which is what it goes back to.
+        List<KitPart> parts;
+        static readonly List<BSMaterial> partMaterials = new List<BSMaterial>();
+        // What a pass has already been given, by who was asked and for which original: a level of detail, or another
+        // part that drew the same material, takes the same one without asking again. A material whose texture failed
+        // is not in BSMaterial's cache, so asking per renderer would make a new one each time.
+        static readonly Dictionary<(BSMaterial, Material), Material> passMaterials = new Dictionary<(BSMaterial, Material), Material>();
+
+        /// <summary>
+        /// The parts of the spawned asset that a <see cref="BSMaterial"/> can go on (its <c>part</c>): each mesh below
+        /// the asset's root, slot by slot. Empty while nothing is spawned. A new list after every spawn.
+        /// </summary>
+        public IReadOnlyList<KitPart> Parts
+        {
+            get
+            {
+                if (item == null) return KitParts.None;
+                return parts ??= KitParts.Build(item.transform);
+            }
+        }
+
+        /// <summary>
+        /// Puts this object's part materials on the spawned asset, and gives every other part back what it drew when
+        /// the asset spawned. A <see cref="BSMaterial"/> whose part is a part's key has that part; one whose part is
+        /// <see cref="KitParts.All"/> has the parts no other names; of two with one claim the later component wins.
+        /// <paramref name="leaving"/> is a material being destroyed, which is still on the object but no longer counts.
+        /// </summary>
+        internal void ApplyPartMaterials(BSMaterial leaving = null)
+        {
+            if (item == null) return;
+            GetComponents(partMaterials);
+            for (int i = partMaterials.Count - 1; i >= 0; i--)
+            {
+                var material = partMaterials[i];
+                if (material == leaving || !material.IsPartMaterial) partMaterials.RemoveAt(i);
+            }
+            // Nothing asked for and nothing ever put on: the asset is as it spawned.
+            if (partMaterials.Count == 0 && parts == null) return;
+
+            passMaterials.Clear();
+            foreach (var part in Parts)
+            {
+                BSMaterial winner = null;
+                bool named = false;
+                foreach (var material in partMaterials)
+                {
+                    if (material.part == part.Key)
+                    {
+                        winner = material;
+                        named = true;
+                    }
+                    else if (!named && material.part == KitParts.All)
+                    {
+                        winner = material;
+                    }
+                }
+                for (int i = 0; i < part.renderers.Count; i++)
+                {
+                    var renderer = part.renderers[i];
+                    if (renderer == null) continue;
+                    var original = part.originals[i];
+                    var wanted = original;
+                    if (winner != null && !passMaterials.TryGetValue((winner, original), out wanted))
+                    {
+                        wanted = winner.PartMaterial(original);
+                        passMaterials[(winner, original)] = wanted;
+                    }
+                    var slot = part.slots[i];
+                    var drawn = renderer.sharedMaterials;
+                    if (slot >= drawn.Length || ReferenceEquals(drawn[slot], wanted)) continue;
+                    drawn[slot] = wanted;
+                    renderer.sharedMaterials = drawn;
+                }
+            }
+            partMaterials.Clear();
+            passMaterials.Clear();
+        }
+
         void SetupKitAsset()
         {
             setupVersion++;
@@ -70,6 +152,7 @@ namespace BS
                 Destroy(item);
                 item = null;
             }
+            parts = null;
 
             /*
              * Failures are logged HERE as well as handed to SetLoadedIfNot, and that is not
@@ -140,6 +223,16 @@ namespace BS
                 // `loaded` event, which is latched once-per-component and never fires
                 // again for the re-instantiate a path change causes.
                 KitMaterialLighting.Convert(item);
+                // After the conversion: a part goes back to the material it has now when its own is taken off.
+                // A material that cannot be made must not read as an asset that did not load.
+                try
+                {
+                    ApplyPartMaterials();
+                }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                }
                 SetLoadedIfNot();
             }
             catch (Exception e)
@@ -195,6 +288,7 @@ namespace BS
                 Destroy(item);
                 item = null;
             }
+            parts = null;
         }
 
         internal override void UpdateStuff() { }

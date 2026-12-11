@@ -108,7 +108,21 @@ namespace BS.SDKEditor.Tests
         static readonly string[] GlobalsOn =
         {
             "FOG_EXP2", "INSTANCING_ON", "_CLUSTER_LIGHT_LOOP", "PROBE_VOLUMES_L1", "_CASTING_PUNCTUAL_LIGHT_SHADOW",
+            "LIGHTMAP_ON",
+            // The Meta pass's own: the editor's lighting views (Baked Lightmap, Albedo, Emissive...) draw with it on.
+            "EDITOR_VISUALIZATION",
         };
+
+        // The shaders that read a baked lightmap, and so have a Meta pass for the bake: the ten lit ones.
+        static readonly string[] Lightmapped =
+        {
+            MobileShaders.StandardLit, MobileShaders.Diffuse, MobileShaders.BumpedDiffuse, MobileShaders.BumpedSpecular,
+            MobileShaders.Parallax, MobileShaders.MatCapLit, MobileShaders.PBR, MobileShaders.ToonLit, MobileShaders.Toon,
+            MobileShaders.ToonOutline,
+        };
+        // The shaders whose base map scrolls, and those whose mesh sways in the wind.
+        static readonly string[] Scrolling = { MobileShaders.Unlit, MobileShaders.Diffuse };
+        static readonly string[] Swaying = { MobileShaders.Unlit, MobileShaders.Diffuse, MobileShaders.StandardLit, MobileShaders.ToonLit };
 
         [Test]
         public void EveryPassCompilesOnEveryPlatform([ValueSource(nameof(ShaderNames))] string name)
@@ -147,7 +161,12 @@ namespace BS.SDKEditor.Tests
                             var withGlobals = new List<string>(on);
                             withGlobals.AddRange(globals);
                             withGlobals.Add(platform.stereo);
-                            foreach (List<string> keywords in new[] { on, withGlobals })
+                            var lists = new List<List<string>> { on, withGlobals };
+                            // The lightmap without the other globals too, in stereo: on Quest (Forward, multiview) that
+                            // is the variant a lightmapped mesh draws with.
+                            if (declaredNames.Contains("LIGHTMAP_ON"))
+                                lists.Add(new List<string>(on) { "LIGHTMAP_ON", platform.stereo });
+                            foreach (List<string> keywords in lists)
                             {
                                 foreach (var stage in new[] { UnityEditor.Rendering.ShaderType.Vertex, UnityEditor.Rendering.ShaderType.Fragment }) // not BS.ShaderType
                                 {
@@ -194,14 +213,25 @@ namespace BS.SDKEditor.Tests
             for (int p = 0; p < subshader.PassCount; p++)
             {
                 ShaderData.Pass pass = subshader.GetPass(p);
-                string[] local = ShaderUtil.GetPassKeywords(shader, new PassIdentifier(0, (uint)p))
-                    .Where(k => !k.isOverridable).Select(k => k.name).Distinct().ToArray();
+                LocalKeyword[] declared = ShaderUtil.GetPassKeywords(shader, new PassIdentifier(0, (uint)p));
+                string[] local = declared.Where(k => !k.isOverridable).Select(k => k.name).Distinct().ToArray();
+                // With a lightmap too, where the pass reads one: that variant also holds the light baker's globals.
+                var keywordSets = new List<string[]> { local };
+                if (declared.Any(k => k.name == "LIGHTMAP_ON"))
+                    keywordSets.Add(local.Concat(new[] { "LIGHTMAP_ON" }).ToArray());
+                foreach (string[] keywords in keywordSets)
                 foreach (var stage in new[] { UnityEditor.Rendering.ShaderType.Vertex, UnityEditor.Rendering.ShaderType.Fragment }) // not BS.ShaderType
                 {
                     if (!pass.HasShaderStage(stage))
                         continue;
-                    var info = pass.CompileVariant(stage, local, ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64);
-                    Assert.IsTrue(info.Success, $"{name} {pass.Name} {stage} didn't compile");
+                    var info = pass.CompileVariant(stage, keywords, ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64);
+                    Assert.IsTrue(info.Success, $"{name} {pass.Name} {stage} [{string.Join(" ", keywords)}] didn't compile");
+                    // A lightmap is read in the fragment stage only. Unity's verdict below turns to "Builtin texture
+                    // is used in more than 1 shader stage" otherwise, but only once a lightmapped mesh has drawn.
+                    if (stage == UnityEditor.Rendering.ShaderType.Vertex)
+                        foreach (ShaderData.TextureBindingInfo texture in info.TextureBindings)
+                            if (texture.Name.StartsWith("unity_Lightmap", StringComparison.Ordinal) || texture.Name.StartsWith("unity_ShadowMask", StringComparison.Ordinal))
+                                problems.AppendLine($"{pass.Name} {stage} [{string.Join(" ", keywords)}]: reads {texture.Name}, which only the fragment stage may");
                     foreach (ShaderData.ConstantBufferInfo buffer in info.ConstantBuffers)
                     {
                         if (buffer.Name == "UnityPerMaterial")
@@ -601,6 +631,180 @@ namespace BS.SDKEditor.Tests
             Material particles = NewMaterial(MobileShaders.ParticlesMultiply);
             Assert.IsTrue(MobileShaders.ConvertInPlace(particles, MobileShaders.Unlit));
             Assert.AreEqual((float)MobileShaders.RenderMode.Multiply, particles.GetFloat("_RenderMode"));
+        }
+
+        // -------------------------------------------------------------------------------------------------------------
+        // Scroll, wind and lightmaps
+
+        [Test]
+        public void ScrollWindAndLightmapsAreOnTheirShadersOnly([ValueSource(nameof(ShaderNames))] string name)
+        {
+            Shader shader = MobileShaders.AppShader(name);
+            Assert.IsNotNull(shader);
+            Material m = Track(new Material(shader));
+
+            bool scroll = Scrolling.Contains(name);
+            Assert.AreEqual(scroll, shader.FindPropertyIndex("_ScrollSpeed") >= 0, name + " _ScrollSpeed");
+            if (scroll)
+                Assert.AreEqual(Vector4.zero, m.GetVector("_ScrollSpeed"), "the base map stands still until asked");
+
+            bool wind = Swaying.Contains(name);
+            foreach (string property in new[] { "_WindStrength", "_WindSpeed", "_WindMask" })
+                Assert.AreEqual(wind, shader.FindPropertyIndex(property) >= 0, name + " " + property);
+            if (wind)
+            {
+                Assert.AreEqual(0f, m.GetFloat("_WindStrength"), "no wind until asked");
+                Assert.AreEqual(1f, m.GetFloat("_WindSpeed"));
+                Assert.AreEqual(0f, m.GetFloat("_WindMask"));
+            }
+
+            // Pass names come from the shader's own SubShader: a Material lists the fallback's until URP has drawn once.
+            var passes = new List<string>();
+            ShaderData.Subshader subshader = ShaderUtil.GetShaderData(shader).GetSubshader(0);
+            for (int i = 0; i < subshader.PassCount; i++)
+                passes.Add(subshader.GetPass(i).Name);
+
+            bool lightmapped = Lightmapped.Contains(name);
+            Assert.AreEqual(lightmapped, passes.Contains("Meta"), name + " Meta pass");
+            Assert.AreEqual(lightmapped, shader.keywordSpace.FindKeyword("LIGHTMAP_ON").isValid, name + " LIGHTMAP_ON");
+            // Only the passes that light the surface read the lightmap (the forward pass, and Toon Outline's outline):
+            // the keyword anywhere else would double that pass for nothing.
+            for (int i = 0; i < subshader.PassCount; i++)
+            {
+                bool declares = ShaderUtil.GetPassKeywords(shader, new PassIdentifier(0, (uint)i)).Any(k => k.name == "LIGHTMAP_ON");
+                Assert.AreEqual(lightmapped && ReadsLightmap(passes[i]), declares, name + " " + passes[i] + " LIGHTMAP_ON");
+            }
+
+            // The shadow's sway is a keyword, declared where there is both wind and a shadow pass.
+            bool shadow = passes.Contains("ShadowCaster");
+            Assert.AreEqual(wind && shadow, shader.keywordSpace.FindKeyword("_WIND_ON").isValid, name + " _WIND_ON");
+            if (wind && shadow)
+            {
+                MobileShaders.SetupKeywordsAndRenderState(m);
+                Assert.IsFalse(m.IsKeywordEnabled("_WIND_ON"), "off without wind");
+                m.SetFloat("_WindStrength", 0.2f);
+                MobileShaders.SetupKeywordsAndRenderState(m);
+                Assert.IsTrue(m.IsKeywordEnabled("_WIND_ON"), "on with wind");
+                m.SetFloat("_WindStrength", 0f);
+                MobileShaders.SetupKeywordsAndRenderState(m);
+                Assert.IsFalse(m.IsKeywordEnabled("_WIND_ON"), "off again");
+            }
+        }
+
+        // The app's light baker (SQBakedLightmap.hlsl, and the baked sun) is only ever read on a renderer with a
+        // lightmap: a pass compiled without LIGHTMAP_ON holds none of its values, so nothing it does can reach a surface
+        // that has no lightmap.
+        [Test]
+        public void TheLightBakerIsOnlyReadWithALightmap([ValueSource(nameof(ShaderNames))] string name)
+        {
+            Shader shader = MobileShaders.AppShader(name);
+            Assert.IsNotNull(shader);
+            ShaderData.Subshader subshader = ShaderUtil.GetShaderData(shader).GetSubshader(0);
+            for (int p = 0; p < subshader.PassCount; p++)
+            {
+                ShaderData.Pass pass = subshader.GetPass(p);
+                if (pass.Name == "Meta")
+                    continue;
+                bool lightmap = ShaderUtil.GetPassKeywords(shader, new PassIdentifier(0, (uint)p)).Any(k => k.name == "LIGHTMAP_ON");
+                Assert.AreEqual(Lightmapped.Contains(name) && ReadsLightmap(pass.Name), lightmap, name + " " + pass.Name);
+                foreach (var stage in new[] { UnityEditor.Rendering.ShaderType.Vertex, UnityEditor.Rendering.ShaderType.Fragment }) // not BS.ShaderType
+                {
+                    if (!pass.HasShaderStage(stage))
+                        continue;
+                    Assert.IsEmpty(BakerValues(pass, stage, new string[0]), $"{name} {pass.Name} {stage} without a lightmap");
+                    Assert.IsEmpty(BakerValues(pass, stage, new[] { "_CLUSTER_LIGHT_LOOP" }), $"{name} {pass.Name} {stage} on Forward+ without a lightmap");
+                }
+                if (!lightmap)
+                    continue;
+                // With a lightmap every stage that lights the surface asks the renderer which kind of lightmap it has
+                // (the renderer's own value, not one of the baker's globals). The fragment stage picks the lightmap's
+                // own light, on Forward and on Forward+.
+                AssertAsksTheKind(name, pass, UnityEditor.Rendering.ShaderType.Fragment, "LIGHTMAP_ON");
+                AssertAsksTheKind(name, pass, UnityEditor.Rendering.ShaderType.Fragment, "LIGHTMAP_ON", "_CLUSTER_LIGHT_LOOP");
+                // The forward pass's vertex stage: the lamps of the Forward path are left out of a complete bake there.
+                if (pass.Name == "ForwardLit")
+                    AssertAsksTheKind(name, pass, UnityEditor.Rendering.ShaderType.Vertex, "LIGHTMAP_ON");
+            }
+        }
+
+        // The passes that read a baked lightmap, in the shaders that have one.
+        static bool ReadsLightmap(string passName)
+        {
+            return passName == "ForwardLit" || passName == "Outline";
+        }
+
+        static void AssertAsksTheKind(string name, ShaderData.Pass pass, UnityEditor.Rendering.ShaderType stage, params string[] keywords)
+        {
+            CollectionAssert.Contains(BakerValues(pass, stage, keywords), "unity_RenderingLayer",
+                $"{name} {pass.Name} {stage} [{string.Join(" ", keywords)}] doesn't ask which kind of lightmap the renderer has");
+        }
+
+        // The light baker's values a compiled variant reads: its _SQ_ globals, and the renderer's own value that says
+        // its lightmap is a complete bake (in unity_RenderingLayer, which is otherwise only read with probe volumes on).
+        static List<string> BakerValues(ShaderData.Pass pass, UnityEditor.Rendering.ShaderType stage, string[] keywords)
+        {
+            ShaderData.VariantCompileInfo info = pass.CompileVariant(stage, keywords, ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64);
+            Assert.IsTrue(info.Success, $"{pass.Name} {stage} [{string.Join(" ", keywords)}] didn't compile");
+            var found = new List<string>();
+            foreach (ShaderData.ConstantBufferInfo buffer in info.ConstantBuffers)
+                foreach (ShaderData.ConstantInfo field in buffer.Fields)
+                    if (field.Name.StartsWith("_SQ_", StringComparison.Ordinal) || field.Name == "unity_RenderingLayer")
+                        found.Add(field.Name);
+            return found;
+        }
+
+        [Test]
+        public void ScrollAndWindCarryBetweenMobileShaders()
+        {
+            Material m = NewMaterial(MobileShaders.Unlit);
+            m.SetVector("_ScrollSpeed", new Vector4(0.25f, -0.5f, 0f, 0f));
+            m.SetFloat("_WindStrength", 0.3f);
+            m.SetFloat("_WindSpeed", 2f);
+            m.SetFloat("_WindMask", 1f);
+
+            Assert.IsTrue(MobileShaders.ConvertInPlace(m, MobileShaders.Diffuse));
+            Assert.IsTrue(m.IsKeywordEnabled("_WIND_ON"), "the shadow's sway follows the conversion");
+            Assert.AreEqual(new Vector4(0.25f, -0.5f, 0f, 0f), m.GetVector("_ScrollSpeed"));
+            Assert.AreEqual(0.3f, m.GetFloat("_WindStrength"), 1e-6f);
+            Assert.AreEqual(2f, m.GetFloat("_WindSpeed"), 1e-6f);
+            Assert.AreEqual(1f, m.GetFloat("_WindMask"));
+
+            Assert.IsTrue(MobileShaders.ConvertInPlace(m, MobileShaders.ToonLit));
+            Assert.AreEqual(0.3f, m.GetFloat("_WindStrength"), 1e-6f);
+            Assert.AreEqual(1f, m.GetFloat("_WindMask"));
+        }
+
+        // A bake in Unity treats a surface as two-sided when its back is drawn, as URP's own shaders have it.
+        [Test]
+        public void ABakeInUnityLightsBothSidesWhenTheBackIsDrawn()
+        {
+            Material m = NewMaterial(MobileShaders.Diffuse);
+            MobileShaders.SetupKeywordsAndRenderState(m);
+            Assert.IsFalse(m.doubleSidedGI, "front faces only");
+            m.SetFloat("_Cull", (float)CullMode.Off);
+            MobileShaders.SetupKeywordsAndRenderState(m);
+            Assert.IsTrue(m.doubleSidedGI, "Both Sides");
+            m.SetFloat("_Cull", (float)CullMode.Front);
+            MobileShaders.SetupKeywordsAndRenderState(m);
+            Assert.IsTrue(m.doubleSidedGI, "back faces only");
+            m.SetFloat("_Cull", (float)CullMode.Back);
+            MobileShaders.SetupKeywordsAndRenderState(m);
+            Assert.IsFalse(m.doubleSidedGI, "front faces again");
+        }
+
+        [Test]
+        public void TheBakeSurfaceLeavesOutValuesThatAreNotNumbers()
+        {
+            Material m = NewMaterial(MobileShaders.StandardLit);
+            m.SetTextureScale("_BaseMap", new Vector2(float.NaN, 2f));
+            m.SetTextureOffset("_BaseMap", new Vector2(0f, float.PositiveInfinity));
+            m.SetFloat("_Cutoff", float.NaN);
+            m.SetColor("_EmissionColor", new Color(float.NaN, -1f, 2f, 1f));
+
+            Assert.IsTrue(MobileShaders.TryGetBakeSurface(m, out MobileShaders.BakeSurface surface));
+            Assert.AreEqual(new Vector4(1f, 1f, 0f, 0f), surface.BaseMapST, "tiling and offset");
+            Assert.AreEqual(0.5f, surface.Cutoff, "cutoff");
+            Assert.AreEqual(new Color(0f, 0f, 2f, 1f), surface.Emission, "emission");
         }
 
         [Test]
