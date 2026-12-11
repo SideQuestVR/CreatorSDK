@@ -80,6 +80,9 @@ namespace BS.AvatarCreator
         }
         ScrollView list;
         Button play;
+        // On the Jiggle page, the 3D view's own button to add the picked chain (the page's button is far down its list).
+        Button previewAdd;
+        System.Action previewAddAction;
 
         static AvatarCreatorView instance;
 
@@ -242,6 +245,9 @@ namespace BS.AvatarCreator
             Border(play, 0, Grey);
             playRow.Add(play);
             root.Add(playRow);
+            previewAdd = new Button(() => previewAddAction?.Invoke()) { style = { position = Position.Absolute, top = 6, left = 6, display = DisplayStyle.None } };
+            Primary(previewAdd);
+            root.Add(previewAdd);
             AcceptDrops(root);
             if (rail != null) Refresh();
             else
@@ -400,6 +406,7 @@ namespace BS.AvatarCreator
             if (step == Step.Save || (uint)step >= StepNames.Length) step = Step.Check;
             if (source == null) return;
             // The step tabs are in the Builder's row above (Setup, Jiggle, Moves): only the open one is built here.
+            previewAddAction = null;
             page = new VisualElement { style = { paddingLeft = 6, paddingTop = 4, paddingBottom = 6 } };
             list.Add(page);
             list.Add(previewBar);
@@ -416,6 +423,7 @@ namespace BS.AvatarCreator
                 case Step.Face: FacePage(); break;
                 case Step.Optimize: OptimizePage(); break;
             }
+            if (previewAdd != null) previewAdd.style.display = previewAddAction != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         // ------------------------------------------------------------------ steps

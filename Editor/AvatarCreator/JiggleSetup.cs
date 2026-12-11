@@ -284,7 +284,30 @@ namespace BS.AvatarCreator
             EditPrefab(prefab, root =>
             {
                 var rig = (path.Length == 0 ? root.transform : root.transform.Find(path))?.GetComponents<JiggleRig>().ElementAtOrDefault(index);
-                if (rig == null) return;
+                if (rig == null || !ApplyStiffness(rig, root.transform, bones)) return;
+                if (PrefabUtility.IsPartOfPrefabInstance(rig)) PrefabUtility.RecordPrefabInstancePropertyModifications(rig);
+            });
+        }
+
+        /// <summary>
+        /// Sets the stiffness on the matching rig of a running copy of the prefab (the preview's), so a slider shows its feel
+        /// as it moves, before anything is saved.
+        /// </summary>
+        internal static void LiveStiffness(GameObject prefab, JiggleRig rigInAsset, GameObject copy, Dictionary<string, float> bones)
+        {
+            if (copy == null || rigInAsset == null) return;
+            var path = PathOf(rigInAsset.transform, prefab);
+            var index = Array.IndexOf(rigInAsset.GetComponents<JiggleRig>(), rigInAsset);
+            var rig = (path.Length == 0 ? copy.transform : copy.transform.Find(path))?.GetComponents<JiggleRig>().ElementAtOrDefault(index);
+            if (rig == null || !ApplyStiffness(rig, copy.transform, bones)) return;
+            try { rig.UpdateParameters(); }
+            catch (Exception) { }
+        }
+
+        /// <summary>Writes per-bone stiffness (bone paths under <paramref name="root"/>) into the rig as a curve along it.</summary>
+        static bool ApplyStiffness(JiggleRig rig, Transform root, Dictionary<string, float> bones)
+        {
+            {
                 var data = (JiggleRigData)DataField.GetValue(rig);
                 data.BuildNormalizedDistanceFromRootList();
                 float Of(Transform point)
@@ -292,7 +315,7 @@ namespace BS.AvatarCreator
                     // The bone ending at this point; the root point takes the root bone's own value.
                     for (var t = point == data.rootBone ? point : point.parent; t != null; t = t.parent)
                     {
-                        if (bones.TryGetValue(PathOf(t, root), out var v)) return Mathf.Clamp01(v);
+                        if (bones.TryGetValue(PathOf(t, root.gameObject), out var v)) return Mathf.Clamp01(v);
                         if (t == data.rootBone) break;
                     }
                     return data.jiggleTreeInputParameters.stiffness.Evaluate(0f);
@@ -303,7 +326,7 @@ namespace BS.AvatarCreator
                     .OrderBy(g => g.Key)
                     .Select(g => new Keyframe(g.Key, g.Average(c => Of(c.bone))))
                     .ToList();
-                if (keys.Count == 0) return;
+                if (keys.Count == 0) return false;
                 if (keys.Count == 1) keys.Add(new Keyframe(1f, keys[0].value));
                 var curve = new AnimationCurve(keys.ToArray());
                 for (int i = 0; i < curve.length; i++)
@@ -318,8 +341,8 @@ namespace BS.AvatarCreator
                 data.jiggleTreeInputParameters = p;
                 data.OnValidate();
                 DataField.SetValue(rig, data);
-                if (PrefabUtility.IsPartOfPrefabInstance(rig)) PrefabUtility.RecordPrefabInstancePropertyModifications(rig);
-            });
+                return true;
+            }
         }
 
         /// <summary>The bones a rig swings (each moved bone with a moved bone below it), with the stiffness each has now.</summary>

@@ -659,6 +659,7 @@ namespace BS.AvatarCreator
             {
                 foreach (var key in values.Keys.ToList()) values[key] = v;
                 foreach (var each in sliders) each.SetValueWithoutNotify(v);
+                JiggleSetup.LiveStiffness(prefab, rig, stage?.Instance, values);
             }, () => CommitStiffness(prefab, rig, rootPath, values));
             card.Add(whole);
 
@@ -676,7 +677,11 @@ namespace BS.AvatarCreator
                     if (path == jiggleEdit) row.style.backgroundColor = RowPicked;
                     var name = new Label(Short(bones[i].bone.name)) { style = { width = 130, paddingLeft = 10 * depth, overflow = Overflow.Hidden, flexShrink = 0 } };
                     row.Add(name);
-                    var slider = StiffnessSlider(null, bones[i].stiffness, v => values[path] = v, () => CommitStiffness(prefab, rig, rootPath, values));
+                    var slider = StiffnessSlider(null, bones[i].stiffness, v =>
+                    {
+                        values[path] = v;
+                        JiggleSetup.LiveStiffness(prefab, rig, stage?.Instance, values);
+                    }, () => CommitStiffness(prefab, rig, rootPath, values));
                     slider.style.flexGrow = 1;
                     sliders.Add(slider);
                     row.Add(slider);
@@ -718,9 +723,8 @@ namespace BS.AvatarCreator
             // Saving the prefab can swap its components: find the rig again by its root bone.
             rig = prefab.GetComponentsInChildren<JiggleRig>(true).FirstOrDefault(x => rig == x || (rootPath != null && JiggleSetup.RootOf(x) is Transform b && JiggleSetup.PathOf(b, prefab) == rootPath));
             if (rig == null) return;
+            // The preview took the values as the slider moved: only the prefab is saved, the preview keeps running.
             JiggleSetup.SetStiffness(prefab, rig, new Dictionary<string, float>(values));
-            // A fresh copy of the saved prefab, so its jiggle runs with the new values; the view stays as it is.
-            stage.Show(PreviewTarget);
         }
 
 
@@ -1171,7 +1175,7 @@ namespace BS.AvatarCreator
             var feel = StiffnessSlider("Soft ↔ Stiff", addStiffness, v => addStiffness = v, () => { });
             page.Add(feel);
             var count = Mathf.Max(1, adding.Count);
-            var add = new Button(() =>
+            previewAddAction = () =>
             {
                 JiggleSetup.AddRig(prefab, path, addStiffness);
                 jiggleEdit = path;
@@ -1179,7 +1183,14 @@ namespace BS.AvatarCreator
                 addStiffness = -1f;
                 stage.Show(null);
                 Refresh();
-            }) { text = count > 1 ? $"Add jiggle: {Short(entry.Bone.name)} and {count - 1} below" : $"Add jiggle: {Short(entry.Bone.name)}", style = { marginTop = 6 } };
+            };
+            var label = count > 1 ? $"Add jiggle: {Short(entry.Bone.name)} and {count - 1} below" : $"Add jiggle: {Short(entry.Bone.name)}";
+            if (previewAdd != null)
+            {
+                previewAdd.text = label;
+                previewAdd.tooltip = "Pick a bone on the avatar, then add it and the bones below it as a jiggle chain";
+            }
+            var add = new Button(previewAddAction) { text = label, style = { marginTop = 6 } };
             Primary(add);
             page.Add(add);
             if (count == 1) Text("A bone alone swings on its own end, like a breast, belly or bum.");
