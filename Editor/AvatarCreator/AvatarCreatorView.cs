@@ -680,7 +680,8 @@ namespace BS.AvatarCreator
 
         void OpenInBuilder()
         {
-            if (SavedPrefab != null && !BuilderWindow.ShowAvatarUpload(SavedPrefab))
+            // The Full Trust copy Optimize made, when there is one: its setup holds every version.
+            if (SavedPrefab != null && !BuilderWindow.ShowAvatarUpload(OwnVersion(SafetyLevel.FullTrust)))
                 Debug.LogWarning("[Avatar Creator] The Builder's Avatars tab isn't showing: sign in there (custom avatars need level 50), then press Upload again.");
         }
 

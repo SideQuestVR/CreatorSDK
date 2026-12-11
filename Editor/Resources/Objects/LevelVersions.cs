@@ -25,6 +25,11 @@ namespace BS.SDKEditor.Objects
             return $"{Path.GetDirectoryName(path).Replace('\\', '/')}/{original.name} {LevelWord(level)}.prefab";
         }
 
+        /// <summary>Whether <paramref name="prefab"/> is a level's own version (a variant saved as "&lt;name&gt; &lt;Level&gt;").</summary>
+        internal static bool IsVersion(GameObject prefab, SafetyLevel level) =>
+            prefab != null && PrefabUtility.IsPartOfVariantPrefab(prefab)
+            && Path.GetFileNameWithoutExtension(AssetDatabase.GetAssetPath(prefab)).EndsWith(" " + LevelWord(level));
+
         /// <summary>
         /// A new version for <paramref name="level"/> made from <paramref name="from"/>: a variant of it, or (when
         /// <paramref name="from"/> is itself a variant of <paramref name="original"/>) a copy with its changes, so both follow

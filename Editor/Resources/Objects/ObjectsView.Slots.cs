@@ -455,13 +455,11 @@ namespace BS.SDKEditor.Objects
             Meter("Materials", have.Materials, limits.Materials, v => $"{v:0}", true, parent);
             if (_avatars || have.JiggleBones > 0) Meter("Jiggle bones", have.JiggleBones, limits.JiggleBones, v => $"{v:0}", false, parent);
             Meter("Meshes + textures", have.DataBytes / MB, limits.DataBytes / MB, v => $"{v:0.#} MB", true, parent);
-            if (have.DataBytes <= limits.DataBytes) return;
-            var fit = new Button(() => MakeFit(level))
+            if (have.DataBytes <= limits.DataBytes && have.Materials <= limits.Materials) return;
+            var fit = new Button(() => Optimize(level))
             {
-                text = $"Make it fit {ContentSafety.Name(level)}",
-                tooltip = Holds(prefab) && ObjectUploadLogic.Levels.Count(l => Slot(l) == prefab) > 1
-                    ? $"Makes a {ContentSafety.Name(level)} version of it with smaller copies of its largest textures; the other slots keep theirs."
-                    : "Gives it smaller copies of its largest textures until it fits.",
+                text = $"Optimize for {ContentSafety.Name(level)}",
+                tooltip = "Own copy for this level · materials merged into atlases · textures shrunk to fit · original untouched",
             };
             fit.AddToClassList("objects__meter-fit");
             fit.SetEnabled(!_busy);
@@ -478,11 +476,11 @@ namespace BS.SDKEditor.Objects
             if (from == null) return;
             var have = ContentSafety.MeasureOf(from);
             var limits = ContentSafety.LimitsFor(Kind, level);
-            if (have.Triangles > limits.Triangles || have.Materials > limits.Materials || have.DataBytes <= limits.DataBytes) return;
-            var fit = new Button(() => MakeFit(level))
+            if (have.Triangles > limits.Triangles || (have.Materials <= limits.Materials && have.DataBytes <= limits.DataBytes)) return;
+            var fit = new Button(() => Optimize(level))
             {
-                text = $"Make a {ContentSafety.Name(level)} version that fits",
-                tooltip = $"{from.name} takes {ContentSafety.Megabytes(have.DataBytes)} MB of meshes and textures, {ContentSafety.Name(level)} allows {limits.DataBytes / (1024 * 1024)} MB: a version of it with smaller copies of its largest textures goes in this slot.",
+                text = $"Make an optimized {ContentSafety.Name(level)} version",
+                tooltip = $"Copy of {from.name} · materials merged into atlases · textures shrunk to fit",
             };
             fit.AddToClassList("objects__meter-fit");
             fit.SetEnabled(!_busy);
@@ -519,12 +517,13 @@ namespace BS.SDKEditor.Objects
         /// Brings the version in <paramref name="level"/>'s slot under that level's data limit. A prefab in other slots too gets a
         /// version of its own for this level first (lined up as it was), so the others keep their textures.
         /// </summary>
-        void MakeFit(SafetyLevel level)
+        void Optimize(SafetyLevel level)
         {
             var prefab = Slot(level) ?? FitSource(level);
             if (prefab == null || _busy) return;
             var version = prefab;
-            if (Slot(level) == null || ObjectUploadLogic.Levels.Any(l => l != level && Slot(l) == prefab))
+            // Never changes the prefab itself: only a level's own copy.
+            if (Slot(level) == null || !LevelVersions.IsVersion(prefab, level) || ObjectUploadLogic.Levels.Any(l => l != level && Slot(l) == prefab))
             {
                 version = LevelVersions.Make(prefab, level, prefab);
                 if (version == null)
@@ -546,8 +545,33 @@ namespace BS.SDKEditor.Objects
                 }
                 if (before != Prefab) SlotsChanged(before, false);
             }
-            var problem = LevelVersions.FitData(version, Kind, level);
-            SetMessage(problem ?? $"{version.name} now fits {ContentSafety.Name(level)}: {ContentSafety.Megabytes(ContentSafety.MeasureOf(version).DataBytes)} MB.", problem != null);
+            var limits = ContentSafety.LimitsFor(Kind, level);
+            var notes = new List<string>();
+            var failed = false;
+            try
+            {
+                EditorUtility.DisplayProgressBar("Optimize", "Merging materials", 0.3f);
+                if (ContentSafety.MeasureOf(version).Materials > limits.Materials)
+                    notes.Add(MaterialCombiner.Combine(version, 2048, out _));
+                EditorUtility.DisplayProgressBar("Optimize", "Shrinking textures", 0.7f);
+                var problem = LevelVersions.FitData(version, Kind, level);
+                if (problem != null) { notes.Add(problem); failed = true; }
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                notes.Add("Failed: " + e.Message);
+                failed = true;
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+            var have = ContentSafety.MeasureOf(version);
+            if (have.Materials > limits.Materials) { notes.Add($"still {have.Materials} of {limits.Materials} materials"); failed = true; }
+            if (have.Triangles > limits.Triangles) { notes.Add("triangles: reduce in Blender"); failed = true; }
+            notes.Add($"{ContentSafety.Megabytes(have.DataBytes)} MB");
+            SetMessage($"{version.name} · " + string.Join(" · ", notes), failed);
             ShowSlots();
         }
 

@@ -24,7 +24,9 @@ namespace BS.AvatarCreator
         GameObject OwnVersion(SafetyLevel level)
         {
             var main = SavedPrefab;
-            if (main == null || level == SafetyLevel.FullTrust) return main;
+            if (main == null) return null;
+            // Full Trust is the saved prefab, unless Optimize gave it a copy of its own.
+            if (level == SafetyLevel.FullTrust) return AssetDatabase.LoadAssetAtPath<GameObject>(LevelVersions.PathFor(main, level)) ?? main;
             var inSetup = BSContentSetup.Find(main)?.For(level);
             if (inSetup != null && inSetup != main) return inSetup;
             return AssetDatabase.LoadAssetAtPath<GameObject>(LevelVersions.PathFor(main, level));
@@ -132,7 +134,7 @@ namespace BS.AvatarCreator
         /// <returns>The version to edit, or null when the level has none.</returns>
         GameObject LevelVersionControls()
         {
-            if (jiggleLevel == SafetyLevel.FullTrust) return SavedPrefab;
+            if (jiggleLevel == SafetyLevel.FullTrust) return OwnVersion(SafetyLevel.FullTrust);
             var own = OwnVersion(jiggleLevel);
             var limit = SdkBridge.LimitsFor(jiggleLevel).JiggleBones;
             if (own != null)
