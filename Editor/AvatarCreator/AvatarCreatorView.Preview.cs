@@ -132,7 +132,8 @@ namespace BS.AvatarCreator
                         e.Use();
                         break;
                     case EventType.ScrollWheel when inside:
-                        const float most = 3f;
+                        // On Optimize with LOD on Auto: far enough out for the app's distance to pick every LOD.
+                        var most = step == Step.Optimize && stage.ForcedLod < 0 ? 40f : 3f;
                         var before = stage.Zoom;
                         stage.Zoom = Mathf.Clamp(stage.Zoom * (1f + e.delta.y * 0.04f), 0.15f, most);
                         // Zooming out pulls the pan back in step, so all the way out is the whole avatar again.
@@ -914,6 +915,7 @@ namespace BS.AvatarCreator
             if (step != Step.Move && stage.HideHead) stage.HideHead = false;
             if (step != Step.Check && step != Step.Jiggle && step != Step.Move) stage.ShowBones = false;
             if (step != Step.Optimize && stage.ForcedLod != -1) stage.ForcedLod = -1;
+            if (step != Step.Optimize && stage.Zoom > 3f) stage.Zoom = 1f;
             // Talking and eyes are tried on the Face step only.
             if (step != Step.Face)
             {

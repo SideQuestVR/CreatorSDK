@@ -278,7 +278,7 @@ namespace BS.AvatarCreator
             var camera = utility.camera;
             camera.fieldOfView = 30f;
             camera.nearClipPlane = 0.05f;
-            camera.farClipPlane = 100f;
+            camera.farClipPlane = 500f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Backdrop;
             // Key light with soft shadows, a dimmer fill, both turning with the camera (see Draw); a cool sky ambient.
