@@ -541,6 +541,12 @@ namespace BS.SDKEditor.Tests
             typeof(BSSceneSettings).GetField("scene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(settings, _link.scene);
             settings.KitBundles = new List<BSAssetBundle>();
             settings.KitPaths = new Dictionary<string, BSAssetBundle>();
+            // Its field initialisers don't run without the constructor either: what Reset and the site settings use.
+            void Field(string name, object value) =>
+                typeof(BSSceneSettings).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).SetValue(settings, value);
+            Field("<PhysicsLayers>k__BackingField", new BSPhysicsLayers());
+            Field("_scriptSet", new HashSet<string>(StringComparer.Ordinal));
+            Field("_pageSent", new Dictionary<string, string>(StringComparer.Ordinal));
             settings.Reset().GetAwaiter().GetResult();
             _link.scene.settings = settings;
             return settings;
@@ -676,7 +682,9 @@ namespace BS.SDKEditor.Tests
             "PhysicsAirControlSpeed" + S + "9" + P + "PhysicsAirControlAcceleration" + S + "9" + P + "PhysicsDrag" + S + "9" + P +
             "PhysicsJumpStrength" + S + "9" + P + "PhysicsHandPositionStrength" + S + "9" + P + "PhysicsHandRotationStrength" + S + "9" + P +
             "PhysicsHandSpringiness" + S + "9" + P + "PhysicsGrappleRange" + S + "9" + P + "PhysicsGrappleReelSpeed" + S + "9" + P +
-            "PhysicsGrappleSpringiness" + S + "9" + P + "PhysicsGorillaMode" + S + "1";
+            "PhysicsGrappleSpringiness" + S + "9" + P + "PhysicsGorillaMode" + S + "1" + P + "EnablePortals" + S + "0" + P +
+            "CustomAvatarsAllowed" + S + "0" + P + "CustomAvatarsLocked" + S + "1" + P + "CustomAvatarScriptingAllowed" + S + "1" + P +
+            "CustomAvatarScriptingLocked" + S + "1" + P + "PhysicsFreeFallAngularDrag" + S + "9";
 
         BSSettings ComponentAwayFromDefaults()
         {
@@ -694,6 +702,9 @@ namespace BS.SDKEditor.Tests
             component.physicsAirControlAcceleration = component.physicsDrag = component.physicsJumpStrength = 8f;
             component.physicsHandPositionStrength = component.physicsHandRotationStrength = component.physicsHandSpringiness = 8f;
             component.physicsGrappleRange = component.physicsGrappleReelSpeed = component.physicsGrappleSpringiness = 8f;
+            component.enablePortals = component.customAvatarsAllowed = false;
+            component.isCustomAvatarsLocked = component.customAvatarScriptingAllowed = component.isCustomAvatarScriptingLocked = true;
+            component.physicsFreeFallAngularDrag = 8f;
             return component;
         }
 
@@ -718,10 +729,9 @@ namespace BS.SDKEditor.Tests
             // A new setting belongs in one of the two: BSSiteSettings (and ApplySite, the API and the website), or here.
             var worlds = new HashSet<string>
             {
-                "EnableDevTools", "EnablePortals", "EnableGuests", "EnableObjectSpawning", "CustomAvatarsAllowed", "CustomAvatarScriptingAllowed",
-                "EnableQuaternionPose", "EnableControllerExtras", "MaxOccupancy", "SpawnPoint", "VisualScriptingAcceleration",
-                "PhysicsFreeFallAngularDrag", "SettingsLocked", "PhysicsSettingsLocked", "ObjectSpawningLocked", "CustomAvatarsLocked",
-                "CustomAvatarScriptingLocked",
+                "EnableDevTools", "EnableGuests", "EnableObjectSpawning", "EnableQuaternionPose", "EnableControllerExtras", "MaxOccupancy",
+                "SpawnPoint", "Skybox", "WorldBuilding", "VisualScriptingAcceleration", "SettingsLocked", "PhysicsSettingsLocked",
+                "ObjectSpawningLocked",
             };
             int owned = 0;
             foreach (var field in typeof(SettingsMap).GetFields(BindingFlags.Public | BindingFlags.Static))
@@ -730,7 +740,7 @@ namespace BS.SDKEditor.Tests
                 Assert.AreNotEqual(worlds.Contains(key), BSSiteSettings.Owns(key), key);
                 if (BSSiteSettings.Owns(key)) owned++;
             }
-            Assert.AreEqual(35, owned);
+            Assert.AreEqual(41, owned);
             Assert.IsTrue(BSSiteSettings.Owns(nameof(PropertyName.enableTeleport)), "the component's names too");
         }
 
@@ -739,7 +749,7 @@ namespace BS.SDKEditor.Tests
         {
             var settings = UseSettings();
             var before = Values(settings);
-            Assert.AreEqual(35, before.Count);
+            Assert.AreEqual(41, before.Count);
             int raised = 0;
             foreach (var field in typeof(BSSceneEvents).GetFields(BindingFlags.Instance | BindingFlags.Public))
             {
@@ -762,7 +772,8 @@ namespace BS.SDKEditor.Tests
             PageSets(PageAwayFromDefaults + P + "SettingsLocked" + S + "1" + P + "PhysicsSettingsLocked" + S + "1");
             foreach (var value in Values(settings)) Assert.AreNotEqual(defaults[value.Key], value.Value, value.Key + " was changed by the page");
 
-            settings.ApplySite(Site());
+            // Scripts may change physics: Never (with Any script, the default, the world keeps what it changed).
+            settings.ApplySite(Site("script_physics", "off"));
             CollectionAssert.AreEquivalent(defaults, Values(settings));
 
             settings.IsSettingsLocked = settings.IsPhysicsSettingsLocked = false; // the locks are not what stops them
@@ -791,7 +802,7 @@ namespace BS.SDKEditor.Tests
             PageSetsRefreshRateTheOldWay(90f);
             Assert.AreEqual(90f, settings.RefreshRate, "the old refresh rate call");
             Assert.AreEqual(90f, rate);
-            settings.ApplySite(Site());
+            settings.ApplySite(Site("script_physics", "off"));
             Assert.AreEqual(72f, rate, "the owner's, over the old call's");
             settings = UseSettings();
             ApplyComponent(ComponentAwayFromDefaults());
@@ -811,9 +822,17 @@ namespace BS.SDKEditor.Tests
                 "avatar_sync_mode", "action", "physics_move_speed", 1.0, "physics_move_acceleration", 2.2, "physics_air_control_speed", 3.0,
                 "physics_air_control_acceleration", 4.0, "physics_drag", 5.0, "physics_jump_strength", 6.0, "physics_hand_position_strength", 7.0,
                 "physics_hand_rotation_strength", 8.0, "physics_hand_springiness", 0.01, "physics_grapple_range", 9.0,
-                "physics_grapple_reel_speed", 11.0, "physics_grapple_springiness", 12.0, "physics_gorilla_mode", true));
+                "physics_grapple_reel_speed", 11.0, "physics_grapple_springiness", 12.0, "physics_gorilla_mode", true,
+                "enable_portals", false, "allow_custom_avatars", false, "allow_custom_avatar_scripting", true,
+                "physics_free_fall_angular_drag", 2.5));
             CollectionAssert.AreEquivalent(new Dictionary<string, object>
             {
+                ["EnablePortals"] = false,
+                ["CustomAvatarsAllowed"] = false,
+                ["IsCustomAvatarsLocked"] = false,
+                ["CustomAvatarScriptingAllowed"] = true,
+                ["IsCustomAvatarScriptingLocked"] = false,
+                ["PhysicsFreeFallAngularDrag"] = 2.5f,
                 ["EnableTeleport"] = false,
                 ["TeleportMaxRange"] = 12.5f,
                 ["EnableRun"] = false,
@@ -889,17 +908,47 @@ namespace BS.SDKEditor.Tests
             _link.scene.events.OnIsMegaphoneLockedChanged.AddListener(locks.Add);
             PageSets("MegaphoneLocked" + S + "1");
 
-            settings.ApplySite(Site("megaphone", "everyone"));
+            // Scripts may change physics: Never (with Any script the world's own lock stays).
+            settings.ApplySite(Site("script_physics", "off", "megaphone", "everyone"));
             Assert.IsTrue(settings.EnableMegaphone);
             Assert.IsFalse(settings.IsMegaphoneLocked, "the owner's choice, over the world's lock");
-            settings.ApplySite(Site("megaphone", "moderators"));
+            settings.ApplySite(Site("script_physics", "off", "megaphone", "moderators"));
             Assert.IsFalse(settings.EnableMegaphone);
             Assert.IsTrue(settings.IsMegaphoneLocked);
-            settings.ApplySite(Site("megaphone", "moderators"));
-            settings.ApplySite(Site());
+            settings.ApplySite(Site("script_physics", "off", "megaphone", "moderators"));
+            settings.ApplySite(Site("script_physics", "off"));
             Assert.IsFalse(settings.EnableMegaphone);
             Assert.IsFalse(settings.IsMegaphoneLocked);
             CollectionAssert.AreEqual(new[] { true, false, true, false }, locks);
+        }
+
+        [Test]
+        public void SiteSettings_ACustomAvatarLock_IsTheWorldsOnlyWithAnyScript()
+        {
+            // Never: neither the page nor a Settings component can lock them once the site decides.
+            var settings = UseSettings();
+            settings.ApplySite(Site("script_physics", "off"));
+            PageSets("CustomAvatarsLocked" + S + "1");
+            var component = _go.AddComponent<BSSettings>();
+            component.isCustomAvatarScriptingLocked = true;
+            ApplyComponent(component);
+            Assert.IsFalse(settings.IsCustomAvatarsLocked, "the page");
+            Assert.IsFalse(settings.IsCustomAvatarScriptingLocked, "a Settings component");
+
+            // Any script: the world's own locks still lock.
+            settings = UseSettings();
+            settings.ApplySite(Site("allow_custom_avatars", false));
+            PageSets("CustomAvatarsLocked" + S + "1");
+            ApplyComponent(component);
+            Assert.IsTrue(settings.IsCustomAvatarsLocked, "the page");
+            Assert.IsTrue(settings.IsCustomAvatarScriptingLocked, "a Settings component");
+
+            // A lock sent as "0" does nothing, so it doesn't make the switch the world's: the owner's still applies.
+            settings = UseSettings();
+            PageSets("CustomAvatarsLocked" + S + "0" + P + "MegaphoneLocked" + S + "0");
+            settings.ApplySite(Site("allow_custom_avatars", false, "megaphone", "moderators"));
+            Assert.IsFalse(settings.CustomAvatarsAllowed, "the owner's switch");
+            Assert.IsTrue(settings.IsMegaphoneLocked, "the owner's megaphone choice");
         }
 
         [Test]

@@ -26,6 +26,7 @@
 | Air control speed | `physics_air_control_speed` | 2.4 | yes | The speed players can steer at in the air. |
 | Air control acceleration | `physics_air_control_acceleration` | 6 | yes | How quickly they steer in the air. |
 | Drag | `physics_drag` | 0 | yes | Slows the player's body down. |
+| Free fall spin drag | `physics_free_fall_angular_drag` | 6 | no | How quickly a tumbling player's spin slows. Only players who turned on Free Fall in their own settings tumble. |
 | Jump strength | `physics_jump_strength` | 1 | yes | 2 is twice as strong. |
 | Hand strength | `physics_hand_position_strength` | 1 | yes | How strongly hands follow the controllers. |
 | Hand turning strength | `physics_hand_rotation_strength` | 1 | yes | The same for their rotation. |
@@ -55,6 +56,8 @@ Set on altvr.app only.
 | Browser streaming | `enable_browser_streaming` | on |
 | Portals: players can open portals to other worlds from their menu, and see ones other players open. Your world's own BS Portals always work | `enable_portals` | on |
 | Gesture Effects: players' hand gestures (clap, heart, finger gun, the Altspace logo, fireworks, blown kiss) play effects everyone sees. Off, none play here | `enable_gesture_effects` | on |
+| Custom avatars: players' own uploaded avatars show here, for players who leave their Custom Avatars setting World Controlled. Off, they wear their usual look | `allow_custom_avatars` | on |
+| Custom avatar scripts: custom avatars run their scripts here. Each player still chooses how much of other players' avatars runs for them | `allow_custom_avatar_scripting` | off |
 | Voice distance | `voice_distance_multiplier` | 1 (0.1 to 10) |
 | Megaphone | `megaphone` | `volumes` (`moderators`, `volumes` or `everyone`) |
 | Megaphone distance | `megaphone_distance_multiplier` | 0, which follows the voice distance (or 0.1 to 100) |
