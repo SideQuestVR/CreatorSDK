@@ -80,6 +80,9 @@ namespace BS.SDKEditor.Objects
         /// with LODs under the triangle limit; then smaller textures to fit the data limit. Returns what it did, and whether it
         /// still doesn't fit.
         /// </summary>
+        /// <summary>The first LOD whose face is the picture instead of its own (reduced) eyes and mouth.</summary>
+        const int FacePhotoFrom = 2;
+
         internal static (List<string> notes, bool failed) Optimize(GameObject version, PlayerContentKind kind, SafetyLevel level, bool full,
             IReadOnlyList<BSContentVariants.ShaderChoice> picks)
         {
@@ -93,10 +96,14 @@ namespace BS.SDKEditor.Objects
                     notes.Add(MaterialCombiner.Combine(version, 2048, full, picks, out _));
                 if (full)
                 {
+                    // The face's picture, taken while it still has every detail; the reduced levels show it.
+                    EditorUtility.DisplayProgressBar("Optimize", "Taking the face's picture", 0.5f);
+                    var face = FacePhoto.Take(version);
                     EditorUtility.DisplayProgressBar("Optimize", "Merging meshes", 0.55f);
                     notes.Add(MeshMerger.Merge(version));
                     EditorUtility.DisplayProgressBar("Optimize", "Making LODs", 0.65f);
                     notes.Add(MeshMerger.AddLods(version, limits.Triangles));
+                    if (face != null) notes.Add(FacePhoto.Apply(version, face, FacePhotoFrom));
                 }
                 EditorUtility.DisplayProgressBar("Optimize", "Shrinking textures", 0.7f);
                 var problem = FitData(version, kind, level);

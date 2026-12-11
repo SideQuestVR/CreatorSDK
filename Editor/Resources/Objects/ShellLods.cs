@@ -132,6 +132,37 @@ namespace BS.SDKEditor.Objects
             var parts = new List<List<int[]>>();
             for (var s = 0; s < mesh.subMeshCount; s++)
                 parts.Add(Enumerable.Range(0, levels).Select(l => s == main && l >= first ? levelIndices[l - first] : Range(s, l)).ToList());
+            SetLevels(mesh, parts);
+            return levels - first;
+        }
+
+        /// <summary>Every part's index list per LOD level ([part][level]), as absolute vertex indices.</summary>
+        internal static List<List<int[]>> Levels(Mesh mesh)
+        {
+            int[] all;
+            using (var data = Mesh.AcquireReadOnlyMeshData(mesh))
+                all = mesh.indexFormat == IndexFormat.UInt32 ? data[0].GetIndexData<int>().ToArray() : data[0].GetIndexData<ushort>().Select(i => (int)i).ToArray();
+            var parts = new List<List<int[]>>();
+            for (var s = 0; s < mesh.subMeshCount; s++)
+            {
+                var levels = new List<int[]>();
+                for (var l = 0; l < Math.Max(1, mesh.lodCount); l++)
+                {
+                    var range = mesh.lodCount > 0 ? mesh.GetLod(s, l) : new MeshLodRange(0, mesh.GetIndexCount(s));
+                    var start = (int)mesh.GetIndexStart(s) + (int)range.indexStart;
+                    var baseVertex = (int)mesh.GetBaseVertex(s);
+                    var result = new int[range.indexCount];
+                    for (var i = 0; i < result.Length; i++) result[i] = all[start + i] + baseVertex;
+                    levels.Add(result);
+                }
+                parts.Add(levels);
+            }
+            return parts;
+        }
+
+        /// <summary>Writes the index buffer from <see cref="Levels"/>-shaped lists: each part's levels in order.</summary>
+        internal static void SetLevels(Mesh mesh, List<List<int[]>> parts)
+        {
             var curve = mesh.lodSelectionCurve;
             var bounds = mesh.bounds;
             // One LOD range (LOD 0, which stays in place) while the parts' index ranges change: they are checked against them.
@@ -149,12 +180,12 @@ namespace BS.SDKEditor.Objects
                 mesh.SetSubMesh(s, new SubMeshDescriptor(at0, count));
                 at0 += count;
             }
-            mesh.lodCount = levels;
+            mesh.lodCount = parts[0].Count;
             for (var s = 0; s < parts.Count; s++)
             {
-                var ranges = new MeshLodRange[levels];
+                var ranges = new MeshLodRange[parts[s].Count];
                 uint start = 0;
-                for (var l = 0; l < levels; l++)
+                for (var l = 0; l < parts[s].Count; l++)
                 {
                     ranges[l] = new MeshLodRange(start, (uint)parts[s][l].Length);
                     start += (uint)parts[s][l].Length;
@@ -163,11 +194,10 @@ namespace BS.SDKEditor.Objects
             }
             mesh.lodSelectionCurve = curve;
             mesh.bounds = bounds;
-            return levels - first;
         }
 
         /// <summary>Adds vertices to every attribute the mesh has; blend shapes and other UV sets get zeros, colours white.</summary>
-        static void Append(Mesh mesh, List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> weightsFrom)
+        internal static void Append(Mesh mesh, List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> weightsFrom)
         {
             var oldCount = mesh.vertexCount;
             var newCount = oldCount + positions.Count;
