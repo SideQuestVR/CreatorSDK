@@ -202,7 +202,12 @@ namespace BS.SDKEditor.Objects
             if (map == null && fallback == "black") map = Texture2D.blackTexture;
             else if (map == null && fallback != null && material.HasProperty(fallback)) map = material.GetTexture(fallback);
             if (map == null) map = Texture2D.whiteTexture;
-            var result = new Material(unlit) { hideFlags = HideFlags.HideAndDontSave };
+            // A material coloured by its vertices (vrcfox paints its colours that way): the particle shader multiplies them in.
+            var shader = unlit;
+            if (property == "_BaseMap" && material.HasProperty("_VertexColor") && material.GetFloat("_VertexColor") > 0.5f
+                && Shader.Find("Universal Render Pipeline/Particles/Unlit") is Shader tinted)
+                shader = tinted;
+            var result = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             made.Add(result);
             result.SetTexture("_BaseMap", map);
             result.SetColor("_BaseColor", Color.white);

@@ -75,6 +75,9 @@ namespace BS.SDKEditor.Objects
             var addNormals = new List<Vector3>();
             var addUvs = new List<Vector2>();
             var addWeightsFrom = new List<int>();
+            // A side's flat colour is its atlas colour times its vertex colours (vrcfox paints with them); a photo has them in it.
+            var colours = mesh.HasVertexAttribute(VertexAttribute.Color) ? mesh.colors32 : null;
+            var addColours = colours != null ? new List<Color32>() : null;
             var levelIndices = new List<int[]>();
             // One shell, voxelled for the first far level; the farther ones are it reduced (the same surface and photos).
             var built = shellSource.Build(Enumerable.Range(first, levels - first).Select(l => ShellLevels.Target(lodTriangles[l])).ToArray());
@@ -113,12 +116,14 @@ namespace BS.SDKEditor.Objects
                         }
                         addUvs.Add(pictured != null ? pictured[c] : uv);
                         addWeightsFrom.Add(level.WeightsFrom[v]);
+                        if (addColours != null)
+                            addColours.Add(pictured == null && tri >= 0 ? Blend(colours, mainSource, tri, level.SampleBary[t]) : new Color32(255, 255, 255, 255));
                     }
                 }
                 levelIndices.Add(indices);
             }
 
-            Append(mesh, addPositions, addNormals, addUvs, addWeightsFrom);
+            Append(mesh, addPositions, addNormals, addUvs, addWeightsFrom, colours: addColours);
 
             // The index buffer again: each part's levels in order, the main part's far ones now the shell's.
             var parts = new List<List<int[]>>();
@@ -126,6 +131,13 @@ namespace BS.SDKEditor.Objects
                 parts.Add(Enumerable.Range(0, levels).Select(l => s == main && l >= first ? levelIndices[l - first] : Range(s, l)).ToList());
             SetLevels(mesh, parts);
             return levels - first;
+        }
+
+        /// <summary>The vertex colour at <paramref name="bary"/> in source triangle <paramref name="tri"/>.</summary>
+        static Color32 Blend(Color32[] colours, List<int> source, int tri, Vector3 bary)
+        {
+            Color a = colours[source[tri * 3]], b = colours[source[tri * 3 + 1]], c = colours[source[tri * 3 + 2]];
+            return a * bary.x + b * bary.y + c * bary.z;
         }
 
         /// <summary>Each vertex skinned by <paramref name="pose"/>: where it is, and its blended bind-to-pose matrix.</summary>
@@ -302,7 +314,8 @@ namespace BS.SDKEditor.Objects
         /// <paramref name="copies"/> they are copies of their <paramref name="weightsFrom"/> vertex but for position, normal and UV:
         /// its blend shapes, colour, other UV sets and tangent (turned to the new normal) too.
         /// </summary>
-        internal static void Append(Mesh mesh, List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> weightsFrom, bool copies = false)
+        internal static void Append(Mesh mesh, List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> weightsFrom, bool copies = false,
+            List<Color32> colours = null)
         {
             var oldCount = mesh.vertexCount;
             var newCount = oldCount + positions.Count;
@@ -355,7 +368,7 @@ namespace BS.SDKEditor.Objects
                     if (t == Vector3.zero) t = Vector3.Cross(n, Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
                     return new Vector4(t.x, t.y, t.z, from >= 0 && oldTangents[from].w < 0f ? -1f : 1f);
                 })).ToArray();
-            if (hasColors) mesh.colors32 = oldColors.Concat(weightsFrom.Select(f => copies && f >= 0 ? oldColors[f] : new Color32(255, 255, 255, 255))).ToArray();
+            if (hasColors) mesh.colors32 = oldColors.Concat(colours ?? weightsFrom.Select(f => copies && f >= 0 ? oldColors[f] : new Color32(255, 255, 255, 255))).ToArray();
             foreach (var (channel, dimension, values) in uvSets)
             {
                 var old = values.ToArray();
