@@ -597,6 +597,8 @@ namespace BS.AvatarCreator
                 instance.name = System.IO.Path.GetFileNameWithoutExtension(path);
                 var view = VrcSetup.ViewPosition(source);
                 if (view != null) instance = VrcCopy(instance, source, path);
+                else ToonCopies(instance, path, false);
+                foreach (var leftover in AvatarMaterials.Leftovers(instance)) Object.DestroyImmediate(leftover.gameObject);
                 SkinFollow.Apply(instance);
                 SolePoints.Write(instance);
                 EyeFinder.Write(instance, view);
@@ -642,13 +644,23 @@ namespace BS.AvatarCreator
             }
             foreach (var t in instance.GetComponentsInChildren<Transform>(true))
                 GameObjectUtility.RemoveMonoBehavioursWithMissingScript(t.gameObject);
+            ToonCopies(instance, path, true);
+            return instance;
+        }
+
+        /// <summary>
+        /// Materials on VRChat's shaders (Poiyomi, lilToon, VRChat Mobile or a missing one) copied beside the avatar as our Toon; also
+        /// when a bare model from a VRChat package points at them. A VRChat avatar's Unity default material gets a converted copy too.
+        /// </summary>
+        static void ToonCopies(GameObject instance, string path, bool vrc)
+        {
             var folder = System.IO.Path.GetDirectoryName(path).Replace('\\', '/') + "/" + instance.name + " Materials";
             var copies = new Dictionary<Material, Material>();
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
                 renderer.sharedMaterials = renderer.sharedMaterials.Select(m =>
                 {
                     // Unity's own Default-Material can't be changed in place, so it gets a converted copy too.
-                    bool builtIn = m != null && AssetDatabase.GetAssetPath(m).StartsWith("Resources/");
+                    bool builtIn = vrc && m != null && AssetDatabase.GetAssetPath(m).StartsWith("Resources/");
                     if (m == null || (!builtIn && VrcSetup.ToonFamily(m) == null)) return m;
                     if (copies.TryGetValue(m, out var copy)) return copy;
                     copy = new Material(m) { name = m.name };
@@ -666,7 +678,6 @@ namespace BS.AvatarCreator
                     AssetDatabase.CreateAsset(copy, AssetDatabase.GenerateUniqueAssetPath(at));
                     return copies[m] = copy;
                 }).ToArray();
-            return instance;
         }
 
         /// <summary>Whether the prefab at <paramref name="path"/> was saved from <paramref name="source"/>.</summary>

@@ -177,6 +177,16 @@ namespace BS.AvatarCreator
             return saved.Textures.ContainsKey("_MainTex") || saved.Colors.ContainsKey("_Color") ? Missing : null;
         }
 
+        /// <summary>The main texture a material keeps saved while its shader is missing (it can't be read through the error shader).</summary>
+        internal static Texture SavedMainTexture(Material material)
+        {
+            if (material == null || Supported(material)) return null;
+            var textures = Saved.Of(material).Textures;
+            foreach (var name in new[] { "_BaseMap", "_MainTex" })
+                if (textures.TryGetValue(name, out var saved) && saved.texture != null) return saved.texture;
+            return null;
+        }
+
         /// <summary>The file ID of the shader a material asset names, also when that shader isn't in the project.</summary>
         static string ShaderGuid(Material material)
         {
