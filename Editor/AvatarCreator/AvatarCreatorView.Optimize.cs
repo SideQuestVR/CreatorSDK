@@ -69,27 +69,31 @@ namespace BS.AvatarCreator
             Row("LODs", $"{Lods(main)}", $"{Lods(version ?? main)}", "", false);
             page.Add(table);
 
-            // The two ways to optimize; each works on the level's own copy (made from what the level gets now), never the prefab.
+            // One button: it works on the level's own copy (made from what the level gets now), never the prefab, and bakes
+            // fully only when the light pass can't get the counts under the level's limits.
+            var measure = version != null ? after : before;
+            bool needsBake = measure.Triangles > limits.Triangles || measure.Materials > limits.Materials;
             var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginBottom = 6 } };
-            var optimize = new Button(() => OptimizeLevel(jiggleLevel, false))
+            var optimize = new Button(() => OptimizeLevel(jiggleLevel, needsBake))
             {
-                text = "Optimize",
-                tooltip = "Merges materials only when over the limit, then shrinks textures until the data fits. Meshes stay as they are.",
+                text = $"Optimize for {LevelName(jiggleLevel)}",
+                tooltip = needsBake
+                    ? "Over the level's triangle or material limit: bakes every material into one atlas (one for see-through parts), merges the meshes that never switch, and adds LODs under the triangle limit."
+                    : "Within the level's triangle and material limits: shrinks textures until the data fits, and keeps the meshes and materials as they are.",
                 style = { marginLeft = 0, marginRight = 6 },
             };
-            var full = new Button(() => OptimizeLevel(jiggleLevel, true))
-            {
-                text = "Full bake",
-                tooltip = "Every material into one atlas (one for see-through parts), every mesh that never switches into one, and LODs under the triangle limit.",
-                style = { marginLeft = 0, marginRight = 6 },
-            };
-            Primary(full);
-            full.style.height = StyleKeyword.Null;
+            Primary(optimize);
+            optimize.style.height = StyleKeyword.Null;
             buttons.Add(optimize);
-            buttons.Add(full);
             if (version != null && jiggleLevel != SafetyLevel.FullTrust)
                 buttons.Add(new Button(() => { DeleteVersion(jiggleLevel); }) { text = "Delete version", tooltip = "Back to sharing a more trusting level's version.", style = { marginLeft = 0 } });
             page.Add(buttons);
+            var over = new List<string>();
+            if (measure.Triangles > limits.Triangles) over.Add($"{measure.Triangles:N0} triangles, over {limits.Triangles:N0}");
+            if (measure.Materials > limits.Materials) over.Add($"{measure.Materials} materials, over {limits.Materials}");
+            Help(needsBake
+                ? $"{string.Join(" and ", over)}: Optimize bakes it into one atlas with LODs."
+                : "Within the triangle and material limits: Optimize only fits the textures into the data limit.");
             if (!string.IsNullOrEmpty(optimizeNote))
                 page.Add(new Label(optimizeNote) { style = { whiteSpace = WhiteSpace.Normal, marginBottom = 6, color = optimizeFailed ? Yellow : Green } });
 
@@ -108,7 +112,7 @@ namespace BS.AvatarCreator
                 page.Add(compare);
                 PackedTextures(version);
             }
-            else Text($"{LevelName(jiggleLevel)} has no copy of its own yet: Optimize or Full bake makes one.");
+            else Text($"{LevelName(jiggleLevel)} has no copy of its own yet: Optimize makes one.");
         }
 
         static long MB(long bytes) => (bytes + 1024 * 1024 - 1) / (1024 * 1024);
