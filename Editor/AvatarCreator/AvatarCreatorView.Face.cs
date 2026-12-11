@@ -177,23 +177,29 @@ namespace BS.AvatarCreator
         void ShapeControls(GameObject prefab)
         {
             var root = prefab.transform;
+            // The mesh with the most shapes first: its shapes show before one is picked.
             var meshes = root.GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => r.sharedMesh != null && r.sharedMesh.blendShapeCount > 0)
-                .Select(r => PathIn(r, root)).ToList();
+                .OrderByDescending(r => r.sharedMesh.blendShapeCount).Select(r => PathIn(r, root)).ToList();
             if (meshes.Count == 0)
             {
                 Text("Its meshes have no blendshapes.");
                 return;
             }
             const string none = "—";
-            var meshField = new DropdownField("Mesh", new List<string> { none }.Concat(meshes).ToList(), faceDraft.Mouth ?? none);
+            // Shown with › : a / would make a submenu of the path.
+            string Shown(string path) => path.Replace("/", " › ");
+            var shownMesh = faceDraft.Mouth ?? meshes[0];
+            var meshField = new DropdownField("Mesh", meshes.Select(Shown).ToList(), Shown(shownMesh)) { tooltip = "The mesh with the mouth's shapes." };
             meshField.RegisterValueChangedCallback(e =>
             {
-                faceDraft.Mouth = e.newValue == none ? null : e.newValue;
-                if (faceDraft.Mouth == null) faceDraft.Shapes.Clear();
+                var picked = meshes.FirstOrDefault(m => Shown(m) == e.newValue);
+                if (picked == null || picked == faceDraft.Mouth) return;
+                faceDraft.Mouth = picked;
+                faceDraft.Shapes.Clear();
                 SaveFace(prefab);
             });
             page.Add(meshField);
-            var mesh = faceDraft.Mouth != null ? root.Find(faceDraft.Mouth)?.GetComponent<SkinnedMeshRenderer>() : null;
+            var mesh = root.Find(shownMesh)?.GetComponent<SkinnedMeshRenderer>();
             if (mesh == null) return;
             var names = new List<string> { none }.Concat(FaceSetup.Names(mesh)).ToList();
             var grid = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
@@ -213,6 +219,7 @@ namespace BS.AvatarCreator
                 field.RegisterValueChangedCallback(e =>
                 {
                     if (e.newValue == shown) return;
+                    faceDraft.Mouth = shownMesh;
                     faceDraft.Shapes.RemoveAll(s => s.viseme == viseme);
                     if (e.newValue != none) faceDraft.Shapes.Add(new BSAvatarFace.Shape { viseme = viseme, shape = e.newValue, weight = 1f });
                     SaveFace(prefab);

@@ -55,6 +55,7 @@ public class BuilderWindow : EditorWindow
     [SerializeField] AvatarBuilderView avatarBuilderView = new AvatarBuilderView();
     /// <summary>The Avatars tab's upload: the Inventory tab's view in its avatar-slot mode (the slot is not part of the inventory).</summary>
     [SerializeField] BS.SDKEditor.Objects.ObjectsView avatarsView = BS.SDKEditor.Objects.ObjectsView.ForAvatars();
+    GameObject lastCreatorUpload;
 
     BuilderTab activeTab = BuilderTab.World;
     readonly Dictionary<BuilderTab, Button> tabButtons = new Dictionary<BuilderTab, Button>();
@@ -1024,6 +1025,13 @@ public class BuilderWindow : EditorWindow
         if (avatarsMake != null) avatarsMake.style.display = make ? DisplayStyle.Flex : DisplayStyle.None;
         if (avatarsUpload != null) avatarsUpload.style.display = make ? DisplayStyle.None : DisplayStyle.Flex;
         foreach (var pair in avatarsPageButtons) pair.Value.EnableInClassList("builder__tab--active", pair.Key == make);
+        // The avatar made on the other tabs goes in the slots, once per new avatar: a slot picked by hand stays.
+        var made = make ? null : AvatarBuilderView.CreatorUploadPrefab?.Invoke();
+        if (made != null && made != lastCreatorUpload && avatarsView != null)
+        {
+            lastCreatorUpload = made;
+            avatarsView.SetPrefab(made, true);
+        }
         UpdateAvatarStepTabs();
     }
 

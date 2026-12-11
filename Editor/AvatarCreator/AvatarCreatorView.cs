@@ -104,6 +104,7 @@ namespace BS.AvatarCreator
             BS.SDKEditor.AvatarBuilderView.CreatorSteps = () => new[] { "Setup", "Jiggle", "Moves", "Face", "Optimize" };
             BS.SDKEditor.AvatarBuilderView.CreatorStepShown = index => instance == null || instance.StepShown((Step)index);
             BS.SDKEditor.AvatarBuilderView.CreatorStep = () => instance != null ? (int)instance.step : 0;
+            BS.SDKEditor.AvatarBuilderView.CreatorUploadPrefab = () => instance != null ? instance.UploadPrefab : null;
             BS.SDKEditor.AvatarBuilderView.CreatorShowStep = index =>
             {
                 Instance.step = (Step)Mathf.Clamp(index, 0, (int)Step.Optimize);
@@ -299,6 +300,9 @@ namespace BS.AvatarCreator
         void BuildRail()
         {
             rail.Clear();
+            // Loading the avatar is Setup's job; the other tabs work on it.
+            rail.style.display = step == Step.Check ? DisplayStyle.Flex : DisplayStyle.None;
+            if (step != Step.Check) return;
             var title = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexEnd, marginBottom = 8 } };
             title.Add(new Label("Avatar Creator") { style = { unityFontStyleAndWeight = FontStyle.Bold, fontSize = 14, marginRight = 8 } });
             if (SavedPrefab != null)
@@ -319,16 +323,8 @@ namespace BS.AvatarCreator
             var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginTop = 8 } };
             var edit = new Button(() => AssetDatabase.OpenAsset(SavedPrefab)) { text = "Edit in Unity", tooltip = "Opens the saved prefab in Unity's prefab mode." };
             edit.SetEnabled(SavedPrefab != null);
-            var upload = new Button(OpenInBuilder) { text = "Upload it", tooltip = "The Avatars tab's Upload page, with this prefab in every slot it fits." };
-            upload.SetEnabled(SavedPrefab != null);
-            Primary(upload);
-            upload.style.height = StyleKeyword.Null;
-            foreach (var b in new[] { edit, upload })
-            {
-                b.style.marginLeft = 0;
-                b.style.marginRight = 6;
-                buttons.Add(b);
-            }
+            edit.style.marginLeft = 0;
+            buttons.Add(edit);
             rail.Add(buttons);
             if (SavedPrefab == null)
                 rail.Add(new Label("Not saved · saved once the skeleton works") { style = { whiteSpace = WhiteSpace.Normal, color = Grey, fontSize = 11, marginTop = 6 } });
@@ -683,12 +679,8 @@ namespace BS.AvatarCreator
             return AssetImporter.GetAtPath(path)?.userData == "source:" + AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(source));
         }
 
-        void OpenInBuilder()
-        {
-            // The Full Trust copy Optimize made, when there is one: its setup holds every version.
-            if (SavedPrefab != null && !BuilderWindow.ShowAvatarUpload(OwnVersion(SafetyLevel.FullTrust)))
-                Debug.LogWarning("[Avatar Creator] The Builder's Avatars tab isn't showing: sign in there (custom avatars need level 50), then press Upload again.");
-        }
+        /// <summary>What the Upload page gets: the Full Trust copy Optimize made, when there is one (its setup holds every version).</summary>
+        GameObject UploadPrefab => SavedPrefab == null ? null : OwnVersion(SafetyLevel.FullTrust) ?? SavedPrefab;
 
         /// <summary>What the wearer sees of their own head: the Builder splits it off (or hides whole head meshes) so it stays out of their view.</summary>
         static CheckRow FirstPersonHeadRow(GameObject target)

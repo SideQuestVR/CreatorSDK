@@ -40,6 +40,8 @@ namespace BS.SDKEditor
         internal static Func<int, (string state, Color color)> CreatorStepState;
         /// <summary>Set by the Builder: the Creator's step or a step's state changed, so its tabs update.</summary>
         internal static Action CreatorStepChanged;
+        /// <summary>The prefab the creator made, for the Upload page: its Full Trust copy when Optimize made one.</summary>
+        internal static Func<GameObject> CreatorUploadPrefab;
 
         /// <summary>The avatar's prefab asset (the Avatar Creator works on prefabs), or null.</summary>
         static GameObject PrefabOf(GameObject go)
