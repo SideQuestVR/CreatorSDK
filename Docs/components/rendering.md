@@ -51,7 +51,9 @@ await obj.AddComponent(new BS.Material({
     roughnessMap: "",                   //   read from the GREEN channel (white = rough)
     aoMap: "",                          //   read from the RED channel
     textureScale: 1,                    // UV tiling, or tiles per metre on the triplanar shaders
-    normalStrength: 1
+    normalStrength: 1,
+    shaderProperties: "",               // The shader's other values as JSON, see below
+    part: ""                            // On a kit asset: which of its parts, see below
 }));
 ```
 
@@ -67,7 +69,47 @@ all four tint by `color` (the Transparent twins also honour its alpha):
 | `Unlit/Diffuse`, `Unlit/DiffuseTransparent` | Mesh UVs, tiled by `textureScale` |
 | `Unlit/DiffuseTriplanar`, `Unlit/DiffuseTriplanarTransparent` | World-space triplanar (no UVs needed); `textureScale` = tiles per metre |
 
-**Texture references.** `texture`, `normalMap`, `roughnessMap` and `aoMap` each take one of:
+**The built-in shaders.** `shaderName` also takes any of the 15 [built-in shaders](../shaders/overview.md) by name,
+for example `"BS/Mobile/Standard Lit"`. On these the properties above go where that shader expects them:
+
+| Property | On a built-in shader |
+|---|---|
+| `texture`, `textureScale` | The base map and its tiling |
+| `color` | The base colour. With an alpha below 1 the material draws see-through; at 1 it draws solid |
+| `side` | Which faces are drawn |
+| `normalMap`, `normalStrength` | The normal map and its strength, on the shaders that have one |
+| `roughnessMap`, `aoMap` | Not used |
+
+**The shader's other values.** `shaderProperties` holds values for the shader's own properties, as a JSON object of
+property name to value. Each [shader's page](../shaders/overview.md) lists its properties.
+
+```js
+material.shaderProperties = JSON.stringify({
+    _Smoothness: 0.8,
+    _EmissionColor: [1, 0.5, 0, 1],
+    _EmissionMap: "https://example.com/glow.png",
+    _RenderMode: 1                      // 0 Opaque, 1 Cutout, 2 Transparent, 3 Additive, 4 Multiply
+});
+```
+
+| Kind of property | Value |
+|---|---|
+| Float, Range, toggle, enum | A number, or `true` / `false`. A Range is held to its limits |
+| Color | `[r, g, b]` or `[r, g, b, a]` |
+| Vector | `[x, y]`, up to `[x, y, z, w]` |
+| Texture | A texture reference, as below |
+
+Only the properties the current shader has are written. The rest stay in the text and do nothing, so a value comes back
+when you switch to a shader that has it. The base map, base colour, cull, normal map and normal strength are left to the
+properties above. On the built-in shaders `_RenderMode` picks the blending; without it the material is see-through when
+`color`'s alpha is below 1. It works on any shader, your own included.
+
+Blending, depth, culling and stencil properties (`_SrcBlend`, `_DstBlend`, `_ZWrite`, `_ZTest`, `_ColorMask`, `_Stencil...`)
+are never written from here, on any shader. The text holds up to 64 values in 16,384 characters; a longer one is dropped
+whole. Each different text is a material of its own, kept until the world is left, so set it when something changes and
+not every frame.
+
+**Texture references.** `texture`, `normalMap`, `roughnessMap`, `aoMap` and a texture in `shaderProperties` each take one of:
 
 | Reference | What it loads |
 |---|---|
@@ -76,6 +118,52 @@ all four tint by `color` (the Transparent twins also honour its alpha):
 | `asset_browser_world` or `asset_browser_<id>` | A live web page: your space's own page, or a BS Browser's. The material follows the page, so it stays current when the browser resizes. See [Browser Textures](../browser/textures.md). |
 
 Anything else (a relative path, a typo) leaves the slot at the shader's default.
+
+**On the parts of a kit asset.** A [KitAsset](special.md#kitasset) draws a model from the app's library, and the
+model's meshes are not objects of their own. `part` puts a Material on one of them, in place of the material that
+mesh came with. Add the Material to the object that has the KitAsset, one for each part you want to change:
+
+```js
+// A wall with a window: the wall is the mesh on the model's root, the pane a child called Glass.
+const wall = new BS.GameObject({ name: "Wall" });
+await wall.AddComponent(new BS.KitAsset({ path: "LP_SciFi_Interior/Prefabs/Walls/SM_Wall_05_V1.prefab" }));
+
+// Every part, tinted.
+await wall.AddComponent(new BS.Material({ part: "*", color: new BS.Vector4(0.6, 0.8, 1, 1) }));
+// One part, with a shader and values of its own.
+await wall.AddComponent(new BS.Material({
+    part: "/Glass",
+    shaderName: "BS/Mobile/Standard Lit",
+    color: new BS.Vector4(0.9, 0.2, 0.2, 0.5),
+    shaderProperties: JSON.stringify({ _Smoothness: 0.9 })
+}));
+```
+
+| `part` | The material goes on |
+|---|---|
+| `""` | The object's own mesh (a Geometry), as it always has |
+| `"*"` | Every part of the kit asset |
+| `"/"` | The mesh on the model's root |
+| `"/Door/Handle"` | The mesh at that path of names below the root |
+| `"/Leg#2"` | The second of several meshes with the same name in one place, in the model's order (`#3` the third) |
+| `"/Door@1"` | That mesh's second material slot (`@2` the third). Without it, the first |
+
+- A Material that names a part wins over the `"*"` one on that part. Of two that name the same part, the one
+  added last shows.
+- The levels of detail of one mesh are one part: `Tree_LOD0`, `Tree_LOD1` and `Tree_LOD2` are all `"/Tree"`.
+- With `texture` left empty the part keeps the texture it came with (a kit's colours are usually one shared
+  palette picture), under your `color`, and `textureScale` multiplies its tiling. `texture: "none"` takes the
+  texture off. Any other value is a texture reference as above.
+- Destroying the Material, or emptying its `part`, puts back what the part came with. It makes no difference
+  whether the Material is added before or after the model appears, and it is applied again when `path` changes.
+- A part that the kit draws with a shader of its own (leaves that sway, water) loses that effect while a
+  Material is on it.
+- A `part` that the model does not have does nothing. On an object with no KitAsset the Console says so.
+- A `part` is up to 512 characters. An app from before `part` existed ignores it, and the Material shows on
+  nothing there.
+
+The world builder lists a model's parts in its **Materials** card. From C#, `BSKitAsset.Parts` holds them once the
+model has appeared, each with its `Key`.
 
 ## Text
 

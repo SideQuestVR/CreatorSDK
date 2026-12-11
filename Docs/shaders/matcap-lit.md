@@ -4,7 +4,7 @@
 
 **Use it in place of:** VRChat/Mobile/MatCap Lit.
 
-**Cost:** low. 47 instructions per pixel, 67 with every keyword feature on; 66 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
+**Cost:** low. 49 instructions per pixel, 69 with every keyword feature on; 66 per vertex. With a baked lightmap, 93 per pixel and 60 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
 
 ## Properties
 
@@ -20,7 +20,9 @@
 
 And the [common settings](overview.md#common-settings).
 
-**Keywords:** `_ALPHATEST_ON` for Cutout.
+**Keywords:** `_ALPHATEST_ON` for Cutout, `LIGHTMAP_ON` on a mesh with a baked lightmap.
+
+**Baked lightmaps:** a mesh with a lightmap is lit by it in place of the light probes. The matcap is as usual. See [Lighting](overview.md#lighting).
 
 ## Tips
 

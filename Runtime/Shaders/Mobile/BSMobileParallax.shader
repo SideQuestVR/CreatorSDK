@@ -1,4 +1,5 @@
 // BS/Mobile/Parallax: Bumped Specular with one-sample offset parallax from a height map (G channel).
+// Reads a baked lightmap where the renderer has one.
 Shader "BS/Mobile/Parallax"
 {
     Properties
@@ -74,6 +75,9 @@ Shader "BS/Mobile/Parallax"
             #pragma multi_compile_local_fragment _ _ALPHATEST_ON
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_vertex _ PROBE_VOLUMES_L1 PROBE_VOLUMES_L2
+            // A renderer with a baked lightmap: the lightmap is the ambient, or all of the light when the app baked it
+            // (plain lightmaps only).
+            #pragma multi_compile _ LIGHTMAP_ON
             #pragma multi_compile_instancing
             #include_with_pragmas "Packages/com.unity.render-pipelines.core/ShaderLibrary/FoveatedRenderingKeywords.hlsl"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
@@ -152,6 +156,25 @@ Shader "BS/Mobile/Parallax"
 
             #define BS_DEPTH_NORMALS_PASS
             #include "BSMobileDepthPasses.hlsl"
+            ENDHLSL
+        }
+
+        // Only Unity's lightmap bake runs this pass: it reads the surface's colour for the baked light.
+        Pass
+        {
+            Name "Meta"
+            Tags { "LightMode" = "Meta" }
+
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex BSMetaVertex
+            #pragma fragment BSMetaFragment
+
+            #pragma shader_feature EDITOR_VISUALIZATION
+
+            #include "BSMobileMetaPass.hlsl"
             ENDHLSL
         }
     }
