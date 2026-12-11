@@ -50,6 +50,8 @@ namespace BS.SDKEditor.Objects
             internal Rect Source;
             internal Rect Target;
             internal int Width, Height;
+            // One colour all over: every UV goes to the block's middle.
+            internal bool Flat;
         }
 
         sealed class Part
@@ -60,10 +62,34 @@ namespace BS.SDKEditor.Objects
             internal readonly List<Block> Blocks = new List<Block>();
             internal int[] BlockOf;
             internal Vector4 St;
+            internal bool Solid;
+        }
+
+        // The textures an atlas is made from.
+        static readonly string[] Maps = { "_BaseMap", "_BumpMap", "_EmissionMap", "_ShadowColorTex", "_MatcapMask", "_OutlineMask", "_MaskMap" };
+
+        /// <summary>
+        /// True when <paramref name="material"/> is one colour all over: each of its maps is missing or a single colour
+        /// (read small on the GPU), so a tiny block holds it.
+        /// </summary>
+        static bool IsSolid(Material material)
+        {
+            foreach (var name in Maps)
+            {
+                if (!material.HasProperty(name) || !(material.GetTexture(name) is Texture texture)) continue;
+                var pixels = ReadAt(texture, 16, 16, false, false);
+                var first = pixels[0];
+                foreach (var c in pixels)
+                    if (Mathf.Abs(c.r - first.r) > 2f / 255f || Mathf.Abs(c.g - first.g) > 2f / 255f || Mathf.Abs(c.b - first.b) > 2f / 255f
+                        || Mathf.Abs(c.a - first.a) > 2f / 255f)
+                        return false;
+            }
+            return true;
         }
 
         // Texture space the atlases need against the whole textures, for the report.
         static long _usedArea, _wholeArea;
+        static int _solid;
 
         /// <summary>
         /// Merges <paramref name="version"/>'s materials. <paramref name="atlasSize"/> caps each atlas's side. With
@@ -80,6 +106,7 @@ namespace BS.SDKEditor.Objects
             {
                 var before = Distinct(root);
                 _usedArea = _wholeArea = 0;
+                _solid = 0;
                 var parts = Parts(root);
                 var groups = Groups(parts.Values.Where(p => p.Uses.Count > 0), full);
                 if (groups.Count == 0) return $"{before} materials · none can share: other shaders, tiled UVs or one each";
@@ -98,7 +125,8 @@ namespace BS.SDKEditor.Objects
                 AssetDatabase.SaveAssets();
                 merged = true;
                 var saved = _wholeArea > 0 ? Mathf.RoundToInt(100f * (1f - (float)_usedArea / _wholeArea)) : 0;
-                return $"Materials {before} → {Distinct(root)}" + (saved > 0 ? $" · texture space −{saved}%" : "");
+                return $"Materials {before} → {Distinct(root)}" + (saved > 0 ? $" · texture space −{saved}%" : "")
+                       + (_solid > 0 ? $" · {_solid} single-colour" : "");
             }
             finally
             {
@@ -131,7 +159,7 @@ namespace BS.SDKEditor.Objects
                     if (material == null) continue;
                     if (!fits || !Mergeable(material) || mesh.GetTopology(i) != MeshTopology.Triangles) { blocked.Add(material); continue; }
                     var st = material.HasProperty("_BaseMap") ? material.GetVector("_BaseMap_ST") : new Vector4(1, 1, 0, 0);
-                    if (!parts.TryGetValue(material, out var part)) parts[material] = part = new Part { Material = material, St = st };
+                    if (!parts.TryGetValue(material, out var part)) parts[material] = part = new Part { Material = material, St = st, Solid = IsSolid(material) };
                     var use = new Use { Renderer = renderer, Sub = i };
                     if (!AddIslands(part, use, mesh.GetIndices(i), uvs)) { blocked.Add(material); continue; }
                     part.Uses.Add(use);
@@ -180,7 +208,7 @@ namespace BS.SDKEditor.Objects
                 part.Islands[island] = Rect.MinMaxRect(Mathf.Min(rect.xMin, uv.x), Mathf.Min(rect.yMin, uv.y), Mathf.Max(rect.xMax, uv.x), Mathf.Max(rect.yMax, uv.y));
                 use.Island[v] = island;
             }
-            return islandOf.Values.All(i => part.Islands[i].width * part.Islands[i].height <= MostRepeats);
+            return part.Solid || islandOf.Values.All(i => part.Islands[i].width * part.Islands[i].height <= MostRepeats);
         }
 
         /// <summary>
@@ -189,6 +217,12 @@ namespace BS.SDKEditor.Objects
         /// </summary>
         static void MakeBlocks(Part part)
         {
+            if (part.Solid)
+            {
+                part.Blocks.Add(new Block { Source = new Rect(0f, 0f, 1f, 1f), Width = 4, Height = 4, Flat = true });
+                part.BlockOf = new int[part.Islands.Count];
+                return;
+            }
             var size = BlockSize(part.Material);
             var texel = 1f / size;
             Rect Snap(Rect r) => Rect.MinMaxRect(Mathf.Floor(r.xMin / texel - 1f) * texel, Mathf.Floor(r.yMin / texel - 1f) * texel,
@@ -306,6 +340,7 @@ namespace BS.SDKEditor.Objects
             for (var i = 0; i < blocks.Count; i++) blocks[i].Target = rects[i];
             _usedArea += blocks.Sum(b => (long)b.Width * b.Height);
             _wholeArea += group.Sum(p => (long)BlockSize(p.Material) * BlockSize(p.Material));
+            _solid += group.Count(p => p.Solid);
 
             bool On(Material m, string keyword) => m.IsKeywordEnabled(keyword);
             float F(Material m, string p, float fallback = 0f) => m.HasProperty(p) ? m.GetFloat(p) : fallback;
@@ -660,7 +695,8 @@ namespace BS.SDKEditor.Objects
                         seen[(v, placement.Item1, placement.Item2)] = n;
                         map.Add(v);
                         var uv = uvs[v];
-                        if (block != null)
+                        if (block != null && block.Flat) uv = block.Target.center;
+                        else if (block != null)
                         {
                             var local = new Vector2((uv.x * part.St.x + part.St.z - block.Source.xMin) / block.Source.width,
                                 (uv.y * part.St.y + part.St.w - block.Source.yMin) / block.Source.height);
