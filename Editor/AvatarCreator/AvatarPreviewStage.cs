@@ -73,6 +73,33 @@ namespace BS.AvatarCreator
         /// <summary>The camera is only turned by hand: the 2D follow camera and the hands close-up keep the angle it was left at.</summary>
         internal bool FreeOrbit;
         Quaternion SpinTurn => Quaternion.Euler(0f, Spin, 0f);
+
+        /// <summary>
+        /// The spin and camera as drawn: they follow <see cref="Spin"/>, <see cref="Yaw"/> and <see cref="Pitch"/> smoothly.
+        /// With <see cref="Bouncy"/> the spin overshoots and settles, and the avatar hops a little while it turns.
+        /// </summary>
+        internal bool Bouncy;
+
+        float shownSpin, spinSpeed, hop, hopSpeed, shownYaw, shownPitch;
+        bool cameraShown;
+
+        /// <summary>Springs the drawn spin toward <see cref="Spin"/>, and the hop toward how fast it turns.</summary>
+        void FollowSpin(float dt)
+        {
+            if (dt <= 0f) return;
+            // Stiffness and damping: bouncy overshoots (damping ratio about 0.35), else settles without (about 1).
+            float stiffness = Bouncy ? 110f : 220f, damping = Bouncy ? 7f : 30f;
+            float hopTarget = Bouncy ? height * 0.06f * Mathf.Clamp01(Mathf.Abs(spinSpeed) / 450f) : 0f;
+            // Small steps so a slow editor frame can't blow the spring up.
+            for (float left = dt; left > 0f; left -= 0.01f)
+            {
+                float step = Mathf.Min(0.01f, left);
+                spinSpeed += (Mathf.DeltaAngle(shownSpin, Spin) * stiffness - spinSpeed * damping) * step;
+                shownSpin += spinSpeed * step;
+                hopSpeed += ((hopTarget - hop) * 160f - hopSpeed * 9f) * step;
+                hop = Mathf.Max(0f, hop + hopSpeed * step);
+            }
+        }
         internal GameObject Source { get; private set; }
         internal AnimationClip Clip => clip;
         internal int JiggleRigCount => rigs.Length;
@@ -306,6 +333,8 @@ namespace BS.AvatarCreator
             ClearInstance();
             ForgetDrive();
             circleAlong = 0f;
+            shownSpin = Spin;
+            spinSpeed = hop = hopSpeed = 0f;
             Source = source;
             if (source == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
             instance = (GameObject)PrefabUtility.InstantiatePrefab(source, utility.camera.scene);
@@ -628,7 +657,12 @@ namespace BS.AvatarCreator
                 // 2D: the camera isn't orbited by hand there; the hands are seen from the front.
                 if (desktop && !FreeOrbit) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f + HandYaw, 1f - Mathf.Exp(-6f * aimDt));
             }
-            var rotation = Quaternion.Euler(Pitch, Yaw, 0f);
+            // The orbit glides after the mouse instead of jumping with it.
+            if (!cameraShown) { shownYaw = Yaw; shownPitch = Pitch; cameraShown = true; }
+            float glide = 1f - Mathf.Exp(-14f * aimDt);
+            shownYaw = Mathf.LerpAngle(shownYaw, Yaw, glide);
+            shownPitch = Mathf.Lerp(shownPitch, Pitch, glide);
+            var rotation = Quaternion.Euler(shownPitch, shownYaw, 0f);
             var camera = utility.camera;
             // Close on a hand, whatever stands between it and the camera (the head, hair, a hat) is cut away.
             camera.nearClipPlane = FocusHands && !EyeEdit && FocusPoint == null ? Mathf.Max(0.05f, distance - handReach) : 0.05f;
@@ -692,6 +726,8 @@ namespace BS.AvatarCreator
         internal void Frame()
         {
             Spin = 0f;
+            // Back at once, not swung round.
+            shownSpin = spinSpeed = hop = hopSpeed = 0f;
             Pan = Vector2.zero;
             Zoom = 1f;
         }
@@ -1070,7 +1106,9 @@ namespace BS.AvatarCreator
                 var travel = clip.averageSpeed.magnitude * Time;
                 root += rootTurn * Vector3.forward * travel;
             }
-            instance.transform.SetPositionAndRotation(rootStart + SpinTurn * (root - rootStart), SpinTurn * turn);
+            FollowSpin(dt);
+            var spun = Quaternion.Euler(0f, shownSpin, 0f);
+            instance.transform.SetPositionAndRotation(rootStart + spun * (root - rootStart) + Vector3.up * hop, spun * turn);
             if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
             Network(now);
             FollowLimbs();

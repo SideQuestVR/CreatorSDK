@@ -911,6 +911,8 @@ namespace BS.AvatarCreator
             if (stage == null) return;
             previewStep = step;
             stage.FocusFace = step == Step.Face;
+            // Jiggle: the avatar's turns overshoot and it hops a little, so the jiggle bounces.
+            stage.Bouncy = step == Step.Jiggle;
             // A step's preview options don't carry over to steps without them.
             if (step != Step.Move && stage.HideHead) stage.HideHead = false;
             if (step != Step.Check && step != Step.Jiggle && step != Step.Move) stage.ShowBones = false;
