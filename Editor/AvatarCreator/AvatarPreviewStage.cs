@@ -123,6 +123,9 @@ namespace BS.AvatarCreator
         internal readonly Pose[] HandlePoses = new Pose[3];
         internal readonly int[] Gesture = { -1, -1 };
         internal bool FocusHands, ShowEye;
+
+        /// <summary>The camera close on the face (the eyes, else the head bone).</summary>
+        internal bool FocusFace;
         /// <summary>Draws the humanoid skeleton, fingers too, over the mesh.</summary>
         internal bool ShowBones;
 
@@ -610,6 +613,11 @@ namespace BS.AvatarCreator
                 center = eyeAt;
                 distance = 1.1f * Zoom * height / PlayerHeight;
             }
+            else if (FocusFace && (EyeWorld ?? HeadBone?.position) is Vector3 faceAt)
+            {
+                center = faceAt;
+                distance = 0.7f * Zoom * height / PlayerHeight;
+            }
             else if (FocusHands && HandAt(0) is Vector3 left && HandAt(1) is Vector3 right)
             {
                 // Both hands when they are together (a clap, the heart), else the chosen one.
@@ -746,8 +754,12 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>Sets arm and leg space on the shown copies at once (FlexaBody reads them every frame).</summary>
-        /// <summary>The most levels any of the avatar's LOD groups has (0 without one).</summary>
-        internal int LodCount => instance == null ? 0 : instance.GetComponentsInChildren<LODGroup>(true).Select(g => g.lodCount).DefaultIfEmpty(0).Max();
+        /// <summary>The most levels any of the avatar's LOD groups or mesh LODs has (0 without any).</summary>
+        internal int LodCount => instance == null ? 0 : Math.Max(
+            instance.GetComponentsInChildren<LODGroup>(true).Select(g => g.lodCount).DefaultIfEmpty(0).Max(),
+            instance.GetComponentsInChildren<Renderer>(true).Select(r => MeshOf(r)?.lodCount ?? 0).DefaultIfEmpty(0).Max());
+
+        static Mesh MeshOf(Renderer r) => r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
 
         /// <summary>The LOD level shown (-1: the camera's distance picks, as in the app).</summary>
         internal int ForcedLod
@@ -766,8 +778,14 @@ namespace BS.AvatarCreator
         {
             foreach (var copy in new[] { instance, others })
                 if (copy != null)
+                {
                     foreach (var group in copy.GetComponentsInChildren<LODGroup>(true))
                         group.ForceLOD(forcedLod < group.lodCount ? forcedLod : group.lodCount - 1);
+                    // Mesh LODs (Optimize's Full bake makes them): -1 lets the camera's distance pick.
+                    foreach (var r in copy.GetComponentsInChildren<Renderer>(true))
+                        if (MeshOf(r) is Mesh mesh && mesh.lodCount > 1)
+                            r.forceMeshLod = (short)(forcedLod < 0 ? -1 : Math.Min(forcedLod, mesh.lodCount - 1));
+                }
         }
 
         /// <summary>Triangles drawn at LOD <paramref name="level"/>: its renderers in every LOD group, and any renderer in none.</summary>
@@ -788,16 +806,17 @@ namespace BS.AvatarCreator
                     }
             }
             foreach (var r in instance.GetComponentsInChildren<Renderer>(true))
-                if (!inGroups.Contains(r)) count += Triangles(r);
+                if (!inGroups.Contains(r)) count += Triangles(r, Math.Max(0, level));
             return count;
         }
 
-        static int Triangles(Renderer r)
+        static int Triangles(Renderer r, int level = 0)
         {
-            var mesh = r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
+            var mesh = MeshOf(r);
             if (mesh == null) return 0;
             long indices = 0;
-            for (int s = 0; s < mesh.subMeshCount; s++) indices += mesh.GetIndexCount(s);
+            var lod = Math.Min(level, mesh.lodCount - 1);
+            for (int s = 0; s < mesh.subMeshCount; s++) indices += lod > 0 ? mesh.GetLod(s, lod).indexCount : mesh.GetIndexCount(s);
             return (int)(indices / 3);
         }
 

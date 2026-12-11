@@ -114,7 +114,8 @@ namespace BS.AvatarCreator
                 faceDraft = ReadFace(prefab);
                 faceDraftOf = prefab;
             }
-            Text("How the mouth shows speech in the app: blendshapes, a jaw that opens, bone poses or a mouth atlas, any mix. Talk and Eyes under the preview show it.");
+            FaceTests();
+            Text("How the mouth shows speech in the app: blendshapes, a jaw that opens, bone poses or a mouth atlas, any mix.");
             var row = new VisualElement { style = { flexDirection = FlexDirection.Row, marginBottom = 4 } };
             var find = new Button(() => FindFace(prefab)) { text = "Find it", tooltip = "From the VRChat descriptor, the VRM, Oculus or ARKit shape names, a mouth-open shape or the jaw bone. Replaces the blendshapes and jaw set here.", style = { marginLeft = 0 } };
             Primary(find);
@@ -131,6 +132,46 @@ namespace BS.AvatarCreator
             Group("Jaw", faceDraft.Jaw == null || faceDraft.JawOpen <= 0f ? "off" : $"{faceDraft.JawOpen:0}°", () => JawControls(prefab));
             Group("Bone poses", faceDraft.Bones.Count == 0 ? "off" : $"{faceDraft.Bones.Count} bones, {faceDraft.Captured.Count(c => c)} of {BSAvatarFace.VisemeCount} posed", () => BoneControls(prefab));
             Group("Mouth atlas", faceDraft.Sprite == null ? "off" : $"{faceDraft.Columns}×{faceDraft.Rows}", () => AtlasControls(prefab));
+        }
+
+        /// <summary>Try the face in the 3D view: talk a phrase, hold one viseme, move the eyes.</summary>
+        void FaceTests()
+        {
+            if (stage == null) return;
+            var card = new VisualElement { style = { marginBottom = 8, paddingTop = 6, paddingBottom = 4, paddingLeft = 8, paddingRight = 8, backgroundColor = Card } };
+            Round(card, 5);
+            var toggles = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginBottom = 4 } };
+            toggles.Add(new Label("Test") { style = { unityFontStyleAndWeight = FontStyle.Bold, marginRight = 10 } });
+            Toggle Switch(string label, bool on, bool can, string tip, System.Action<bool> set)
+            {
+                var t = new Toggle(label) { value = on && can, tooltip = can ? tip : tip + " Nothing set up for it yet.", style = { marginRight = 12 } };
+                t.labelElement.style.minWidth = StyleKeyword.Auto;
+                t.SetEnabled(can);
+                t.RegisterValueChangedCallback(e => { set(e.newValue); Refresh(); });
+                toggles.Add(t);
+                return t;
+            }
+            Switch("Talk", stage.Talk, stage.CanTalk, "Says a phrase with the mouth set here, as the app's lip sync does.", on => stage.Talk = on);
+            Switch("Eyes", stage.Eyes, stage.CanMoveEyes, "Blinks and glances about, with its blink shapes and eye bones.", on => stage.Eyes = on);
+            card.Add(toggles);
+            // One button per viseme: holds it on the face; again lets go.
+            var visemes = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
+            for (int v = 0; v < BSAvatarFace.VisemeCount; v++)
+            {
+                var index = v;
+                var b = new Button(() => { stage.Viseme = stage.Viseme == index ? -1 : index; stage.Talk = false; Refresh(); })
+                {
+                    text = BSAvatarFace.VisemeNames[v],
+                    tooltip = $"Holds the {BSAvatarFace.VisemeNames[v]} viseme on the face. Click again to let go.",
+                    style = { marginLeft = 0, marginRight = 3, marginBottom = 3, minWidth = 34 },
+                };
+                if (stage.Viseme == index && !stage.Talk) Primary(b);
+                b.style.height = StyleKeyword.Null;
+                b.SetEnabled(stage.CanTalk);
+                visemes.Add(b);
+            }
+            card.Add(visemes);
+            page.Add(card);
         }
 
         void ShapeControls(GameObject prefab)

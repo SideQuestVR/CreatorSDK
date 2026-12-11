@@ -11,6 +11,9 @@ namespace BS.AvatarCreator
     {
         internal bool Talk, Eyes;
 
+        /// <summary>A viseme held on the face (index in <see cref="BSAvatarFace.VisemeNames"/>); -1 for none. Talk wins over it.</summary>
+        internal int Viseme = -1;
+
         /// <summary>"Hello, nice to meet you, welcome to my world", as visemes and seconds; then a pause.</summary>
         static readonly (int viseme, float seconds)[] Phrase =
         {
@@ -84,6 +87,13 @@ namespace BS.AvatarCreator
                     // Eased toward the viseme now, as the app's lip sync eases its weights.
                     float ease = 1f - Mathf.Exp(-dt * 28f);
                     for (int v = 0; v < talkWeights.Length; v++) talkWeights[v] = Mathf.Lerp(talkWeights[v], v == now && v != 0 ? 1f : 0f, ease);
+                    face.Apply(talkWeights);
+                    faceShown = true;
+                }
+                else if (Viseme >= 0)
+                {
+                    float ease = 1f - Mathf.Exp(-dt * 28f);
+                    for (int v = 0; v < talkWeights.Length; v++) talkWeights[v] = Mathf.Lerp(talkWeights[v], v == Viseme && v != 0 ? 1f : 0f, ease);
                     face.Apply(talkWeights);
                     faceShown = true;
                 }

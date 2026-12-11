@@ -161,6 +161,8 @@ namespace BS.AvatarCreator
             GUI.Label(new Rect(visible.x, visible.yMax - 20, visible.width, 18),
                 step == Step.Jiggle ? "Drag to spin the avatar (jiggle swings) · right-drag to pan · scroll to zoom · F to frame"
                 : step == Step.Check ? "T-pose · drag to orbit · right-drag to pan · scroll to zoom · F to frame"
+                : step == Step.Face ? "Face · drag to orbit · scroll to zoom"
+                : step == Step.Optimize ? (compareOriginal ? "Original" : "Optimized") + " · drag to orbit · LOD slider above · F to frame"
                 : Showing == PreviewShows.Locomotion ? "Click, then WASD walk · Shift runs · Q/E turn · C crouch · Space jump · drag orbits"
                 : "Drag to orbit · right-drag to pan · scroll to zoom · F to frame", hint);
         }
@@ -757,7 +759,8 @@ namespace BS.AvatarCreator
                 previewBar.Add(b);
             }
             // An avatar with LOD groups: a slider through its levels (Auto: the camera's distance picks, as in the app).
-            int lods = stage != null ? stage.LodCount : 0;
+            // Levels of detail are compared on the Optimize step.
+            int lods = stage != null && step == Step.Optimize ? stage.LodCount : 0;
             if (lods > 1)
             {
                 string Shows(int level) => level < 0 ? "Auto" : $"LOD {level} · {stage.LodTriangles(level):N0} triangles";
@@ -774,8 +777,8 @@ namespace BS.AvatarCreator
                 previewBar.Add(slider);
                 previewBar.Add(info);
             }
-            // The face, when it has a mouth set up (the Face tab) or eyes to move.
-            if (stage != null && !previewOff)
+            // Only what the step needs: bones on Setup, Jiggle and Moves; the first-person head on Moves. Face tests are in its panel.
+            if (stage != null && !previewOff && (step == Step.Check || step == Step.Jiggle || step == Step.Move))
             {
                 Toggle FaceToggle(string label, bool on, string tip, System.Action<bool> set)
                 {
@@ -785,10 +788,8 @@ namespace BS.AvatarCreator
                     previewBar.Add(t);
                     return t;
                 }
-                FaceToggle("No head", stage.HideHead, "Hides the head, as the wearer's own camera does in the app.", on => { stage.HideHead = on; view?.MarkDirtyRepaint(); });
+                if (step == Step.Move) FaceToggle("No head", stage.HideHead, "Hides the head, as the wearer's own camera does in the app.", on => { stage.HideHead = on; view?.MarkDirtyRepaint(); });
                 FaceToggle("Bones", stage.ShowBones, "Draws the skeleton, fingers too, over the avatar.", on => { stage.ShowBones = on; view?.MarkDirtyRepaint(); });
-                if (stage.CanTalk) FaceToggle("Talk", stage.Talk, "Says a phrase with the mouth set in the Face tab, as the app's lip sync does.", on => stage.Talk = on);
-                if (stage.CanMoveEyes) FaceToggle("Eyes", stage.Eyes, "Blinks and glances about, with its blink shapes and eye bones.", on => stage.Eyes = on);
             }
         }
 
@@ -895,7 +896,7 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>The steps whose preview is the player (FlexaBody, locomotion, gestures); the others show the avatar standing.</summary>
-        bool PlayerStep => step == Step.Move || step == Step.Face;
+        bool PlayerStep => step == Step.Move;
 
         /// <summary>The step the preview was last set up for.</summary>
         Step? previewStep;
@@ -908,6 +909,17 @@ namespace BS.AvatarCreator
         {
             if (stage == null) return;
             previewStep = step;
+            stage.FocusFace = step == Step.Face;
+            // A step's preview options don't carry over to steps without them.
+            if (step != Step.Move && stage.HideHead) stage.HideHead = false;
+            if (step != Step.Check && step != Step.Jiggle && step != Step.Move) stage.ShowBones = false;
+            if (step != Step.Optimize && stage.ForcedLod != -1) stage.ForcedLod = -1;
+            // Talking and eyes are tried on the Face step only.
+            if (step != Step.Face)
+            {
+                stage.Talk = stage.Eyes = false;
+                stage.Viseme = -1;
+            }
             if (PlayerStep)
             {
                 stage.TPose = false;

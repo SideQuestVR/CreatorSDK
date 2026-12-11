@@ -546,39 +546,7 @@ namespace BS.SDKEditor.Objects
                 }
                 if (before != Prefab) SlotsChanged(before, false);
             }
-            var limits = ContentSafety.LimitsFor(Kind, level);
-            var notes = new List<string>();
-            var failed = false;
-            try
-            {
-                EditorUtility.DisplayProgressBar("Optimize", "Merging materials", 0.3f);
-                if (full || ContentSafety.MeasureOf(version).Materials > limits.Materials)
-                    notes.Add(MaterialCombiner.Combine(version, 2048, full, _picks, out _));
-                if (full)
-                {
-                    EditorUtility.DisplayProgressBar("Optimize", "Merging meshes", 0.55f);
-                    notes.Add(MeshMerger.Merge(version));
-                    EditorUtility.DisplayProgressBar("Optimize", "Making LODs", 0.65f);
-                    notes.Add(MeshMerger.AddLods(version, limits.Triangles));
-                }
-                EditorUtility.DisplayProgressBar("Optimize", "Shrinking textures", 0.7f);
-                var problem = LevelVersions.FitData(version, Kind, level);
-                if (problem != null) { notes.Add(problem); failed = true; }
-            }
-            catch (System.Exception e)
-            {
-                Debug.LogException(e);
-                notes.Add("Failed: " + e.Message);
-                failed = true;
-            }
-            finally
-            {
-                EditorUtility.ClearProgressBar();
-            }
-            var have = ContentSafety.MeasureOf(version);
-            if (have.Materials > limits.Materials) { notes.Add($"still {have.Materials} of {limits.Materials} materials"); failed = true; }
-            if (have.Triangles > limits.Triangles) { notes.Add("triangles: reduce in Blender"); failed = true; }
-            notes.Add($"{ContentSafety.Megabytes(have.DataBytes)} MB");
+            var (notes, failed) = LevelVersions.Optimize(version, Kind, level, full, _picks);
             SetMessage($"{version.name} · " + string.Join(" · ", notes), failed);
             ShowSlots();
         }

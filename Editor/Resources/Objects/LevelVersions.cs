@@ -74,6 +74,51 @@ namespace BS.SDKEditor.Objects
             return $"{Path.GetDirectoryName(path).Replace('\\', '/')}/{version.name} Textures";
         }
 
+        /// <summary>
+        /// Makes <paramref name="version"/> (a level's own copy, never the original) fit <paramref name="level"/>: merges its
+        /// materials when over the limit (always for <paramref name="full"/>), and for <paramref name="full"/> its meshes too,
+        /// with LODs under the triangle limit; then smaller textures to fit the data limit. Returns what it did, and whether it
+        /// still doesn't fit.
+        /// </summary>
+        internal static (List<string> notes, bool failed) Optimize(GameObject version, PlayerContentKind kind, SafetyLevel level, bool full,
+            IReadOnlyList<BSContentVariants.ShaderChoice> picks)
+        {
+            var limits = ContentSafety.LimitsFor(kind, level);
+            var notes = new List<string>();
+            var failed = false;
+            try
+            {
+                EditorUtility.DisplayProgressBar("Optimize", "Merging materials", 0.3f);
+                if (full || ContentSafety.MeasureOf(version).Materials > limits.Materials)
+                    notes.Add(MaterialCombiner.Combine(version, 2048, full, picks, out _));
+                if (full)
+                {
+                    EditorUtility.DisplayProgressBar("Optimize", "Merging meshes", 0.55f);
+                    notes.Add(MeshMerger.Merge(version));
+                    EditorUtility.DisplayProgressBar("Optimize", "Making LODs", 0.65f);
+                    notes.Add(MeshMerger.AddLods(version, limits.Triangles));
+                }
+                EditorUtility.DisplayProgressBar("Optimize", "Shrinking textures", 0.7f);
+                var problem = FitData(version, kind, level);
+                if (problem != null) { notes.Add(problem); failed = true; }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                notes.Add("Failed: " + e.Message);
+                failed = true;
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+            var have = ContentSafety.MeasureOf(version);
+            if (have.Materials > limits.Materials) { notes.Add($"still {have.Materials} of {limits.Materials} materials"); failed = true; }
+            if (have.Triangles > limits.Triangles) { notes.Add("triangles: reduce in Blender"); failed = true; }
+            notes.Add($"{ContentSafety.Megabytes(have.DataBytes)} MB");
+            return (notes, failed);
+        }
+
         /// <summary>Whether <paramref name="version"/> is over <paramref name="level"/>'s data limit for <paramref name="kind"/>.</summary>
         internal static bool OverData(GameObject version, PlayerContentKind kind, SafetyLevel level) =>
             version != null && ContentSafety.MeasureOf(version).DataBytes > ContentSafety.LimitsFor(kind, level).DataBytes;

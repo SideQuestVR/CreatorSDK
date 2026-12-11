@@ -15,7 +15,7 @@ namespace BS.AvatarCreator
     {
         static readonly SafetyLevel[] TrustFirst = { SafetyLevel.FullTrust, SafetyLevel.Balanced, SafetyLevel.Safe };
 
-        /// <summary>The level the Jiggle page edits.</summary>
+        /// <summary>The level the Jiggle and Optimize pages show.</summary>
         [SerializeField] SafetyLevel jiggleLevel = SafetyLevel.FullTrust;
 
         static string LevelName(SafetyLevel level) => level == SafetyLevel.FullTrust ? "Full Trust" : level.ToString();
@@ -33,7 +33,9 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>What the 3D view shows: on the Jiggle page, the version of the level being edited.</summary>
-        GameObject PreviewTarget => step == Step.Jiggle && OwnVersion(jiggleLevel) is GameObject own ? own : Target;
+        GameObject PreviewTarget => step == Step.Jiggle && OwnVersion(jiggleLevel) is GameObject own ? own
+            : step == Step.Optimize && SavedPrefab != null ? (compareOriginal ? SavedPrefab : OwnVersion(jiggleLevel) ?? SavedPrefab)
+            : Target;
 
         /// <summary>
         /// The upload's slots as the versions are: each level its own version, else the saved prefab where it fits (Full Trust
@@ -68,13 +70,21 @@ namespace BS.AvatarCreator
         /// <summary>Gives <paramref name="level"/> a version of its own, copied from <paramref name="from"/>'s (lined up as that one was).</summary>
         void MakeVersion(SafetyLevel level, SafetyLevel from)
         {
+            if (NewVersion(level, OwnVersion(from) ?? SavedPrefab) == null) return;
+            jiggleEdit = null;
+            stage?.Show(null);
+            Refresh();
+        }
+
+        /// <summary>Saves a version of <paramref name="source"/> for <paramref name="level"/>, lined up as it is, into the upload's slots.</summary>
+        GameObject NewVersion(SafetyLevel level, GameObject source)
+        {
             var main = SavedPrefab;
-            var source = OwnVersion(from) ?? main;
             var made = LevelVersions.Make(main, level, source);
             if (made == null)
             {
                 Debug.LogWarning($"[Avatar Creator] Couldn't save a {LevelName(level)} version of {main.name}.");
-                return;
+                return null;
             }
             SyncSetup();
             var setup = BSContentSetup.Find(main);
@@ -85,9 +95,7 @@ namespace BS.AvatarCreator
                 EditorUtility.SetDirty(setup);
                 AssetDatabase.SaveAssetIfDirty(setup);
             }
-            jiggleEdit = null;
-            stage?.Show(null);
-            Refresh();
+            return made;
         }
 
         void DeleteVersion(SafetyLevel level)
