@@ -45,10 +45,11 @@ namespace BS.SDKEditor.Objects
         }
 
         /// <summary>
-        /// Merges <paramref name="version"/>'s materials. <paramref name="atlasSize"/> caps each atlas's side. Returns what it
-        /// did, or why nothing could be merged.
+        /// Merges <paramref name="version"/>'s materials. <paramref name="atlasSize"/> caps each atlas's side. With
+        /// <paramref name="full"/>, every solid material becomes one Toon material and every see-through one another (PBR parts
+        /// lose their metal look). Returns what it did, or why nothing could be merged.
         /// </summary>
-        internal static string Combine(GameObject version, int atlasSize, out bool merged)
+        internal static string Combine(GameObject version, int atlasSize, bool full, out bool merged)
         {
             merged = false;
             var path = AssetDatabase.GetAssetPath(version);
@@ -58,7 +59,7 @@ namespace BS.SDKEditor.Objects
             {
                 var before = Distinct(root);
                 var parts = Parts(root);
-                var groups = Groups(parts.Values.Where(p => p.Uses.Count > 0));
+                var groups = Groups(parts.Values.Where(p => p.Uses.Count > 0), full);
                 if (groups.Count == 0) return $"{before} materials · none can share: other shaders, tiled UVs or one each";
 
                 if (!AssetDatabase.IsValidFolder(folder))
@@ -67,7 +68,7 @@ namespace BS.SDKEditor.Objects
                 var index = 0;
                 foreach (var group in groups)
                 {
-                    var combined = Build(group, atlasSize, folder, $"{version.name} {++index}");
+                    var combined = Build(group, atlasSize, folder, $"{version.name} {++index}", full);
                     foreach (var part in group) replace[part.Material] = combined;
                 }
                 Remap(root, groups.SelectMany(g => g).ToDictionary(p => p.Material), replace, folder);
@@ -131,11 +132,13 @@ namespace BS.SDKEditor.Objects
             material.shader != null && (material.shader.name == Toon || material.shader.name == ToonOutline || material.shader.name == Pbr);
 
         /// <summary>Materials that can share one: the same family and render state; matcaps split by their texture.</summary>
-        static List<List<Part>> Groups(IEnumerable<Part> parts)
+        static List<List<Part>> Groups(IEnumerable<Part> parts, bool full)
         {
             var groups = new List<List<Part>>();
-            foreach (var family in parts.GroupBy(Key))
+            foreach (var family in parts.GroupBy(p => full ? FullKey(p) : Key(p)))
             {
+                // A full bake keeps one matcap: the one most parts use.
+                if (full) { if (family.Count() > 1) groups.Add(family.ToList()); continue; }
                 var withMatcap = family.Where(p => p.Material.HasProperty("_MatcapEnable") && p.Material.GetFloat("_MatcapEnable") > 0.5f)
                     .GroupBy(p => p.Material.GetTexture("_Matcap")).Select(g => g.ToList()).OrderByDescending(g => g.Count).ToList();
                 var rest = family.Where(p => withMatcap.All(g => !g.Contains(p))).ToList();
@@ -145,6 +148,17 @@ namespace BS.SDKEditor.Objects
             }
             return groups;
         }
+
+        /// <summary>For a full bake: solid parts all share; see-through ones share when they blend the same way.</summary>
+        static string FullKey(Part part)
+        {
+            var m = part.Material;
+            if (m.renderQueue < 2500) return "solid";
+            float F(string name) => m.HasProperty(name) ? m.GetFloat(name) : 0f;
+            return string.Join("|", "blend", F("_SrcBlend"), F("_DstBlend"));
+        }
+
+        static bool Cutout(Material m) => m.IsKeywordEnabled("_ALPHATEST_ON") || (m.HasProperty("_RenderMode") && Mathf.RoundToInt(m.GetFloat("_RenderMode")) == 1);
 
         static string Key(Part part)
         {
@@ -159,10 +173,12 @@ namespace BS.SDKEditor.Objects
 
         // ------------------------------------------------------------------ atlases
 
-        static Material Build(List<Part> group, int atlasSize, string folder, string name)
+        static Material Build(List<Part> group, int atlasSize, string folder, string name, bool full)
         {
             var outline = group.Any(p => p.Material.shader.name == ToonOutline);
-            var pbr = group[0].Material.shader.name == Pbr;
+            var pbr = group.All(p => p.Material.shader.name == Pbr);
+            // Solid and cut-out parts together: the cut-out ones keep their holes, the solid ones none.
+            var cutout = group.Any(p => p.Material.renderQueue < 2500 && Cutout(p.Material));
             var shader = Shader.Find(pbr ? Pbr : outline ? ToonOutline : Toon);
             var lead = group.OrderByDescending(p => p.Material.shader == shader).ThenByDescending(p => p.Uses.Count).First().Material;
             var result = new Material(lead) { name = name, shader = shader };
@@ -186,7 +202,8 @@ namespace BS.SDKEditor.Objects
             Set(result, "_BaseMap", Atlas(group, width, height, "_BaseMap", true, false, (m, c) =>
             {
                 var tint = C(m, "_BaseColor", Color.white);
-                return new Color(c.r * tint.linear.r, c.g * tint.linear.g, c.b * tint.linear.b, c.a * tint.a);
+                var alpha = cutout && !Cutout(m) ? 1f : c.a * tint.a;
+                return new Color(c.r * tint.linear.r, c.g * tint.linear.g, c.b * tint.linear.b, alpha);
             }, Color.white), folder, name + " Base", TextureImporterType.Default, true);
             result.SetColor("_BaseColor", Color.white);
             result.SetVector("_BaseMap_ST", new Vector4(1, 1, 0, 0));
@@ -219,12 +236,12 @@ namespace BS.SDKEditor.Objects
 
             if (!pbr)
             {
-                var shadows = group.Select(p => C(p.Material, "_ShadowColor", Color.white)).Distinct().Count();
+                var shadows = group.Select(p => C(p.Material, "_ShadowColor", PbrShadow)).Distinct().Count();
                 if (shadows > 1 || group.Any(p => F(p.Material, "_ShadowColorMapOn") > 0.5f))
                 {
                     Set(result, "_ShadowColorTex", Atlas(group, width, height, "_ShadowColorTex", true, false, (m, c) =>
                     {
-                        var s = C(m, "_ShadowColor", Color.white).linear;
+                        var s = C(m, "_ShadowColor", PbrShadow).linear;
                         var on = F(m, "_ShadowColorMapOn") > 0.5f;
                         var mix = on ? new Color(Mathf.Lerp(1, c.r, c.a), Mathf.Lerp(1, c.g, c.a), Mathf.Lerp(1, c.b, c.a)) : Color.white;
                         return new Color(s.r * mix.r, s.g * mix.g, s.b * mix.b, 1f);
@@ -233,15 +250,18 @@ namespace BS.SDKEditor.Objects
                     result.SetFloat("_ShadowColorMapOn", 1f);
                 }
 
-                if (group.Any(p => F(p.Material, "_MatcapEnable") > 0.5f))
+                var matcaps = group.Where(p => F(p.Material, "_MatcapEnable") > 0.5f).GroupBy(p => p.Material.GetTexture("_Matcap"))
+                    .OrderByDescending(g => g.Count()).FirstOrDefault();
+                if (matcaps != null)
                 {
+                    var chosen = matcaps.Key;
                     Set(result, "_MatcapMask", Atlas(group, width, height, "_MatcapMask", false, false, (m, c) =>
                     {
-                        var a = F(m, "_MatcapEnable") > 0.5f ? c.r * C(m, "_MatcapColor", Color.white).a : 0f;
+                        var a = F(m, "_MatcapEnable") > 0.5f && m.GetTexture("_Matcap") == chosen ? c.r * C(m, "_MatcapColor", Color.white).a : 0f;
                         return new Color(a, a, a, 1f);
                     }, Color.white), folder, name + " Matcap Mask", TextureImporterType.Default, false, 4);
                     // The matcap's own settings come from the parts that have one.
-                    var source = group.Where(p => F(p.Material, "_MatcapEnable") > 0.5f).OrderByDescending(p => p.Uses.Count).First().Material;
+                    var source = matcaps.OrderByDescending(p => p.Uses.Count).First().Material;
                     result.SetTexture("_Matcap", source.GetTexture("_Matcap"));
                     foreach (var p in new[] { "_MatcapIntensity", "_MatcapBorder", "_MatcapReplace", "_MatcapMultiply", "_MatcapAdd" })
                         if (source.HasProperty(p)) result.SetFloat(p, source.GetFloat(p));
@@ -275,11 +295,25 @@ namespace BS.SDKEditor.Objects
                 result.SetFloat("_OcclusionStrength", 1f);
             }
 
+            if (full)
+            {
+                // Render state for the whole group: cut-out when any part is, double-sided when any part is.
+                if (result.renderQueue < 2500) result.SetFloat("_RenderMode", cutout ? 1f : 0f);
+                if (group.Any(p => F(p.Material, "_Cull", 2f) < 0.5f)) result.SetFloat("_Cull", 0f);
+                var normal = result.IsKeywordEnabled("_NORMALMAP");
+                var emission = result.IsKeywordEnabled("_EMISSION");
+                MobileShaders.SetupKeywordsAndRenderState(result);
+                if (normal) result.EnableKeyword("_NORMALMAP");
+                if (emission) result.EnableKeyword("_EMISSION");
+            }
             AssetDatabase.CreateAsset(result, AssetDatabase.GenerateUniqueAssetPath($"{folder}/{name}.mat"));
             return result;
         }
 
         static readonly Color Flat = new Color(0.5f, 0.5f, 1f, 1f);
+
+        // How a PBR part's shadows look once it is Toon: a soft grey.
+        static readonly Color PbrShadow = new Color(0.75f, 0.75f, 0.8f, 1f);
 
         static int BlockSize(Material m)
         {

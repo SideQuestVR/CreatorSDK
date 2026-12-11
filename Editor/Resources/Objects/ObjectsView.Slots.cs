@@ -455,15 +455,22 @@ namespace BS.SDKEditor.Objects
             Meter("Materials", have.Materials, limits.Materials, v => $"{v:0}", true, parent);
             if (_avatars || have.JiggleBones > 0) Meter("Jiggle bones", have.JiggleBones, limits.JiggleBones, v => $"{v:0}", false, parent);
             Meter("Meshes + textures", have.DataBytes / MB, limits.DataBytes / MB, v => $"{v:0.#} MB", true, parent);
-            if (have.DataBytes <= limits.DataBytes && have.Materials <= limits.Materials) return;
-            var fit = new Button(() => Optimize(level))
-            {
-                text = $"Optimize for {ContentSafety.Name(level)}",
-                tooltip = "Own copy for this level · materials merged into atlases · textures shrunk to fit · original untouched",
-            };
-            fit.AddToClassList("objects__meter-fit");
-            fit.SetEnabled(!_busy);
-            parent.Add(fit);
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row } };
+            if (have.DataBytes > limits.DataBytes || have.Materials > limits.Materials)
+                row.Add(OptimizeButton($"Optimize for {ContentSafety.Name(level)}",
+                    "Own copy for this level · materials merged into atlases · textures shrunk to fit · original untouched", () => Optimize(level, false)));
+            if (_avatars)
+                row.Add(OptimizeButton("Full bake",
+                    "Own copy for this level · one mesh with LODs (fewer triangles far away; over the level's limit, a lighter LOD becomes full detail) · one solid + one see-through material · PBR parts turn Toon · toggled parts stay apart", () => Optimize(level, true)));
+            if (row.childCount > 0) parent.Add(row);
+        }
+
+        Button OptimizeButton(string text, string tooltip, System.Action clicked)
+        {
+            var button = new Button(clicked) { text = text, tooltip = tooltip };
+            button.AddToClassList("objects__meter-fit");
+            button.SetEnabled(!_busy);
+            return button;
         }
 
         /// <summary>
@@ -477,14 +484,8 @@ namespace BS.SDKEditor.Objects
             var have = ContentSafety.MeasureOf(from);
             var limits = ContentSafety.LimitsFor(Kind, level);
             if (have.Triangles > limits.Triangles || (have.Materials <= limits.Materials && have.DataBytes <= limits.DataBytes)) return;
-            var fit = new Button(() => Optimize(level))
-            {
-                text = $"Make an optimized {ContentSafety.Name(level)} version",
-                tooltip = $"Copy of {from.name} · materials merged into atlases · textures shrunk to fit",
-            };
-            fit.AddToClassList("objects__meter-fit");
-            fit.SetEnabled(!_busy);
-            parent.Add(fit);
+            parent.Add(OptimizeButton($"Make an optimized {ContentSafety.Name(level)} version",
+                $"Copy of {from.name} · materials merged into atlases · textures shrunk to fit", () => Optimize(level, false)));
         }
 
         /// <summary>The version a new one for <paramref name="level"/> is made from: the next more trusting slot's.</summary>
@@ -517,7 +518,7 @@ namespace BS.SDKEditor.Objects
         /// Brings the version in <paramref name="level"/>'s slot under that level's data limit. A prefab in other slots too gets a
         /// version of its own for this level first (lined up as it was), so the others keep their textures.
         /// </summary>
-        void Optimize(SafetyLevel level)
+        void Optimize(SafetyLevel level, bool full)
         {
             var prefab = Slot(level) ?? FitSource(level);
             if (prefab == null || _busy) return;
@@ -551,8 +552,15 @@ namespace BS.SDKEditor.Objects
             try
             {
                 EditorUtility.DisplayProgressBar("Optimize", "Merging materials", 0.3f);
-                if (ContentSafety.MeasureOf(version).Materials > limits.Materials)
-                    notes.Add(MaterialCombiner.Combine(version, 2048, out _));
+                if (full || ContentSafety.MeasureOf(version).Materials > limits.Materials)
+                    notes.Add(MaterialCombiner.Combine(version, 2048, full, out _));
+                if (full)
+                {
+                    EditorUtility.DisplayProgressBar("Optimize", "Merging meshes", 0.55f);
+                    notes.Add(MeshMerger.Merge(version));
+                    EditorUtility.DisplayProgressBar("Optimize", "Making LODs", 0.65f);
+                    notes.Add(MeshMerger.AddLods(version, limits.Triangles));
+                }
                 EditorUtility.DisplayProgressBar("Optimize", "Shrinking textures", 0.7f);
                 var problem = LevelVersions.FitData(version, Kind, level);
                 if (problem != null) { notes.Add(problem); failed = true; }
