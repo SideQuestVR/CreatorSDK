@@ -6,8 +6,8 @@ using UnityEngine.UIElements;
 namespace BS.SDKEditor.Objects
 {
     /// <summary>
-    /// The Avatars tab's alignment with the robot: each avatar version's first row says whether its prefab is lined up and
-    /// opens Align (<see cref="AvatarAlignmentWindow"/>). The pose is kept in the setup for the prefab (several slots with
+    /// The Avatars tab's alignment with the robot: each avatar version's first row says how its prefab is lined up and
+    /// opens Adjust (<see cref="AvatarAlignmentWindow"/>). With nothing saved, it is lined up on its own (<see cref="AvatarFits.Auto"/>). The pose is kept in the setup for the prefab (several slots with
     /// the same prefab share it), and the build puts it on that version's copy (<see cref="BSAvatarFit"/>); the prefab never
     /// changes.
     /// </summary>
@@ -26,18 +26,21 @@ namespace BS.SDKEditor.Objects
             row.AddToClassList("objects__fit");
             if (last) row.AddToClassList("checklist-row--last");
             var icon = Element("checklist-row__icon", row);
-            var iconName = fit == null ? "console.infoicon.sml" : outOfDate ? "console.warnicon.sml" : "TestPassed";
+            var iconName = !humanoid ? "console.infoicon.sml" : outOfDate ? "console.warnicon.sml" : "TestPassed";
             if (EditorGUIUtility.IconContent(iconName).image is Texture2D image) icon.style.backgroundImage = new StyleBackground(image);
             var body = Element("checklist-row__body", row);
-            var text = Text(fit == null ? "Not aligned · import pose"
-                : outOfDate ? "Pose changed since aligning · align again"
-                : "Aligned with robot", "objects__check", body);
+            var auto = fit == null && humanoid;
+            var text = Text(!humanoid ? "Not aligned · needs a humanoid rig"
+                : auto ? (AvatarFits.AutoKept(prefab) is string kept ? $"Auto-aligned · {kept} kept as modelled" : "Auto-aligned with robot")
+                : fit.bones == null || fit.bones.Count == 0 ? "Own pose · not turned"
+                : outOfDate ? "Pose changed since adjusting · adjust again"
+                : "Aligned with robot · adjusted", "objects__check", body);
             if (outOfDate) text.AddToClassList("alt-warning");
 
             var actions = Element("checklist-row__actions", row);
-            FitButton("Align", humanoid ? "Line the avatar up with the robot's T-pose. FlexaBody wears it in the pose you save." : "It needs a humanoid rig first.",
+            FitButton("Adjust", humanoid ? "Check or fix the pose against the robot (fingers, feet). FlexaBody wears the pose you save." : "It needs a humanoid rig first.",
                 () => OpenAlignment(prefab), actions, humanoid);
-            if (fit != null) FitButton("Remove", "Forget the alignment: FlexaBody uses the model's import pose.", () => RemoveFit(prefab), actions, true);
+            if (fit != null) FitButton("Auto", "Forget the saved pose: line it up on its own again.", () => RemoveFit(prefab), actions, true);
             return row;
         }
 
@@ -90,14 +93,14 @@ namespace BS.SDKEditor.Objects
             CheckSlots();
         }
 
-        /// <summary>The alignment of each slot's prefab that has one, as the build puts it on that version's copy.</summary>
+        /// <summary>Each slot's prefab's alignment (saved, else automatic), as the build puts it on that version's copy.</summary>
         Dictionary<GameObject, BSAvatarFit.Bone[]> FitsToBuild()
         {
             var fits = new Dictionary<GameObject, BSAvatarFit.Bone[]>();
-            if (!_avatars || _setup == null) return fits;
+            if (!_avatars) return fits;
             foreach (var prefab in Prefabs)
             {
-                var fit = _setup.FitFor(prefab);
+                var fit = AvatarFits.Worn(_setup, prefab);
                 if (fit != null) fits[prefab] = AvatarFits.ToBuild(fit);
             }
             return fits;
