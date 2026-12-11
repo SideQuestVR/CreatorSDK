@@ -1,4 +1,4 @@
-// <mirror source="Assets/Systems/Attachments/AttachmentsSystem.cs" sha256="19c58ca4126b170b5d6a6b131adb21b7c52c8983ad2b662a4307954e336ca351" mode="port" />
+// <mirror source="Assets/Systems/Attachments/AttachmentsSystem.cs" sha256="885f75a199b09376352a4eac3be4f5bf165755bc1428287394ea98d0f27c7115" mode="port" />
 // <mirror source="Assets/Systems/Attachments/SeatExitClearance.cs" sha256="d6424da0872ea24759d32aad5b0ad31317c7d8f47be2513bfcac8d1e696c766c" mode="port" />
 // AttachmentsSystem's seat handling (ToggleFlexaPhysics, the authored seat animation, IgnoreSeatCollisions and the hold on
 // getting off, HoldSeatCollisionsUntilClear with SeatExitClearance) on the SDK's FlexaBody player, for SdkAttachments and
@@ -254,6 +254,10 @@ namespace BS
         void FixedUpdate()
         {
             if (_seatExitPairs.Count == 0)
+                return;
+            // Just off the seat, the rig's own colliders are off until the seat's exit puts the player down (FlexaMover):
+            // a collider that is off counts as clear, and the hold would end before the player has moved.
+            if (Mover != null && Mover.SeatReleasePending)
                 return;
             bool bodyInside = false;
             foreach (var pair in _seatExitPairs)
