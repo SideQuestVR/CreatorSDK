@@ -106,6 +106,8 @@ namespace BS.SDKEditor.Objects
                 else foreach (var mesh in meshes) Rebase(mesh, Mathf.Min(start, mesh.lodCount - 1));
                 foreach (var mesh in meshes) Lods(mesh, lodCount, heads[mesh]);
             }
+            // Last, as it adds vertices (the head mask above is per vertex): reduced levels keep their surfaces' normals.
+            foreach (var mesh in meshes) ShellLods.KeepNormals(mesh);
             // The far levels: one closed shell instead of shards of every part.
             // Built with the arms in the T-pose: arms held down by its sides would melt into the body at a shell's few voxels.
             var poses = TPose(version, renderers, meshes);

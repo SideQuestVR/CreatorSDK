@@ -154,6 +154,80 @@ namespace BS.SDKEditor.Objects
             return (positions, matrices);
         }
 
+        /// <summary>
+        /// The reduced levels before the shell (1 up to <see cref="ShellLevels.StandardLevels"/>): a reduction can stretch a
+        /// surface's rim (a leaf's edge, its normals pointing down) over a new, front-facing triangle, which then shows as a grey,
+        /// wrongly lit patch. Such a new triangle's corners that point well away from it get a copy of their vertex with the
+        /// normal of the triangles they stretched over. Triangles LOD 0 has too are left as made. Returns how many vertices it added.
+        /// </summary>
+        internal static int KeepNormals(Mesh mesh)
+        {
+            if (mesh.lodCount < 2 || !mesh.HasVertexAttribute(VertexAttribute.Normal)) return 0;
+            var levels = Levels(mesh);
+            var positions = mesh.vertices;
+            var normals = mesh.normals;
+            var uvs = new List<Vector2>();
+            mesh.GetUVs(0, uvs);
+            if (uvs.Count != positions.Length) uvs = Enumerable.Repeat(Vector2.zero, positions.Length).ToList();
+            var atLod0 = new HashSet<(int, int, int)>();
+            foreach (var part in levels)
+                for (var t = 0; t < part[0].Length; t += 3) atLod0.Add(Sorted(part[0][t], part[0][t + 1], part[0][t + 2]));
+            const float Agrees = 0.3f;
+            var addPositions = new List<Vector3>();
+            var addNormals = new List<Vector3>();
+            var addUvs = new List<Vector2>();
+            var addFrom = new List<int>();
+            for (var l = 1; l < Math.Min(ShellLevels.StandardLevels, levels[0].Count); l++)
+            {
+                // Per vertex, the (area-weighted) faces of the new triangles it points away from.
+                var away = new Dictionary<int, Vector3>();
+                var corners = new List<(int part, int index)>();
+                for (var s = 0; s < levels.Count; s++)
+                {
+                    var tris = levels[s][l];
+                    for (var t = 0; t < tris.Length; t += 3)
+                    {
+                        if (atLod0.Contains(Sorted(tris[t], tris[t + 1], tris[t + 2]))) continue;
+                        var face = Vector3.Cross(positions[tris[t + 1]] - positions[tris[t]], positions[tris[t + 2]] - positions[tris[t]]);
+                        var facing = face.normalized;
+                        if (facing == Vector3.zero) continue;
+                        for (var c = 0; c < 3; c++)
+                        {
+                            var v = tris[t + c];
+                            if (Vector3.Dot(normals[v], facing) >= Agrees) continue;
+                            away[v] = (away.TryGetValue(v, out var sum) ? sum : Vector3.zero) + face;
+                            corners.Add((s, t + c));
+                        }
+                    }
+                }
+                var copy = new Dictionary<int, int>();
+                foreach (var pair in away)
+                {
+                    var surface = pair.Value.normalized;
+                    if (surface == Vector3.zero) continue;
+                    copy[pair.Key] = positions.Length + addPositions.Count;
+                    addPositions.Add(positions[pair.Key]);
+                    addNormals.Add(surface);
+                    addUvs.Add(uvs[pair.Key]);
+                    addFrom.Add(pair.Key);
+                }
+                foreach (var (part, index) in corners)
+                    if (copy.TryGetValue(levels[part][l][index], out var to)) levels[part][l][index] = to;
+            }
+            if (addPositions.Count == 0) return 0;
+            Append(mesh, addPositions, addNormals, addUvs, addFrom, copies: true);
+            SetLevels(mesh, levels);
+            return addPositions.Count;
+        }
+
+        static (int, int, int) Sorted(int a, int b, int c)
+        {
+            if (a > b) (a, b) = (b, a);
+            if (b > c) (b, c) = (c, b);
+            if (a > b) (a, b) = (b, a);
+            return (a, b, c);
+        }
+
         /// <summary>Every part's index list per LOD level ([part][level]), as absolute vertex indices.</summary>
         internal static List<List<int[]>> Levels(Mesh mesh)
         {
@@ -214,8 +288,12 @@ namespace BS.SDKEditor.Objects
             mesh.bounds = bounds;
         }
 
-        /// <summary>Adds vertices to every attribute the mesh has; blend shapes and other UV sets get zeros, colours white.</summary>
-        internal static void Append(Mesh mesh, List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> weightsFrom)
+        /// <summary>
+        /// Adds vertices to every attribute the mesh has; blend shapes and other UV sets get zeros, colours white. With
+        /// <paramref name="copies"/> they are copies of their <paramref name="weightsFrom"/> vertex but for position, normal and UV:
+        /// its blend shapes, colour, other UV sets and tangent (turned to the new normal) too.
+        /// </summary>
+        internal static void Append(Mesh mesh, List<Vector3> positions, List<Vector3> normals, List<Vector2> uvs, List<int> weightsFrom, bool copies = false)
         {
             var oldCount = mesh.vertexCount;
             var newCount = oldCount + positions.Count;
@@ -230,6 +308,9 @@ namespace BS.SDKEditor.Objects
                     Vector3[] dv = new Vector3[oldCount], dn = new Vector3[oldCount], dt = new Vector3[oldCount];
                     mesh.GetBlendShapeFrameVertices(s, f, dv, dn, dt);
                     Array.Resize(ref dv, newCount); Array.Resize(ref dn, newCount); Array.Resize(ref dt, newCount);
+                    if (copies)
+                        for (var i = 0; i < weightsFrom.Count; i++)
+                            if (weightsFrom[i] >= 0) { dv[oldCount + i] = dv[weightsFrom[i]]; dn[oldCount + i] = dn[weightsFrom[i]]; dt[oldCount + i] = dt[weightsFrom[i]]; }
                     frames.Add((mesh.GetBlendShapeFrameWeight(s, f), dv, dn, dt));
                 }
                 shapes.Add((mesh.GetBlendShapeName(s), frames));
@@ -258,15 +339,18 @@ namespace BS.SDKEditor.Objects
             mesh.vertices = allPositions;
             if (hasNormals) mesh.normals = oldNormals.Concat(normals).ToArray();
             if (hasTangents)
-                mesh.tangents = oldTangents.Concat(normals.Select(n =>
+                mesh.tangents = oldTangents.Concat(normals.Select((n, i) =>
                 {
-                    var t = Vector3.Cross(n, Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
-                    return new Vector4(t.x, t.y, t.z, 1f);
+                    var from = copies ? weightsFrom[i] : -1;
+                    var t = from >= 0 ? Vector3.ProjectOnPlane(oldTangents[from], n).normalized : Vector3.zero;
+                    if (t == Vector3.zero) t = Vector3.Cross(n, Mathf.Abs(n.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
+                    return new Vector4(t.x, t.y, t.z, from >= 0 && oldTangents[from].w < 0f ? -1f : 1f);
                 })).ToArray();
-            if (hasColors) mesh.colors32 = oldColors.Concat(Enumerable.Repeat(new Color32(255, 255, 255, 255), positions.Count)).ToArray();
+            if (hasColors) mesh.colors32 = oldColors.Concat(weightsFrom.Select(f => copies && f >= 0 ? oldColors[f] : new Color32(255, 255, 255, 255))).ToArray();
             foreach (var (channel, dimension, values) in uvSets)
             {
-                values.AddRange(channel == 0 ? uvs.Select(u => (Vector4)u) : Enumerable.Repeat(Vector4.zero, positions.Count));
+                var old = values.ToArray();
+                values.AddRange(channel == 0 ? uvs.Select(u => (Vector4)u) : weightsFrom.Select(f => copies && f >= 0 ? old[f] : Vector4.zero));
                 if (dimension <= 2) mesh.SetUVs(channel, values.Select(v => (Vector2)v).ToList());
                 else if (dimension == 3) mesh.SetUVs(channel, values.Select(v => (Vector3)v).ToList());
                 else mesh.SetUVs(channel, values);

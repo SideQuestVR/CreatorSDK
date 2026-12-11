@@ -230,6 +230,32 @@ namespace BS.SDKEditor.Objects
             SwapTextures(version, swaps, folder);
         }
 
+        /// <summary>
+        /// Gives <paramref name="material"/>'s PNG maps copies of the version's own (in its textures folder) before anything is
+        /// drawn into them: a map it still shares with the original (or another avatar) is never changed. Whether it swapped any
+        /// (the version's renderers then hold a copy of the material).
+        /// </summary>
+        internal static bool OwnTextures(GameObject version, Material material)
+        {
+            if (version == null || material == null) return false;
+            var folder = CopiesFolder(version);
+            var swaps = new Dictionary<Texture, Texture>();
+            foreach (var id in material.GetTexturePropertyNameIDs())
+            {
+                if (!(material.GetTexture(id) is Texture2D map) || swaps.ContainsKey(map)) continue;
+                var path = AssetDatabase.GetAssetPath(map);
+                if (string.IsNullOrEmpty(path) || !path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || path.StartsWith(folder + "/")) continue;
+                if (!AssetDatabase.IsValidFolder(folder))
+                    AssetDatabase.CreateFolder(Path.GetDirectoryName(folder).Replace('\\', '/'), Path.GetFileName(folder));
+                var copyPath = AssetDatabase.GenerateUniqueAssetPath($"{folder}/{Path.GetFileName(path)}");
+                if (!AssetDatabase.CopyAsset(path, copyPath)) continue;
+                swaps[map] = AssetDatabase.LoadAssetAtPath<Texture>(copyPath);
+            }
+            if (swaps.Count == 0) return false;
+            SwapTextures(version, swaps, folder);
+            return true;
+        }
+
         /// <summary>The version's materials that use a swapped texture get copies (in <paramref name="folder"/>) that use the smaller one.</summary>
         static void SwapTextures(GameObject version, Dictionary<Texture, Texture> swaps, string folder)
         {

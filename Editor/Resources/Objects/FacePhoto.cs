@@ -298,6 +298,12 @@ namespace BS.SDKEditor.Objects
                 var levels = ShellLods.Levels(mesh);
                 var main = Enumerable.Range(0, levels.Count).OrderByDescending(s => levels[s][0].Length).First();
                 var material = renderer.sharedMaterials.ElementAtOrDefault(main);
+                // The picture is drawn into the maps: never into ones the original still uses.
+                if (LevelVersions.OwnTextures(version, material))
+                {
+                    renderer = version.GetComponentsInChildren<SkinnedMeshRenderer>(true).First(r => r.sharedMesh == mesh);
+                    material = renderer.sharedMaterials.ElementAtOrDefault(main);
+                }
                 var atlas = material != null && material.HasProperty("_BaseMap") ? material.GetTexture("_BaseMap") as Texture2D : null;
                 var atlasPath = atlas != null ? AssetDatabase.GetAssetPath(atlas) : null;
                 if (atlasPath == null || !atlasPath.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return "face photo: no atlas";
@@ -312,11 +318,13 @@ namespace BS.SDKEditor.Objects
                 var toRoot = version.transform.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
                 var positions = mesh.vertices;
                 var normals = mesh.normals;
+                // Where each vertex stands as the photo saw it: skinned, as a mesh stored at another scale than its bones has it.
+                var placed = Placed(renderer, version.transform, positions, toRoot);
                 var framed = new Vector2[positions.Length];
                 var front = new float[positions.Length];
                 for (var v = 0; v < positions.Length; v++)
                 {
-                    var p = toRoot.MultiplyPoint3x4(positions[v]) - photo.Center;
+                    var p = placed[v] - photo.Center;
                     framed[v] = new Vector2(Vector3.Dot(p, photo.Right) / photo.Size + 0.5f, Vector3.Dot(p, photo.Up) / photo.Size + 0.5f);
                     front[v] = Vector3.Dot(p, photo.Forward) / photo.Size;
                 }
@@ -346,8 +354,7 @@ namespace BS.SDKEditor.Objects
                     {
                         int a = tris[t], b = tris[t + 1], c = tris[t + 2];
                         if (!Inside(a) || !Inside(b) || !Inside(c)) continue;
-                        var pa = toRoot.MultiplyPoint3x4(positions[a]);
-                        var facing = Vector3.Cross(toRoot.MultiplyPoint3x4(positions[b]) - pa, toRoot.MultiplyPoint3x4(positions[c]) - pa).normalized;
+                        var facing = Vector3.Cross(placed[b] - placed[a], placed[c] - placed[a]).normalized;
                         if (Vector3.Dot(facing, photo.Forward) < 0.25f) continue;
                         tris[t] = Pictured(a);
                         tris[t + 1] = Pictured(b);
@@ -357,7 +364,7 @@ namespace BS.SDKEditor.Objects
                 }
                 if (changed == 0) return "face photo: no face triangles";
 
-                WriteAtlas(material, photo, spot, uvs, levels[main][0], positions, toRoot);
+                WriteAtlas(material, photo, spot, uvs, levels[main][0], placed, Matrix4x4.identity);
                 ShellLods.Append(mesh, addPositions, addNormals, addUvs, addFrom);
                 ShellLods.SetLevels(mesh, levels);
                 EditorUtility.SetDirty(mesh);
@@ -368,6 +375,39 @@ namespace BS.SDKEditor.Objects
             {
                 foreach (var image in photo.Images.Values) UnityEngine.Object.DestroyImmediate(image);
             }
+        }
+
+        /// <summary>Each vertex in <paramref name="root"/>'s space as its bones pose it; by <paramref name="toRoot"/> when it has no skin.</summary>
+        static Vector3[] Placed(SkinnedMeshRenderer renderer, Transform root, Vector3[] positions, Matrix4x4 toRoot)
+        {
+            var mesh = renderer.sharedMesh;
+            var bones = renderer.bones;
+            var bindposes = mesh.bindposes;
+            var perVertex = mesh.GetBonesPerVertex();
+            var weights = mesh.GetAllBoneWeights();
+            var placed = new Vector3[positions.Length];
+            if (bones.Length == 0 || bindposes.Length != bones.Length || perVertex.Length != positions.Length || bones.Any(b => b == null))
+            {
+                for (var v = 0; v < positions.Length; v++) placed[v] = toRoot.MultiplyPoint3x4(positions[v]);
+                return placed;
+            }
+            var skin = new Matrix4x4[bones.Length];
+            for (var b = 0; b < bones.Length; b++) skin[b] = root.worldToLocalMatrix * bones[b].localToWorldMatrix * bindposes[b];
+            var w = 0;
+            for (var v = 0; v < positions.Length; v++)
+            {
+                var sum = Vector3.zero;
+                var total = 0f;
+                for (var k = 0; k < perVertex[v]; k++, w++)
+                {
+                    var weight = weights[w];
+                    if (weight.boneIndex < 0 || weight.boneIndex >= skin.Length) continue;
+                    sum += skin[weight.boneIndex].MultiplyPoint3x4(positions[v]) * weight.weight;
+                    total += weight.weight;
+                }
+                placed[v] = total > 0f ? sum / total : toRoot.MultiplyPoint3x4(positions[v]);
+            }
+            return placed;
         }
 
         /// <summary>The biggest empty square (pixels) in the atlas, at most <see cref="Pixels"/>, keeping a cell clear around it.</summary>
