@@ -962,6 +962,10 @@ public class BuilderWindow : EditorWindow
             uploadTab.AddToClassList("builder__tab");
             pages.Add(uploadTab);
             avatarsPageButtons[false] = uploadTab;
+            // The test drive's Play, at the right end of the tabs.
+            pages.Add(new VisualElement { style = { flexGrow = 1 } });
+            avatarPlay = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginBottom = 2 } };
+            pages.Add(avatarPlay);
             BS.SDKEditor.AvatarBuilderView.CreatorStepChanged = UpdateAvatarStepTabs;
             avatarsPage.Add(pages);
             avatarsMake = new VisualElement { name = "AvatarMake" };
@@ -994,12 +998,19 @@ public class BuilderWindow : EditorWindow
     VisualElement avatarsMake, avatarsUpload;
     readonly Dictionary<bool, Button> avatarsPageButtons = new Dictionary<bool, Button>();
     readonly List<(string name, Button button)> avatarStepButtons = new List<(string, Button)>();
+    VisualElement avatarPlay;
 
     /// <summary>The Creator's step tabs: the open one marked while Make shows, each with its state as a coloured dot.</summary>
     void UpdateAvatarStepTabs()
     {
         bool make = avatarsMake != null && avatarsMake.style.display != DisplayStyle.None;
         int open = BS.SDKEditor.AvatarBuilderView.CreatorStep?.Invoke() ?? 0;
+        if (avatarPlay != null)
+        {
+            avatarPlay.Clear();
+            var play = BS.SDKEditor.AvatarBuilderView.CreatorPlay?.Invoke();
+            if (play != null) avatarPlay.Add(play);
+        }
         for (int i = 0; i < avatarStepButtons.Count; i++)
         {
             var (name, button) = avatarStepButtons[i];

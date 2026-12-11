@@ -104,6 +104,7 @@ namespace BS.AvatarCreator
             BS.SDKEditor.AvatarBuilderView.CreatorStepShown = index => instance == null || instance.StepShown((Step)index);
             BS.SDKEditor.AvatarBuilderView.CreatorStep = () => instance != null ? (int)instance.step : 0;
             BS.SDKEditor.AvatarBuilderView.CreatorUploadPrefab = () => instance != null ? instance.UploadPrefab : null;
+            BS.SDKEditor.AvatarBuilderView.CreatorPlay = () => instance != null ? instance.PlayButton() : null;
             BS.SDKEditor.AvatarBuilderView.CreatorShowStep = index =>
             {
                 Instance.step = (Step)Mathf.Clamp(index, 0, (int)Step.Optimize);

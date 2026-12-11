@@ -164,7 +164,7 @@ namespace BS.AvatarCreator
                 step == Step.Jiggle ? "Drag to spin the avatar (jiggle swings) · right-drag to pan · scroll to zoom · F to frame"
                 : step == Step.Check ? "T-pose · drag to orbit · right-drag to pan · scroll to zoom · F to frame"
                 : step == Step.Face ? "Face · drag to orbit · scroll to zoom"
-                : step == Step.Optimize ? (compareOriginal ? "Original" : "Optimized") + " · drag to orbit · LOD slider above · F to frame"
+                : step == Step.Optimize ? (compareOriginal ? "Original" : "Optimized") + (previewRemote ? " · Remote · LOD slider above" : " · Local (LOD 0)") + " · drag to orbit · F to frame"
                 : Showing == PreviewShows.Locomotion ? "Click, then WASD walk · Shift runs · Q/E turn · C crouch · Space jump · drag orbits"
                 : "Drag to orbit · right-drag to pan · scroll to zoom · F to frame", hint);
         }
@@ -754,7 +754,26 @@ namespace BS.AvatarCreator
             // An avatar with LOD groups: a slider through its levels (Auto: the camera's distance picks, as in the app).
             // Levels of detail are compared on the Optimize step.
             int lods = stage != null && step == Step.Optimize ? stage.LodCount : 0;
-            if (lods > 1)
+            // Local: the wearer's own view, always the whole mesh. Remote: other players', whose distance picks the level.
+            if (stage != null && step == Step.Optimize)
+                foreach (var remote in new[] { false, true })
+                {
+                    var b = new Button(() =>
+                    {
+                        previewRemote = remote;
+                        stage.ForcedLod = remote ? -1 : 0;
+                        Refresh();
+                    })
+                    {
+                        text = remote ? "Remote" : "Local",
+                        tooltip = remote ? "As other players see it: its levels of detail, by distance or with the LOD slider." : "As you see yourself wearing it: always the whole mesh (LOD 0).",
+                        style = { marginLeft = remote ? 0 : 12, marginRight = 2 },
+                    };
+                    if (remote == previewRemote) Primary(b);
+                    b.style.height = StyleKeyword.Null;
+                    previewBar.Add(b);
+                }
+            if (lods > 1 && previewRemote)
             {
                 string Shows(int level) => level < 0 ? "Auto" : $"LOD {level} · {stage.LodTriangles(level):N0} triangles";
                 var info = new Label(Shows(stage.ForcedLod)) { style = { marginLeft = 6, unityTextAlign = TextAnchor.MiddleLeft, color = Grey } };
@@ -907,6 +926,7 @@ namespace BS.AvatarCreator
             if (step != Step.Move && stage.HideHead) stage.HideHead = false;
             if (step != Step.Check && step != Step.Jiggle && step != Step.Move) stage.ShowBones = false;
             if (step != Step.Optimize && stage.ForcedLod != -1) stage.ForcedLod = -1;
+            if (step == Step.Optimize && !previewRemote) stage.ForcedLod = 0;
             if (step != Step.Optimize && stage.Zoom > 3f) stage.Zoom = 1f;
             // Talking and eyes are tried on the Face step only.
             if (step != Step.Face)

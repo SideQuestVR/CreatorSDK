@@ -16,6 +16,8 @@ namespace BS.AvatarCreator
     {
         /// <summary>On the Optimize step: the 3D view shows the saved prefab instead of the level's version.</summary>
         [SerializeField] bool compareOriginal;
+        /// <summary>Optimize's preview as other players see the avatar (its levels of detail) rather than as its wearer does (always LOD 0).</summary>
+        [SerializeField] bool previewRemote;
 
         [SerializeField] string optimizeNote;
         [SerializeField] bool optimizeFailed;

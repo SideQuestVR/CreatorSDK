@@ -38,6 +38,8 @@ namespace BS.SDKEditor
         internal static Action<int> CreatorShowStep;
         /// <summary>A step's state (done, optional, 2 blocking...) and its colour, for its tab.</summary>
         internal static Func<int, (string state, Color color)> CreatorStepState;
+        /// <summary>The Creator's Play button (its test drive), right of the step tabs; null while there is nothing to play.</summary>
+        internal static Func<VisualElement> CreatorPlay;
         /// <summary>Set by the Builder: the Creator's step or a step's state changed, so its tabs update.</summary>
         internal static Action CreatorStepChanged;
         /// <summary>The prefab the creator made, for the Upload page: its Full Trust copy when Optimize made one.</summary>
