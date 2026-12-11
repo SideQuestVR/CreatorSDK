@@ -364,8 +364,10 @@ namespace BS
             // Latches: nothing unlocks them before the space is left or rejoined (BSSceneSettings.IsMegaphoneLocked).
             if (isMegaphoneLocked && !site && !settings.IsMegaphoneLocked) settings.IsMegaphoneLocked = true;
             if (isObjectSpawningLocked && !settings.IsObjectSpawningLocked) settings.IsObjectSpawningLocked = true;
-            if (isCustomAvatarsLocked && !settings.IsCustomAvatarsLocked) settings.IsCustomAvatarsLocked = true;
-            if (isCustomAvatarScriptingLocked && !settings.IsCustomAvatarScriptingLocked) settings.IsCustomAvatarScriptingLocked = true;
+            // The custom avatar locks go with the site's switches: kept out like the values above while altvr.app decides.
+            if (isCustomAvatarsLocked && Has(PropertyName.isCustomAvatarsLocked, true) && !settings.IsCustomAvatarsLocked) settings.IsCustomAvatarsLocked = true;
+            if (isCustomAvatarScriptingLocked && Has(PropertyName.isCustomAvatarScriptingLocked, true) && !settings.IsCustomAvatarScriptingLocked)
+                settings.IsCustomAvatarScriptingLocked = true;
 
 #if !GREENFIELD_PROJECT
             if (!loggedSdkNote)

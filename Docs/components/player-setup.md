@@ -194,7 +194,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `enableHandHold` | boolean | true | `EnableHandHold`: players can hold hands |
 | `enableRadar` | boolean | true | `EnableRadar`: the radar is shown |
 | `enableNametags` | boolean | true | `EnableNametags`: name tags show above players |
-| `enablePortals` | boolean | true | `EnablePortals`: portals to other spaces are shown |
+| `enablePortals` | boolean | true | `EnablePortals`: players can open portals to other spaces from their menu, and see the ones others open. Portals you build into the world still work |
 | `enableGuests` | boolean | true | `EnableGuests`: `false` turns away players who aren't signed in as the space loads |
 | `refreshRate` | number | 72 | `RefreshRate`: the display refresh rate on Quest, e.g. 72, 90 or 120 |
 | `clippingPlane` | Vector2 | (0.02, 1500) | `ClippingPlane`: the camera's near (`x`) and far (`y`) clipping planes, in metres |
@@ -208,7 +208,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `physicsAirControlSpeed` | number | 2.4 | `PhysicsAirControlSpeed`: how fast players can steer in the air, in metres per second |
 | `physicsAirControlAcceleration` | number | 6 | `PhysicsAirControlAcceleration`: how quickly they steer in the air |
 | `physicsDrag` | number | 0 | `PhysicsDrag`: drag on the player's body |
-| `physicsFreeFallAngularDrag` | number | 6 | `PhysicsFreeFallAngularDrag`: angular drag while falling |
+| `physicsFreeFallAngularDrag` | number | 6 | `PhysicsFreeFallAngularDrag`: how quickly a tumbling player's spin slows (players who turned on Free Fall in their own settings) |
 | `physicsJumpStrength` | number | 1 | `PhysicsJumpStrength`: jump strength multiplier |
 | `physicsHandPositionStrength` | number | 1 | `PhysicsHandPositionStrength`: how strongly the hands follow the controllers' position |
 | `physicsHandRotationStrength` | number | 1 | `PhysicsHandRotationStrength`: how strongly the hands follow the controllers' rotation |
@@ -218,7 +218,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `physicsGrappleSpringiness` | number | 10 | `PhysicsGrappleSpringiness`: grapple springiness |
 | `physicsGorillaMode` | boolean | false | `PhysicsGorillaMode`: in VR, players move by pushing their hands against the floor and walls instead of with the sticks |
 
-`enableHandHold`, `enableRadar`, `enablePortals` and `physicsFreeFallAngularDrag` don't work in the app yet: see [Not working yet](../javascript-api/scene-settings.md#not-working-yet). SDK Play Mode follows `enableTeleport`, `teleportMaxRange`, `enableForceGrab`, `enableRun`, the safety net and its height, `enableDistanceLimit` and `clippingPlane`; the `physics…` settings only take effect in the app.
+`enableHandHold` and `enableRadar` don't work in the app yet: see [Not working yet](../javascript-api/scene-settings.md#not-working-yet). SDK Play Mode follows `enableTeleport`, `teleportMaxRange`, `enableForceGrab`, `enableRun`, the safety net and its height, `enableDistanceLimit` and `clippingPlane`; the `physics…` settings only take effect in the app.
 
 **Locks**
 
@@ -228,7 +228,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `isPhysicsSettingsLocked` | boolean | false | The same for the player physics settings. |
 | `isMegaphoneLocked` | boolean | false | Locks the megaphone: only moderators can megaphone people, and [Megaphone Volumes](special.md#megaphonevolume) and `enableMegaphone` stop working. Players can still turn their own megaphone off. Once on it stays on until the player leaves or rejoins the space: nothing can unlock it before then, this component included. |
 | `isObjectSpawningLocked` | boolean | false | Locks object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `enableObjectSpawning` says. Once on it stays on until the player leaves or rejoins the space: nothing can unlock it before then, this component included. |
-| `isCustomAvatarsLocked` | boolean | false | Turns custom avatars off, moderators' included, until the player leaves or rejoins the space: nothing can turn them back on before then. Like `customAvatarsAllowed`, it decides for players whose Custom Avatars setting is World Controlled. |
+| `isCustomAvatarsLocked` | boolean | false | Turns custom avatars off, moderators' included, until the player leaves or rejoins the space: nothing in the world can turn them back on before then. Like `customAvatarsAllowed`, it decides for players whose Custom Avatars setting is World Controlled. |
 | `isCustomAvatarScriptingLocked` | boolean | false | Turns custom avatars' scripts off the same way. |
 
 Locks only ever lock: setting one back to `false` doesn't unlock the settings. A lock someone else set first also stops this component: it leaves those settings alone.
