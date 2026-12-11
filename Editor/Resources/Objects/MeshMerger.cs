@@ -70,7 +70,7 @@ namespace BS.SDKEditor.Objects
             var folder = $"{Path.GetDirectoryName(path).Replace('\\', '/')}/{version.name} Textures/";
             var renderers = version.GetComponentsInChildren<Renderer>(true);
             var meshes = renderers.Select(r => r is SkinnedMeshRenderer s ? s.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh)
-                .Where(m => m != null && AssetDatabase.GetAssetPath(m).StartsWith(folder) && m.isReadable).Distinct().ToList();
+                .Where(m => m != null && AssetDatabase.GetAssetPath(m).StartsWith(folder)).Distinct().ToList();
             if (meshes.Count == 0) return "LODs: no merged mesh";
             long Triangles(Mesh m, int lod) => Enumerable.Range(0, m.subMeshCount).Sum(s => (long)m.GetLod(s, Mathf.Min(lod, m.lodCount - 1)).indexCount / 3);
             var others = renderers.Select(r => r is SkinnedMeshRenderer s ? s.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh)
@@ -113,7 +113,7 @@ namespace BS.SDKEditor.Objects
             mesh.bounds = bounds;
         }
 
-        /// <summary>The renderers that can be drawn as one: on, readable, triangles only, and never switched by the avatar.</summary>
+        /// <summary>The renderers that can be drawn as one: on, triangles only, and never switched by the avatar.</summary>
         static List<Renderer> Mergeable(GameObject root)
         {
             var switched = Switched(root);
@@ -125,7 +125,7 @@ namespace BS.SDKEditor.Objects
                 if (face != null && renderer == face.sprite) continue;
                 var mesh = renderer is SkinnedMeshRenderer skinned ? skinned.sharedMesh
                     : renderer is MeshRenderer ? renderer.GetComponent<MeshFilter>()?.sharedMesh : null;
-                if (mesh == null || !mesh.isReadable) continue;
+                if (mesh == null) continue;
                 if (Enumerable.Range(0, mesh.subMeshCount).Any(i => mesh.GetTopology(i) != MeshTopology.Triangles)) continue;
                 if (renderer.sharedMaterials.Length != mesh.subMeshCount) continue;
                 if (renderer is SkinnedMeshRenderer s && (s.bones.Length == 0 || s.bones.Any(b => b == null))) continue;

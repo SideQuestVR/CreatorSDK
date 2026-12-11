@@ -96,7 +96,14 @@ namespace BS.SDKEditor.Objects
         /// <paramref name="full"/>, every solid material becomes one Toon material and every see-through one another (PBR parts
         /// lose their metal look). Returns what it did, or why nothing could be merged.
         /// </summary>
-        internal static string Combine(GameObject version, int atlasSize, bool full, out bool merged)
+        internal static string Combine(GameObject version, int atlasSize, bool full, out bool merged) =>
+            Combine(version, atlasSize, full, null, out merged);
+
+        /// <summary>
+        /// As above; materials on other shaders (URP Lit, Standard...) first become BS/Mobile copies, picked as the Safe upload
+        /// picks them: <paramref name="choices"/>, else the app's closest match.
+        /// </summary>
+        internal static string Combine(GameObject version, int atlasSize, bool full, IReadOnlyList<BSContentVariants.ShaderChoice> choices, out bool merged)
         {
             merged = false;
             var path = AssetDatabase.GetAssetPath(version);
@@ -107,9 +114,14 @@ namespace BS.SDKEditor.Objects
                 var before = Distinct(root);
                 _usedArea = _wholeArea = 0;
                 _solid = 0;
+                var converted = ConvertForeign(root, choices);
                 var parts = Parts(root);
                 var groups = Groups(parts.Values.Where(p => p.Uses.Count > 0), full);
-                if (groups.Count == 0) return $"{before} materials · none can share: other shaders, tiled UVs or one each";
+                if (groups.Count == 0)
+                {
+                    foreach (var copy in converted) UnityEngine.Object.DestroyImmediate(copy);
+                    return $"{before} materials · none can share: other shaders, tiled UVs or one each";
+                }
 
                 if (!AssetDatabase.IsValidFolder(folder))
                     AssetDatabase.CreateFolder(Path.GetDirectoryName(folder).Replace('\\', '/'), Path.GetFileName(folder));
@@ -121,17 +133,62 @@ namespace BS.SDKEditor.Objects
                     foreach (var part in group) replace[part.Material] = combined;
                 }
                 Remap(root, groups.SelectMany(g => g).ToDictionary(p => p.Material), replace, folder);
+                // Converted materials that weren't merged are drawn as they are: saved beside the atlases.
+                var kept = root.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).Where(m => m != null).ToHashSet();
+                foreach (var copy in converted)
+                {
+                    if (kept.Contains(copy)) AssetDatabase.CreateAsset(copy, AssetDatabase.GenerateUniqueAssetPath($"{folder}/{copy.name}.mat"));
+                    else UnityEngine.Object.DestroyImmediate(copy);
+                }
                 PrefabUtility.SaveAsPrefabAsset(root, path);
                 AssetDatabase.SaveAssets();
                 merged = true;
                 var saved = _wholeArea > 0 ? Mathf.RoundToInt(100f * (1f - (float)_usedArea / _wholeArea)) : 0;
-                return $"Materials {before} → {Distinct(root)}" + (saved > 0 ? $" · texture space −{saved}%" : "")
+                return $"Materials {before} → {Distinct(root)}" + (converted.Count > 0 ? $" · {converted.Count} switched to BS shaders" : "")
+                       + (saved > 0 ? $" · texture space −{saved}%" : "")
                        + (_solid > 0 ? $" · {_solid} single-colour" : "");
             }
             finally
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        /// <summary>
+        /// Gives each renderer a BS/Mobile copy of every material on another shader (not yet saved). A broken material (its
+        /// shader missing) stays as it is. Returns the copies.
+        /// </summary>
+        static List<Material> ConvertForeign(GameObject root, IReadOnlyList<BSContentVariants.ShaderChoice> choices)
+        {
+            var copies = new Dictionary<Material, Material>();
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = renderer.sharedMaterials;
+                var changed = false;
+                for (var i = 0; i < materials.Length; i++)
+                {
+                    var material = materials[i];
+                    if (material == null || material.shader == null || Mergeable(material) || MobileShaders.IsMobile(material.shader.name)) continue;
+                    if (material.shader.name == "Hidden/InternalErrorShader" || !material.shader.isSupported) continue;
+                    if (!copies.TryGetValue(material, out var copy))
+                    {
+                        var from = material.shader.name;
+                        var chosen = choices?.FirstOrDefault(c => c.shader == from && MobileShaders.IsMobile(c.mobileShader)).mobileShader;
+                        copy = new Material(material) { name = material.name };
+                        if (!MobileShaders.ConvertInPlace(copy, chosen ?? MobileShaders.MobileNameFor(from, material)) || !Mergeable(copy))
+                        {
+                            UnityEngine.Object.DestroyImmediate(copy);
+                            copy = null;
+                        }
+                        copies[material] = copy;
+                    }
+                    if (copy == null) continue;
+                    materials[i] = copy;
+                    changed = true;
+                }
+                if (changed) renderer.sharedMaterials = materials;
+            }
+            return copies.Values.Where(c => c != null).ToList();
         }
 
         static int Distinct(GameObject root) =>
@@ -151,7 +208,8 @@ namespace BS.SDKEditor.Objects
             {
                 var materials = renderer.sharedMaterials;
                 var mesh = MeshOf(renderer);
-                var fits = mesh != null && mesh.isReadable && materials.Length == mesh.subMeshCount && mesh.HasVertexAttribute(VertexAttribute.TexCoord0);
+                // The editor reads any mesh (Read/Write only matters in a player).
+                var fits = mesh != null && materials.Length == mesh.subMeshCount && mesh.HasVertexAttribute(VertexAttribute.TexCoord0);
                 if (fits) mesh.GetUVs(0, uvs);
                 for (var i = 0; i < materials.Length; i++)
                 {

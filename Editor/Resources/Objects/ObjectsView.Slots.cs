@@ -553,7 +553,7 @@ namespace BS.SDKEditor.Objects
             {
                 EditorUtility.DisplayProgressBar("Optimize", "Merging materials", 0.3f);
                 if (full || ContentSafety.MeasureOf(version).Materials > limits.Materials)
-                    notes.Add(MaterialCombiner.Combine(version, 2048, full, out _));
+                    notes.Add(MaterialCombiner.Combine(version, 2048, full, _picks, out _));
                 if (full)
                 {
                     EditorUtility.DisplayProgressBar("Optimize", "Merging meshes", 0.55f);
