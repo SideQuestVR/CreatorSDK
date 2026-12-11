@@ -106,7 +106,9 @@ namespace BS.SDKEditor.Objects
                 foreach (var mesh in meshes) Lods(mesh, lodCount, heads[mesh]);
             }
             // The far levels: one closed shell instead of shards of every part.
-            var shells = meshes.Max(m => ShellLods.Apply(m));
+            // Built with the arms in the T-pose: arms held down by its sides would melt into the body at a shell's few voxels.
+            var poses = TPose(version, renderers, meshes);
+            var shells = meshes.Max(m => ShellLods.Apply(m, poses.TryGetValue(m, out var pose) ? pose : null));
             foreach (var mesh in meshes) EditorUtility.SetDirty(mesh);
             AssetDatabase.SaveAssets();
             var total = others + meshes.Sum(m => Triangles(m, 0));
@@ -209,6 +211,53 @@ namespace BS.SDKEditor.Objects
             UnityEngine.Object.DestroyImmediate(temp);
             var split = slots.Select(i => i >= 0 ? reduced[i] : Enumerable.Repeat(new int[0], levels).ToList()).ToList();
             return split;
+        }
+
+        /// <summary>
+        /// Per skinned mesh, per bone: bind space to the avatar with its arms in its T-pose (the arm rotations its humanoid
+        /// setup stored), in the renderer's space. Empty when it isn't humanoid.
+        /// </summary>
+        static Dictionary<Mesh, Matrix4x4[]> TPose(GameObject version, Renderer[] renderers, List<Mesh> meshes)
+        {
+            var result = new Dictionary<Mesh, Matrix4x4[]>();
+            var animator = version.GetComponentInChildren<Animator>(true);
+            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return result;
+            var description = animator.avatar.humanDescription;
+            if (description.skeleton == null || description.skeleton.Length == 0) return result;
+            // Only the arms: the legs keep the stance they were made in, as a T-pose with the feet together welds them.
+            var arms = new[] { "Shoulder", "UpperArm", "LowerArm", "Hand" }.SelectMany(b => new[] { "Left" + b, "Right" + b }).ToArray();
+            var human = new HashSet<string>(description.human.Where(h => arms.Contains(h.humanName)).Select(h => h.boneName));
+            var stored = new Dictionary<string, Quaternion>();
+            foreach (var bone in description.skeleton)
+                if (human.Contains(bone.name) && !stored.ContainsKey(bone.name)) stored[bone.name] = bone.rotation;
+            if (stored.Count == 0) return result;
+
+            var copy = UnityEngine.Object.Instantiate(version);
+            copy.hideFlags = HideFlags.HideAndDontSave;
+            try
+            {
+                var paths = new Dictionary<Renderer, string>();
+                foreach (var r in renderers) paths[r] = AnimationUtility.CalculateTransformPath(r.transform, version.transform);
+                foreach (var t in copy.GetComponentsInChildren<Transform>(true))
+                    if (t != copy.transform && stored.TryGetValue(t.name, out var rotation)) t.localRotation = rotation;
+                foreach (var source in renderers.OfType<SkinnedMeshRenderer>())
+                {
+                    if (!meshes.Contains(source.sharedMesh) || result.ContainsKey(source.sharedMesh)) continue;
+                    var at = copy.transform.Find(paths[source]);
+                    var skinned = at != null ? at.GetComponent<SkinnedMeshRenderer>() : null;
+                    if (skinned == null) continue;
+                    var bones = skinned.bones;
+                    var bindposes = source.sharedMesh.bindposes;
+                    if (bones.Length != bindposes.Length || bones.Any(b => b == null)) continue;
+                    var toLocal = skinned.transform.worldToLocalMatrix;
+                    result[source.sharedMesh] = Enumerable.Range(0, bones.Length).Select(i => toLocal * bones[i].localToWorldMatrix * bindposes[i]).ToArray();
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(copy);
+            }
+            return result;
         }
 
         /// <summary>Which of <paramref name="mesh"/>'s vertices the humanoid Head, Eye or Jaw bones move most; null when none.</summary>

@@ -20,7 +20,11 @@ namespace BS.SDKEditor.Objects
         /// Replaces <paramref name="mesh"/>'s far levels (under <see cref="ShellLevels.MostTriangles"/>, never LOD 0) with the shell, each
         /// at half the triangles the level had. Returns how many levels changed.
         /// </summary>
-        internal static int Apply(Mesh mesh)
+        /// <param name="pose">
+        /// Optional, per bone: bind space to the avatar's T-pose (the renderer's space). The shell is built there, with the
+        /// arms clear of the body, and each of its vertices posed back by the weights it takes. Null builds it as bound.
+        /// </param>
+        internal static int Apply(Mesh mesh, Matrix4x4[] pose = null)
         {
             if (mesh == null || mesh.lodCount < 2) return 0;
             var levels = mesh.lodCount;
@@ -45,6 +49,7 @@ namespace BS.SDKEditor.Objects
             var main = Enumerable.Range(0, mesh.subMeshCount).OrderByDescending(s => mesh.GetLod(s, 0).indexCount).First();
 
             var positions = mesh.vertices;
+            var posed = pose != null ? Posed(mesh, pose) : null;
             var uvs = new List<Vector2>();
             mesh.GetUVs(0, uvs);
             var source = new List<int>();
@@ -57,7 +62,7 @@ namespace BS.SDKEditor.Objects
             }
 
             // Built once, every level from it; their colours come from the main part's atlas uvs.
-            var shellSource = new ShellSource(positions, source.ToArray(), mainSource.ToArray());
+            var shellSource = new ShellSource(posed != null ? posed.Value.positions : positions, source.ToArray(), mainSource.ToArray());
             var hasUvs = uvs.Count == positions.Length;
             var oldCount = positions.Length;
             var addPositions = new List<Vector3>();
@@ -83,8 +88,18 @@ namespace BS.SDKEditor.Objects
                     {
                         var v = t * 3 + c;
                         indices[v] = oldCount + addPositions.Count;
-                        addPositions.Add(level.Positions[v]);
-                        addNormals.Add(level.Normals[v]);
+                        var from = level.WeightsFrom[v];
+                        if (posed != null && from >= 0)
+                        {
+                            var back = posed.Value.matrices[from].inverse;
+                            addPositions.Add(back.MultiplyPoint3x4(level.Positions[v]));
+                            addNormals.Add(back.MultiplyVector(level.Normals[v]).normalized);
+                        }
+                        else
+                        {
+                            addPositions.Add(level.Positions[v]);
+                            addNormals.Add(level.Normals[v]);
+                        }
                         addUvs.Add(uv);
                         addWeightsFrom.Add(level.WeightsFrom[v]);
                     }
@@ -100,6 +115,36 @@ namespace BS.SDKEditor.Objects
                 parts.Add(Enumerable.Range(0, levels).Select(l => s == main && l >= first ? levelIndices[l - first] : Range(s, l)).ToList());
             SetLevels(mesh, parts);
             return levels - first;
+        }
+
+        /// <summary>Each vertex skinned by <paramref name="pose"/>: where it is, and its blended bind-to-pose matrix.</summary>
+        static (Vector3[] positions, Matrix4x4[] matrices)? Posed(Mesh mesh, Matrix4x4[] pose)
+        {
+            var perVertex = mesh.GetBonesPerVertex();
+            var weights = mesh.GetAllBoneWeights();
+            if (perVertex.Length != mesh.vertexCount) return null;
+            var bind = mesh.vertices;
+            var positions = new Vector3[bind.Length];
+            var matrices = new Matrix4x4[bind.Length];
+            var w = 0;
+            for (var v = 0; v < bind.Length; v++)
+            {
+                var m = new Matrix4x4();
+                var total = 0f;
+                for (var k = 0; k < perVertex[v]; k++, w++)
+                {
+                    var bone = weights[w].boneIndex;
+                    if (bone < 0 || bone >= pose.Length) continue;
+                    var p = pose[bone];
+                    for (var e = 0; e < 16; e++) m[e] += p[e] * weights[w].weight;
+                    total += weights[w].weight;
+                }
+                if (total <= 0f) m = Matrix4x4.identity;
+                else if (Mathf.Abs(total - 1f) > 1e-4f) for (var e = 0; e < 16; e++) m[e] /= total;
+                matrices[v] = m;
+                positions[v] = m.MultiplyPoint3x4(bind[v]);
+            }
+            return (positions, matrices);
         }
 
         /// <summary>Every part's index list per LOD level ([part][level]), as absolute vertex indices.</summary>
