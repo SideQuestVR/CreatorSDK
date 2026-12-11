@@ -70,6 +70,9 @@ namespace BS
         /// <summary>True when the material goes on a part of the object's kit asset (<see cref="part"/>), not on the object's own mesh.</summary>
         internal bool IsPartMaterial => !string.IsNullOrEmpty(part);
 
+        // Said once: every change of a property comes back through the setup.
+        bool warnedNoKitAsset;
+
         /// <summary>The widest a picture on the SideQuest CDN is fetched for a material (Get.Sized).</summary>
 #if UNITY_ANDROID
         internal const int PictureMaxSize = 1024;
@@ -256,9 +259,10 @@ namespace BS
                     {
                         kit.ApplyPartMaterials();
                     }
-                    else if (IsPartMaterial)
+                    else if (IsPartMaterial && !warnedNoKitAsset)
                     {
-                        Debug.LogWarning($"[BSMaterial] '{name}' names the part '{part}', but the object has no kit asset: the material goes on nothing.");
+                        warnedNoKitAsset = true;
+                        Debug.LogWarning($"[BSMaterial] '{name}' names the part '{part}', but the object has no kit asset: the material goes on nothing until it has one.");
                     }
                 }
                 if (IsPartMaterial)

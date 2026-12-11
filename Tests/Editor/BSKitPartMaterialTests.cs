@@ -599,6 +599,40 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void AMaterialWhoseTextureIsRefusedIsStillOneMaterialForThePartsOfAPass()
+        {
+            var kit = Node();
+            var asset = Asset();
+            var shared = KitMaterial();
+            var a = Mesh(asset.transform, "A", shared);
+            var b = Mesh(asset.transform, "B", shared);
+            Spawn(kit, asset);
+
+            // Not an address: the load is refused on the spot, and a material whose texture failed is not kept in the
+            // cache. Asked once per renderer, the second part would get a material of its own.
+            Override(kit, KitParts.All, m => m.texture = "not an address");
+
+            Assert.AreNotSame(shared, a.sharedMaterial);
+            Assert.AreSame(a.sharedMaterial, b.sharedMaterial);
+        }
+
+        [Test]
+        public void ThePartlessWarningIsSaidOnce()
+        {
+            var node = new GameObject("node");
+            node.SetActive(false);
+            made.Add(node);
+            var material = node.AddComponent<BSMaterial>();
+            material.part = "/Body";
+
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("no kit asset"));
+            material.ReSetup();
+            // A second warning would be an unexpected log, which fails the test.
+            material.ReSetup();
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
         public void TwoAssetsWithTheSameMaterialOnTheSamePartDrawOneMaterial()
         {
             var palette = KitMaterial();

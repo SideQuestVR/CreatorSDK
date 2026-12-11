@@ -69,6 +69,10 @@ namespace BS
         // one: each part keeps what it drew when the asset spawned, which is what it goes back to.
         List<KitPart> parts;
         static readonly List<BSMaterial> partMaterials = new List<BSMaterial>();
+        // What a pass has already been given, by who was asked and for which original: a level of detail, or another
+        // part that drew the same material, takes the same one without asking again. A material whose texture failed
+        // is not in BSMaterial's cache, so asking per renderer would make a new one each time.
+        static readonly Dictionary<(BSMaterial, Material), Material> passMaterials = new Dictionary<(BSMaterial, Material), Material>();
 
         /// <summary>
         /// The parts of the spawned asset that a <see cref="BSMaterial"/> can go on (its <c>part</c>): each mesh below
@@ -101,6 +105,7 @@ namespace BS
             // Nothing asked for and nothing ever put on: the asset is as it spawned.
             if (partMaterials.Count == 0 && parts == null) return;
 
+            passMaterials.Clear();
             foreach (var part in Parts)
             {
                 BSMaterial winner = null;
@@ -122,7 +127,12 @@ namespace BS
                     var renderer = part.renderers[i];
                     if (renderer == null) continue;
                     var original = part.originals[i];
-                    var wanted = winner != null ? winner.PartMaterial(original) : original;
+                    var wanted = original;
+                    if (winner != null && !passMaterials.TryGetValue((winner, original), out wanted))
+                    {
+                        wanted = winner.PartMaterial(original);
+                        passMaterials[(winner, original)] = wanted;
+                    }
                     var slot = part.slots[i];
                     var drawn = renderer.sharedMaterials;
                     if (slot >= drawn.Length || ReferenceEquals(drawn[slot], wanted)) continue;
@@ -131,6 +141,7 @@ namespace BS
                 }
             }
             partMaterials.Clear();
+            passMaterials.Clear();
         }
 
         void SetupKitAsset()
