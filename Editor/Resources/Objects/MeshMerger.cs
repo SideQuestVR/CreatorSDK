@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using BS.MeshShell;
 using Unity.Collections;
 using UnityEditor;
 using UnityEngine;
@@ -82,7 +83,7 @@ namespace BS.SDKEditor.Objects
         /// Gives the version's own meshes (those in "&lt;version&gt; Textures") a chain of LODs, so far-away copies draw fewer
         /// triangles. When the version is over <paramref name="maxTriangles"/>, the first LOD that fits becomes its full detail.
         /// </summary>
-        internal static string AddLods(GameObject version, int maxTriangles, int lodCount = 6)
+        internal static string AddLods(GameObject version, int maxTriangles, int lodCount = ShellLevels.Levels)
         {
             var path = AssetDatabase.GetAssetPath(version);
             var folder = $"{Path.GetDirectoryName(path).Replace('\\', '/')}/{version.name} Textures/";
@@ -118,20 +119,22 @@ namespace BS.SDKEditor.Objects
         }
 
         /// <summary>
-        /// LODs where the head (its Head, Eye and Jaw bones' vertices) keeps every triangle one level longer than the rest: the
-        /// first reduced level, and the one made to fit a limit, take their triangles from the body, not from the eyes and mouth.
+        /// <paramref name="lodCount"/> levels at most, where the head (its Head, Eye and Jaw bones' vertices) is a level behind the
+        /// rest (<see cref="ShellLevels.FaceLevel"/>): the reduced levels, and the one made to fit a limit, take their triangles
+        /// from the body, not from the eyes and mouth.
         /// </summary>
         static void Lods(Mesh mesh, int lodCount, bool[] head)
         {
             var split = Split(mesh, lodCount, head, out var curve);
             if (split == null)
             {
-                MeshLodUtility.GenerateMeshLods(mesh, lodCount);
+                // The limit counts the levels after LOD 0.
+                MeshLodUtility.GenerateMeshLods(mesh, lodCount - 1);
                 return;
             }
             var parts = new List<List<int[]>>();
             for (var s = 0; s < split.Count / 2; s++)
-                parts.Add(Enumerable.Range(0, split[0].Count).Select(l => split[s * 2 + 1][l].Concat(split[s * 2][l <= 1 ? 0 : l - 1]).ToArray()).ToList());
+                parts.Add(Enumerable.Range(0, split[0].Count).Select(l => split[s * 2 + 1][l].Concat(split[s * 2][ShellLevels.FaceLevel(l)]).ToArray()).ToList());
             mesh.lodSelectionCurve = curve;
             ShellLods.SetLevels(mesh, parts);
         }
@@ -204,7 +207,7 @@ namespace BS.SDKEditor.Objects
             temp.subMeshCount = lists.Count;
             for (var i = 0; i < lists.Count; i++) temp.SetTriangles(lists[i], i, false);
             temp.RecalculateBounds();
-            MeshLodUtility.GenerateMeshLods(temp, lodCount);
+            MeshLodUtility.GenerateMeshLods(temp, lodCount - 1);
             var reduced = ShellLods.Levels(temp);
             var levels = reduced[0].Count;
             curve = temp.lodSelectionCurve;

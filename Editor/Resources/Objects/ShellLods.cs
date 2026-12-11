@@ -17,8 +17,8 @@ namespace BS.SDKEditor.Objects
     internal static class ShellLods
     {
         /// <summary>
-        /// Replaces <paramref name="mesh"/>'s far levels (under <see cref="ShellLevels.MostTriangles"/>, never LOD 0) with the shell, each
-        /// at half the triangles the level had. Returns how many levels changed.
+        /// Gives <paramref name="mesh"/> its shell levels: <see cref="ShellLevels.StandardLevels"/> on, up to <see cref="ShellLevels.Levels"/>,
+        /// each at half the triangles the reduced level had (half the one before, past the mesh's own levels). Returns how many.
         /// </summary>
         /// <param name="pose">
         /// Optional, per bone: bind space to the avatar's T-pose (the renderer's space). The shell is built there, with the
@@ -27,10 +27,12 @@ namespace BS.SDKEditor.Objects
         internal static int Apply(Mesh mesh, Matrix4x4[] pose = null)
         {
             if (mesh == null || mesh.lodCount < 2) return 0;
-            var levels = mesh.lodCount;
-            var lodTriangles = Enumerable.Range(0, levels).Select(l => Enumerable.Range(0, mesh.subMeshCount).Sum(s => (int)mesh.GetLod(s, l).indexCount / 3)).ToArray();
-            var first = ShellLevels.FirstLevel(lodTriangles);
-            if (first < 1) return 0;
+            var have = mesh.lodCount;
+            var levels = ShellLevels.Levels;
+            var lodTriangles = Enumerable.Range(0, have).Select(l => Enumerable.Range(0, mesh.subMeshCount).Sum(s => (int)mesh.GetLod(s, l).indexCount / 3)).ToList();
+            // A small mesh stops reducing early: the levels it lacks are half the one before.
+            while (lodTriangles.Count < levels) lodTriangles.Add(lodTriangles[lodTriangles.Count - 1] / 2);
+            var first = Math.Min(ShellLevels.StandardLevels, have);
 
             // Every part's index ranges, as absolute vertex indices.
             int[] all;
@@ -38,7 +40,7 @@ namespace BS.SDKEditor.Objects
                 all = mesh.indexFormat == IndexFormat.UInt32 ? data[0].GetIndexData<int>().ToArray() : data[0].GetIndexData<ushort>().Select(i => (int)i).ToArray();
             int[] Range(int sub, int lod)
             {
-                var range = mesh.GetLod(sub, lod);
+                var range = mesh.GetLod(sub, Math.Min(lod, have - 1));
                 var start = (int)mesh.GetIndexStart(sub) + (int)range.indexStart;
                 var baseVertex = (int)mesh.GetBaseVertex(sub);
                 var result = new int[range.indexCount];

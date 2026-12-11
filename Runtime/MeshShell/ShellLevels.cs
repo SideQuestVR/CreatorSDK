@@ -13,20 +13,23 @@ namespace BS.MeshShell
     /// </summary>
     public static class ShellLevels
     {
-        /// <summary>LOD levels under this many triangles get the shell.</summary>
-        public const int MostTriangles = 3000;
+        /// <summary>Every avatar's LOD levels, internal and custom alike.</summary>
+        public const int Levels = 6;
+
+        /// <summary>The first levels, reduced from the mesh itself; the rest (<see cref="StandardLevels"/> on) are the shell.</summary>
+        public const int StandardLevels = 3;
 
         /// <summary>Voxels along the avatar's longest side per square root of the level's triangles: coarser for fewer, so thin parts merge.</summary>
         public const float VoxelsPerRoot = 2.8f;
 
-        /// <summary>The first level (never LOD 0) under <see cref="MostTriangles"/>, or -1 when none is (or LOD 0 already is).</summary>
-        public static int FirstLevel(IReadOnlyList<int> lodTriangles)
-        {
-            if (lodTriangles.Count == 0 || lodTriangles[0] < MostTriangles) return -1;
-            for (var l = 1; l < lodTriangles.Count; l++)
-                if (lodTriangles[l] < MostTriangles) return l;
-            return -1;
-        }
+        /// <summary>The first shell level (<see cref="StandardLevels"/>), or -1 when the mesh has no level that far.</summary>
+        public static int FirstLevel(IReadOnlyList<int> lodTriangles) => lodTriangles.Count > StandardLevels ? StandardLevels : -1;
+
+        /// <summary>
+        /// The level the face (head, eyes, mouth) takes at a reduced <paramref name="lod"/>: one behind the body, so LOD 1 keeps
+        /// all of it and LOD 2 half. From a distance the face is what reads as a person.
+        /// </summary>
+        public static int FaceLevel(int lod) => Math.Max(0, lod - 1);
 
         /// <summary>The shell's triangles for a level that had <paramref name="levelTriangles"/>: half of them.</summary>
         public static int Target(int levelTriangles) => Math.Max(12, levelTriangles / 2);
