@@ -8,6 +8,8 @@
 |---|---|---|---|---|
 | Teleport | `enable_teleport` | on | yes | Players can teleport themselves. |
 | Teleport range | `teleport_max_range` | 0 | yes | The furthest they can teleport, in metres (0 to 100). 0 leaves it to each player's own setting. It only ever shortens a player's range. |
+| Teleport speed | `teleport_speed` | 0 | no | Above 0, every player's teleport carries them to where it lands at this speed, in metres per second (1 to 100), whatever their own Smooth Teleport setting. 0 leaves it to each player. |
+| Time between teleports | `teleport_cooldown` | 0 | no | The fewest seconds (0 to 60) a player must wait after teleporting before they can teleport again. Teleports made by your scripts don't wait. |
 | Run | `enable_run` | on | yes | Off keeps everyone at walking speed. |
 | Jump | `enable_jump` | on | yes | |
 | Crouch | `enable_crouch` | on | yes | |
