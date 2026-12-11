@@ -84,11 +84,14 @@ namespace BS.SDKEditor.Objects
                 foreach (var mesh in meshes) Rebase(mesh, Mathf.Min(start, mesh.lodCount - 1));
                 foreach (var mesh in meshes) MeshLodUtility.GenerateMeshLods(mesh, lodCount);
             }
+            // The far levels: one closed shell instead of shards of every part.
+            var shells = meshes.Max(m => ShellLods.Apply(m));
             foreach (var mesh in meshes) EditorUtility.SetDirty(mesh);
             AssetDatabase.SaveAssets();
             var total = others + meshes.Sum(m => Triangles(m, 0));
             var steps = meshes.Max(m => m.lodCount);
-            return start > 0 ? $"{steps} LODs · reduced to {total:N0} triangles" : $"{steps} LODs";
+            var shellNote = shells > 0 ? $" ({shells} from a shell)" : "";
+            return start > 0 ? $"{steps} LODs{shellNote} · reduced to {total:N0} triangles" : $"{steps} LODs{shellNote}";
         }
 
         /// <summary>Makes <paramref name="lod"/> the mesh's full detail: its triangles replace each part's.</summary>
