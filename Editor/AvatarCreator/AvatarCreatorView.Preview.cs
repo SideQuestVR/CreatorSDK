@@ -102,7 +102,8 @@ namespace BS.AvatarCreator
                         else
                         {
                             // Jiggle: the avatar turns, so its jiggle swings; else the camera goes round it (Q/E turn it, as a player).
-                            if (step == Step.Jiggle) stage.Spin += e.delta.x * 0.6f;
+                            // Turned the way the mouse drags its near side, as the orbit looks elsewhere.
+                            if (step == Step.Jiggle) stage.Spin -= e.delta.x * 0.6f;
                             else stage.Yaw += e.delta.x * 0.5f;
                             stage.Pitch = Mathf.Clamp(stage.Pitch + e.delta.y * 0.3f, -30f, 60f);
                         }
@@ -732,22 +733,13 @@ namespace BS.AvatarCreator
         bool cycleGestures;
         int cycledGesture = -1;
 
-        /// <summary>The preview's switch and its Idle / Locomotion / Hands choice, above the 3D view.</summary>
+        /// <summary>The preview's Idle / Locomotion / Hands choice and LOD slider, above the 3D view.</summary>
         void BuildPreviewBar()
         {
             if (previewBar == null) return;
             previewBar.Clear();
-            var toggle = new Toggle("Preview") { value = !previewOff, style = { marginRight = 12 } };
-            toggle.labelElement.style.minWidth = 0;
-            toggle.labelElement.style.unityFontStyleAndWeight = FontStyle.Bold;
-            toggle.RegisterValueChangedCallback(e =>
-            {
-                previewOff = !e.newValue;
-                EmbedPreview();
-            });
-            previewBar.Add(toggle);
             BuildPreviewControls();
-            if (previewOff || source == null) return;
+            if (source == null) return;
             var shows = Showing;
             // What the player does is picked on the Moves and Face steps; Setup and Jiggle stand still.
             if (PlayerStep)
@@ -779,7 +771,7 @@ namespace BS.AvatarCreator
                 previewBar.Add(info);
             }
             // Only what the step needs: bones on Setup, Jiggle and Moves; the first-person head on Moves. Face tests are in its panel.
-            if (stage != null && !previewOff && (step == Step.Check || step == Step.Jiggle || step == Step.Move))
+            if (stage != null && (step == Step.Check || step == Step.Jiggle || step == Step.Move))
             {
                 Toggle FaceToggle(string label, bool on, string tip, System.Action<bool> set)
                 {
@@ -808,7 +800,7 @@ namespace BS.AvatarCreator
                 ReadLocomotion(SavedPrefab);
                 stage.SlotClip = SlotClip;
             }
-            bool show = !previewOff && source != null && stage != null && Showing != PreviewShows.Idle && !RigBlocked && PlayerStep;
+            bool show = source != null && stage != null && Showing != PreviewShows.Idle && !RigBlocked && PlayerStep;
             previewControls.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
             if (!show) return;
             var outer = page;
@@ -911,8 +903,6 @@ namespace BS.AvatarCreator
             if (stage == null) return;
             previewStep = step;
             stage.FocusFace = step == Step.Face;
-            // Jiggle: the avatar's turns overshoot and it hops a little, so the jiggle bounces.
-            stage.Bouncy = step == Step.Jiggle;
             // A step's preview options don't carry over to steps without them.
             if (step != Step.Move && stage.HideHead) stage.HideHead = false;
             if (step != Step.Check && step != Step.Jiggle && step != Step.Move) stage.ShowBones = false;

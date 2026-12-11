@@ -74,30 +74,22 @@ namespace BS.AvatarCreator
         internal bool FreeOrbit;
         Quaternion SpinTurn => Quaternion.Euler(0f, Spin, 0f);
 
-        /// <summary>
-        /// The spin and camera as drawn: they follow <see cref="Spin"/>, <see cref="Yaw"/> and <see cref="Pitch"/> smoothly.
-        /// With <see cref="Bouncy"/> the spin overshoots and settles, and the avatar hops a little while it turns.
-        /// </summary>
-        internal bool Bouncy;
-
-        float shownSpin, spinSpeed, hop, hopSpeed, shownYaw, shownPitch;
+        /// <summary>The spin and camera as drawn: they follow <see cref="Spin"/>, <see cref="Yaw"/> and <see cref="Pitch"/> smoothly.</summary>
+        float shownSpin, spinSpeed, shownYaw, shownPitch;
         bool cameraShown;
 
-        /// <summary>Springs the drawn spin toward <see cref="Spin"/>, and the hop toward how fast it turns.</summary>
+        /// <summary>Springs the drawn spin toward <see cref="Spin"/>: it eases in and settles without overshooting.</summary>
         void FollowSpin(float dt)
         {
             if (dt <= 0f) return;
-            // Stiffness and damping: bouncy overshoots (damping ratio about 0.35), else settles without (about 1).
-            float stiffness = Bouncy ? 110f : 220f, damping = Bouncy ? 7f : 30f;
-            float hopTarget = Bouncy ? height * 0.06f * Mathf.Clamp01(Mathf.Abs(spinSpeed) / 450f) : 0f;
+            // Critically damped (damping ratio 1): smooth, no wobble of its own; the jiggle swings from the turn alone.
+            const float stiffness = 160f, damping = 25.3f;
             // Small steps so a slow editor frame can't blow the spring up.
             for (float left = dt; left > 0f; left -= 0.01f)
             {
                 float step = Mathf.Min(0.01f, left);
                 spinSpeed += (Mathf.DeltaAngle(shownSpin, Spin) * stiffness - spinSpeed * damping) * step;
                 shownSpin += spinSpeed * step;
-                hopSpeed += ((hopTarget - hop) * 160f - hopSpeed * 9f) * step;
-                hop = Mathf.Max(0f, hop + hopSpeed * step);
             }
         }
         internal GameObject Source { get; private set; }
@@ -334,7 +326,7 @@ namespace BS.AvatarCreator
             ForgetDrive();
             circleAlong = 0f;
             shownSpin = Spin;
-            spinSpeed = hop = hopSpeed = 0f;
+            spinSpeed = 0f;
             Source = source;
             if (source == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
             instance = (GameObject)PrefabUtility.InstantiatePrefab(source, utility.camera.scene);
@@ -673,8 +665,8 @@ namespace BS.AvatarCreator
             center += rotation * new Vector3(Pan.x, Pan.y, 0f);
             lastDistance = distance;
             camera.transform.SetPositionAndRotation(center - rotation * Vector3.forward * distance, rotation);
-            utility.lights[0].transform.rotation = Quaternion.Euler(50f, Yaw + 35f, 0f);
-            utility.lights[1].transform.rotation = Quaternion.Euler(20f, Yaw - 70f, 0f);
+            utility.lights[0].transform.rotation = Quaternion.Euler(50f, shownYaw + 35f, 0f);
+            utility.lights[1].transform.rotation = Quaternion.Euler(20f, shownYaw - 70f, 0f);
             if (ground != null)
             {
                 var span = others != null ? Vector3.Distance(instance.transform.position, others.transform.position) : 0f;
@@ -727,7 +719,7 @@ namespace BS.AvatarCreator
         {
             Spin = 0f;
             // Back at once, not swung round.
-            shownSpin = spinSpeed = hop = hopSpeed = 0f;
+            shownSpin = spinSpeed = 0f;
             Pan = Vector2.zero;
             Zoom = 1f;
         }
@@ -1108,7 +1100,7 @@ namespace BS.AvatarCreator
             }
             FollowSpin(dt);
             var spun = Quaternion.Euler(0f, shownSpin, 0f);
-            instance.transform.SetPositionAndRotation(rootStart + spun * (root - rootStart) + Vector3.up * hop, spun * turn);
+            instance.transform.SetPositionAndRotation(rootStart + spun * (root - rootStart), spun * turn);
             if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
             Network(now);
             FollowLimbs();

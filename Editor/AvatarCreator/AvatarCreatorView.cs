@@ -78,7 +78,6 @@ namespace BS.AvatarCreator
             });
             return grip;
         }
-        [SerializeField] bool previewOff;
         ScrollView list;
         Button play;
 
@@ -204,7 +203,7 @@ namespace BS.AvatarCreator
             if (previewSlot == null) return;
             previewSlot.Clear();
             BuildPreviewBar();
-            previewSlot.style.display = previewOff ? DisplayStyle.None : DisplayStyle.Flex;
+            previewSlot.style.display = DisplayStyle.Flex;
             if (previewGrip != null) previewGrip.style.display = previewSlot.style.display;
             if (EditorWindow.HasOpenInstances<AvatarPreviewWindow>())
             {
