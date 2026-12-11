@@ -25,7 +25,25 @@ namespace BS.SDKEditor.Objects
             try
             {
                 var renderers = Mergeable(root);
-                if (renderers.Count < 2) return "meshes: nothing to merge";
+                if (renderers.Count < 2)
+                {
+                    // One mesh: the version still gets its own copy, so its LODs never touch the original's model.
+                    if (renderers.Count == 0) return "meshes: nothing to merge";
+                    var only = renderers[0];
+                    var filter = only.GetComponent<MeshFilter>();
+                    var source = only is SkinnedMeshRenderer s ? s.sharedMesh : filter.sharedMesh;
+                    if (AssetDatabase.GetAssetPath(source).StartsWith(folder + "/")) return "meshes: nothing to merge";
+                    var copy = Object.Instantiate(source);
+                    copy.name = source.name;
+                    if (!AssetDatabase.IsValidFolder(folder))
+                        AssetDatabase.CreateFolder(Path.GetDirectoryName(folder).Replace('\\', '/'), Path.GetFileName(folder));
+                    AssetDatabase.CreateAsset(copy, AssetDatabase.GenerateUniqueAssetPath($"{folder}/{version.name} Mesh.asset"));
+                    if (only is SkinnedMeshRenderer skinned) skinned.sharedMesh = copy;
+                    else filter.sharedMesh = copy;
+                    PrefabUtility.SaveAsPrefabAsset(root, path);
+                    AssetDatabase.SaveAssets();
+                    return "meshes: one, copied for its LODs";
+                }
                 var face = root.GetComponentInChildren<BSAvatarFace>(true);
                 // The face's mesh keeps its name and place, so what finds it by path (blinks, visemes) still does.
                 var target = renderers.OfType<SkinnedMeshRenderer>().FirstOrDefault(r => face != null && r == face.mouth)
