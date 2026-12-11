@@ -119,8 +119,8 @@ namespace BS.SDKEditor.Objects
         }
 
         /// <summary>
-        /// <paramref name="lodCount"/> levels at most, where the head (its Head, Eye and Jaw bones' vertices) is a level behind the
-        /// rest (<see cref="ShellLevels.FaceLevel"/>): the reduced levels, and the one made to fit a limit, take their triangles
+        /// <paramref name="lodCount"/> levels at most, where the head (its Head, Eye and Jaw bones' vertices) is whole on LOD 1 and reduced like the
+        /// rest further off (<see cref="ShellLevels.FaceLevel"/>): the reduced levels, and the one made to fit a limit, take their triangles
         /// from the body, not from the eyes and mouth.
         /// </summary>
         static void Lods(Mesh mesh, int lodCount, bool[] head)

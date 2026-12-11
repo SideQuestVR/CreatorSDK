@@ -74,14 +74,15 @@ namespace BS.SDKEditor.Objects
             return $"{Path.GetDirectoryName(path).Replace('\\', '/')}/{version.name} Textures";
         }
 
+        /// <summary>The first LOD whose face is the picture instead of its own (reduced) eyes and mouth.</summary>
+        const int FacePhotoFrom = 2;
+
         /// <summary>
         /// Makes <paramref name="version"/> (a level's own copy, never the original) fit <paramref name="level"/>: merges its
         /// materials when over the limit (always for <paramref name="full"/>), and for <paramref name="full"/> its meshes too,
         /// with LODs under the triangle limit; then smaller textures to fit the data limit. Returns what it did, and whether it
         /// still doesn't fit.
         /// </summary>
-        /// <summary>The first LOD whose face is the picture instead of its own (reduced) eyes and mouth.</summary>
-        const int FacePhotoFrom = 2;
 
         internal static (List<string> notes, bool failed) Optimize(GameObject version, PlayerContentKind kind, SafetyLevel level, bool full,
             IReadOnlyList<BSContentVariants.ShaderChoice> picks)

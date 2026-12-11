@@ -26,10 +26,10 @@ namespace BS.MeshShell
         public static int FirstLevel(IReadOnlyList<int> lodTriangles) => lodTriangles.Count > StandardLevels ? StandardLevels : -1;
 
         /// <summary>
-        /// The level the face (head, eyes, mouth) takes at a reduced <paramref name="lod"/>: one behind the body, so LOD 1 keeps
-        /// all of it and LOD 2 half. From a distance the face is what reads as a person.
+        /// The level the face (head, eyes, mouth) takes at a reduced <paramref name="lod"/>: LOD 1 keeps all of it, from LOD 2 on
+        /// it is reduced like the body (the face photo carries it there).
         /// </summary>
-        public static int FaceLevel(int lod) => Math.Max(0, lod - 1);
+        public static int FaceLevel(int lod) => lod <= 1 ? 0 : lod;
 
         /// <summary>The shell's triangles for a level that had <paramref name="levelTriangles"/>: half of them.</summary>
         public static int Target(int levelTriangles) => Math.Max(12, levelTriangles / 2);
