@@ -92,34 +92,8 @@ namespace BS.SDKEditor.Objects
                 camera.farClipPlane = 1f;
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = Backdrop;
-                // Unlit, so a picture is the map itself; one picture per map, the base one deciding where the backdrop is.
-                var unlit = Shader.Find("Universal Render Pipeline/Unlit");
-                if (unlit == null) return null;
-                var renderers = copy.GetComponentsInChildren<Renderer>(true);
-                var originals = renderers.Select(r => r.sharedMaterials).ToArray();
-                var photo = new Photo();
-                bool[] known = null;
-                var made = new List<Material>();
-                try
-                {
-                    foreach (var (property, fallback) in Pictured)
-                    {
-                        if (property != "_BaseMap" && !originals.SelectMany(m => m).Any(m => m != null && m.HasProperty(property) && m.GetTexture(property) != null)) continue;
-                        for (var i = 0; i < renderers.Length; i++)
-                            renderers[i].sharedMaterials = originals[i].Select(m => Unlit(m, property, fallback, unlit, made)).ToArray();
-                        utility.BeginStaticPreview(new Rect(0, 0, Pixels, Pixels));
-                        utility.Render(true);
-                        var shot = utility.EndStaticPreview();
-                        if (known == null) known = Backdropless(shot);
-                        photo.Images[property] = Dilated(shot, known);
-                        UnityEngine.Object.DestroyImmediate(shot);
-                    }
-                }
-                finally
-                {
-                    for (var i = 0; i < renderers.Length; i++) renderers[i].sharedMaterials = originals[i];
-                    foreach (var m in made) UnityEngine.Object.DestroyImmediate(m);
-                }
+                var photo = new Photo { Images = Shoot(utility, copy, Pixels) };
+                if (photo.Images == null) return null;
                 photo.Center = root.InverseTransformPoint(center);
                 photo.Right = root.InverseTransformDirection(camera.transform.right).normalized;
                 photo.Up = root.InverseTransformDirection(up).normalized;
@@ -132,6 +106,46 @@ namespace BS.SDKEditor.Objects
                 if (copy != null) UnityEngine.Object.DestroyImmediate(copy);
                 utility.Cleanup();
             }
+        }
+
+        /// <summary>
+        /// One picture per map of <paramref name="copy"/> through <paramref name="utility"/>'s camera as set, <paramref name="pixels"/>
+        /// square: unlit, so a picture is the map itself, the base one deciding where the backdrop is (filled from the avatar's
+        /// edge). Null without the unlit shader.
+        /// </summary>
+        internal static Dictionary<string, Texture2D> Shoot(PreviewRenderUtility utility, GameObject copy, int pixels)
+        {
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlit == null) return null;
+            var camera = utility.camera;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Backdrop;
+            var renderers = copy.GetComponentsInChildren<Renderer>(true);
+            var originals = renderers.Select(r => r.sharedMaterials).ToArray();
+            var images = new Dictionary<string, Texture2D>();
+            bool[] known = null;
+            var made = new List<Material>();
+            try
+            {
+                foreach (var (property, fallback) in Pictured)
+                {
+                    if (property != "_BaseMap" && !originals.SelectMany(m => m).Any(m => m != null && m.HasProperty(property) && m.GetTexture(property) != null)) continue;
+                    for (var i = 0; i < renderers.Length; i++)
+                        renderers[i].sharedMaterials = originals[i].Select(m => Unlit(m, property, fallback, unlit, made)).ToArray();
+                    utility.BeginStaticPreview(new Rect(0, 0, pixels, pixels));
+                    utility.Render(true);
+                    var shot = utility.EndStaticPreview();
+                    if (known == null) known = Backdropless(shot, pixels);
+                    images[property] = Dilated(shot, known, pixels);
+                    UnityEngine.Object.DestroyImmediate(shot);
+                }
+            }
+            finally
+            {
+                for (var i = 0; i < renderers.Length; i++) renderers[i].sharedMaterials = originals[i];
+                foreach (var m in made) UnityEngine.Object.DestroyImmediate(m);
+            }
+            return images;
         }
 
         /// <summary>Where the vertices that the head bone moves most are, at rest (world space).</summary>
@@ -222,7 +236,7 @@ namespace BS.SDKEditor.Objects
         }
 
         /// <summary>Which pixels of the shot are the avatar: the backdrop is magenta, much more red and blue than green.</summary>
-        static bool[] Backdropless(Texture2D shot)
+        static bool[] Backdropless(Texture2D shot, int Pixels)
         {
             var known = new bool[Pixels * Pixels];
             for (var y = 0; y < Pixels; y++)
@@ -243,7 +257,7 @@ namespace BS.SDKEditor.Objects
         }
 
         /// <summary>The shot at <see cref="Pixels"/> square, what isn't <paramref name="avatar"/> filled from the nearest avatar pixels.</summary>
-        static Texture2D Dilated(Texture2D shot, bool[] avatar)
+        static Texture2D Dilated(Texture2D shot, bool[] avatar, int Pixels)
         {
             var image = new Texture2D(Pixels, Pixels, TextureFormat.RGBA32, false);
             var pixels = new Color[Pixels * Pixels];
@@ -311,7 +325,10 @@ namespace BS.SDKEditor.Objects
                 var uvs = new List<Vector2>();
                 mesh.GetUVs(0, uvs);
                 if (uvs.Count != mesh.vertexCount) return "face photo: no UVs";
-                var spot = FreeSquare(uvs, levels[main][0], atlas.width, atlas.height);
+                // A full bake's atlas has the photo strip (its third square is the face's); else the biggest free square.
+                var spot = BodyPhotos.HasStrip(uvs, levels[main][0])
+                    ? BodyPhotos.Spot(BodyPhotos.FaceSquare, atlas.width, atlas.height)
+                    : FreeSquare(uvs, levels[main][0], atlas.width, atlas.height);
                 if (spot.width < 48) return "face photo: no room in the atlas";
 
                 // The face triangles: inside the frame, facing it, in front of the head's middle.
@@ -468,7 +485,7 @@ namespace BS.SDKEditor.Objects
         /// The pictures into their atlases at <paramref name="spot"/> (scaled for the smaller ones); the normal map stays flat
         /// there, a map without a picture gets what the skin has.
         /// </summary>
-        static void WriteAtlas(Material material, Photo photo, RectInt spot, List<Vector2> uvs, int[] triangles, Vector3[] positions, Matrix4x4 toRoot)
+        internal static void WriteAtlas(Material material, Photo photo, RectInt spot, List<Vector2> uvs, int[] triangles, Vector3[] positions, Matrix4x4 toRoot)
         {
             // The skin: the UV of the vertex nearest the cheeks, in front.
             var skin = Vector2.zero;

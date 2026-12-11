@@ -85,26 +85,39 @@ namespace BS.MeshShell
         }
 
         /// <summary>A closed shell of about <paramref name="target"/> triangles, or null when the mesh gives none.</summary>
-        public ShellLevel Build(int target, CancellationToken cancel = default)
+        public ShellLevel Build(int target, CancellationToken cancel = default) => Build(new[] { target }, cancel)?[0];
+
+        /// <summary>
+        /// One closed shell, voxelled for the first of <paramref name="targets"/> (most triangles first), then reduced on to each:
+        /// the farther levels are the first one reduced, the same surface. Null when the mesh gives none.
+        /// </summary>
+        public ShellLevel[] Build(int[] targets, CancellationToken cancel = default)
         {
-            if (triangles.Length == 0) return null;
-            var resolution = Mathf.Clamp(Mathf.RoundToInt(Mathf.Sqrt(target) * ShellLevels.VoxelsPerRoot), 16, 128);
+            if (triangles.Length == 0 || targets.Length == 0) return null;
+            var resolution = Mathf.Clamp(Mathf.RoundToInt(Mathf.Sqrt(targets[0]) * ShellLevels.VoxelsPerRoot), 16, 128);
             var shell = VolumeShell.Build(positions, triangles, resolution, out var cell, cancel);
             if (shell.triangles.Length == 0) return null;
             var coloured = main.Length > 0 ? new TriangleFinder(positions, main, cell * 2f) : null;
 
             // Snapped back onto the mesh, so it keeps the shape the voxels rounded off.
             var shellWeights = new int[shell.positions.Length];
+            var unsnapped = (Vector3[])shell.positions.Clone();
             for (var v = 0; v < shell.positions.Length; v++)
             {
                 if (!everything.Closest(shell.positions[v], cell * 3f, out var on, out var tri, out var bary)) { shellWeights[v] = -1; continue; }
                 if ((on - shell.positions[v]).magnitude < cell * 1.5f) shell.positions[v] = on;
                 shellWeights[v] = triangles[tri * 3 + Corner(bary)];
             }
+            Unfold(shell.positions, unsnapped, shell.triangles);
             cancel.ThrowIfCancellationRequested();
 
             // Reduced as a clean, closed surface by edge collapses (quadric error, as Blender's Decimate › Collapse).
-            var (at, tris) = QuadricReduce.Reduce(shell.positions, shell.triangles, new[] { target }, cancel)[0];
+            return QuadricReduce.Reduce(shell.positions, shell.triangles, targets, cancel)
+                .Select(reduced => Level(reduced.positions, reduced.triangles, shellWeights, cell, coloured)).ToArray();
+        }
+
+        ShellLevel Level(Vector3[] at, int[] tris, int[] shellWeights, float cell, TriangleFinder coloured)
+        {
             // Weights from where each vertex ended up, not where it started: a collapsed vertex can travel to another limb.
             var weightsFrom = new Dictionary<int, int>();
             foreach (var v in tris)
@@ -151,6 +164,28 @@ namespace BS.MeshShell
                 }
             }
             return level;
+        }
+
+        /// <summary>
+        /// Snapping can pull a vertex behind its neighbours (onto a face plate under a visor): its triangles then face inwards and
+        /// the shell shows holes. Those triangles' corners go back to where the voxels had them.
+        /// </summary>
+        static void Unfold(Vector3[] positions, Vector3[] unsnapped, int[] tris)
+        {
+            for (var pass = 0; pass < 4; pass++)
+            {
+                var reverted = 0;
+                for (var t = 0; t < tris.Length; t += 3)
+                {
+                    int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+                    var before = Vector3.Cross(unsnapped[b] - unsnapped[a], unsnapped[c] - unsnapped[a]);
+                    var after = Vector3.Cross(positions[b] - positions[a], positions[c] - positions[a]);
+                    if (Vector3.Dot(before, after) > 0.2f * before.magnitude * after.magnitude) continue;
+                    foreach (var v in new[] { a, b, c })
+                        if (positions[v] != unsnapped[v]) { positions[v] = unsnapped[v]; reverted++; }
+                }
+                if (reverted == 0) return;
+            }
         }
 
         static int Corner(Vector3 bary) => bary.x >= bary.y && bary.x >= bary.z ? 0 : bary.y >= bary.z ? 1 : 2;

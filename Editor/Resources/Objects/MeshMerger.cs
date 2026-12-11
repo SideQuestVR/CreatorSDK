@@ -83,7 +83,7 @@ namespace BS.SDKEditor.Objects
         /// Gives the version's own meshes (those in "&lt;version&gt; Textures") a chain of LODs, so far-away copies draw fewer
         /// triangles. When the version is over <paramref name="maxTriangles"/>, the first LOD that fits becomes its full detail.
         /// </summary>
-        internal static string AddLods(GameObject version, int maxTriangles, int lodCount = ShellLevels.Levels)
+        internal static string AddLods(GameObject version, int maxTriangles, int lodCount = ShellLevels.Levels, BodyPhotos.Pair body = null)
         {
             var path = AssetDatabase.GetAssetPath(version);
             var folder = $"{Path.GetDirectoryName(path).Replace('\\', '/')}/{version.name} Textures/";
@@ -111,7 +111,10 @@ namespace BS.SDKEditor.Objects
             // The far levels: one closed shell instead of shards of every part.
             // Built with the arms in the T-pose: arms held down by its sides would melt into the body at a shell's few voxels.
             var poses = TPose(version, renderers, meshes);
-            var shells = meshes.Max(m => ShellLods.Apply(m, poses.TryGetValue(m, out var pose) ? pose : null));
+            // Its front and back facing the photos (when there are some) in the avatar root's space.
+            Matrix4x4 ToRoot(Mesh m) => renderers.Where(r => (r is SkinnedMeshRenderer s ? s.sharedMesh : null) == m)
+                .Select(r => version.transform.worldToLocalMatrix * r.transform.localToWorldMatrix).DefaultIfEmpty(Matrix4x4.identity).First();
+            var shells = meshes.Max(m => ShellLods.Apply(m, poses.TryGetValue(m, out var pose) ? pose : null, body, ToRoot(m)));
             foreach (var mesh in meshes) EditorUtility.SetDirty(mesh);
             AssetDatabase.SaveAssets();
             var total = others + meshes.Sum(m => Triangles(m, 0));
@@ -222,19 +225,28 @@ namespace BS.SDKEditor.Objects
         /// Per skinned mesh, per bone: bind space to the avatar with its arms in its T-pose (the arm rotations its humanoid
         /// setup stored), in the renderer's space. Empty when it isn't humanoid.
         /// </summary>
+        /// <summary>
+        /// Per arm bone name, its local rotation in the avatar's T-pose (as its humanoid setup stored it). Only the arms: the legs
+        /// keep the stance they were made in, as a T-pose with the feet together welds them. Empty when it isn't humanoid.
+        /// </summary>
+        internal static Dictionary<string, Quaternion> ArmTPose(GameObject version)
+        {
+            var stored = new Dictionary<string, Quaternion>();
+            var animator = version.GetComponentInChildren<Animator>(true);
+            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return stored;
+            var description = animator.avatar.humanDescription;
+            if (description.skeleton == null || description.skeleton.Length == 0) return stored;
+            var arms = new[] { "Shoulder", "UpperArm", "LowerArm", "Hand" }.SelectMany(b => new[] { "Left" + b, "Right" + b }).ToArray();
+            var human = new HashSet<string>(description.human.Where(h => arms.Contains(h.humanName)).Select(h => h.boneName));
+            foreach (var bone in description.skeleton)
+                if (human.Contains(bone.name) && !stored.ContainsKey(bone.name)) stored[bone.name] = bone.rotation;
+            return stored;
+        }
+
         static Dictionary<Mesh, Matrix4x4[]> TPose(GameObject version, Renderer[] renderers, List<Mesh> meshes)
         {
             var result = new Dictionary<Mesh, Matrix4x4[]>();
-            var animator = version.GetComponentInChildren<Animator>(true);
-            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return result;
-            var description = animator.avatar.humanDescription;
-            if (description.skeleton == null || description.skeleton.Length == 0) return result;
-            // Only the arms: the legs keep the stance they were made in, as a T-pose with the feet together welds them.
-            var arms = new[] { "Shoulder", "UpperArm", "LowerArm", "Hand" }.SelectMany(b => new[] { "Left" + b, "Right" + b }).ToArray();
-            var human = new HashSet<string>(description.human.Where(h => arms.Contains(h.humanName)).Select(h => h.boneName));
-            var stored = new Dictionary<string, Quaternion>();
-            foreach (var bone in description.skeleton)
-                if (human.Contains(bone.name) && !stored.ContainsKey(bone.name)) stored[bone.name] = bone.rotation;
+            var stored = ArmTPose(version);
             if (stored.Count == 0) return result;
 
             var copy = UnityEngine.Object.Instantiate(version);

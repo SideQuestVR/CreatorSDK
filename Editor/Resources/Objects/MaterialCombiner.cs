@@ -129,7 +129,9 @@ namespace BS.SDKEditor.Objects
                 var index = 0;
                 foreach (var group in groups)
                 {
-                    var combined = Build(group, atlasSize, folder, $"{version.name} {++index}", full);
+                    // A full bake's solid atlas keeps a strip free for the far LODs' photos (BodyPhotos).
+                    var strip = full && group.Any(p => p.Material.renderQueue < 2500);
+                    var combined = Build(group, atlasSize, folder, $"{version.name} {++index}", full, strip);
                     foreach (var part in group) replace[part.Material] = combined;
                 }
                 Remap(root, groups.SelectMany(g => g).ToDictionary(p => p.Material), replace, folder);
@@ -340,7 +342,8 @@ namespace BS.SDKEditor.Objects
             foreach (var family in parts.GroupBy(p => full ? FullKey(p) : Key(p)))
             {
                 // A full bake keeps one matcap: the one most parts use.
-                if (full) { if (family.Count() > 1) groups.Add(family.ToList()); continue; }
+                // A lone solid material too: its atlas keeps the far LODs' photo strip.
+                if (full) { if (family.Count() > 1 || family.Any(p => p.Material.renderQueue < 2500)) groups.Add(family.ToList()); continue; }
                 var withMatcap = family.Where(p => p.Material.HasProperty("_MatcapEnable") && p.Material.GetFloat("_MatcapEnable") > 0.5f)
                     .GroupBy(p => p.Material.GetTexture("_Matcap")).Select(g => g.ToList()).OrderByDescending(g => g.Count).ToList();
                 var rest = family.Where(p => withMatcap.All(g => !g.Contains(p))).ToList();
@@ -375,7 +378,7 @@ namespace BS.SDKEditor.Objects
 
         // ------------------------------------------------------------------ atlases
 
-        static Material Build(List<Part> group, int atlasSize, string folder, string name, bool full)
+        static Material Build(List<Part> group, int atlasSize, string folder, string name, bool full, bool strip = false)
         {
             var outline = group.Any(p => p.Material.shader.name == ToonOutline);
             var pbr = group.All(p => p.Material.shader.name == Pbr);
@@ -395,6 +398,13 @@ namespace BS.SDKEditor.Objects
             var height = layout.height;
             foreach (var t in dummies) UnityEngine.Object.DestroyImmediate(t);
             UnityEngine.Object.DestroyImmediate(layout);
+            if (strip)
+            {
+                // Square, at least 1024, the blocks pressed into the top: the bottom strip is the photos'.
+                width = height = Mathf.Min(atlasSize, Mathf.Max(BodyPhotos.MinAtlas, Mathf.Max(width, height)));
+                for (var i = 0; i < rects.Length; i++)
+                    rects[i] = new Rect(rects[i].x, BodyPhotos.Strip + rects[i].y * (1f - BodyPhotos.Strip), rects[i].width, rects[i].height * (1f - BodyPhotos.Strip));
+            }
             for (var i = 0; i < blocks.Count; i++) blocks[i].Target = rects[i];
             _usedArea += blocks.Sum(b => (long)b.Width * b.Height);
             _wholeArea += group.Sum(p => (long)BlockSize(p.Material) * BlockSize(p.Material));

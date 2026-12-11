@@ -100,11 +100,14 @@ namespace BS.SDKEditor.Objects
                     // The face's picture, taken while it still has every detail; the reduced levels show it.
                     EditorUtility.DisplayProgressBar("Optimize", "Taking the face's picture", 0.5f);
                     var face = FacePhoto.Take(version);
+                    // The whole avatar's front and back, arms out: the far LODs' colours.
+                    var body = BodyPhotos.Take(version);
                     EditorUtility.DisplayProgressBar("Optimize", "Merging meshes", 0.55f);
                     notes.Add(MeshMerger.Merge(version));
                     EditorUtility.DisplayProgressBar("Optimize", "Making LODs", 0.65f);
-                    notes.Add(MeshMerger.AddLods(version, limits.Triangles));
+                    notes.Add(MeshMerger.AddLods(version, limits.Triangles, body: body));
                     if (face != null) notes.Add(FacePhoto.Apply(version, face, FacePhotoFrom));
+                    if (body != null) notes.Add(BodyPhotos.Write(version, body));
                 }
                 EditorUtility.DisplayProgressBar("Optimize", "Shrinking textures", 0.7f);
                 var problem = FitData(version, kind, level);

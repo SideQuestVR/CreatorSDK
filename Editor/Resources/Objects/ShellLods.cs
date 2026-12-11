@@ -24,7 +24,10 @@ namespace BS.SDKEditor.Objects
         /// Optional, per bone: bind space to the avatar's T-pose (the renderer's space). The shell is built there, with the
         /// arms clear of the body, and each of its vertices posed back by the weights it takes. Null builds it as bound.
         /// </param>
-        internal static int Apply(Mesh mesh, Matrix4x4[] pose = null)
+        /// <param name="body">Optional: front and back photos (<see cref="BodyPhotos"/>); with <paramref name="pose"/> and an atlas
+        /// that keeps their strip, the shell's front and back are mapped onto them. <paramref name="toRoot"/>: the renderer's space
+        /// to the avatar root's.</param>
+        internal static int Apply(Mesh mesh, Matrix4x4[] pose = null, BodyPhotos.Pair body = null, Matrix4x4 toRoot = default)
         {
             if (mesh == null || mesh.lodCount < 2) return 0;
             var have = mesh.lodCount;
@@ -66,16 +69,18 @@ namespace BS.SDKEditor.Objects
             // Built once, every level from it; their colours come from the main part's atlas uvs.
             var shellSource = new ShellSource(posed != null ? posed.Value.positions : positions, source.ToArray(), mainSource.ToArray());
             var hasUvs = uvs.Count == positions.Length;
+            var photographed = body != null && posed != null && hasUvs && BodyPhotos.HasStrip(uvs, mainSource.ToArray());
             var oldCount = positions.Length;
             var addPositions = new List<Vector3>();
             var addNormals = new List<Vector3>();
             var addUvs = new List<Vector2>();
             var addWeightsFrom = new List<int>();
             var levelIndices = new List<int[]>();
-            for (var lod = first; lod < levels; lod++)
+            // One shell, voxelled for the first far level; the farther ones are it reduced (the same surface and photos).
+            var built = shellSource.Build(Enumerable.Range(first, levels - first).Select(l => ShellLevels.Target(lodTriangles[l])).ToArray());
+            if (built == null) return 0;
+            foreach (var level in built)
             {
-                var level = shellSource.Build(ShellLevels.Target(lodTriangles[lod]));
-                if (level == null) return 0;
                 var indices = new int[level.Positions.Length];
                 for (var t = 0; t < level.TriangleCount; t++)
                 {
@@ -86,6 +91,10 @@ namespace BS.SDKEditor.Objects
                         var b = level.SampleBary[t];
                         uv = uvs[mainSource[tri * 3]] * b.x + uvs[mainSource[tri * 3 + 1]] * b.y + uvs[mainSource[tri * 3 + 2]] * b.z;
                     }
+                    // Facing front or back: the photo; a side keeps the flat colour under it.
+                    var pictured = photographed
+                        ? BodyPhotos.Project(body, toRoot.MultiplyPoint3x4(level.Positions[t * 3]), toRoot.MultiplyPoint3x4(level.Positions[t * 3 + 1]), toRoot.MultiplyPoint3x4(level.Positions[t * 3 + 2]))
+                        : null;
                     for (var c = 0; c < 3; c++)
                     {
                         var v = t * 3 + c;
@@ -102,7 +111,7 @@ namespace BS.SDKEditor.Objects
                             addPositions.Add(level.Positions[v]);
                             addNormals.Add(level.Normals[v]);
                         }
-                        addUvs.Add(uv);
+                        addUvs.Add(pictured != null ? pictured[c] : uv);
                         addWeightsFrom.Add(level.WeightsFrom[v]);
                     }
                 }
