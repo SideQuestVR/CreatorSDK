@@ -39,7 +39,7 @@ namespace BS.AvatarCreator
         VisualElement panel, rail, page;
         /// <summary>Where the Make page shows the 3D view (it moves to <see cref="AvatarPreviewWindow"/> when that is open).</summary>
         VisualElement previewSlot, previewBar, previewGrip;
-        ScrollView previewControls;
+        VisualElement previewControls;
         const string PreviewHeightKey = "BS.AvatarCreator.PreviewHeight";
 
         /// <summary>A bar above the preview: dragged up or down, it makes the 3D view taller or shorter (kept between sessions).</summary>
@@ -173,13 +173,12 @@ namespace BS.AvatarCreator
             panel.Add(rail);
             list = new ScrollView { style = { flexGrow = 1, flexShrink = 1, paddingLeft = 12, paddingRight = 12, paddingBottom = 12 } };
             panel.Add(list);
-            // At the bottom: a handle that sizes the 3D view, the preview switch and what it shows, then the view.
+            // What the preview shows and its settings go under the step's options (BuildPage); at the bottom only a handle that
+            // sizes the 3D view, then the view.
+            previewBar = new VisualElement { style = { flexShrink = 0, flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, alignItems = Align.Center, marginTop = 8, marginBottom = 4 } };
+            previewControls = new VisualElement { style = { flexShrink = 0, marginBottom = 4 } };
             previewGrip = PreviewGrip();
             panel.Add(previewGrip);
-            previewBar = new VisualElement { style = { flexShrink = 0, flexDirection = FlexDirection.Row, alignItems = Align.Center, marginLeft = 12, marginRight = 12, marginTop = 4, marginBottom = 4 } };
-            panel.Add(previewBar);
-            previewControls = new ScrollView { style = { flexShrink = 0, maxHeight = 260, marginLeft = 12, marginRight = 12, marginBottom = 4 } };
-            panel.Add(previewControls);
             // No rounded mask: an IMGUI preview inside one draws nothing.
             previewSlot = new VisualElement { style = { flexShrink = 0, height = EditorPrefs.GetFloat(PreviewHeightKey, 380f), marginLeft = 12, marginRight = 12, marginBottom = 12 } };
             panel.Add(previewSlot);
@@ -403,6 +402,8 @@ namespace BS.AvatarCreator
             // The step tabs are in the Builder's row above (Setup, Jiggle, Moves): only the open one is built here.
             page = new VisualElement { style = { paddingLeft = 6, paddingTop = 4, paddingBottom = 6 } };
             list.Add(page);
+            list.Add(previewBar);
+            list.Add(previewControls);
             helpTarget = null;
             switch (step)
             {

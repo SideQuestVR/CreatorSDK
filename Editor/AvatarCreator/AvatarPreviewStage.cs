@@ -78,17 +78,24 @@ namespace BS.AvatarCreator
         float shownSpin, spinSpeed, shownYaw, shownPitch;
         bool cameraShown;
 
-        /// <summary>Springs the drawn spin toward <see cref="Spin"/>: it eases in and settles without overshooting.</summary>
+        /// <summary>The drawn spin's top speed (degrees a second), so a flung drag turns the avatar briskly, not the jiggle wild.</summary>
+        const float MaxSpinSpeed = 900f;
+
+        /// <summary>Springs the drawn spin toward <see cref="Spin"/>: it eases in and settles with a bounce.</summary>
         void FollowSpin(float dt)
         {
             if (dt <= 0f) return;
-            // Critically damped (damping ratio 1): smooth, no wobble of its own; the jiggle swings from the turn alone.
-            const float stiffness = 160f, damping = 25.3f;
+            // Spin adds up as it is dragged, so it is followed the long way round too (a fast drag past half a turn
+            // mustn't spin back); whole turns that it was set across are dropped.
+            float behind = Spin - shownSpin;
+            if (Mathf.Abs(behind) > 360f) shownSpin += 360f * (int)(behind / 360f);
+            // Underdamped (damping ratio 0.45): it starts smoothly from rest, then overshoots and settles with a bounce.
+            const float stiffness = 160f, damping = 11.4f;
             // Small steps so a slow editor frame can't blow the spring up.
             for (float left = dt; left > 0f; left -= 0.01f)
             {
                 float step = Mathf.Min(0.01f, left);
-                spinSpeed += (Mathf.DeltaAngle(shownSpin, Spin) * stiffness - spinSpeed * damping) * step;
+                spinSpeed = Mathf.Clamp(spinSpeed + ((Spin - shownSpin) * stiffness - spinSpeed * damping) * step, -MaxSpinSpeed, MaxSpinSpeed);
                 shownSpin += spinSpeed * step;
             }
         }
