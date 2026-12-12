@@ -25,6 +25,16 @@ These work at Balanced, for the player holding the object on their own device:
 - **Self Cast:** a ray from inside the object, up to 10 m, that passes through players and gives the hit point, normal and distance. Up to 4 a frame and 40 a second.
 - **Holder Haptics:** a buzz in the holding hand, up to half strength and 10 a second.
 
+## Linked Objects
+
+These work at Balanced too, in inventory objects:
+
+- **Find Linked Objects:** the other objects in the room that the same player spawned with a link tag, set in the Builder. Never another player's objects, and never the object itself.
+- **Linked Object Pose:** where one of them is.
+- **Read Linked Synced Value:** one of its synced values, read only.
+
+A linked object's parts can't be moved, changed or reached. See [Linked Objects](../building-in-unity/inventory-objects.md#linked-objects).
+
 ## Showing Everyone the Same Thing
 
 Each player's copy runs its own scripts. To make everyone see what your copy decides, use **synced values**: **Set Synced Value** on your copy, and **Get Synced Value** and **On Synced Value Changed** on every copy. A piece of content may have 32 of them, each up to 256 characters, set up to 10 times a second. See [Inventory Objects](../building-in-unity/inventory-objects.md).

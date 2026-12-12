@@ -197,6 +197,7 @@ run.
 | AttachToPlayer | BS.VisualScripting | Full Trust only |
 | ColorUtilityTryParseHtmlString | BS.VisualScripting | Balanced and up |
 | DetachFromPlayer | BS.VisualScripting | Full Trust only |
+| FindLinkedObjects | BS.VisualScripting | Balanced and up |
 | GetLocalUserInfo | BS.VisualScripting | Full Trust only |
 | GetLocalUserState | BS.VisualScripting | Full Trust only |
 | GetPlatform | BS.VisualScripting | Balanced and up |
@@ -210,6 +211,7 @@ run.
 | IsOwner | BS.VisualScripting | Balanced and up |
 | IsVR | BS.VisualScripting | Balanced and up |
 | IsWindows | BS.VisualScripting | Balanced and up |
+| LinkedObjectPose | BS.VisualScripting | Balanced and up |
 | OnBSPointerEnter | BS.VisualScripting | Balanced and up |
 | OnBSPointerExit | BS.VisualScripting | Balanced and up |
 | OnBSPointerMove | BS.VisualScripting | Balanced and up |
@@ -227,6 +229,7 @@ run.
 | OnThumbstick | BS.VisualScripting | Balanced and up |
 | OnTrigger | BS.VisualScripting | Balanced and up |
 | ParseStringInvariant | BS.VisualScripting | Balanced and up |
+| ReadLinkedSyncedValue | BS.VisualScripting | Balanced and up |
 | SelfCast | BS.VisualScripting | Balanced and up |
 | SendHapticImpulse | BS.VisualScripting | Full Trust only |
 | SetSyncedValue | BS.VisualScripting | Full Trust only |

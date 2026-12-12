@@ -83,7 +83,7 @@ namespace BS.SDKEditor.Objects
         VisualElement _notice, _updating, _checkSection, _pictureSection, _pictureStrip, _storageUsed, _storageNew, _storageSection, _mine, _mineList;
         Label _noticeText, _updatingText, _checkSummary, _pictureNote, _storageText, _why, _result, _mineSummary;
         Button _noticeButton, _build, _cancel, _turnLeft, _turnRight, _retake, _refresh;
-        TextField _nameField, _descriptionField;
+        TextField _nameField, _descriptionField, _linkTagField;
         ProgressBar _progress;
         Action _noticeAction;
 
@@ -248,9 +248,25 @@ namespace BS.SDKEditor.Objects
             _descriptionField.AddToClassList("objects__description");
             _descriptionField.RegisterValueChangedCallback(_ => _description = _descriptionField.value);
             content.Add(_descriptionField);
+
+            // Kept in the setup with the slots, so an update keeps it; saved when the field is left.
+            _linkTagField = new TextField("Link tag") { maxLength = ContentLinks.MaxTagLength, isDelayed = true };
+            _linkTagField.AddToClassList("objects__field");
+            _linkTagField.tooltip = "Optional. Your objects with the same link tag can find each other in their scripts when you spawn them " +
+                                    "(Find Linked Objects), and read where they are and their synced values. Letters, digits, '_' and '-'.";
+            _linkTagField.RegisterValueChangedCallback(_ =>
+            {
+                var tag = (_linkTagField.value ?? "").Trim();
+                if (tag == (_linkTag ?? "")) return;
+                _linkTag = tag;
+                Save("Change link tag");
+                RefreshControls();
+            });
+            content.Add(_linkTagField);
             // The slot holds one file, which each upload replaces: no name or description to give (the file is named after the prefab).
             Show(_nameField, !_avatars);
             Show(_descriptionField, !_avatars);
+            Show(_linkTagField, !_avatars);
 
             BuildSlots(content);
 
@@ -467,6 +483,7 @@ namespace BS.SDKEditor.Objects
         {
             _nameField.SetValueWithoutNotify(_name);
             _descriptionField.SetValueWithoutNotify(_description);
+            _linkTagField.SetValueWithoutNotify(LinkTag);
         }
 
         static string GuidOf(GameObject prefab) => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(prefab));
@@ -577,6 +594,7 @@ namespace BS.SDKEditor.Objects
             if (_account != ObjectAccount.Ready) return _accountLoading ? W("Checking your inventory...", "Checking your avatar slot...") : "";
             if (Prefab == null) return "Put a prefab in at least one of the three slots.";
             if (!_avatars && string.IsNullOrWhiteSpace(_name)) return "Give it a name.";
+            if (LinkTag.Length > 0 && !ContentLinks.IsValidTag(LinkTag)) return ObjectBundleBuilder.LinkTagRule;
             if (ObjectUploadLogic.Blocks(_checks)) return "Fix the problems on the checklist first.";
             if (ObjectUploadLogic.Unpicked(_shaders, _picks) > 0) return "Pick a built-in shader for each of the Safe version's shaders.";
             if (_pictures.Count == 0 && !_avatars) return "Its pictures haven't been taken yet.";
@@ -649,7 +667,7 @@ namespace BS.SDKEditor.Objects
             ShowProgress("Building for Windows and Quest", 0f);
             // A moment for the window to show it: Unity stops while it builds.
             await Task.Delay(50);
-            using (var built = await ObjectBundleBuilder.Build(_safe, _balanced, _fullTrust, ObjectUploadLogic.PicksToBuild(_shaders, _picks), upload.Name, FitsToBuild(), _avatars))
+            using (var built = await ObjectBundleBuilder.Build(_safe, _balanced, _fullTrust, ObjectUploadLogic.PicksToBuild(_shaders, _picks), upload.Name, FitsToBuild(), _avatars, LinkTag))
             {
                 if (built.Error != null)
                 {
@@ -979,7 +997,7 @@ namespace BS.SDKEditor.Objects
             Show(_why, !string.IsNullOrEmpty(why));
             Show(_cancel, _building);
             _cancel.SetEnabled(!_cancelled);
-            foreach (var element in new VisualElement[] { _nameField, _descriptionField, _turnLeft, _turnRight, _retake, _refresh, _mineList, _updating, _notice, _shaderList })
+            foreach (var element in new VisualElement[] { _nameField, _descriptionField, _linkTagField, _turnLeft, _turnRight, _retake, _refresh, _mineList, _updating, _notice, _shaderList })
                 element.SetEnabled(!_busy);
             foreach (var slot in _slotViews) slot.Field.SetEnabled(!_busy);
             RefreshFitButtons();

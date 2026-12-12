@@ -299,6 +299,9 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Holder Pose | While the local player holds it: `Has Pose`, and the world-space position and rotation of their head and each hand. Zero otherwise |
 | Holder Haptics | Buzz the hand holding the object, on this device: `Amplitude` up to 0.5, `Duration` up to 0.5 s, at most 10 a second. `Played` is false when it isn't held here or it is too soon |
 | Self Cast | A ray `From` one of the object's own parts (this object when empty) along `Direction` (world space; zero means the part's forward), up to `Distance` metres (10 at most). It starts inside the object and passes through the object itself, triggers and players. Outputs `Hit`, `Point`, `Normal`, `Hit Distance`. Past 4 a frame or 40 a second, `Hit` is false |
+| Find Linked Objects | In an inventory object: the other objects in the room that the same player spawned with this `Link Tag` (set in the Builder). `Objects`, a list of at most 16 in a fixed order (each device lists only the ones it has loaded), and `Count`. Never another player's objects, nor this one. Finds nothing in a world's graph or in Play mode. See [Linked Objects](../building-in-unity/inventory-objects.md#linked-objects) |
+| Linked Object Pose | Where a linked object (`Object`) is, in world space: `Found`, `Position`, `Rotation`. It can't be moved from here |
+| Read Linked Synced Value | A synced value `Name` of a linked object (`Object`), as its owner's copy last set it: `Value` and `Has Value`. Read only |
 
 **Large worlds** (`BS > Large World`, `Events > BS > Large World`) — see [Large Worlds](../building-in-unity/large-worlds.md#visual-scripting-nodes). The app makes the shifts: in Play mode none happens.
 

@@ -9,7 +9,7 @@ An inventory object is one Unity prefab that a player keeps in their account and
 1. **Make a prefab** of the object, and save it. Its own size and rotation are kept; where its root sits doesn't matter.
 2. **Open the Builder's Inventory tab:** **Creator SDK > Builder**, then **Inventory**; or right-click the prefab in the Project window and choose **BS > Build Inventory Object**.
 3. **Sign in** at the top of the [Builder](builder.md) if you aren't: one sign-in serves every tab. If the tab says your sign-in is from before inventories, sign out and in again.
-4. **Pick the prefab**, and give the object a name (up to 80 characters) and a description (up to 500).
+4. **Pick the prefab**, and give the object a name (up to 80 characters) and a description (up to 500). If its scripts should be able to find your other objects, or be found by them, give it a **link tag** too (see [Linked Objects](#linked-objects)).
 5. **Read the checklist.** Red items stop the build, amber ones are worth a look, and the rest are just so you know.
 6. **Look at the pictures** (see [Pictures](#pictures)).
 7. **Press Build and upload.** The window builds the object for Windows and Quest into one [encrypted bundle](encrypted-bundles.md), checks that it fits in your storage, and uploads it. Building switches Unity between the two platforms, so it takes a while the first time, and scripts reload when it's done.
@@ -86,6 +86,35 @@ To show everyone what your copy's scripts decide, use **synced values**: **Set S
 | File size | 100,000,000 bytes (95.3 MB), for Windows and Quest together |
 
 The file's size counts towards everyone's storage who keeps the object, and everyone who sees it downloads their platform's part of it. Textures are usually most of it: lower their **Max Size**, and compress them.
+
+## Linked Objects
+
+Objects you spawn can work together: a cat that walks over to its bed and lies down in it, a lantern that lights up when its matches are near. Each object's scripts still act only on that object; what links them is that one can **find** the others and **read** them.
+
+Give every object that should be found the same **link tag**, in the Builder's Inventory tab: up to 32 letters, digits, `_` and `-`, such as `cat-furniture`. The tag is built into the object, and kept with the prefab's slots, so an update has it too. An object that only looks for others needs no tag of its own.
+
+Three nodes, in **BS > Content**:
+
+| Node | What it gives |
+|---|---|
+| Find Linked Objects | The other objects in the room that the **same player** spawned with this `Link Tag`: `Objects`, a list of at most 16, and `Count`. Every device lists them in the same order, but only the ones it has loaded, so two devices' lists can differ. It never holds the object itself |
+| Linked Object Pose | Where one of them (`Object`) is, in world space: `Position` and `Rotation`. `Found` is false, and the rest zero, once it has gone |
+| Read Linked Synced Value | One of its [synced values](#your-copy-and-everyone-else39s), `Name`, as its owner's copy last set it: `Value`, and `Has Value` (false until it is set, and once the object has gone) |
+
+That is all a linked object gives. A script can't move it, change it, or reach any of its parts, so to make two objects agree on something, one says it with a synced value and the other reads it.
+
+For the cat and its bed, both tagged `cat-furniture`:
+
+1. **The bed** sets a synced value `free` to true, and to false while something lies in it.
+2. **The cat**, now and then (a **Timer**, or **On Update** with a **Cooldown**): **Find Linked Objects** `cat-furniture`, then **First Item** of `Objects`. If **Read Linked Synced Value** `free` is true, it walks to **Linked Object Pose**'s `Position` and lies down.
+3. Let **your copy** decide (**Is Owner**), and share what it decided with synced values, as for anything else everyone should see the same way.
+
+Rules that hold everywhere:
+
+- **Only the same player's.** An object finds only the objects spawned by the player who spawned it, never anyone else's, so nothing another player brings can find, read or move yours. What counts is who spawned them, not who made them: a cat you made and a bed you saved from someone else are linked when you spawn both and both have the tag.
+- **A tag isn't yours alone.** Anyone can give their object the same tag, so a linked object may not be the one you made, and its synced values say whatever its maker chose. Check what you read before trusting it: a value you expect, a position that isn't too far away.
+- **On every copy.** Like the rest of an object's scripts, these run on your own copy, and on other players' copies at Balanced and Full Trust. Each copy finds the objects on its own device, and one that is still loading there, or shown as a placeholder, isn't found yet: look again now and then rather than once, and check `Found` before using a position.
+- **In the app only.** In Unity's Play mode nothing is linked, and Find Linked Objects gives an empty list.
 
 ## Pictures
 

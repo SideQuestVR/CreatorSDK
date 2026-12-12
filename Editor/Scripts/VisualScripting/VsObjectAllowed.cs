@@ -4,7 +4,7 @@ namespace BS.SDKEditor
     /// <summary>The node types and members a script graph in an inventory object may use.</summary>
     internal static class VsObjectAllowed
     {
-        internal const string Hash = "a1502daf";
+        internal const string Hash = "7dab0c0e";
 
         internal static readonly string[] members =
         {
@@ -81,6 +81,7 @@ namespace BS.SDKEditor
             "BS.VisualScripting.AttachToPlayer",
             "BS.VisualScripting.ColorUtilityTryParseHtmlString",
             "BS.VisualScripting.DetachFromPlayer",
+            "BS.VisualScripting.FindLinkedObjects",
             "BS.VisualScripting.GetLocalUserInfo",
             "BS.VisualScripting.GetLocalUserState",
             "BS.VisualScripting.GetPlatform",
@@ -94,6 +95,7 @@ namespace BS.SDKEditor
             "BS.VisualScripting.IsOwner",
             "BS.VisualScripting.IsVR",
             "BS.VisualScripting.IsWindows",
+            "BS.VisualScripting.LinkedObjectPose",
             "BS.VisualScripting.OnBSPointerEnter",
             "BS.VisualScripting.OnBSPointerExit",
             "BS.VisualScripting.OnBSPointerMove",
@@ -111,6 +113,7 @@ namespace BS.SDKEditor
             "BS.VisualScripting.OnThumbstick",
             "BS.VisualScripting.OnTrigger",
             "BS.VisualScripting.ParseStringInvariant",
+            "BS.VisualScripting.ReadLinkedSyncedValue",
             "BS.VisualScripting.SelfCast",
             "BS.VisualScripting.SendHapticImpulse",
             "BS.VisualScripting.SetSyncedValue",

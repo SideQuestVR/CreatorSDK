@@ -36,6 +36,9 @@ namespace BS.SDKEditor.Objects
         // Unity empties this folder when it closes, so nothing is left behind even if it crashes.
         const string OutputRoot = "Temp/BSInventoryObjects";
 
+        /// <summary>What a link tag may be, in plain words.</summary>
+        internal static readonly string LinkTagRule = "A link tag is 1 to " + ContentLinks.MaxTagLength + " letters, digits, '_' or '-', with no spaces.";
+
         /// <summary>Which build support is missing, in plain words; null when none is.</summary>
         internal static string MissingBuildSupport()
         {
@@ -58,14 +61,18 @@ namespace BS.SDKEditor.Objects
         /// missing) and the built-in shaders picked for the Safe one's. Meshes and textures the versions share are stored once.
         /// <paramref name="fits"/>: an avatar's alignment with the robot, by prefab, put on that version's copy.
         /// <paramref name="avatar"/>: each version's head is split off for its wearer's first-person view (<see cref="FirstPersonHeadSplit"/>).
+        /// <paramref name="linkTag"/>: an object's link tag (<see cref="BSContentVariants.linkTag"/>), never an avatar's.
         /// </summary>
         internal static Task<Result> Build(GameObject safe, GameObject balanced, GameObject fullTrust,
             IReadOnlyList<BSContentVariants.ShaderChoice> safeShaders, string name, IReadOnlyDictionary<GameObject, BSAvatarFit.Bone[]> fits = null,
-            bool avatar = false)
+            bool avatar = false, string linkTag = null)
         {
             if (safe == null && balanced == null && fullTrust == null)
                 return Task.FromResult(new Result { Error = "There is no prefab in any of the three slots." });
-            return Build((scene, folderName) => AddBasis(CopyVersions(safe, balanced, fullTrust, safeShaders, scene, fits), folderName, name), content =>
+            if (!avatar && !string.IsNullOrEmpty(linkTag) && !ContentLinks.IsValidTag(linkTag))
+                return Task.FromResult(new Result { Error = LinkTagRule });
+            var tag = avatar ? "" : linkTag ?? "";
+            return Build((scene, folderName) => AddBasis(CopyVersions(safe, balanced, fullTrust, safeShaders, scene, fits, tag), folderName, name), content =>
             {
                 var variants = content.GetComponent<BSContentVariants>();
                 return new[] { (safe, variants.safe), (balanced, variants.balanced), (fullTrust, variants.fullTrust) }
@@ -214,7 +221,8 @@ namespace BS.SDKEditor.Objects
         /// prefab itself never does.
         /// </summary>
         internal static GameObject CopyVersions(GameObject safe, GameObject balanced, GameObject fullTrust,
-            IReadOnlyList<BSContentVariants.ShaderChoice> safeShaders, Scene scene, IReadOnlyDictionary<GameObject, BSAvatarFit.Bone[]> fits = null)
+            IReadOnlyList<BSContentVariants.ShaderChoice> safeShaders, Scene scene, IReadOnlyDictionary<GameObject, BSAvatarFit.Bone[]> fits = null,
+            string linkTag = "")
         {
             var first = safe != null ? safe : balanced != null ? balanced : fullTrust;
             // Made under an inactive parent so nothing on them wakes, and straight in the preview scene so no open scene changes.
@@ -230,6 +238,7 @@ namespace BS.SDKEditor.Objects
             variants.balanced = CopyOf(balanced);
             variants.fullTrust = CopyOf(fullTrust);
             variants.safeShaders = safe != null && safeShaders != null ? safeShaders.ToArray() : Array.Empty<BSContentVariants.ShaderChoice>();
+            variants.linkTag = ContentLinks.IsValidTag(linkTag) ? linkTag : "";
 
             root.transform.SetParent(null, false);
             UnityEngine.Object.DestroyImmediate(holder);

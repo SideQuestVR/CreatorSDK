@@ -25,6 +25,10 @@ namespace BS.SDKEditor.Objects
         [SerializeField] GameObject _fullTrust;
         [SerializeField] List<BSContentVariants.ShaderChoice> _picks = new List<BSContentVariants.ShaderChoice>();
         [SerializeField] BSContentSetup _setup;
+        // An object's link tag (ContentLinks), kept in its setup with the slots; empty for none.
+        [SerializeField] string _linkTag = "";
+
+        string LinkTag => _avatars ? "" : _linkTag ?? "";
 
         sealed class SlotView
         {
@@ -131,6 +135,7 @@ namespace BS.SDKEditor.Objects
                 // Nothing is saved until the creator changes something.
                 _setup = null;
                 _picks = new List<BSContentVariants.ShaderChoice>();
+                if (before != null) _linkTag = ""; // the one before's
                 var slots = ObjectUploadLogic.SlotsFor(prefab, Kind);
                 _safe = slots.Contains(SafetyLevel.Safe) ? prefab : null;
                 _balanced = slots.Contains(SafetyLevel.Balanced) ? prefab : null;
@@ -184,6 +189,7 @@ namespace BS.SDKEditor.Objects
             _balanced = setup.For(SafetyLevel.Balanced);
             _fullTrust = setup.For(SafetyLevel.FullTrust);
             _picks = setup.SafeShaders.ToList();
+            _linkTag = setup.LinkTag;
         }
 
         void Close()
@@ -191,6 +197,7 @@ namespace BS.SDKEditor.Objects
             _setup = null;
             _safe = _balanced = _fullTrust = null;
             _picks = new List<BSContentVariants.ShaderChoice>();
+            _linkTag = "";
         }
 
         /// <summary>Writes the slots and picks to the setup, with Undo; makes the setup the first time.</summary>
@@ -201,10 +208,15 @@ namespace BS.SDKEditor.Objects
             {
                 // Null when it couldn't be saved (it says why): they stay in the view, and the next change tries again.
                 _setup = BSContentSetup.Create(_safe, _balanced, _fullTrust, _picks);
+                if (_setup == null || LinkTag.Length == 0) return;
+                _setup.LinkTag = LinkTag;
+                EditorUtility.SetDirty(_setup);
+                AssetDatabase.SaveAssetIfDirty(_setup);
                 return;
             }
             Undo.RecordObject(_setup, undoName);
             _setup.Set(_safe, _balanced, _fullTrust, _picks);
+            _setup.LinkTag = LinkTag;
             EditorUtility.SetDirty(_setup);
             AssetDatabase.SaveAssetIfDirty(_setup);
         }
@@ -221,7 +233,7 @@ namespace BS.SDKEditor.Objects
             }
             var picks = _setup.SafeShaders;
             if (_safe == _setup.For(SafetyLevel.Safe) && _balanced == _setup.For(SafetyLevel.Balanced) && _fullTrust == _setup.For(SafetyLevel.FullTrust)
-                && SamePicks(_picks, picks))
+                && SamePicks(_picks, picks) && string.Equals(_linkTag ?? "", _setup.LinkTag, StringComparison.Ordinal))
                 return false;
             Open(_setup);
             return true;

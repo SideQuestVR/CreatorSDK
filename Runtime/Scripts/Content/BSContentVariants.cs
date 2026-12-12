@@ -28,6 +28,12 @@ namespace BS
         public GameObject fullTrust;
         public ShaderChoice[] safeShaders = Array.Empty<ShaderChoice>();
 
+        /// <summary>
+        /// An inventory object's link tag (<see cref="ContentLinks"/>): other objects its spawner spawned find it by this. Empty
+        /// for none; the app ignores one that isn't valid (<see cref="ContentLinks.IsValidTag"/>). Never on an avatar.
+        /// </summary>
+        public string linkTag = "";
+
         /// <summary>The version made for this level; null when there is none, or it isn't one of this root's children.</summary>
         public GameObject For(SafetyLevel level)
         {

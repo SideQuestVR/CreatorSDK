@@ -11,8 +11,8 @@ namespace BS.SDKEditor.Objects
     /// <summary>
     /// What the Builder's Inventory or Avatars tab remembers about one object or avatar: the prefab in each of its three slots
     /// (Safe, Balanced, Full Trust; any may be empty, several may be the same prefab) and the built-in shader the creator
-    /// picked for each other shader the Safe one uses; for an avatar, the pose each of its prefabs was lined up in against the
-    /// robot (<see cref="AvatarAlignmentWindow"/>). Kept as "&lt;first slot's prefab&gt; Setup.asset" beside that prefab, so
+    /// picked for each other shader the Safe one uses; for an object, its link tag; for an avatar, the pose each of its prefabs
+    /// was lined up in against the robot (<see cref="AvatarAlignmentWindow"/>). Kept as "&lt;first slot's prefab&gt; Setup.asset" beside that prefab, so
     /// it survives restarts and can be committed. Editor only: nothing in a build refers to it.
     /// </summary>
     public sealed class BSContentSetup : ScriptableObject
@@ -41,6 +41,14 @@ namespace BS.SDKEditor.Objects
         [SerializeField] GameObject fullTrust;
         [SerializeField] List<BSContentVariants.ShaderChoice> safeShaders = new List<BSContentVariants.ShaderChoice>();
         [SerializeField] List<AvatarFit> avatarFits = new List<AvatarFit>();
+        [SerializeField] string linkTag = "";
+
+        /// <summary>An inventory object's link tag (<see cref="ContentLinks"/>); empty for none. The caller records it for Undo first.</summary>
+        internal string LinkTag
+        {
+            get => linkTag ?? "";
+            set => linkTag = value ?? "";
+        }
 
         internal GameObject For(SafetyLevel level) => level == SafetyLevel.Safe ? safe : level == SafetyLevel.Balanced ? balanced : fullTrust;
 
