@@ -91,10 +91,16 @@ namespace BS
             go != null ? "local:" + go.transform.root.GetInstanceID().ToString(CultureInfo.InvariantCulture) : "local";
 
         /// <summary>A synced value of the graph's copy; <paramref name="has"/> is false when it was never set.</summary>
-        public static object Get(Flow flow, string key, out bool has)
+        public static object Get(Flow flow, string key, out bool has) => GetOf(CopyOf(flow), key, out has);
+
+        /// <summary>
+        /// A synced value of the copy named <paramref name="copyId"/>, for a linked object's (<see cref="ContentLinks"/>, which
+        /// decides whether the graph may read that copy at all). Never sets anything.
+        /// </summary>
+        internal static object GetOf(string copyId, string key, out bool has)
         {
             has = false;
-            if (!IsValidKey(key) || !copies.TryGetValue(CopyOf(flow), out var copy)) return null;
+            if (copyId == null || !IsValidKey(key) || !copies.TryGetValue(copyId, out var copy)) return null;
             has = copy.values.TryGetValue(key, out var value);
             return value;
         }
