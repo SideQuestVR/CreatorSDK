@@ -3489,21 +3489,108 @@ namespace BS
                 Debug.LogError("[Banter] Error loading space image: " + url + " : " + e.Message);
             }
         }
+        /// <summary>
+        /// Optional host hook (the app's Pre-download Worlds): asked for every trip out of an open world, before anything of
+        /// the world being left closes; never for a reload, or a load with the loading screen already up.
+        /// <list type="bullet">
+        /// <item>Null back: the load starts at once, exactly as without the hook.</item>
+        /// <item>A task: the world stays open and <see cref="loading"/> stays false (so other joins still go through) until
+        /// it ends. True goes on with the load; false means the player stayed.</item>
+        /// </list>
+        /// The token ends only the waiting: a newer <see cref="LoadUrl"/> replaced this trip. What becomes of anything the host
+        /// started for it is the host's call.
+        /// </summary>
+        public static Func<string, CancellationToken, Task<bool>> PreDownload;
+
+        // The trip <see cref="PreDownload"/> holds, if any: every LoadUrl ends its wait first.
+        CancellationTokenSource preDownloadWait;
+
+        /// <summary>Where the player is going while <see cref="PreDownload"/> holds the trip (the world is still open); null otherwise.</summary>
+        public string PreDownloadingUrl { get; private set; }
+
         public Task LoadUrl(string url, bool isLoadingOpen = false)
+        {
+            EndPreDownloadWait();
+            var hook = PreDownload;
+            // A world is open: not loading, and not the failure screen (Cancel leaves loaded set and loading clear there).
+            if (hook != null && !isLoadingOpen && loaded && !loading && !HasLoadFailed() && BSPreLeave.ReasonFor(this, url) != BSPreLeave.ReasonReload)
+            {
+                var wait = new CancellationTokenSource();
+                Task<bool> held = null;
+                try { held = hook(url, wait.Token); }
+                catch (Exception e) { Debug.LogException(e); } // a failing hook never costs the player the trip
+                if (held != null)
+                {
+                    preDownloadWait = wait;
+                    PreDownloadingUrl = url;
+                    return ObserveLoadFailure(LoadAfterPreDownload(held, wait, url), url);
+                }
+                wait.Dispose();
+            }
+            return ObserveLoadFailure(StartLoad(url, isLoadingOpen), url);
+        }
+
+        /// <summary>
+        /// <see cref="LoadUrl"/> without asking <see cref="PreDownload"/>: for the host's own redirects (a kick, a ban, the
+        /// AFK world), which must not wait in the world being left. Ends a trip the hook was holding, as any load does.
+        /// </summary>
+        public Task LoadUrlNow(string url, bool isLoadingOpen = false)
+        {
+            EndPreDownloadWait();
+            return ObserveLoadFailure(StartLoad(url, isLoadingOpen), url);
+        }
+
+        /// <summary>The load as it always started. Not observed here: the caller is.</summary>
+        Task StartLoad(string url, bool isLoadingOpen)
         {
             // The world being left gets its user-leaving event first, while it can still write to the room. Nothing
             // listening (the usual case): the load starts as it always has, without even working out the reason.
             if (!BSPreLeave.HasListeners)
-                return ObserveLoadFailure(LoadUrlInternal(url, url, isLoadingOpen, isFallback: false), url);
+                return LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
             var preLeave = BSPreLeave.RunAsync(this, BSPreLeave.ReasonFor(this, url));
             if (preLeave.IsCompleted)
-                return ObserveLoadFailure(LoadUrlInternal(url, url, isLoadingOpen, isFallback: false), url);
+                return LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
             // Loading from now on, as LoadUrlInternal would have said at once: the guards on `loading` (portals, the
             // page's own LoadUrl, menu joins, rejoins) must refuse while the world leaves, or the leaving world could
             // send the player somewhere else, or back into itself, from its own handler.
             loading = true;
             pendingUrl = url;
-            return ObserveLoadFailure(LoadAfterPreLeave(preLeave, url, isLoadingOpen), url);
+            return LoadAfterPreLeave(preLeave, url, isLoadingOpen);
+        }
+
+        void EndPreDownloadWait()
+        {
+            var wait = preDownloadWait;
+            if (wait == null) return;
+            preDownloadWait = null;
+            PreDownloadingUrl = null;
+            wait.Cancel();
+        }
+
+        async Task LoadAfterPreDownload(Task<bool> held, CancellationTokenSource wait, string url)
+        {
+            bool go = true;
+            try
+            {
+                go = await held;
+            }
+            catch (OperationCanceledException) when (wait.IsCancellationRequested) { }
+            catch (Exception e)
+            {
+                Debug.LogException(e); // a failing hook never costs the player the trip
+            }
+            if (wait.IsCancellationRequested)
+                throw new OperationCanceledException($"Loading {url} was replaced by a newer load while it waited for its download.");
+            preDownloadWait = null;
+            PreDownloadingUrl = null;
+            wait.Dispose();
+            if (!go)
+                throw new OperationCanceledException($"Loading {url} was called off while it waited for its download.");
+            // Only LoadUrl starts a load from an open world, and every LoadUrl ends this wait; a load running now came
+            // some other way, and wins.
+            if (loading)
+                throw new OperationCanceledException($"Loading {url} was dropped: another load started while it waited for its download.");
+            await StartLoad(url, isLoadingOpen: false);
         }
 
         // Loads asked for while the user-leaving hook ran (only those that replace a running load get through, such as
