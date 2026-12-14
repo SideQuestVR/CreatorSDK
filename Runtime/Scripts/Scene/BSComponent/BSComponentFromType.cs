@@ -171,8 +171,6 @@ namespace BS
                     return gameObject.AddComponent<BSAvatarMirror>();
                 case ComponentType.PhotoWall:
                     return gameObject.AddComponent<BSPhotoWall>();
-                case ComponentType.GaussianSplat:
-                    return gameObject.AddComponent<BSGaussianSplat>();
                 case ComponentType.LargeWorld:
                     return gameObject.AddComponent<BSLargeWorld>();
                 case ComponentType.VerifyGroup:

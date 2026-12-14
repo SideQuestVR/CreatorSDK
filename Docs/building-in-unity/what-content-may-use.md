@@ -136,7 +136,6 @@ Other players' copies keep these only at Full Trust: they load from the web, sho
 | VideoPlayer | UnityEngine.Video.VideoPlayer | Yes | Yes |
 | BSAudioSource | BS.BSAudioSource | Yes | Yes |
 | BSGLTF | BS.BSGLTF | Yes | Yes |
-| BSGaussianSplat | BS.BSGaussianSplat | Yes | Yes |
 | BSPhotoWall | BS.BSPhotoWall | Yes | Yes |
 | BSMaterial | BS.BSMaterial | Yes | Yes |
 | BSUIPanel | BS.BSUIPanel | Yes | Yes |

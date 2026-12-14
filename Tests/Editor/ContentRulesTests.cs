@@ -80,7 +80,6 @@ namespace BS.SDKEditor.Tests
         [TestCase("UnityEngine.Video.VideoPlayer")]
         [TestCase("BS.BSAudioSource")]
         [TestCase("BS.BSGLTF")]
-        [TestCase("BS.BSGaussianSplat")]
         [TestCase("BS.BSPhotoWall")]
         [TestCase("BS.BSMaterial")]
         [TestCase("BS.BSUIPanel")]

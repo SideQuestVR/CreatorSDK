@@ -7,7 +7,7 @@ namespace BS.Security
     internal static partial class ContentRules
     {
         /// <summary>Changes with every row of the table.</summary>
-        internal const string TableHash = "2019f18e";
+        internal const string TableHash = "0fa72fba";
 
         /// <summary>Components an inventory object may carry, and the level at which another player's copy keeps each.</summary>
         internal static readonly Dictionary<string, ContentRole> ObjectComponents = new Dictionary<string, ContentRole>(StringComparer.Ordinal)
@@ -85,7 +85,6 @@ namespace BS.Security
             ["UnityEngine.Video.VideoPlayer"] = ContentRole.FullTrust,
             ["BS.BSAudioSource"] = ContentRole.FullTrust,
             ["BS.BSGLTF"] = ContentRole.FullTrust,
-            ["BS.BSGaussianSplat"] = ContentRole.FullTrust,
             ["BS.BSPhotoWall"] = ContentRole.FullTrust,
             ["BS.BSMaterial"] = ContentRole.FullTrust,
             ["BS.BSUIPanel"] = ContentRole.FullTrust,
@@ -164,7 +163,6 @@ namespace BS.Security
             ["UnityEngine.Video.VideoPlayer"] = ContentRole.FullTrust,
             ["BS.BSAudioSource"] = ContentRole.FullTrust,
             ["BS.BSGLTF"] = ContentRole.FullTrust,
-            ["BS.BSGaussianSplat"] = ContentRole.FullTrust,
             ["BS.BSPhotoWall"] = ContentRole.FullTrust,
             ["BS.BSMaterial"] = ContentRole.FullTrust,
             ["BS.BSUIPanel"] = ContentRole.FullTrust,

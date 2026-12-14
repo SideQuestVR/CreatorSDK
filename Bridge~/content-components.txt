@@ -124,7 +124,6 @@ component   BS.BSVideoPlayer                                             full   
 component   UnityEngine.Video.VideoPlayer                                full      full
 component   BS.BSAudioSource                                             full      full
 component   BS.BSGLTF                                                    full      full
-component   BS.BSGaussianSplat                                           full      full
 component   BS.BSPhotoWall                                               full      full
 component   BS.BSMaterial                                                full      full
 component   BS.BSUIPanel                                                 full      full
