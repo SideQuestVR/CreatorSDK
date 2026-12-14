@@ -766,13 +766,14 @@ namespace BS
         public void SetJsObjectId(string msg, int reqId)
         {
             var parts = msg.Split(MessageDelimiters.PRIMARY);
-            if (parts.Length < 2)
+            if (parts.Length < 2 || !int.TryParse(parts[0], out var oid))
             {
                 Debug.LogError("[Banter] SetJsObjectId message is malformed: " + msg);
                 SendError(reqId, "SET_OBJECT_ID: Message is malformed: " + msg);
                 return;
             }
-            var obj = GetObject(int.Parse(parts[0]));
+            // An object destroyed since the page sent this has nothing to name: answered all the same, without a fuss.
+            var obj = GetObject(oid);
             if (obj.id)
             {
                 obj.id.jsId = parts[1];
@@ -783,15 +784,24 @@ namespace BS
         public void SetJsComponentId(string msg, int reqId)
         {
             var parts = msg.Split(MessageDelimiters.PRIMARY);
-            if (parts.Length < 2)
+            if (parts.Length < 2 || !int.TryParse(parts[0], out var cid))
             {
                 Debug.LogError("[Banter] SetJsComponentId message is malformed: " + msg);
                 SendError(reqId, "SET_COMPONENT_ID: Message is malformed: " + msg);
                 return;
             }
-            var comp = GetBanterComponent(int.Parse(parts[0]));
-            comp.jsId = parts[1];
-            comp.Object().jsId = parts[1];
+            // A component destroyed since the page sent this (a world that makes and destroys objects quickly) has nothing
+            // to name: answered all the same, without a warning and stack trace in the log for each.
+            var comp = GetBanterComponent(cid);
+            if (comp != null)
+            {
+                comp.jsId = parts[1];
+                var unityComponent = comp.Object();
+                if (unityComponent != null)
+                {
+                    unityComponent.jsId = parts[1];
+                }
+            }
             link.Send(APICommands.REQUEST_ID + MessageDelimiters.REQUEST_ID + reqId);
 
         }
@@ -4100,11 +4110,18 @@ namespace BS
                         return;
                     }
                     await banterComponent.GetProperties();
+                    // Null once the component is disposed (destroyed during the await above): as if it was never found,
+                    // without a warning in the log for each.
+                    var componentProperties = banterComponent.componentProperties;
+                    if (componentProperties == null)
+                    {
+                        SendError(reqId, "QUERY_COMPONENT: Component not found: " + cid);
+                        return;
+                    }
                     foreach (var prop in comParts[1].Split(MessageDelimiters.TERTIARY, StringSplitOptions.RemoveEmptyEntries))
                     {
                         if (!int.TryParse(prop, out var name)) continue;
-                        // Null once the component is disposed (during the await above): the catch answers.
-                        banterComponent.componentProperties.TryGetValue((PropertyName)name, out var property);
+                        componentProperties.TryGetValue((PropertyName)name, out var property);
                         if (property != null)
                         {
                             string change = Serialise(property, banterComponent);

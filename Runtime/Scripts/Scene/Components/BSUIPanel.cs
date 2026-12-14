@@ -204,11 +204,6 @@ namespace BS
                     panelSettings = Instantiate(panelSettings);
                     // Our own copy, so mesh mode is free to rewrite renderMode/targetTexture on it.
                     ownsPanelSettings = true;
-                    if (internalPanelId > 19)
-                    {
-                        Debug.LogWarning($"[BSUIPanel] Internal panel ID {internalPanelId} exceeds maximum of 19. Using panel settings for ID 19.");
-
-                    }
                     if (panelSettings == null)
                     {
                         Debug.LogError($"[BSUIPanel] Failed to load PanelSettings: {panelSettingsName}. Make sure the asset exists in Resources/UI/ folder.");

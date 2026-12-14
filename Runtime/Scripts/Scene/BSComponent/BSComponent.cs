@@ -21,6 +21,14 @@ namespace BS
         public void SetProperty(PropertyName name, PropertyType type, object value, Action callback = null)
         {
             BSComponentProperty prop;
+            // Disposed: the component was destroyed while this update was queued. Nothing to set, and the update is
+            // dropped as one whose object has gone is, callback and all.
+            var componentProperties = this.componentProperties;
+            if (componentProperties == null)
+            {
+                callback?.Invoke();
+                return;
+            }
             try
             {
                 if (componentProperties.TryGetValue(name, out prop))
@@ -68,6 +76,11 @@ namespace BS
         public void UpdateProperty(PropertyName name, object value)
         {
             BSComponentProperty prop;
+            var componentProperties = this.componentProperties;
+            if (componentProperties == null)
+            {
+                return; // disposed, as in SetProperty
+            }
             try
             {
                 if (componentProperties.TryGetValue(name, out prop))
