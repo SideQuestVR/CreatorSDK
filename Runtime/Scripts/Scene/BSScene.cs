@@ -2802,6 +2802,13 @@ namespace BS
                      SendError(reqId, "ADD_COMPONENT: scene not ready");
                      return;
                  }
+                 // Destroyed since the request was read (the queue ran a frame or more later, after the page's own
+                 // destroy): AddComponent would throw out of here and the page would wait for ever.
+                 if (gameObject == null)
+                 {
+                     SendError(reqId, "ADD_COMPONENT: Object not found: " + oid);
+                     return;
+                 }
                  var comp = BSComponentFromType.CreateComponent(gameObject, componentType);
                  if (comp == null)
                  {
@@ -2830,6 +2837,11 @@ namespace BS
                      link.Send(APICommands.REQUEST_ID + MessageDelimiters.REQUEST_ID + reqId + MessageDelimiters.PRIMARY +
                      APICommands.COMPONENT_ADDED + MessageDelimiters.PRIMARY + banterComp.banterObject.oid + MessageDelimiters.PRIMARY + banterComp.cid +
                      MessageDelimiters.PRIMARY + (int)banterComp.type + MessageDelimiters.PRIMARY + linkId);
+                 }
+                 else
+                 {
+                     // Its object has left the scene's table (being destroyed): no link, but an answer.
+                     SendError(reqId, "ADD_COMPONENT: Object not found: " + oid);
                  }
 
                  var constructorProps = SetComponentProperties(3, parts, banterComp, msg);

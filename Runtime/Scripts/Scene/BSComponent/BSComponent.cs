@@ -21,16 +21,16 @@ namespace BS
         public void SetProperty(PropertyName name, PropertyType type, object value, Action callback = null)
         {
             BSComponentProperty prop;
-            // Disposed: the component was destroyed while this update was queued. Nothing to set, and the update is
-            // dropped as one whose object has gone is, callback and all.
-            var componentProperties = this.componentProperties;
-            if (componentProperties == null)
-            {
-                callback?.Invoke();
-                return;
-            }
             try
             {
+                // Disposed: the component was destroyed while this update was queued. Nothing to set, and the update
+                // is dropped as one whose object has gone is, callback and all.
+                var componentProperties = this.componentProperties;
+                if (componentProperties == null)
+                {
+                    callback?.Invoke();
+                    return;
+                }
                 if (componentProperties.TryGetValue(name, out prop))
                 {
                     if (prop != null && value != null && (prop.value == null || !prop.value.Equals(value)))
