@@ -245,11 +245,11 @@ namespace BS.SDKEditor
             {
                 var assetPath = p;
                 UnityEngine.Object o = AssetDatabase.LoadMainAssetAtPath(assetPath);
-                if (o != null)
+                // A broken prefab loads as BrokenPrefabAsset and holds no machines.
+                if (o is GameObject go)
                 {
                     try
                     {
-                        GameObject go = (GameObject)o;
                         // Every machine in the prefab, not just the root's first.
                         foreach (var scriptMachine in go.GetComponentsInChildren<ScriptMachine>(true))
                         {
