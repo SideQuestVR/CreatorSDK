@@ -17,6 +17,7 @@
   - [Snippets](/building-in-unity/snippets.md)
   - [Platform Filter](/building-in-unity/platform-filter.md)
   - [Large Worlds](/building-in-unity/large-worlds.md)
+  - [VFX Graph](/building-in-unity/vfx-graph.md)
   - [World Settings](/settings/overview.md)
   - [Every Setting](/settings/all-settings.md)
   - [Player Physics in Play](/settings/player-physics.md)

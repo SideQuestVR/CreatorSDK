@@ -17,6 +17,7 @@
     "com.unity.xr.openxr": "1.8.2",
     "com.unity.burst": "1.8.26",
     "com.unity.render-pipelines.universal": "17.4.0",
+    "com.unity.visualeffectgraph": "17.4.0",
     "com.unity.cloud.gltfast": "6.14.1",
     "com.unity.animation.rigging": "1.4.1",
     "com.basis.bundlemanagement": "0.0.23",
