@@ -29,6 +29,9 @@ namespace BS
             /// <paramref name="absolutePath"/>. The caller destroys it.
             /// </summary>
             GameObject Show(Transform parent, string absolutePath, HideFlags hideFlags);
+
+            /// <summary>Lets go of the file behind a child from <see cref="Show"/>, before it's deleted.</summary>
+            void Unload(GameObject shown);
         }
 
         /// <summary>The renderer in this app or project; null without the Gracia SDK.</summary>
@@ -85,6 +88,8 @@ namespace BS
         {
             if (_shown != null)
             {
+                // Destroy waits for the frame's end, and Windows can't delete a file that is still open.
+                Renderer?.Unload(_shown);
                 if (Application.isPlaying)
                     Destroy(_shown);
                 else
@@ -180,6 +185,14 @@ namespace BS
             if (_shown != null)
                 DestroyImmediate(_shown);
             _shown = null;
+            // A copy made with Duplicate or copy-paste carries the original's preview as a stray child: hidden and never
+            // saved, so nothing a creator made.
+            for (int i = transform.childCount - 1; i >= 0; i--)
+            {
+                var child = transform.GetChild(i).gameObject;
+                if ((child.hideFlags & HideFlags.HideAndDontSave) == HideFlags.HideAndDontSave)
+                    DestroyImmediate(child);
+            }
         }
 #endif
     }

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
+using BS.Security;
+using Unity.Collections;
 using UnityEngine;
 
 namespace BS
@@ -17,8 +19,9 @@ namespace BS
     /// </para>
     /// <para>
     /// One file per asset, shared by every component that shows it, written a chunk per frame from the asset's native
-    /// bytes (no managed copy). The bundle's copy is unloaded once the file is written. The last release deletes the
-    /// file; a file Gracia still holds open (Windows) goes with the next session's sweep.
+    /// bytes through one reused 1 MiB buffer. The bundle's copy is unloaded once the file is written. The last release
+    /// deletes the file; one that can't be deleted yet (Windows, still open) is tried again at the next acquire or
+    /// release, and the next session's sweep takes whatever is left.
     /// </para>
     /// </summary>
     internal static class BSSplatFiles
@@ -26,6 +29,8 @@ namespace BS
         const string Tag = "[BSSplat]";
         const string FolderName = "bs-splats";
         internal const int ChunkBytes = 8 << 20;
+        const int PieceBytes = 1 << 20;
+        const int UnknownOwnerDays = 2;
 
         /// <summary>One component's hold on an asset's file. <see cref="Path"/> is set once the file is written.</summary>
         internal sealed class Lease
@@ -48,20 +53,26 @@ namespace BS
         }
 
         static readonly List<Entry> s_Entries = new List<Entry>();
+        static readonly List<string> s_Undeleted = new List<string>();
         static string s_Folder;
-        static int s_NextFile;
+        static byte[] s_Piece;
+
+        /// <summary>The last file number used. A domain reload starts it again, so a name already taken is skipped.</summary>
+        internal static int s_NextFile;
 
         // Editor sessions without a domain reload keep statics between plays.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetSession()
         {
             s_Entries.Clear();
+            s_Undeleted.Clear();
             s_Folder = null;
         }
 
         /// <summary>Holds <paramref name="asset"/>'s file, writing it first if no one holds it yet.</summary>
         internal static Lease Acquire(BSSplatAsset asset)
         {
+            RetryDeletes();
             Entry entry = null;
             foreach (var candidate in s_Entries)
             {
@@ -94,6 +105,7 @@ namespace BS
             s_Entries.Remove(entry);
             if (entry.writing.Status == TaskStatus.RanToCompletion && entry.writing.Result != null)
                 TryDelete(entry.writing.Result);
+            RetryDeletes();
         }
 
         /// <summary>The file name for a format: <c>&lt;n&gt;.&lt;format&gt;</c>, or null for a format Gracia doesn't read.</summary>
@@ -106,12 +118,12 @@ namespace BS
 
         static async Task<string> Write(Entry entry)
         {
+            // Names from the bundle go into the error overlay: clipped.
             var asset = entry.asset;
-            string name = asset != null ? asset.name : "(missing)";
-            string fileName = asset != null ? FileName(++s_NextFile, asset.format) : null;
-            if (fileName == null)
+            string name = asset != null ? BundleNames.Clean(asset.name, 60) : "(missing)";
+            if (asset == null || !BSSplatAsset.IsKnownFormat(asset.format))
             {
-                Debug.LogError($"{Tag} '{name}': not a splat format Gracia reads ({asset?.format}), so it isn't shown.");
+                Debug.LogError($"{Tag} '{name}': not a splat format Gracia reads ({BundleNames.Clean(asset?.format, 12)}), so it isn't shown.");
                 return null;
             }
             var data = asset.data;
@@ -124,21 +136,36 @@ namespace BS
             string path, temp = null;
             try
             {
-                path = System.IO.Path.Combine(Folder(), fileName);
-                temp = path + ".tmp";
+                string folder = Folder();
+                do
+                {
+                    path = System.IO.Path.Combine(folder, FileName(++s_NextFile, asset.format));
+                    temp = path + ".tmp";
+                }
+                while (File.Exists(path) || File.Exists(temp));
+
+                // FileStream has no span Write here: the base one copies through a pooled array of the span's size,
+                // which past 1 MiB is a new array every time. So one reused 1 MiB array, ChunkBytes a frame.
+                if (s_Piece == null)
+                    s_Piece = new byte[PieceBytes];
                 using (var file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16))
                 {
                     for (int offset = 0; ; )
                     {
-                        // Fetched again every chunk: a view kept across frames would outlive an unloaded bundle.
+                        // Fetched again every frame: a view kept across frames would outlive an unloaded bundle.
                         if (entry.released || data == null)
                             break;
                         var bytes = data.GetData<byte>();
-                        int count = Math.Min(ChunkBytes, bytes.Length - offset);
-                        if (count <= 0)
+                        int end = Math.Min(offset + ChunkBytes, bytes.Length);
+                        if (end <= offset)
                             break;
-                        file.Write(bytes.GetSubArray(offset, count).AsReadOnlySpan());
-                        offset += count;
+                        for (; offset < end; )
+                        {
+                            int count = Math.Min(PieceBytes, end - offset);
+                            NativeArray<byte>.Copy(bytes, offset, s_Piece, 0, count);
+                            file.Write(s_Piece, 0, count);
+                            offset += count;
+                        }
                         if (offset < bytes.Length)
                             await Task.Yield();
                     }
@@ -174,7 +201,11 @@ namespace BS
 #endif
         }
 
-        /// <summary>This process's folder, made (and the stale ones swept) on first use.</summary>
+        /// <summary>
+        /// This process's folder, made on first use in a session. That first use also sweeps the folders of processes
+        /// that no longer run, and empties this one of files from before (an earlier Play in this editor, or a crashed
+        /// app whose process id this one got).
+        /// </summary>
         static string Folder()
         {
             if (s_Folder != null && Directory.Exists(s_Folder))
@@ -182,7 +213,13 @@ namespace BS
             string root = System.IO.Path.Combine(CacheRoot(), FolderName);
             int self = CurrentProcessId();
             Sweep(root, self);
-            s_Folder = System.IO.Path.Combine(root, self.ToString(CultureInfo.InvariantCulture));
+            string folder = System.IO.Path.Combine(root, self.ToString(CultureInfo.InvariantCulture));
+            if (s_Folder == null && Directory.Exists(folder))
+            {
+                foreach (var leftover in Directory.GetFiles(folder))
+                    TryDelete(leftover);
+            }
+            s_Folder = folder;
             Directory.CreateDirectory(s_Folder);
             return s_Folder;
         }
@@ -229,7 +266,11 @@ namespace BS
             foreach (var folder in Directory.GetDirectories(root))
             {
                 if (!int.TryParse(System.IO.Path.GetFileName(folder), NumberStyles.None, CultureInfo.InvariantCulture, out int owner)
-                    || owner == self || IsRunning(owner))
+                    || owner == self)
+                    continue;
+                bool? running = IsRunning(owner);
+                // Can't tell (no process API here): an old folder is taken as stale.
+                if (running == true || (running == null && Directory.GetLastWriteTimeUtc(folder) > DateTime.UtcNow.AddDays(-UnknownOwnerDays)))
                     continue;
                 try
                 {
@@ -242,7 +283,8 @@ namespace BS
             }
         }
 
-        static bool IsRunning(int processId)
+        /// <summary>Whether a process runs; null when this platform can't tell.</summary>
+        static bool? IsRunning(int processId)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             // One app process: another folder is an earlier run's.
@@ -259,8 +301,7 @@ namespace BS
             }
             catch (Exception)
             {
-                // Can't tell: leave it.
-                return true;
+                return null;
             }
 #endif
         }
@@ -274,7 +315,27 @@ namespace BS
             }
             catch (Exception)
             {
-                // Gracia may still have it open; the next session's sweep deletes it.
+                // Still open (Windows): tried again at the next acquire or release; the next session's sweep is the last resort.
+                if (!s_Undeleted.Contains(path))
+                    s_Undeleted.Add(path);
+            }
+        }
+
+        static void RetryDeletes()
+        {
+            for (int i = s_Undeleted.Count - 1; i >= 0; i--)
+            {
+                string path = s_Undeleted[i];
+                try
+                {
+                    if (File.Exists(path))
+                        File.Delete(path);
+                    s_Undeleted.RemoveAt(i);
+                }
+                catch (Exception)
+                {
+                    // Still open.
+                }
             }
         }
     }

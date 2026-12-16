@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -96,6 +98,60 @@ namespace BS.SDKEditor.Tests
         }
 
         [UnityTest]
+        public IEnumerator ANameAlreadyTaken_IsSkipped()
+        {
+            // A domain reload starts the file numbers again while the folder keeps its files.
+            var first = MakeAsset(4096, "ply", out var firstBytes);
+            var second = MakeAsset(8192, "ply", out var secondBytes);
+            BSSplatFiles.Lease firstLease = null, secondLease = null;
+            try
+            {
+                firstLease = BSSplatFiles.Acquire(first);
+                yield return WaitFor(firstLease);
+                string taken = firstLease.Path;
+                BSSplatFiles.s_NextFile = int.Parse(Path.GetFileNameWithoutExtension(taken), CultureInfo.InvariantCulture) - 1;
+
+                secondLease = BSSplatFiles.Acquire(second);
+                yield return WaitFor(secondLease);
+                Assert.IsNotNull(secondLease.Path, "the second file is written");
+                Assert.AreNotEqual(taken, secondLease.Path);
+                CollectionAssert.AreEqual(firstBytes, File.ReadAllBytes(taken), "the first file is untouched");
+                CollectionAssert.AreEqual(secondBytes, File.ReadAllBytes(secondLease.Path));
+            }
+            finally
+            {
+                BSSplatFiles.Release(firstLease);
+                BSSplatFiles.Release(secondLease);
+                Destroy(first);
+                Destroy(second);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AcquiredAgainAfterTheLastRelease_WritesItAgain()
+        {
+            var asset = MakeAsset(4096, "mint", out var bytes);
+            try
+            {
+                var lease = BSSplatFiles.Acquire(asset);
+                yield return WaitFor(lease);
+                string firstPath = lease.Path;
+                BSSplatFiles.Release(lease);
+                Assert.IsFalse(File.Exists(firstPath));
+
+                lease = BSSplatFiles.Acquire(asset);
+                yield return WaitFor(lease);
+                Assert.IsNotNull(lease.Path);
+                CollectionAssert.AreEqual(bytes, File.ReadAllBytes(lease.Path));
+                BSSplatFiles.Release(lease);
+            }
+            finally
+            {
+                Destroy(asset);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AFormatGraciaDoesNotRead_WritesNothing()
         {
             var asset = MakeAsset(1024, "../evil", out _);
@@ -126,13 +182,14 @@ namespace BS.SDKEditor.Tests
                 string folder = Path.GetDirectoryName(probeLease.Path);
                 BSSplatFiles.Release(probeLease);
 
+                var before = Directory.GetFiles(folder);
                 var lease = BSSplatFiles.Acquire(big);
                 Assert.IsFalse(lease.IsDone, "a three-chunk file takes more than one frame");
                 BSSplatFiles.Release(lease);
                 for (int i = 0; i < 5; i++)
                     yield return null;
 
-                Assert.IsEmpty(Directory.GetFiles(folder), "neither the file nor its .tmp is left");
+                CollectionAssert.IsEmpty(Directory.GetFiles(folder).Except(before), "neither the file nor its .tmp is left");
             }
             finally
             {

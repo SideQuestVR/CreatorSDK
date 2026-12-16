@@ -28,12 +28,30 @@ namespace BS
 #else
             var child = new GameObject(name);
 #endif
-            child.layer = parent.gameObject.layer;
-            child.transform.SetParent(parent, false);
-            var model = child.AddComponent<GraciaSplatsModel>();
-            model.hideFlags = hideFlags;
-            model.SetSourceFile(absolutePath);
-            return child;
+            try
+            {
+                child.layer = parent.gameObject.layer;
+                child.transform.SetParent(parent, false);
+                var model = child.AddComponent<GraciaSplatsModel>();
+                model.hideFlags = hideFlags;
+                model.SetSourceFile(absolutePath);
+                return child;
+            }
+            catch
+            {
+                if (Application.isPlaying)
+                    Object.Destroy(child);
+                else
+                    Object.DestroyImmediate(child);
+                throw;
+            }
+        }
+
+        public void Unload(GameObject shown)
+        {
+            var model = shown != null ? shown.GetComponent<GraciaSplatsModel>() : null;
+            if (model != null)
+                model.Unload();
         }
     }
 }

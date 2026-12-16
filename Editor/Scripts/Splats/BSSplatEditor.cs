@@ -49,8 +49,48 @@ namespace BS.SDKEditor
                     + "players download this with your world.", MessageType.None);
 
             if (BSSplat.Renderer == null)
-                EditorGUILayout.HelpBox("Install the Gracia SDK (ai.gracia.sdk) to see the splat in the Scene view. "
+                EditorGUILayout.HelpBox("Install the Gracia SDK (ai.gracia.sdk 0.6.8 or later) to see the splat in the Scene view. "
                     + "Without it the splat still goes into your build.", MessageType.Info);
+        }
+    }
+
+    /// <summary>
+    /// Clicking a splat in the Scene view selects it through Gracia, which picks the model's own object: for a BS
+    /// Gaussian Splat that's the hidden preview child. Select the BS Gaussian Splat's object instead.
+    /// </summary>
+    [InitializeOnLoad]
+    internal static class BSSplatSelection
+    {
+        static GameObject s_Owner;
+        static bool s_Queued;
+
+        static BSSplatSelection() => Selection.selectionChanged += SelectOwner;
+
+        static void SelectOwner()
+        {
+            var picked = Selection.activeGameObject;
+            if (picked == null || (picked.hideFlags & HideFlags.HideInHierarchy) == 0)
+                return;
+            var parent = picked.transform.parent;
+            if (parent == null || parent.GetComponent<BSSplat>() == null)
+                return;
+            // On the next update: a selection set from inside its own change event doesn't stick.
+            s_Owner = parent.gameObject;
+            if (!s_Queued)
+            {
+                s_Queued = true;
+                EditorApplication.update += ApplyOwner;
+            }
+        }
+
+        static void ApplyOwner()
+        {
+            EditorApplication.update -= ApplyOwner;
+            s_Queued = false;
+            var picked = Selection.activeGameObject;
+            if (s_Owner != null && picked != null && picked.transform.parent == s_Owner.transform)
+                Selection.activeGameObject = s_Owner;
+            s_Owner = null;
         }
     }
 }
