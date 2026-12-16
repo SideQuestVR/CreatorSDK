@@ -140,7 +140,8 @@ namespace BS
         }
 
 #if UNITY_EDITOR
-        bool _previewQueued;
+        // Not kept through a domain reload, which drops the queued callback.
+        [System.NonSerialized] bool _previewQueued;
 
         void OnValidate()
         {
@@ -149,17 +150,19 @@ namespace BS
                 QueuePreview();
         }
 
-        // Waits a tick: after a domain reload OnEnable can come before BS.SDK.Gracia has registered its renderer.
+        // Waits a tick: after a domain reload OnEnable can come before BS.SDK.Gracia has registered its renderer. The
+        // next editor update rather than delayCall, which doesn't run on every tick (in batch mode, at least).
         void QueuePreview()
         {
             if (_previewQueued)
                 return;
             _previewQueued = true;
-            UnityEditor.EditorApplication.delayCall += ShowPreview;
+            UnityEditor.EditorApplication.update += ShowPreview;
         }
 
         void ShowPreview()
         {
+            UnityEditor.EditorApplication.update -= ShowPreview;
             _previewQueued = false;
             if (this == null || Application.isPlaying || !isActiveAndEnabled)
                 return;

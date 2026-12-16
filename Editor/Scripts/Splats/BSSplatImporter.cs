@@ -64,8 +64,11 @@ namespace BS.SDKEditor
             }
             if (AssetDatabase.GetImporterOverride(path) != typeof(BSSplatImporter))
             {
+                // Setting the override imports the file with this importer; import again only if that didn't happen, as a
+                // second import of a large splat costs seconds.
                 AssetDatabase.SetImporterOverride<BSSplatImporter>(path);
-                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                if (AssetDatabase.LoadAssetAtPath<BSSplatAsset>(path) == null)
+                    AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
             }
             var asset = AssetDatabase.LoadAssetAtPath<BSSplatAsset>(path);
             if (asset == null)
