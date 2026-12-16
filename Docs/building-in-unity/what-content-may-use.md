@@ -177,6 +177,8 @@ Nothing may carry these, at any level: they are the world owner's, or they load 
 | BSMegaphoneVolume | BS.BSMegaphoneVolume |
 | BSPlatformFilter | BS.BSPlatformFilter |
 | BSSyncedObject | BS.BSSyncedObject |
+| BSSplat | BS.BSSplat |
+| BSSplatAsset | BS.BSSplatAsset |
 | CinemachineBrain | Unity.Cinemachine.CinemachineBrain |
 | CinemachineCamera | Unity.Cinemachine.CinemachineCamera |
 | CharacterController | UnityEngine.CharacterController |

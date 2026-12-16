@@ -61,6 +61,9 @@ namespace BS.SDKEditor.Tests
         [TestCase("BS.BSPlatformFilter")]
         [TestCase("BS.BSSyncedObject")]
         [TestCase("BS.BSStreetView")]
+        // Gaussian splats: worlds and snippet bundles only (2026-12-16).
+        [TestCase("BS.BSSplat")]
+        [TestCase("BS.BSSplatAsset")]
         [TestCase("Unity.Cinemachine.CinemachineBrain")]
         [TestCase("Unity.Cinemachine.CinemachineCamera")]
         [TestCase("UnityEngine.CharacterController")]

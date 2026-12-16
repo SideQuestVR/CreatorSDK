@@ -160,6 +160,9 @@ component   BS.BSKitAsset                                                -      
 component   BS.BSMegaphoneVolume                                         -         -
 component   BS.BSPlatformFilter                                          -         -
 component   BS.BSSyncedObject                                            -         -
+# Gaussian splats: worlds and snippet bundles only (a cache file written from the bundle, Gracia's native reader, its GPU budget).
+component   BS.BSSplat                                                   -         -
+asset       BS.BSSplatAsset                                              -         -
 component   Unity.Cinemachine.CinemachineBrain                           -         -
 component   Unity.Cinemachine.CinemachineCamera                          -         -
 component   UnityEngine.CharacterController                              -         -
