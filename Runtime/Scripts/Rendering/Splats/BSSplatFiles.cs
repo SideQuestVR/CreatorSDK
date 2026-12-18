@@ -326,8 +326,8 @@ namespace BS
         static bool s_Retrying;
 
         /// <summary>
-        /// RIGS closes a file on its own thread a moment after Unload, so on Windows the delete right after usually loses
-        /// that race. Tries again on the main thread every quarter second for five seconds.
+        /// RIGS opens files with delete sharing (since 0.1.9), but on Windows another program, such as a virus scanner, can
+        /// hold a new file open for a moment. Tries again on the main thread every quarter second for five seconds.
         /// </summary>
         static async void RetrySoon()
         {
