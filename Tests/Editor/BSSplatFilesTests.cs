@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 namespace BS.SDKEditor.Tests
 {
     /// <summary>
-    /// The file a bundle's splat bytes are written to for Gracia (<see cref="BSSplatFiles"/>): byte for byte, a chunk a
+    /// The file a bundle's splat bytes are written to for RIGS (<see cref="BSSplatFiles"/>): byte for byte, a chunk a
     /// frame, one file per asset however many components show it, gone with the last of them, and nothing but a known
     /// format as its extension (the format comes from the bundle).
     /// </summary>
@@ -44,10 +44,7 @@ namespace BS.SDKEditor.Tests
             Assert.IsTrue(lease.IsDone, "the file was never written");
         }
 
-        [TestCase("ply")]
-        [TestCase("sog")]
-        [TestCase("mint")]
-        [TestCase("guf")]
+        [TestCase("rigs")]
         public void KnownFormatsNameTheFile(string format)
         {
             Assert.AreEqual("7." + format, BSSplatFiles.FileName(7, format));
@@ -55,12 +52,14 @@ namespace BS.SDKEditor.Tests
 
         [TestCase((string)null)]
         [TestCase("")]
-        [TestCase("PLY")]
+        [TestCase("RIGS")]
         [TestCase("exe")]
-        [TestCase("ply ")]
-        [TestCase("../ply")]
-        [TestCase("ply/../../evil")]
-        [TestCase("ply\\..\\evil")]
+        [TestCase("ply")]
+        [TestCase("sog")]
+        [TestCase("rigs ")]
+        [TestCase("../rigs")]
+        [TestCase("rigs/../../evil")]
+        [TestCase("rigs\\..\\evil")]
         public void AnyOtherFormatIsRefused(string format)
         {
             Assert.IsNull(BSSplatFiles.FileName(7, format));
@@ -70,7 +69,7 @@ namespace BS.SDKEditor.Tests
         public IEnumerator WritesTheBytesOnce_SharesTheFile_AndDeletesItWithTheLastHolder()
         {
             // Two whole chunks and a bit, so the write takes three frames.
-            var asset = MakeAsset(BSSplatFiles.ChunkBytes * 2 + 123, "ply", out var bytes);
+            var asset = MakeAsset(BSSplatFiles.ChunkBytes * 2 + 123, "rigs", out var bytes);
             try
             {
                 var first = BSSplatFiles.Acquire(asset);
@@ -81,7 +80,7 @@ namespace BS.SDKEditor.Tests
                 string path = first.Path;
                 Assert.IsNotNull(path);
                 Assert.AreEqual(path, second.Path, "one file per asset");
-                Assert.AreEqual(".ply", Path.GetExtension(path));
+                Assert.AreEqual(".rigs", Path.GetExtension(path));
                 StringAssert.Contains("bs-splats", path);
                 CollectionAssert.AreEqual(bytes, File.ReadAllBytes(path));
                 Assert.IsFalse(File.Exists(path + ".tmp"));
@@ -101,8 +100,8 @@ namespace BS.SDKEditor.Tests
         public IEnumerator ANameAlreadyTaken_IsSkipped()
         {
             // A domain reload starts the file numbers again while the folder keeps its files.
-            var first = MakeAsset(4096, "ply", out var firstBytes);
-            var second = MakeAsset(8192, "ply", out var secondBytes);
+            var first = MakeAsset(4096, "rigs", out var firstBytes);
+            var second = MakeAsset(8192, "rigs", out var secondBytes);
             BSSplatFiles.Lease firstLease = null, secondLease = null;
             try
             {
@@ -130,7 +129,7 @@ namespace BS.SDKEditor.Tests
         [UnityTest]
         public IEnumerator AcquiredAgainAfterTheLastRelease_WritesItAgain()
         {
-            var asset = MakeAsset(4096, "mint", out var bytes);
+            var asset = MakeAsset(4096, "rigs", out var bytes);
             try
             {
                 var lease = BSSplatFiles.Acquire(asset);
@@ -152,7 +151,7 @@ namespace BS.SDKEditor.Tests
         }
 
         [UnityTest]
-        public IEnumerator AFormatGraciaDoesNotRead_WritesNothing()
+        public IEnumerator AFormatRigsDoesNotRead_WritesNothing()
         {
             var asset = MakeAsset(1024, "../evil", out _);
             try
@@ -173,8 +172,8 @@ namespace BS.SDKEditor.Tests
         public IEnumerator ReleasedWhileWriting_LeavesNoFile()
         {
             // A small one first, to learn this process's folder.
-            var probe = MakeAsset(16, "ply", out _);
-            var big = MakeAsset(BSSplatFiles.ChunkBytes * 3, "sog", out _);
+            var probe = MakeAsset(16, "rigs", out _);
+            var big = MakeAsset(BSSplatFiles.ChunkBytes * 3, "rigs", out _);
             try
             {
                 var probeLease = BSSplatFiles.Acquire(probe);

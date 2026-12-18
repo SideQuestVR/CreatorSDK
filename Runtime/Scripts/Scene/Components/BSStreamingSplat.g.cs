@@ -9,7 +9,6 @@ namespace BS
     partial class BSStreamingSplat
     {
         public System.String Url { get { return url; } set { url = value; UpdateCallback(new List<PropertyName> { PropertyName.url }); } }
-        public System.String Key { get { return key; } set { key = value; UpdateCallback(new List<PropertyName> { PropertyName.key }); } }
 
         BSScene _scene;
         public BSScene scene
@@ -32,12 +31,12 @@ namespace BS
 
         internal override void ReSetup()
         {
-            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.url, PropertyName.key, };
+            List<PropertyName> changedProperties = new List<PropertyName>() { PropertyName.url, };
             UpdateCallback(changedProperties);
         }
         internal override string GetSignature()
         {
-            return "StreamingSplat" +  PropertyName.url + url + PropertyName.key + key;
+            return "StreamingSplat" +  PropertyName.url + url;
         }
 
         internal override void Init(List<object> constructorProperties = null)
@@ -90,15 +89,6 @@ namespace BS
                         changedProperties.Add(PropertyName.url);
                     }
                 }
-                if (values[i] is BSString)
-                {
-                    var valkey = (BSString)values[i];
-                    if (valkey.n == PropertyName.key)
-                    {
-                        key = valkey.x;
-                        changedProperties.Add(PropertyName.key);
-                    }
-                }
             }
             if (values.Count > 0) { UpdateCallback(changedProperties); }
         }
@@ -113,18 +103,6 @@ namespace BS
                     name = PropertyName.url,
                     type = PropertyType.String,
                     value = url,
-                    componentType = ComponentType.StreamingSplat,
-                    oid = oid,
-                    cid = cid
-                });
-            }
-            if (force)
-            {
-                updates.Add(new BSComponentPropertyUpdate()
-                {
-                    name = PropertyName.key,
-                    type = PropertyType.String,
-                    value = key,
                     componentType = ComponentType.StreamingSplat,
                     oid = oid,
                     cid = cid

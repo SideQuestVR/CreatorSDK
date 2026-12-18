@@ -160,7 +160,7 @@ component   BS.BSKitAsset                                                -      
 component   BS.BSMegaphoneVolume                                         -         -
 component   BS.BSPlatformFilter                                          -         -
 component   BS.BSSyncedObject                                            -         -
-# Gaussian splats: worlds and snippet bundles only (a cache file written from the bundle, Gracia's native reader, its GPU budget).
+# Gaussian splats: worlds and snippet bundles only (a cache file written from the bundle, and the RIGS Player's GPU cost).
 component   BS.BSSplat                                                   -         -
 asset       BS.BSSplatAsset                                              -         -
 component   BS.BSStreamingSplat                                          -         -

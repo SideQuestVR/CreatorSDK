@@ -25,7 +25,7 @@ namespace BS.SDKEditor
 
             return BSComponentInspector.Build(
                 editor,
-                new string[] { "url", "key" },
+                new string[] { "url" },
                 new string[] { });
         }
     }

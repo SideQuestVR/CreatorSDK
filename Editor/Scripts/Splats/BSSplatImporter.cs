@@ -8,15 +8,15 @@ using Object = UnityEngine.Object;
 namespace BS.SDKEditor
 {
     /// <summary>
-    /// Imports a Gaussian splat file as a <see cref="BSSplatAsset"/> that carries the file's bytes, so a bundle holds the
-    /// splat itself (Gracia's own importer keeps only its name and size, and Gracia's model only a path).
+    /// Imports a .rigs Gaussian splat file as a <see cref="BSSplatAsset"/> that carries the file's bytes, so a bundle
+    /// holds the splat itself.
     /// <para>
-    /// An override importer: Gracia's stays the default for these extensions, and a file only uses this one once a
-    /// BSSplat picks it (<see cref="Adopt"/>) or it is chosen in the file's Importer dropdown. The choice is kept in
-    /// the file's .meta.
+    /// An override importer, not the default: a .rigs file only uses it once a BSSplat picks it (<see cref="Adopt"/>) or
+    /// it is chosen in the file's Importer dropdown, so a large archive kept in a project for streaming isn't copied into
+    /// the Library. The choice is kept in the file's .meta.
     /// </para>
     /// </summary>
-    [ScriptedImporter(1, new string[0], new[] { "ply", "sog", "mint", "guf" })]
+    [ScriptedImporter(2, new string[0], new[] { "rigs" })]
     internal sealed class BSSplatImporter : ScriptedImporter
     {
         public override void OnImportAsset(AssetImportContext ctx)
@@ -24,7 +24,7 @@ namespace BS.SDKEditor
             string format = Path.GetExtension(ctx.assetPath).TrimStart('.').ToLowerInvariant();
             if (!BSSplatAsset.IsKnownFormat(format))
             {
-                ctx.LogImportError($"A Gaussian splat must be a .ply, .sog, .mint or .guf file, not .{format}.");
+                ctx.LogImportError($"A Gaussian splat must be a .rigs file, not .{format}. Convert a .ply, .spz or .sog at https://rigs-convert.bonto.page.");
                 return;
             }
 
@@ -59,7 +59,7 @@ namespace BS.SDKEditor
             string path = AssetDatabase.GetAssetPath(picked);
             if (!IsSplatPath(path))
             {
-                error = "Pick a Gaussian splat file: a .ply, .sog, .mint or .guf in your project.";
+                error = "Pick a Gaussian splat file: a .rigs in your project. Convert a .ply, .spz or .sog at https://rigs-convert.bonto.page.";
                 return null;
             }
             if (AssetDatabase.GetImporterOverride(path) != typeof(BSSplatImporter))

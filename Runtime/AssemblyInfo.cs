@@ -33,8 +33,8 @@ using System.Runtime.CompilerServices;
 // The URL video engine's play-mode tests drive VideoPlayback directly.
 [assembly: InternalsVisibleTo("BS.SDK.Video.Tests")]
 
-// The Gracia glue (only compiled with the Gracia SDK) registers itself as BSSplat's renderer.
-[assembly: InternalsVisibleTo("BS.SDK.Gracia")]
+// The RIGS glue registers itself as BSSplat's renderer.
+[assembly: InternalsVisibleTo("BS.SDK.Rigs")]
 
 // The scene editor's light baker takes its lightmap slots from the registry that places creators' own bakes.
 [assembly: InternalsVisibleTo("ShanesEditor")]

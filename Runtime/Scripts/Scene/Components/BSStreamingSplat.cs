@@ -6,21 +6,21 @@ namespace BS
 {
     /*
     #### BS Streaming Splat
-    Streams a Gaussian splat from `url` and shows it at this GameObject's position, rotation and scale: Gracia
-    streaming, MINT content over HTTPS, a still capture or a moving one (which plays and loops). Move, rotate and scale
-    the GameObject to place it. For a splat file in your project, which goes into your world's bundle, use BSSplat.
+    Streams a Gaussian splat (a .rigs archive) from `url` and shows it at this GameObject's position, rotation and scale,
+    drawn by the RIGS Player: a still scan, a large spatial scan or a moving clip (which plays and loops). Move, rotate and
+    scale the GameObject to place it. For a splat file in your project, which goes into your world's bundle, use BSSplat.
 
-    The space's load doesn't wait for a stream: it fills in after the world opens. It draws in the app, and in your own
-    Play mode when the Gracia SDK is in your project; nothing shows in the Scene view while editing.
+    The server must answer byte-range requests with exact `206` responses, without compression or redirects: the player
+    reads the header first, then only the parts it needs. The space's load doesn't wait for a stream: it fills in after the
+    world opens. It draws in the app and in your own Play mode; nothing shows in the Scene view while editing.
 
     **Properties**
-    - `url` - The stream's address (https; http works, but sends the key unencrypted). Set another to show another stream; empty ends the stream (disabling only hides it).
-    - `key` - The access key for a stream that needs one; empty for an open stream. Anyone who can read your world can read it.
+    - `url` - The archive's https address. Set another to show another stream; empty ends the stream (disabling only hides it).
 
     **Code Example**
     ```js
         const gameObject = new BS.GameObject("MySplat");
-        const splat = await gameObject.AddComponent(new BS.StreamingSplat({ url: "https://example.com/my-stream" }));
+        const splat = await gameObject.AddComponent(new BS.StreamingSplat({ url: "https://example.com/my-scan.rigs" }));
     ```
     */
     [RequireComponent(typeof(BSObjectId))]
@@ -31,15 +31,11 @@ namespace BS
     {
         const string Tag = "[BSStreamingSplat]";
 
-        [Tooltip("The stream's address (https; http works, but sends the key unencrypted). Set another to show another stream; empty ends the stream (disabling only hides it).")]
+        [Tooltip("The .rigs archive's https address. Set another to show another stream; empty ends the stream (disabling only hides it).")]
         [See(initial = "")][SerializeField] internal string url = "";
-
-        [Tooltip("The access key for a stream that needs one; empty for an open stream. Anyone who can read your world can read it.")]
-        [See(initial = "")][SerializeField] internal string key = "";
 
         GameObject _shown;
         string _shownUrl;
-        string _shownKey;
         static bool s_ToldNoRenderer;
 
         internal override void StartStuff()
@@ -62,7 +58,7 @@ namespace BS
             for (int i = transform.childCount - 1; i >= 0; i--)
             {
                 var child = transform.GetChild(i).gameObject;
-                if (child == _shown || !renderer.IsShown(child))
+                if (child == _shown || child.name != BSSplat.StreamChildName || !renderer.IsShown(child))
                     continue;
                 renderer.Unload(child);
                 Destroy(child);
@@ -87,7 +83,7 @@ namespace BS
 
         internal void UpdateCallback(List<PropertyName> changedProperties)
         {
-            if (alreadyStarted && (changedProperties.Contains(PropertyName.url) || changedProperties.Contains(PropertyName.key)))
+            if (alreadyStarted && changedProperties.Contains(PropertyName.url))
                 Apply();
         }
 
@@ -95,8 +91,7 @@ namespace BS
         void Apply()
         {
             string u = (url ?? "").Trim();
-            string k = (key ?? "").Trim();
-            bool unchanged = _shown != null && u == _shownUrl && k == _shownKey;
+            bool unchanged = _shown != null && u == _shownUrl;
             // A changed or cleared url ends the old stream even while disabled.
             if (!unchanged)
                 Hide();
@@ -109,7 +104,7 @@ namespace BS
             }
             if (u.Length == 0)
                 return;
-            string problem = PageUrl.Problem(u);
+            string problem = PageUrl.Problem(u) ?? SchemeProblem(u);
             if (problem != null)
             {
                 Debug.LogWarning($"{Tag} {problem}: {u}", this);
@@ -121,21 +116,27 @@ namespace BS
                 if (!s_ToldNoRenderer)
                 {
                     s_ToldNoRenderer = true;
-                    Debug.LogWarning($"{Tag} Gaussian splats need the Gracia SDK (ai.gracia.sdk), which isn't in this project, so '{name}' isn't shown here. It still works in the app.", this);
+                    Debug.LogWarning($"{Tag} Gaussian splats need the RIGS Player (com.sidequest.creator-sdk.rigs-player, which comes with the SDK), and it isn't in this project, so '{name}' isn't shown here. It still works in the app.", this);
                 }
                 return;
             }
             try
             {
-                _shown = renderer.ShowStream(transform, u, k);
+                _shown = renderer.ShowStream(transform, u);
                 _shownUrl = u;
-                _shownKey = k;
             }
             catch (Exception e)
             {
                 Debug.LogError($"{Tag} {e.Message}", this);
             }
         }
+
+        /// <summary>RIGS streams over https only (plain http just to this device), so say so here rather than fail later.</summary>
+        internal static string SchemeProblem(string address) =>
+            Uri.TryCreate(address, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)
+                ? null
+                : "Splats stream from https addresses only";
 
         void Hide()
         {
@@ -146,7 +147,6 @@ namespace BS
             }
             _shown = null;
             _shownUrl = null;
-            _shownKey = null;
         }
     }
 }

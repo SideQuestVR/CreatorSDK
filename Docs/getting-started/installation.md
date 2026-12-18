@@ -20,7 +20,7 @@ The installer adds the SideQuest package registry to your project's `Packages/ma
 
 ## Without the Installer
 
-The SDK and some of the packages it depends on (Ora, FlexaBody, Jiggle Physics, the Basis packages and BouncyCastle) come from the SideQuest package registry, so the project needs that registry either way. Add this to `Packages/manifest.json`, next to `"dependencies"`; it's the entry the installer adds:
+The SDK and some of the packages it depends on (Ora, FlexaBody, Jiggle Physics, the Basis packages, BouncyCastle, the UI Kit and the RIGS Player) come from the SideQuest package registry, so the project needs that registry either way. Add this to `Packages/manifest.json`, next to `"dependencies"`; it's the entry the installer adds (`com.sidequest.creator-sdk` also covers the UI Kit and the RIGS Player, whose names start with it):
 
 ```json
 "scopedRegistries": [

@@ -10,8 +10,8 @@ using UnityEngine;
 namespace BS
 {
     /// <summary>
-    /// Writes a bundle's splat bytes (<see cref="BSSplatAsset"/>) to a file, because Gracia's native plugin reads splats
-    /// only from a file path or an HTTP stream.
+    /// Writes a bundle's splat bytes (<see cref="BSSplatAsset"/>) to a file, because the RIGS Player reads splats only
+    /// from a file path or an https stream.
     /// <para>
     /// The files live in <c>bs-splats/&lt;process id&gt;</c> under the app's cache: on Android the app's internal cache
     /// (getCacheDir), which adb can't read on a release build, since temporaryCachePath is external storage there;
@@ -108,7 +108,7 @@ namespace BS
             RetryDeletes();
         }
 
-        /// <summary>The file name for a format: <c>&lt;n&gt;.&lt;format&gt;</c>, or null for a format Gracia doesn't read.</summary>
+        /// <summary>The file name for a format: <c>&lt;n&gt;.&lt;format&gt;</c>, or null for a format RIGS doesn't read.</summary>
         internal static string FileName(int number, string format)
         {
             if (!BSSplatAsset.IsKnownFormat(format))
@@ -123,7 +123,7 @@ namespace BS
             string name = asset != null ? BundleNames.Clean(asset.name, 60) : "(missing)";
             if (asset == null || !BSSplatAsset.IsKnownFormat(asset.format))
             {
-                Debug.LogError($"{Tag} '{name}': not a splat format Gracia reads ({BundleNames.Clean(asset?.format, 12)}), so it isn't shown.");
+                Debug.LogError($"{Tag} '{name}': not a splat format this app reads ({BundleNames.Clean(asset?.format, 12)}; splats are .rigs files now), so it isn't shown.");
                 return null;
             }
             var data = asset.data;
@@ -315,9 +315,36 @@ namespace BS
             }
             catch (Exception)
             {
-                // Still open (Windows): tried again at the next acquire or release; the next session's sweep is the last resort.
+                // Still open (Windows): tried again shortly and at the next acquire or release; the next session's sweep is
+                // the last resort.
                 if (!s_Undeleted.Contains(path))
                     s_Undeleted.Add(path);
+                RetrySoon();
+            }
+        }
+
+        static bool s_Retrying;
+
+        /// <summary>
+        /// RIGS closes a file on its own thread a moment after Unload, so on Windows the delete right after usually loses
+        /// that race. Tries again on the main thread every quarter second for five seconds.
+        /// </summary>
+        static async void RetrySoon()
+        {
+            if (s_Retrying)
+                return;
+            s_Retrying = true;
+            try
+            {
+                for (int i = 0; i < 20 && s_Undeleted.Count > 0; i++)
+                {
+                    await Task.Delay(250);
+                    RetryDeletes();
+                }
+            }
+            finally
+            {
+                s_Retrying = false;
             }
         }
 

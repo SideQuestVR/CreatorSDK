@@ -463,7 +463,7 @@
     {"id": 364, "name": "failure"},
     {"id": 365, "name": "shaderProperties"},
     {"id": 366, "name": "part"},
-    {"id": 367, "name": "key"}
+    {"id": 367, "name": "key", "retired": true}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -3567,10 +3567,10 @@
       "base": "BS.BSComponentBase",
       "fields": [
         {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61},
-        {"name": "key", "attr": "See", "type": "System.String", "wire": "String", "propId": 367}
+        {"name": "key", "attr": "See", "type": "System.String", "wire": "String", "propId": 367, "retired": true}
       ],
       "methods": [],
-      "tsConstructor": ["url: String | any = new String()", "key: String = new String()"]
+      "tsConstructor": ["url: String | any = new String()"]
     }
   ],
   "jsAliases": [

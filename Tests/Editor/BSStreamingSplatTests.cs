@@ -5,33 +5,53 @@ using Object = UnityEngine.Object;
 namespace BS.SDKEditor.Tests
 {
     /// <summary>
-    /// The stream BSStreamingSplat hands Gracia. Gracia's model has no setter for a stream source, so the renderer writes
-    /// its serialized fields; if Gracia renames them, this fails instead of a streamed splat silently never loading.
+    /// What BSStreamingSplat hands the RIGS Player, and the addresses it refuses before RIGS sees them.
     /// </summary>
     public class BSStreamingSplatTests
     {
         [Test]
-        public void ShowStreamGivesTheModelTheStream()
+        public void ShowStreamGivesThePlayerTheStream()
         {
             if (BSSplat.Renderer == null)
-                Assert.Ignore("The Gracia SDK isn't in this project.");
+                Assert.Ignore("The RIGS Player isn't in this project.");
             var parent = new GameObject("stream-test");
             try
             {
-                var child = BSSplat.Renderer.ShowStream(parent.transform, "https://example.invalid/stream", "the-key");
+                var child = BSSplat.Renderer.ShowStream(parent.transform, "https://example.invalid/scan.rigs");
                 Assert.AreSame(parent.transform, child.transform.parent);
-                var model = child.GetComponent("GraciaSplatsModel");
-                Assert.IsNotNull(model, "no Gracia model on the child");
-                var json = JsonUtility.ToJson(model);
-                StringAssert.Contains("\"sourceType\":1", json);
-                StringAssert.Contains("\"streamUrl\":\"https://example.invalid/stream\"", json);
-                StringAssert.Contains("\"streamKey\":\"the-key\"", json);
+                Assert.IsTrue(BSSplat.Renderer.IsShown(child));
+                // By name: the tests don't reference RIGS's assembly. RIGS doesn't play in edit mode, so nothing opens here.
+                var player = child.GetComponent("RigsPlayer");
+                Assert.IsNotNull(player, "no RIGS player on the child");
+                var json = JsonUtility.ToJson(player);
+                StringAssert.Contains("\"source\":\"https://example.invalid/scan.rigs\"", json);
+                // The app owns the render scale and foveation.
+                StringAssert.Contains("\"adaptiveResolution\":false", json);
                 BSSplat.Renderer.Unload(child);
+                StringAssert.DoesNotContain("example.invalid", JsonUtility.ToJson(player));
             }
             finally
             {
                 Object.DestroyImmediate(parent);
             }
+        }
+
+        [TestCase("https://example.com/scan.rigs")]
+        [TestCase("http://127.0.0.1:8000/scan.rigs")]
+        [TestCase("http://localhost/scan.rigs")]
+        public void HttpsAndLoopbackAreAllowed(string address)
+        {
+            Assert.IsNull(BSStreamingSplat.SchemeProblem(address));
+        }
+
+        [TestCase("http://example.com/scan.rigs")]
+        [TestCase("ftp://example.com/scan.rigs")]
+        [TestCase("file:///C:/scan.rigs")]
+        [TestCase("C:\\scan.rigs")]
+        [TestCase("scan.rigs")]
+        public void OtherAddressesAreRefused(string address)
+        {
+            Assert.IsNotNull(BSStreamingSplat.SchemeProblem(address));
         }
     }
 }
