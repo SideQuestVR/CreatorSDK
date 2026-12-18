@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BS
 {
     /// <summary>
-    /// A Gaussian splat file carried inside a bundle: the file's own bytes and its format. The SDK's BS Gaussian Splat
+    /// A Gaussian splat file carried inside a bundle: the file's own bytes and its format. The SDK's BSSplat
     /// importer makes one from a .ply, .sog, .mint or .guf file; <see cref="BSSplat"/> shows it.
     /// <para>
     /// The bytes are a <see cref="TextAsset"/> sub-asset, so they stay in native memory and the app can let them go once

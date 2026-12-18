@@ -181,6 +181,8 @@ namespace BS
                     return gameObject.AddComponent<BSPlayerPhysics>();
                 case ComponentType.MovementWatch:
                     return gameObject.AddComponent<BSMovementWatch>();
+                case ComponentType.StreamingSplat:
+                    return gameObject.AddComponent<BSStreamingSplat>();
                 default:
                     return null;
             }

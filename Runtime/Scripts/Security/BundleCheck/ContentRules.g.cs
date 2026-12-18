@@ -7,7 +7,7 @@ namespace BS.Security
     internal static partial class ContentRules
     {
         /// <summary>Changes with every row of the table.</summary>
-        internal const string TableHash = "9c14595a";
+        internal const string TableHash = "e83e9b85";
 
         /// <summary>Components an inventory object may carry, and the level at which another player's copy keeps each.</summary>
         internal static readonly Dictionary<string, ContentRole> ObjectComponents = new Dictionary<string, ContentRole>(StringComparer.Ordinal)

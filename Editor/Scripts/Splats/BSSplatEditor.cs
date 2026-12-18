@@ -5,7 +5,7 @@ namespace BS.SDKEditor
 {
     /// <summary>
     /// The splat field takes the splat file itself (a .ply dropped from the Project window, whatever imports it) and
-    /// switches it to the BS Gaussian Splat importer, so its bytes go into the bundle.
+    /// switches it to the BSSplat importer, so its bytes go into the bundle.
     /// </summary>
     [CustomEditor(typeof(BSSplat))]
     [CanEditMultipleObjects]
@@ -55,8 +55,8 @@ namespace BS.SDKEditor
     }
 
     /// <summary>
-    /// Clicking a splat in the Scene view selects it through Gracia, which picks the model's own object: for a BS
-    /// Gaussian Splat that's the hidden preview child. Select the BS Gaussian Splat's object instead.
+    /// Clicking a splat in the Scene view selects it through Gracia, which picks the model's own object: for a
+    /// BSSplat that's the hidden preview child. Select the BSSplat's object instead.
     /// </summary>
     [InitializeOnLoad]
     internal static class BSSplatSelection

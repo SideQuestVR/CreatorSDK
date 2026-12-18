@@ -369,5 +369,6 @@ namespace BS
         failure,
         shaderProperties,
         part,
+        key,
     }
 }

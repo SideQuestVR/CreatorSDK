@@ -163,6 +163,7 @@ component   BS.BSSyncedObject                                            -      
 # Gaussian splats: worlds and snippet bundles only (a cache file written from the bundle, Gracia's native reader, its GPU budget).
 component   BS.BSSplat                                                   -         -
 asset       BS.BSSplatAsset                                              -         -
+component   BS.BSStreamingSplat                                          -         -
 component   Unity.Cinemachine.CinemachineBrain                           -         -
 component   Unity.Cinemachine.CinemachineCamera                          -         -
 component   UnityEngine.CharacterController                              -         -

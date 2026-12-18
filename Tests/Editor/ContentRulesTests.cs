@@ -64,6 +64,7 @@ namespace BS.SDKEditor.Tests
         // Gaussian splats: worlds and snippet bundles only (2026-12-16).
         [TestCase("BS.BSSplat")]
         [TestCase("BS.BSSplatAsset")]
+        [TestCase("BS.BSStreamingSplat")]
         [TestCase("Unity.Cinemachine.CinemachineBrain")]
         [TestCase("Unity.Cinemachine.CinemachineCamera")]
         [TestCase("UnityEngine.CharacterController")]

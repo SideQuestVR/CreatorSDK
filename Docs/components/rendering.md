@@ -345,6 +345,29 @@ Keep windows on your world's own layers, such as Default. The client draws the M
 
 Windows mark their pixels with stencil bit 128, so don't write that bit in your own shaders. Where it's set, the client leaves the pixel's transparency as it is: a shader that sets it outside a window can let the room show through, and one that clears it inside a window closes the window there.
 
+## StreamingSplat
+
+Streams a Gaussian splat from an address and shows it at the object's position, rotation and scale. It uses Gracia streaming: MINT content over HTTPS, a still capture or a moving one that plays and loops. In the Inspector it's **Add Component > BS > BSStreamingSplat**. For a splat file kept in your project and built into your world, use **BSSplat** instead (see [Gaussian Splats](../building-in-unity/gaussian-splats.md)).
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `url` | string | "" | The stream's address. Set another to switch streams; empty ends the stream |
+| `key` | string | "" | The access key for a stream that needs one; empty for an open stream |
+
+<div class="docs-tabs">
+
+```js
+const obj = new BS.GameObject("Castle");
+const splat = await obj.AddComponent(new BS.StreamingSplat({ url: "https://example.com/my-stream" }));
+
+splat.url = "https://example.com/another-stream";   // switch streams
+splat.url = "";                                     // end the stream
+```
+
+</div>
+
+The world's load doesn't wait for a stream: it fills in after the world opens. Only `https` and `http` addresses load (use https: over http the key travels unencrypted), and nothing on the player's own network unless your world is served from there. Anyone who can read your page can read the key. Disabling its object or the component hides the splat; set `url` to `""` to end the stream. It counts toward the app's splat budget like any other splat (see [Gaussian Splats](../building-in-unity/gaussian-splats.md#size-and-cost)).
+
 ## Custom shaders in VR
 
 The headset draws both eyes in one pass: single-pass instanced rendering, or multiview on Quest. A shader has to pass the eye from its vertex program to its fragment program, or it shows in one eye only.

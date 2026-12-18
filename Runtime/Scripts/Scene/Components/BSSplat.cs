@@ -13,10 +13,12 @@ namespace BS
     /// In the editor the splat shows in the Scene view when the Gracia SDK is in the project: a hidden child that is never
     /// saved or built. Disable the component or the object to hide the splat.
     /// </para>
-    /// <para>A plain component on purpose, with nothing on the bridge. For worlds and snippet bundles only: inventory
-    /// objects and avatars may not carry it.</para>
+    /// <para>A plain component on purpose, with nothing on the bridge: the file must be a project asset, so a page can't
+    /// make one. Visual Scripting can swap the file (<see cref="Splat"/>) or turn it off. A splat streamed from an address
+    /// is <see cref="BSStreamingSplat"/>. For worlds and snippet bundles only: inventory objects and avatars may not
+    /// carry it.</para>
     /// </summary>
-    [AddComponentMenu("BS/Gaussian Splat")]
+    [AddComponentMenu("BS/BSSplat")]
     [ExecuteAlways]
     [DisallowMultipleComponent]
     public class BSSplat : MonoBehaviour
@@ -30,8 +32,17 @@ namespace BS
             /// </summary>
             GameObject Show(Transform parent, string absolutePath, HideFlags hideFlags);
 
-            /// <summary>Lets go of the file behind a child from <see cref="Show"/>, before it's deleted.</summary>
+            /// <summary>
+            /// Makes a child of <paramref name="parent"/> that streams the splat at <paramref name="url"/> (sending
+            /// <paramref name="key"/> when it isn't empty). The caller destroys it.
+            /// </summary>
+            GameObject ShowStream(Transform parent, string url, string key);
+
+            /// <summary>Lets go of the file or stream behind a child from <see cref="Show"/> or <see cref="ShowStream"/>.</summary>
             void Unload(GameObject shown);
+
+            /// <summary>True for a child <see cref="Show"/> or <see cref="ShowStream"/> made (a copied object carries one).</summary>
+            bool IsShown(GameObject child);
         }
 
         /// <summary>The renderer in this app or project; null without the Gracia SDK.</summary>
@@ -42,8 +53,46 @@ namespace BS
         [Tooltip("The splat file: a .ply, .sog, .mint or .guf in your project. Its bytes go into your world's bundle.")]
         [SerializeField] internal BSSplatAsset splat;
 
-        /// <summary>The splat this component shows.</summary>
-        public BSSplatAsset Splat => splat;
+        /// <summary>The splat this component shows. Setting another one (or none) swaps it.</summary>
+        public BSSplatAsset Splat
+        {
+            get => splat;
+            set
+            {
+                if (splat == value)
+                    return;
+                splat = value;
+                Swap();
+            }
+        }
+
+        /// <summary>Lets go of the splat shown now and, while enabled, shows <see cref="splat"/> instead.</summary>
+        void Swap()
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                if (isActiveAndEnabled)
+                    QueuePreview();
+                return;
+            }
+#endif
+            if (_loading != null)
+            {
+                StopCoroutine(_loading);
+                _loading = null;
+            }
+            if (_shown != null)
+            {
+                Renderer?.Unload(_shown);
+                Destroy(_shown);
+                _shown = null;
+            }
+            BSSplatFiles.Release(_lease);
+            _lease = null;
+            if (isActiveAndEnabled)
+                _loading = StartCoroutine(Load());
+        }
 
         GameObject _shown;
         Coroutine _loading;

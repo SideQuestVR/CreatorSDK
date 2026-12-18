@@ -179,6 +179,7 @@ Nothing may carry these, at any level: they are the world owner's, or they load 
 | BSSyncedObject | BS.BSSyncedObject |
 | BSSplat | BS.BSSplat |
 | BSSplatAsset | BS.BSSplatAsset |
+| BSStreamingSplat | BS.BSStreamingSplat |
 | CinemachineBrain | Unity.Cinemachine.CinemachineBrain |
 | CinemachineCamera | Unity.Cinemachine.CinemachineCamera |
 | CharacterController | UnityEngine.CharacterController |

@@ -92,7 +92,8 @@
     {"id": 87, "name": "InstanceJoin"},
     {"id": 88, "name": "PlayerPhysics"},
     {"id": 89, "name": "MovementWatch"},
-    {"id": 90, "name": "ContentPack", "retired": true}
+    {"id": 90, "name": "ContentPack", "retired": true},
+    {"id": 91, "name": "StreamingSplat"}
   ],
   "propertyNames": [
     {"id": 0, "name": "hasUnity"},
@@ -461,7 +462,8 @@
     {"id": 363, "name": "userAgent"},
     {"id": 364, "name": "failure"},
     {"id": 365, "name": "shaderProperties"},
-    {"id": 366, "name": "part"}
+    {"id": 366, "name": "part"},
+    {"id": 367, "name": "key"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -3558,6 +3560,17 @@
       ],
       "methods": [],
       "tsConstructor": ["kinds: String | any = new String()", "margin: number = 1.5", "seconds: number = 0.5"]
+    },
+    {
+      "name": "StreamingSplat",
+      "cs": "BS.BSStreamingSplat",
+      "base": "BS.BSComponentBase",
+      "fields": [
+        {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61},
+        {"name": "key", "attr": "See", "type": "System.String", "wire": "String", "propId": 367}
+      ],
+      "methods": [],
+      "tsConstructor": ["url: String | any = new String()", "key: String = new String()"]
     }
   ],
   "jsAliases": [

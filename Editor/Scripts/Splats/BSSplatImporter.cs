@@ -11,8 +11,8 @@ namespace BS.SDKEditor
     /// Imports a Gaussian splat file as a <see cref="BSSplatAsset"/> that carries the file's bytes, so a bundle holds the
     /// splat itself (Gracia's own importer keeps only its name and size, and Gracia's model only a path).
     /// <para>
-    /// An override importer: Gracia's stays the default for these extensions, and a file only uses this one once a BS
-    /// Gaussian Splat picks it (<see cref="Adopt"/>) or it is chosen in the file's Importer dropdown. The choice is kept in
+    /// An override importer: Gracia's stays the default for these extensions, and a file only uses this one once a
+    /// BSSplat picks it (<see cref="Adopt"/>) or it is chosen in the file's Importer dropdown. The choice is kept in
     /// the file's .meta.
     /// </para>
     /// </summary>
