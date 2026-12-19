@@ -2962,6 +2962,7 @@ BS.BSSyncedObject.Refresh
 BS.BSSyncedObject.ResetAfterSeconds
 BS.BSSyncedObject.SyncPosition
 BS.BSSyncedObject.SyncRotation
+BS.BSSyncedObject.TakeFromHand
 BS.BSSyncedObject.TakeOwnershipOnCollision
 BS.BSSyncedObject.TakeOwnershipOnGrab
 BS.BSSyncedObject.TakeOwnershipOnProximity
@@ -6275,6 +6276,7 @@ BS.BanterSyncedObject.Refresh
 BS.BanterSyncedObject.ResetAfterSeconds
 BS.BanterSyncedObject.SyncPosition
 BS.BanterSyncedObject.SyncRotation
+BS.BanterSyncedObject.TakeFromHand
 BS.BanterSyncedObject.TakeOwnershipOnCollision
 BS.BanterSyncedObject.TakeOwnershipOnGrab
 BS.BanterSyncedObject.TakeOwnershipOnProximity
@@ -9718,6 +9720,7 @@ Banter.SDK.BSSyncedObject.Refresh
 Banter.SDK.BSSyncedObject.ResetAfterSeconds
 Banter.SDK.BSSyncedObject.SyncPosition
 Banter.SDK.BSSyncedObject.SyncRotation
+Banter.SDK.BSSyncedObject.TakeFromHand
 Banter.SDK.BSSyncedObject.TakeOwnershipOnCollision
 Banter.SDK.BSSyncedObject.TakeOwnershipOnGrab
 Banter.SDK.BSSyncedObject.TakeOwnershipOnProximity
@@ -13031,6 +13034,7 @@ Banter.SDK.BanterSyncedObject.Refresh
 Banter.SDK.BanterSyncedObject.ResetAfterSeconds
 Banter.SDK.BanterSyncedObject.SyncPosition
 Banter.SDK.BanterSyncedObject.SyncRotation
+Banter.SDK.BanterSyncedObject.TakeFromHand
 Banter.SDK.BanterSyncedObject.TakeOwnershipOnCollision
 Banter.SDK.BanterSyncedObject.TakeOwnershipOnGrab
 Banter.SDK.BanterSyncedObject.TakeOwnershipOnProximity

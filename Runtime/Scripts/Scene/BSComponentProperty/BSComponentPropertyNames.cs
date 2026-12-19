@@ -370,5 +370,6 @@ namespace BS
         shaderProperties,
         part,
         key,
+        takeFromHand,
     }
 }

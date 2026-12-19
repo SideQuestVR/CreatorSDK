@@ -463,7 +463,8 @@
     {"id": 364, "name": "failure"},
     {"id": 365, "name": "shaderProperties"},
     {"id": 366, "name": "part"},
-    {"id": 367, "name": "key", "retired": true}
+    {"id": 367, "name": "key", "retired": true},
+    {"id": 368, "name": "takeFromHand"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -3043,13 +3044,14 @@
         {"name": "takeOwnershipOnGrab", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 216, "initial": "true"},
         {"name": "kinematicIfNotOwned", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 217, "initial": "false"},
         {"name": "resetAfterSeconds", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 287, "initial": "-1"},
-        {"name": "takeOwnershipOnProximity", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 300, "initial": "true"}
+        {"name": "takeOwnershipOnProximity", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 300, "initial": "true"},
+        {"name": "takeFromHand", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 368, "initial": "true"}
       ],
       "methods": [
         {"name": "_TakeOwnership", "returns": "System.Void", "params": []},
         {"name": "_DoIOwn", "returns": "System.Boolean", "params": []}
       ],
-      "tsConstructor": ["syncPosition: boolean | any = true", "syncRotation: boolean = true", "takeOwnershipOnCollision: boolean = true", "takeOwnershipOnGrab: boolean = true", "kinematicIfNotOwned: boolean = false", "resetAfterSeconds: number = -1", "takeOwnershipOnProximity: boolean = true"]
+      "tsConstructor": ["syncPosition: boolean | any = true", "syncRotation: boolean = true", "takeOwnershipOnCollision: boolean = true", "takeOwnershipOnGrab: boolean = true", "kinematicIfNotOwned: boolean = false", "resetAfterSeconds: number = -1", "takeOwnershipOnProximity: boolean = true", "takeFromHand: boolean = true"]
     },
     {
       "name": "Text",

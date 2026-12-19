@@ -36,8 +36,9 @@ Shares the object's position and rotation with every player in the space. One pl
 | `takeOwnershipOnGrab` | boolean | true | Grabbing the object makes you its owner until you let go |
 | `kinematicIfNotOwned` | boolean | false | The object stays kinematic until someone takes ownership of it |
 | `takeOwnershipOnProximity` | boolean | true | Coming close (about 0.3 m) makes you its owner, just before you touch it. Off: only a touch (`takeOwnershipOnCollision`) or a grab takes it |
+| `takeFromHand` | boolean | true | With `takeOwnershipOnGrab`: another player who closes a hand on it while you hold it takes it from you, so you can hand it to them. Off: nobody can take it from your hand until you let go |
 
-The app reads these once, a frame after the object starts, so set them when you add the component.
+The app reads these once, a frame after the object starts, so set them when you add the component. `takeFromHand` is the exception: it is read at each hand-over, so a script can change it at any time.
 
 <div class="docs-tabs">
 

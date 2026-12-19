@@ -79,9 +79,10 @@ Every player has to have the object, under the same [BSObjectId](#bsobjectid): t
 | `takeOwnershipOnCollision` | `true` | Touching the object with your body, head, hands or feet makes you its owner. |
 | `takeOwnershipOnProximity` | `true` | Coming within about 0.3 m of the object makes you its owner, just before you touch it, so it's already moving with your physics when you do. Off: walking past or standing near it never takes it; with `takeOwnershipOnCollision` it's taken on touch instead, and is still for a moment when first bumped. |
 | `takeOwnershipOnGrab` | `true` | Grabbing the object makes you its owner and holds it until you let go, and the others see it in your hand. The object also has to be grabbable: a [grab handle](../components/vr-interaction.md#grabhandle) on the Grabbable layer, as the grab presets have. |
+| `takeFromHand` | `true` | With `takeOwnershipOnGrab`: another player who closes a hand on the object while you hold it takes it from you. Your hand lets go of it once it is theirs, so handing it over never drops it. Off: nobody can take it from your hand; they get it once you let go. |
 | `kinematicIfNotOwned` | `false` | The object rests, kinematic, until someone grabs it, bumps it or takes ownership, and goes back to resting when it's reset. The copies a player doesn't own are always kinematic either way (see below). |
 
-The app reads these once, when it sets the object up (a frame after the object starts). Set them in the Inspector, or in the component's config when a script adds it; changing them later has no effect.
+The app reads these once, when it sets the object up (a frame after the object starts). Set them in the Inspector, or in the component's config when a script adds it; changing them later has no effect, except `takeFromHand`, which is read at each hand-over.
 
 **Methods:** `TakeOwnership()` asks to become the owner. `await sync.DoIOwn()` resolves `true` when you own the object.
 
@@ -100,7 +101,8 @@ The first player in the room owns every synced object, so a player alone in a sp
 | What happens | Result |
 |---|---|
 | A script calls `TakeOwnership()` | You become the owner, unless someone is holding the object. |
-| You grab it (`takeOwnershipOnGrab`) | You become the owner and nobody can take it while you hold it. When you let go you stay the owner. If someone else got it first, your hand lets go. |
+| You grab it (`takeOwnershipOnGrab`) | You become the owner and nobody can take it while you hold it, except by hand with `takeFromHand` (next row). When you let go you stay the owner. If someone else got it first, your hand lets go. |
+| Someone closes a hand on it while you hold it (`takeFromHand`) | Their hand waits on it and your app hands it over: they become the owner, then your hand lets go. It has to be in your hand, not held out at a distance, and their hand has to be on it: a grab from a distance doesn't take it. If you let go first, their waiting hand takes it. With `takeFromHand` off their hand gets nothing, and you keep it until you let go. |
 | You come close (`takeOwnershipOnProximity`) | When your body, head, hands or feet come within about 0.3 m of it, you become the owner, at most about three times a second, and never while someone holds it. Only players count: objects hitting each other don't move ownership. |
 | You touch it (`takeOwnershipOnCollision`) | The same, on contact. With `takeOwnershipOnProximity` on as well (the default), you already own it by then. |
 | You sit on a seat that is, or is inside, a synced object | You become the owner, so you drive the vehicle. |
