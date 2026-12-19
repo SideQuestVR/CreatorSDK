@@ -22,7 +22,23 @@ Splat files from SDK 4.0.47 (`.ply`, `.sog`, `.mint`, `.guf`) no longer load. Co
 
 Turn the GameObject or the component off to hide the splat, for example from a script graph. A graph can also show another splat file in its place: set the component's **Splat** to another splat asset from your project (an object variable holding it). BSSplat isn't in the JavaScript API, because its file has to be an asset in your project.
 
-**Seeing it in the editor.** The splat shows when you press Play, not in the Scene view while you edit. The RIGS Player draws through a renderer feature on your project's URP renderer: if it isn't there, the BSSplat inspector says so and its **Add RIGS to the URP renderer** button adds it (or choose **RIGS > Add to URP renderer**). Your project only needs this to see splats in Play mode; the app has its own.
+**Seeing it in the editor.** The splat shows in the Scene view while you edit, and when you press Play. A movie stays on its first frame until you press Play. The RIGS Player draws through a renderer feature on your project's URP renderer: if it isn't there, the BSSplat inspector says so and its **Add RIGS to the URP renderer** button adds it (or choose **RIGS > Add to URP renderer**). Your project only needs this to see splats in the editor; the app has its own.
+
+## Options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| Show In Scene View | On | Shows the splat while you edit. Turn it off if a large scan slows the editor down. |
+| Playing, Loop, Speed | On, on, 1 | Movies only: play as soon as the splat shows, start over at the end, and how fast (0 to 3). |
+| Quality | Auto | **Auto** picks how many blobs to draw from the splat, the device and the frame rate. **Fixed** draws up to **Visible Budget** on every device. |
+| Visible Budget | 50,000 | The number for **Fixed**, 25,000 to 400,000. A high number is slow on Quest. |
+| Importance | 1 | With several splats on at once, how much of the shared number of blobs this one gets (0.1 to 10). |
+| Detail Priority | Balanced | Large scans only. **Range** is sharper further away, **Fov** towards the edges of the view. |
+| Create Collider | On | Adds the collision mesh stored in the `.rigs` file, if it has one. |
+| Load Fine Detail | On | PC only: the finest detail of animated surfaces and small scans. |
+| Detail Slots | 160 | Animated surfaces only: detail kept on the graphics card. Fewer use less of its memory. |
+
+The app sets the resolution of the whole view itself, so there is no option for it.
 
 ## Streaming a splat
 

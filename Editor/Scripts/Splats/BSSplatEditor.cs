@@ -15,6 +15,7 @@ namespace BS.SDKEditor
             "The splat file: a .rigs in your project. Its bytes go into your world's bundle.");
 
         string _error;
+        static bool s_Advanced;
 
         public override void OnInspectorGUI()
         {
@@ -39,6 +40,7 @@ namespace BS.SDKEditor
                         splat.objectReferenceValue = asset;
                 }
             }
+            DrawOptions();
             serializedObject.ApplyModifiedProperties();
 
             if (_error != null)
@@ -62,8 +64,44 @@ namespace BS.SDKEditor
             }
             else
             {
-                EditorGUILayout.HelpBox("The splat shows in Play mode, not in the Scene view.", MessageType.None);
+                if (!serializedObject.FindProperty(nameof(BSSplat.showInSceneView)).boolValue)
+                    return;
+                EditorGUILayout.HelpBox("The splat shows in the Scene view while you edit, and in Play mode.", MessageType.None);
             }
         }
+
+        void DrawOptions()
+        {
+            Option(nameof(BSSplat.showInSceneView));
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Movies", EditorStyles.boldLabel);
+            Option(nameof(BSSplat.playing));
+            Option(nameof(BSSplat.loop));
+            Option(nameof(BSSplat.speed));
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Detail", EditorStyles.boldLabel);
+            Option(nameof(BSSplat.quality));
+            var quality = serializedObject.FindProperty(nameof(BSSplat.quality));
+            using (new EditorGUI.DisabledScope(!quality.hasMultipleDifferentValues && quality.enumValueIndex != (int)BSSplatQuality.Fixed))
+                Option(nameof(BSSplat.visibleBudget));
+            Option(nameof(BSSplat.importance));
+            Option(nameof(BSSplat.detailPriority));
+
+            EditorGUILayout.Space();
+            Option(nameof(BSSplat.createCollider));
+            s_Advanced = EditorGUILayout.Foldout(s_Advanced, "Advanced", true);
+            if (s_Advanced)
+            {
+                using (new EditorGUI.IndentLevelScope())
+                {
+                    Option(nameof(BSSplat.loadFineDetail));
+                    Option(nameof(BSSplat.detailSlots));
+                }
+            }
+        }
+
+        void Option(string field) => EditorGUILayout.PropertyField(serializedObject.FindProperty(field));
     }
 }

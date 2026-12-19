@@ -23,11 +23,12 @@ namespace BS
         static bool s_ToldProblem;
 #endif
 
-        public GameObject Show(Transform parent, string absolutePath) => Open(parent, BSSplat.FileChildName, absolutePath);
+        public GameObject Show(BSSplat splat, string absolutePath, HideFlags hideFlags) =>
+            Open(splat.transform, BSSplat.FileChildName, absolutePath, hideFlags, splat);
 
-        public GameObject ShowStream(Transform parent, string url) => Open(parent, BSSplat.StreamChildName, url);
+        public GameObject ShowStream(Transform parent, string url) => Open(parent, BSSplat.StreamChildName, url, HideFlags.None);
 
-        static GameObject Open(Transform parent, string name, string source)
+        static GameObject Open(Transform parent, string name, string source, HideFlags hideFlags, BSSplat options = null)
         {
 #if UNITY_EDITOR
             // In the app the renderers carry the feature; a creator's project may not, and then nothing draws.
@@ -38,7 +39,7 @@ namespace BS
                 Debug.LogWarning($"[BSSplat] {problem}", parent);
             }
 #endif
-            var child = new GameObject(name);
+            var child = new GameObject(name) { hideFlags = hideFlags };
             // Inactive while it's set up, so the player opens the clip once, with these settings.
             child.SetActive(false);
             try
@@ -49,6 +50,12 @@ namespace BS
                 // The app sets the render scale and foveation itself (its graphics settings and crowd savers): RIGS mustn't
                 // lower the whole view's resolution behind their backs.
                 player.AdaptiveResolution = false;
+                if (options != null)
+                {
+                    Apply(player, options);
+                    if (!options.playing)
+                        player.Pause();
+                }
                 player.Load(source);
                 child.SetActive(true);
                 return child;
@@ -61,6 +68,45 @@ namespace BS
                     Object.DestroyImmediate(child);
                 throw;
             }
+        }
+
+        public void Apply(GameObject shown, BSSplat splat)
+        {
+            var player = shown != null ? shown.GetComponent<RigsPlayer>() : null;
+            if (player != null)
+                Apply(player, splat);
+        }
+
+        // Not AdaptiveResolution: see Open.
+        static void Apply(RigsPlayer player, BSSplat splat)
+        {
+            player.Loop = splat.loop;
+            player.Speed = splat.speed;
+            player.Quality = splat.quality == BSSplatQuality.Fixed ? RigsQuality.Fixed : RigsQuality.Auto;
+            player.VisibleBudget = splat.visibleBudget;
+            player.Importance = splat.importance;
+            player.DetailPriority = splat.detailPriority == BSSplatDetail.Range ? DetailPriority.Range
+                : splat.detailPriority == BSSplatDetail.Fov ? DetailPriority.Fov : DetailPriority.Balanced;
+            player.CreateCollider = splat.createCollider;
+            player.LoadFineDetail = splat.loadFineDetail;
+            player.DetailSlots = splat.detailSlots;
+        }
+
+        public void SetPlaying(GameObject shown, bool playing)
+        {
+            var player = shown != null ? shown.GetComponent<RigsPlayer>() : null;
+            if (player == null)
+                return;
+            if (playing)
+                player.Play();
+            else
+                player.Pause();
+        }
+
+        public bool IsPlaying(GameObject shown)
+        {
+            var player = shown != null ? shown.GetComponent<RigsPlayer>() : null;
+            return player != null && player.Playing;
         }
 
         public void Unload(GameObject shown)
