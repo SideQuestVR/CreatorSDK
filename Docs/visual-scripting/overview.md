@@ -227,6 +227,9 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Detach From Player | Undo Attach To Player: `Object` comes off the local player, or the local player gets up from it. `Detached` is false if it has no BS Attached Object |
 | Get the voice volume of the Local User | `Volume` is the local player's voice as the room hears it: a peak level from 0 to 1, and 0 while muted. App only |
 | Add Toast Message | Show a notification with your `Message`, after `Delay` seconds, for `Timeout` seconds (default 5). App only. The JavaScript twin is [`scene.ShowToast`](../javascript-api/scene-api.md#showing-a-toast) |
+| Open Group Page | Show the local player the app's page for the group `Group Id` (the number in altvr.app/groups/...), where they can join it. Shown only just after the player clicks something in your world, one page per click: run it from a click event. App only. See [Showing a Group, World or Event](../javascript-api/scene-api.md#showing-a-group-world-or-event) |
+| Open World Page | Show the local player the app's page for the world `World Id` (altvr.app/worlds/...), where they can bookmark it. Shown as for Open Group Page |
+| Open Event Page | Show the local player the app's page for an event, where they can follow it: `Group Id` and `Event Id` are the two parts of altvr.app/events/.../.... Shown as for Open Group Page |
 | Set User Saved Value | Save the text `Value` under `Key` for the local player, on their device, for this world: it is still there on their next visit. App only |
 | Get User Saved Value | Ask for a value saved with Set User Saved Value (`Key`); the answer arrives on **On Get User State**. App only |
 | Remove User Saved Value | Forget a saved `Key`. App only |
