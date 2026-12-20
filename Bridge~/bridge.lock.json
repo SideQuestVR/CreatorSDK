@@ -738,7 +738,8 @@
     {"name": "POINTER_EXIT", "code": "pex!"},
     {"name": "WATCH_POINTER", "code": "!wptr!"},
     {"name": "PLAYER_ANOMALY", "code": "pan!"},
-    {"name": "SHOW_TOAST", "code": "!toast!"}
+    {"name": "SHOW_TOAST", "code": "!toast!"},
+    {"name": "OPEN_MENU_PAGE", "code": "!omp!"}
   ],
   "uiCommands": [
     {"name": "CREATE_UI_ELEMENT", "code": "!cui!"},

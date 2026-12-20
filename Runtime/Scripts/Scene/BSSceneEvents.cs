@@ -92,6 +92,12 @@ public class BSSceneEvents
     public UnityEvent<string, string> OnGuestAvatarSet = new UnityEvent<string, string>();
     /// <summary>Show a toast. Arguments: message, timeout (ms), delay (ms), accent colour.</summary>
     public UnityEvent<string, int, int, Color> OnToast = new UnityEvent<string, int, int, Color>();
+    /// <summary>
+    /// The world asked to show the local player the app's page for a group, a world or an event (scene.OpenGroup,
+    /// OpenWorld, OpenEvent and the Open ... Page nodes). Arguments: which, the group's or world's id (an event's group
+    /// for an event), the event's id or null. The app decides whether it shows.
+    /// </summary>
+    public UnityEvent<MenuPageKind, long, string> OnMenuPageRequested = new UnityEvent<MenuPageKind, long, string>();
 
     #region Physics Settings
     public UnityEvent<float> OnPhysicsMoveSpeedChanged = new UnityEvent<float>();
@@ -253,6 +259,7 @@ public class BSSceneEvents
         OnClippingPlaneChanged.RemoveAllListeners();
         OnVisualScriptingAccelerationChanged.RemoveAllListeners();
         OnPageOpened.RemoveAllListeners();
+        OnMenuPageRequested.RemoveAllListeners();
         OnOneShot.RemoveAllListeners();
         OnPublicSpaceStateChanged.RemoveAllListeners();
         OnProtectedSpaceStateChanged.RemoveAllListeners();

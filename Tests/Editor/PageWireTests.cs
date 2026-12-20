@@ -419,6 +419,59 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void OpenMenuPage_RaisesOnMenuPageRequestedWithTheKindIdAndDecodedEventId()
+        {
+            var got = new List<string>();
+            _link.scene.events.OnMenuPageRequested.AddListener((kind, id, eventId) => got.Add(kind + "=" + id + "," + (eventId ?? "null")));
+
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "group" + P + "5628" + P));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "world" + P + "77" + P));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "event" + P + "5628" + P + "abc_1"));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "event" + P + "1" + P + "\"a\\u00b6b\""));
+            // An event id on a group or world request is dropped; the direct calls (the nodes' path) raise the same event.
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "group" + P + "9" + P + "stray"));
+            _link.scene.OpenWorld(12);
+            _link.scene.OpenEvent(3, " 44 ");
+            RunQueued();
+
+            CollectionAssert.AreEqual(new[]
+            {
+                "Group=5628,null",
+                "World=77,null",
+                "Event=5628,abc_1",
+                "Event=1,a" + P + "b",
+                "Group=9,null",
+                "World=12,null",
+                "Event=3,44",
+            }, got);
+        }
+
+        [Test]
+        public void OpenMenuPage_IgnoresMalformedAndEmptyRequests()
+        {
+            var got = 0;
+            _link.scene.events.OnMenuPageRequested.AddListener((kind, id, eventId) => got++);
+            LogAssert.Expect(LogType.Warning, new Regex("message is malformed"));
+            LogAssert.Expect(LogType.Warning, new Regex("message is malformed"));
+            LogAssert.Expect(LogType.Warning, new Regex("message is malformed"));
+            LogAssert.Expect(LogType.Warning, new Regex("message is malformed"));
+            LogAssert.Expect(LogType.Warning, new Regex("OpenGroup needs a group id above 0"));
+            LogAssert.Expect(LogType.Warning, new Regex("OpenEvent needs the event's group id"));
+            LogAssert.Expect(LogType.Warning, new Regex("OpenWorld needs a world id above 0"));
+
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "user" + P + "5" + P));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "group" + P + "-5" + P));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "group" + P + "\"5\"" + P));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "group" + P + "5"));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "group" + P + "0" + P));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.OPEN_MENU_PAGE, "event" + P + "5628" + P));
+            _link.scene.OpenWorld(-1);
+            RunQueued();
+
+            Assert.AreEqual(0, got);
+        }
+
+        [Test]
         public void AiImageAndBase64ToCdn_DecodeTheirTextField()
         {
             _link.scene.data.UnsupportedRequests.Clear();

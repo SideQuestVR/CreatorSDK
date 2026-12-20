@@ -266,4 +266,12 @@ public class APICommands
     /// Raises BSSceneEvents.OnToast, as the Add Toast Message node does.
     /// </summary>
     public const string SHOW_TOAST = "!toast!";
+
+    /// <summary>
+    /// Page -> Unity, no reply (scene.OpenGroup, OpenWorld, OpenEvent): show the local player the app's own page for a
+    /// group, a world or an event. Payload: kind¶id¶eventId; kind is group, world or event; id is the group's or the
+    /// world's id (an event's group for an event); eventId is the event's id, empty otherwise, wire-text encoded and last.
+    /// Raises BSSceneEvents.OnMenuPageRequested, as the Open Group, World and Event Page nodes do.
+    /// </summary>
+    public const string OPEN_MENU_PAGE = "!omp!";
 }

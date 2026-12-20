@@ -731,6 +731,64 @@ namespace BS
             UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() => events.OnLoadUrl.Invoke(url), $"{nameof(BSScene)}.{nameof(GoToUrl)}"));
 #endif
         }
+
+        /// <summary>
+        /// Shows the local player the app's page for group <paramref name="groupId"/> (the number in
+        /// altvr.app/groups/<i>id</i>), where they can join it: JS <c>scene.OpenGroup</c> and the Open Group Page node.
+        /// The app shows it only just after the player clicks something in the world, one page a click. SDK Play Mode
+        /// only logs.
+        /// </summary>
+        public void OpenGroup(long groupId) => RequestMenuPage(MenuPageKind.Group, groupId, null);
+
+        /// <summary>
+        /// Shows the local player the app's page for world <paramref name="worldId"/> (altvr.app/worlds/<i>id</i>), where
+        /// they can bookmark it: JS <c>scene.OpenWorld</c> and the Open World Page node. Shown as for <see cref="OpenGroup"/>.
+        /// </summary>
+        public void OpenWorld(long worldId) => RequestMenuPage(MenuPageKind.World, worldId, null);
+
+        /// <summary>
+        /// Shows the local player the app's page for an event, where they can follow it: the two parts of
+        /// altvr.app/events/<i>groupId</i>/<i>eventId</i>. JS <c>scene.OpenEvent</c> and the Open Event Page node. Shown as
+        /// for <see cref="OpenGroup"/>.
+        /// </summary>
+        public void OpenEvent(long groupId, string eventId) => RequestMenuPage(MenuPageKind.Event, groupId, eventId);
+
+        /// <summary>
+        /// The page's OPEN_MENU_PAGE: "kind¶id¶eventId", kind group, world or event, the event id wire-text encoded and
+        /// last (empty but for an event). Unanswered: the page sends it without a reply.
+        /// </summary>
+        public void OpenMenuPage(string msg)
+        {
+            var parts = msg.Split(MessageDelimiters.PRIMARY, 3);
+            MenuPageKind kind = default;
+            bool known = parts.Length == 3 && (parts[0] == "group" || parts[0] == "world" || parts[0] == "event");
+            if (known)
+                kind = parts[0] == "group" ? MenuPageKind.Group : parts[0] == "world" ? MenuPageKind.World : MenuPageKind.Event;
+            if (!known || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            {
+                // Not quoted: it is world content, and Player.log can be uploaded.
+                Debug.LogWarning("[BS] An OpenGroup, OpenWorld or OpenEvent message is malformed.");
+                return;
+            }
+            RequestMenuPage(kind, id, parts[2].Length == 0 ? null : WireText.Decode(parts[2]));
+        }
+
+        private void RequestMenuPage(MenuPageKind kind, long id, string eventId)
+        {
+            eventId = kind == MenuPageKind.Event ? eventId?.Trim() : null;
+            if (id <= 0 || (kind == MenuPageKind.Event && string.IsNullOrEmpty(eventId)))
+            {
+                Debug.LogWarning(kind == MenuPageKind.Event
+                    ? "[BS] OpenEvent needs the event's group id (above 0) and the event's id."
+                    : $"[BS] Open{kind} needs a {(kind == MenuPageKind.Group ? "group" : "world")} id above 0.");
+                return;
+            }
+#if UNITY_EDITOR && !GREENFIELD_PROJECT
+            // SDK Play Mode has no menu; the client shows the page after a click in the world.
+            Debug.Log($"[BS] In the client, Open{kind} shows the player the {kind.ToString().ToLowerInvariant()}'s page if they have just clicked something in your world. SDK Play Mode has no menu.");
+#endif
+            UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() => events.OnMenuPageRequested.Invoke(kind, id, eventId), $"{nameof(BSScene)}.Open{kind}"));
+        }
         public void StartTTS(string msg, int reqId)
         {
             if (RejectUnsupported(APICommands.START_TTS, reqId)) return;

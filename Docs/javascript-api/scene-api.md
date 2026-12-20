@@ -312,6 +312,33 @@ can't ask again until they have been somewhere else. So call it from a player ac
 or in a loop. In SDK Play Mode nothing opens and the page's console warns that the call isn't supported. In a graph,
 use the **Menu Browser Open URL** node (`BS > Browser`).
 
+## Showing a Group, World or Event
+
+```js
+// The app's own page for your group, where the player can join it: altvr.app/groups/5628
+scene.OpenGroup(5628);
+
+// A world's page, where the player can bookmark it: altvr.app/worlds/1234
+scene.OpenWorld(1234);
+
+// An event's page, where the player can follow it: altvr.app/events/5628/9876
+scene.OpenEvent(5628, "9876");
+```
+
+These open the same panel the player gets from the app's menu, signed in as they already are, so joining, bookmarking
+or following is one press, and stays their choice: your space opens the panel, it can't press anything on it. Take the
+ids from the group's, world's or event's address on altvr.app. An event needs both parts of its address, its group's
+id first.
+
+The app shows a page only just after the player clicks something in your space (within 10 seconds), one page per
+click. So call it from the click you mean, such as a button's click event: calls on start-up or from a trigger zone are
+dropped, and calls that don't follow a click of the player's are dropped too. Requests made while another dialog is
+open or while the space is loading are also dropped. The page isn't told; the app's log says why. If the group, world or event doesn't exist or the player may not see it,
+the player gets a short "Could not open that ..." notice. The Promise resolves once the request is sent. Nothing shows
+in SDK Play Mode: the Unity console logs what the app would show. An app from before these were added has no
+`scene.OpenGroup`, so check `if (scene.OpenGroup)` before calling it. In a graph, use the **Open Group Page**, **Open
+World Page** and **Open Event Page** nodes (`BS > User`).
+
 ## Showing a Toast
 
 ```js
