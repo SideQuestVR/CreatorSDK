@@ -65,7 +65,7 @@ namespace BS.SDKEditor
                 EditorGUILayout.HelpBox(problem + ".", MessageType.Warning);
             else
                 EditorGUILayout.HelpBox("Streamed: players download only the parts they need. The server must answer byte-range requests, "
-                    + "without compression or redirects.", MessageType.None);
+                    + "without compression. Redirects that stay on https are fine.", MessageType.None);
         }
 
         void DrawFile()

@@ -44,7 +44,7 @@ The app sets the resolution of the whole view itself, so there is no option for 
 
 With **Source** on **URL**, a BSSplat shows a `.rigs` file streamed from an address instead of one built into your world. The player reads the start of the file first, then only the parts it needs, so a large scan starts showing before it has all arrived.
 
-1. Upload the `.rigs` file to a web server that answers byte-range requests with `206` responses, and serves the file without compression and without redirects.
+1. Upload the `.rigs` file to a web server that answers byte-range requests with `206` responses, and serves the file without compression. Links that redirect, such as SideQuest's file links, work too, as long as each redirect stays on `https`.
 2. Make a GameObject and choose **Add Component > BS > BSSplat**.
 3. Set **Source** to **URL** and paste the file's address into **URL**.
 4. Move, rotate and scale the GameObject to place the splat.

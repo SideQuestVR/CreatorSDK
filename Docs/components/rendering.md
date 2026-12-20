@@ -365,7 +365,7 @@ splat.url = "";                                  // end the stream
 
 </div>
 
-The server must answer byte-range requests with `206` responses, without compression or redirects. The world's load doesn't wait for a stream: it fills in after the world opens. Only `https` addresses load, and nothing on the player's own network unless your world is served from there. Disabling its object or the component hides the splat; set `url` to `""` to end the stream. Each splat that is on costs drawing time (see [Gaussian Splats](../building-in-unity/gaussian-splats.md#size-and-cost)).
+The server must answer byte-range requests with `206` responses, without compression. It may redirect (SideQuest's file links do), as long as each redirect stays on `https`. The world's load doesn't wait for a stream: it fills in after the world opens. Only `https` addresses load, and nothing on the player's own network unless your world is served from there. Disabling its object or the component hides the splat; set `url` to `""` to end the stream. Each splat that is on costs drawing time (see [Gaussian Splats](../building-in-unity/gaussian-splats.md#size-and-cost)).
 
 ## Custom shaders in VR
 

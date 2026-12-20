@@ -42,8 +42,9 @@ namespace BS
     Source picks a file from your project, which goes into your world's bundle, or a URL, which it streams from.
 
     A page can only give it a URL, because a file has to be an asset in your project. Setting `url` switches the splat to it.
-    The server must answer byte-range requests with exact `206` responses, without compression or redirects: the player
-    reads the header first, then only the parts it needs. The space's load doesn't wait for a splat.
+    The server must answer byte-range requests with exact `206` responses, without compression. Redirects are followed
+    (SideQuest's file links use one) as long as each stays on https. The player reads the header first, then only the
+    parts it needs. The space's load doesn't wait for a splat.
 
     **Properties**
     - `url` - The .rigs file's https address. Set another to show another splat; empty ends the stream (disabling only hides it).
