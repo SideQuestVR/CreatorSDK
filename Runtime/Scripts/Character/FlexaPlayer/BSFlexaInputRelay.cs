@@ -1,4 +1,4 @@
-// <mirror source="Assets/Systems/SceneEvents/LocalInputRelay.cs" sha256="000c5fb20aaef4a06f6c09347f6c6e4c9ab688d2073c8c8440a06d9c7ed33a47" mode="port" />
+// <mirror source="Assets/Systems/SceneEvents/LocalInputRelay.cs" sha256="f772938604a468acc8e2eeb02823d579b8d3c0da3f10e975eaa1a1e736e73306" mode="port" />
 // LocalInputRelay on the SDK's FlexaBody player. Substitutions: the Inspector bindings -> the standard OpenXR bindings its
 // Reset seeds, made at start (the component is added at runtime); the scene-wide lookups of ActionsData and
 // SettingsInstance -> the player's own; BSScene.Instance() -> BSScene.Current, which makes no scene when there is none
@@ -148,26 +148,55 @@ namespace BS
         // value hovering at half way does not chatter.
         const float HandActionPressAt = 0.5f;
         const float HandActionReleaseAt = 0.35f;
-        // [hand, 0 grab / 1 trigger]: held as last sent.
-        readonly bool[,] _handActionHeld = new bool[2, 2];
+        // [hand, index in HandActionButtons]: held as last sent.
+        readonly bool[,] _handActionHeld = new bool[2, 4];
+        static readonly ButtonType[] HandActionButtons =
+            { ButtonType.GRAB_ACTION, ButtonType.TRIGGER_ACTION, ButtonType.GRIP, ButtonType.TRIGGER };
+        // [hand]: the 2D trigger axis as last sent.
+        readonly float[] _screenTrigger = new float[2];
+        // [hand]: the trigger has been up since something was held, so its next press is sent raw.
+        readonly bool[] _rawTriggerReady = new bool[2];
 
         void PollHandActions()
         {
             var interaction = _actions != null ? _actions.Interaction : null;
             if (interaction == null) return;
-            RelayHandAction(0, 0, interaction.LeftGrab, ButtonType.GRAB_ACTION, HandSide.LEFT);
-            RelayHandAction(1, 0, interaction.RightGrab, ButtonType.GRAB_ACTION, HandSide.RIGHT);
-            RelayHandAction(0, 1, interaction.LeftTrigger, ButtonType.TRIGGER_ACTION, HandSide.LEFT);
-            RelayHandAction(1, 1, interaction.RightTrigger, ButtonType.TRIGGER_ACTION, HandSide.RIGHT);
+            // 2D with something held: also the raw grip and trigger a VR controller would send, so worlds that listen to
+            // those work. Only then: an empty-handed 2D player has no controller.
+            bool raw = ScreenGrabSystem.HoldingHand >= 0 ||
+                       (ScreenGrabSystem.IsClimbing && (interaction.LeftGrab > 0f || interaction.RightGrab > 0f));
+            RelayHand(0, interaction.LeftGrab, interaction.LeftTrigger, raw);
+            RelayHand(1, interaction.RightGrab, interaction.RightTrigger, raw);
         }
 
-        void RelayHandAction(int hand, int action, float value, ButtonType button, HandSide side)
+        void RelayHand(int hand, float grab, float trigger, bool raw)
+        {
+            // A trigger already down at the pickup is not a press on what was picked up.
+            if (!raw) _rawTriggerReady[hand] = false;
+            else if (trigger < HandActionReleaseAt) _rawTriggerReady[hand] = true;
+            float rawTrigger = _rawTriggerReady[hand] ? trigger : 0f;
+            RelayHandAction(hand, 2, raw ? grab : 0f);
+            RelayHandAction(hand, 3, rawTrigger);
+            RelayScreenTriggerAxis(hand, rawTrigger);
+            RelayHandAction(hand, 0, grab);
+            RelayHandAction(hand, 1, trigger);
+        }
+
+        void RelayScreenTriggerAxis(int hand, float value)
+        {
+            float last = _screenTrigger[hand];
+            if (Mathf.Abs(value - last) <= AxisDeadzone && !(value == 0f && last != 0f)) return;
+            _screenTrigger[hand] = value;
+            EmitTriggerAxis(hand == 0 ? HandSide.LEFT : HandSide.RIGHT, value);
+        }
+
+        void RelayHandAction(int hand, int action, float value)
         {
             bool held = _handActionHeld[hand, action];
             bool now = held ? value >= HandActionReleaseAt : value >= HandActionPressAt;
             if (now == held) return;
             _handActionHeld[hand, action] = now;
-            EmitButton(button, side, now);
+            EmitButton(HandActionButtons[action], hand == 0 ? HandSide.LEFT : HandSide.RIGHT, now);
         }
 
         // ── 2D with a gamepad or a touchscreen: FlexaBody's simulated controller as the controller ──────────
@@ -237,13 +266,7 @@ namespace BS
         {
             RelaySimulatedController(false);
             for (int hand = 0; hand < 2; hand++)
-                for (int action = 0; action < 2; action++)
-                    if (_handActionHeld[hand, action])
-                    {
-                        _handActionHeld[hand, action] = false;
-                        EmitButton(action == 0 ? ButtonType.GRAB_ACTION : ButtonType.TRIGGER_ACTION,
-                            hand == 0 ? HandSide.LEFT : HandSide.RIGHT, false);
-                    }
+                RelayHand(hand, 0f, 0f, false);
         }
 
         void PollKeyboard()

@@ -52,7 +52,7 @@ Event nodes start a graph's control flow when something happens in the space. Th
 | On ThumbClickUp | Thumbstick click released while holding |
 | On Thumbstick | Continuously while held: the thumbstick's `Input` (Vector2) |
 
-**Controller events** (`Events > BS > Controller`) — global controller input, not tied to a held object. Which buttons arrive depends on the player's device; on the keyboard in Play mode only the hands' grab (G, H) and trigger (1, 3) do. See [Controller buttons](triggers.md#controller-buttons).
+**Controller events** (`Events > BS > Controller`) — global controller input, not tied to a held object. Which buttons arrive depends on the player's device; on the keyboard in Play mode only the hands' grab (G, H, E) and trigger (1, 3, or a click while holding something) do, with Grip and Trigger as well while holding something. See [Controller buttons](triggers.md#controller-buttons).
 
 | Node | Purpose |
 |------|---------|
