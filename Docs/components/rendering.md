@@ -345,19 +345,19 @@ Keep windows on your world's own layers, such as Default. The client draws the M
 
 Windows mark their pixels with stencil bit 128, so don't write that bit in your own shaders. Where it's set, the client leaves the pixel's transparency as it is: a shader that sets it outside a window can let the room show through, and one that clears it inside a window closes the window there.
 
-## StreamingSplat
+## Splat
 
-Streams a Gaussian splat (a `.rigs` file) from an address and shows it at the object's position, rotation and scale, drawn by the RIGS Player: a still scan, a large scan that loads detail as you move through it, or a movie that plays and loops. In the Inspector it's **Add Component > BS > BSStreamingSplat**. For a splat file kept in your project and built into your world, use **BSSplat** instead (see [Gaussian Splats](../building-in-unity/gaussian-splats.md)).
+Streams a Gaussian splat (a `.rigs` file) from an address and shows it at the object's position, rotation and scale, drawn by the RIGS Player: a still scan, a large scan that loads detail as you move through it, or a movie that plays and loops. In the Inspector it's **Add Component > BS > BSSplat**, which can also show a splat file kept in your project and built into your world (see [Gaussian Splats](../building-in-unity/gaussian-splats.md)).
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
-| `url` | string | "" | The `.rigs` file's https address. Set another to switch streams; empty ends the stream |
+| `url` | string | "" | The `.rigs` file's https address. Setting it also switches a splat that shows a file from your project. Set another to switch streams; empty ends the stream |
 
 <div class="docs-tabs">
 
 ```js
 const obj = new BS.GameObject("Castle");
-const splat = await obj.AddComponent(new BS.StreamingSplat({ url: "https://example.com/castle.rigs" }));
+const splat = await obj.AddComponent(new BS.Splat({ url: "https://example.com/castle.rigs" }));
 
 splat.url = "https://example.com/garden.rigs";   // switch streams
 splat.url = "";                                  // end the stream

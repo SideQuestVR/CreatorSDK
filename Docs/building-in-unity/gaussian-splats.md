@@ -1,8 +1,8 @@
 # Gaussian Splats
 
-A Gaussian splat is a captured scene or object made of millions of small soft blobs instead of triangles. Worlds can show one with the **BSSplat** component, or stream one from an address with **BSStreamingSplat** (see [Streaming a splat](#streaming-a-splat)). The app draws splats with the RIGS Player (`com.sidequest.creator-sdk.rigs-player`), which comes with the SDK, on PC and Quest.
+A Gaussian splat is a captured scene or object made of millions of small soft blobs instead of triangles. Worlds show one with the **BSSplat** component. Like Unity's Video Player it has a **Source**: a file from your project, or a URL it streams from. The app draws splats with the RIGS Player (`com.sidequest.creator-sdk.rigs-player`), which comes with the SDK, on PC and Quest.
 
-A BSSplat's file goes into your world's bundle, so there is nothing to host. Splats are for **worlds and snippet bundles only**: inventory objects and custom avatars can't carry them.
+With **File** the splat goes into your world's bundle, so there is nothing to host. With **URL** your world stays small, and the splat streams from your web server (see [Streaming a splat](#streaming-a-splat)). Splats are for **worlds and snippet bundles only**: inventory objects and custom avatars can't carry them.
 
 ## Supported files
 
@@ -16,11 +16,11 @@ Splat files from SDK 4.0.47 (`.ply`, `.sog`, `.mint`, `.guf`) no longer load. Co
 
 1. Put the `.rigs` file anywhere under `Assets`.
 2. Make a GameObject and choose **Add Component > BS > BSSplat**.
-3. Drag the file from the Project window onto **Splat File**. The SDK switches the file to its own importer (shown in the file's **Importer** dropdown), which keeps the file's bytes so they can go into the bundle.
+3. Leave **Source** on **File** and drag the file from the Project window onto **Splat File**. The SDK switches the file to its own importer (shown in the file's **Importer** dropdown), which keeps the file's bytes so they can go into the bundle.
 4. Move, rotate and scale the GameObject to place the splat. Use the same positive scale on all three axes. At scale 1 a scan or a movie fills about 5.9 units around the GameObject's position.
 5. Build and publish as usual.
 
-Turn the GameObject or the component off to hide the splat, for example from a script graph. A graph can also show another splat file in its place: set the component's **Splat** to another splat asset from your project (an object variable holding it). BSSplat isn't in the JavaScript API, because its file has to be an asset in your project.
+Turn the GameObject or the component off to hide the splat, for example from a script graph. A graph can also show another splat file in its place: set the component's **Splat** to another splat asset from your project (an object variable holding it). A page script can only give a splat a URL, because a file has to be an asset in your project.
 
 **Seeing it in the editor.** The splat shows in the Scene view while you edit, and when you press Play. A movie stays on its first frame until you press Play. The RIGS Player draws through a renderer feature on your project's URP renderer: if it isn't there, the BSSplat inspector says so and its **Add RIGS to the URP renderer** button adds it (or choose **RIGS > Add to URP renderer**). Your project only needs this to see splats in the editor; the app has its own.
 
@@ -42,27 +42,28 @@ The app sets the resolution of the whole view itself, so there is no option for 
 
 ## Streaming a splat
 
-**BSStreamingSplat** shows a `.rigs` file streamed from an address instead of one built into your world. The player reads the start of the file first, then only the parts it needs, so a large scan starts showing before it has all arrived.
+With **Source** on **URL**, a BSSplat shows a `.rigs` file streamed from an address instead of one built into your world. The player reads the start of the file first, then only the parts it needs, so a large scan starts showing before it has all arrived.
 
 1. Upload the `.rigs` file to a web server that answers byte-range requests with `206` responses, and serves the file without compression and without redirects.
-2. Make a GameObject and choose **Add Component > BS > BSStreamingSplat**.
-3. Paste the file's address into **Url**.
+2. Make a GameObject and choose **Add Component > BS > BSSplat**.
+3. Set **Source** to **URL** and paste the file's address into **URL**.
 4. Move, rotate and scale the GameObject to place the splat.
 
-A page script can add one and change it, like any component (`new BS.StreamingSplat({ url })`, see [StreamingSplat](../components/rendering.md#streamingsplat)), and so can a script graph (its **Url**). Set another address to switch streams, or an empty one to end the stream (turning the GameObject or the component off only hides it).
+All the [options](#options) work for a streamed splat too. A page script can add one and change its address (`new BS.Splat({ url })`, see [Splat](../components/rendering.md#splat)), and so can a script graph (its **Url**). Giving a splat a URL or a file also switches **Source** to it. Set another address to switch streams, or an empty one to end the stream (turning the GameObject or the component off only hides it).
 
 - The world's load doesn't wait for a stream: it fills in after the world opens.
 - Only `https` addresses load, and nothing on the player's own network unless your world is served from there.
-- It doesn't show in the Scene view while you edit. It shows in your own Play mode.
+- It shows in the Scene view while you edit, which streams it from the address. Turn off **Show In Scene View** to stop that.
+- **URL** also takes a path to a file on your computer (**Browse...** picks one), to try a splat before you upload it. That works only in the editor: players see nothing, and the inspector warns you.
 
 ## Size and cost
 
-- **Download:** a BSSplat's whole file is part of your world, so everyone downloads it when they join. The inspector shows its size. Stream a large scan with BSStreamingSplat instead.
+- **Download:** with **File**, the whole file is part of your world, so everyone downloads it when they join. The inspector shows its size. Stream a large scan from a **URL** instead.
 - **Drawing:** each splat draws a limited number of its blobs per frame, chosen for the view and the device (on Quest, about 50,000 for a still scan, up to 62,500 for a large one and up to 120,000 for a movie). Every splat that is on costs that much again, so on Quest keep few on at once and switch off the ones that aren't needed.
-- **Memory:** each BSSplat's bytes arrive in memory with the world. Once its GameObject is on, the app writes them to its cache a little each frame, then frees the copy in memory.
+- **Memory:** the bytes of each splat in your world arrive in memory with the world. Once its GameObject is on, the app writes them to its cache a little each frame, then frees the copy in memory.
 
 Test on a Quest before you publish.
 
 ## Privacy of your capture
 
-Your world's bundle is encrypted, but the RIGS Player reads splats only from files or addresses. So while a player is in your world, their app keeps an unencrypted copy of each BSSplat's file in its cache, and deletes it when the splat is gone (on PC, if the file is still in use then, the next time the app starts at the latest). On Quest that cache is private to the app. On PC, a determined player could copy it. A streamed splat's address is in your world, so anyone who can read your world can download its file.
+Your world's bundle is encrypted, but the RIGS Player reads splats only from files or addresses. So while a player is in your world, their app keeps an unencrypted copy of each splat file from your world in its cache, and deletes it when the splat is gone (on PC, if the file is still in use then, the next time the app starts at the latest). On Quest that cache is private to the app. On PC, a determined player could copy it. A streamed splat's address is in your world, so anyone who can read your world can download its file.

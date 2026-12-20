@@ -93,7 +93,8 @@
     {"id": 88, "name": "PlayerPhysics"},
     {"id": 89, "name": "MovementWatch"},
     {"id": 90, "name": "ContentPack", "retired": true},
-    {"id": 91, "name": "StreamingSplat"}
+    {"id": 91, "name": "StreamingSplat", "retired": true},
+    {"id": 92, "name": "Splat"}
   ],
   "propertyNames": [
     {"id": 0, "name": "hasUnity"},
@@ -3564,12 +3565,11 @@
       "tsConstructor": ["kinds: String | any = new String()", "margin: number = 1.5", "seconds: number = 0.5"]
     },
     {
-      "name": "StreamingSplat",
-      "cs": "BS.BSStreamingSplat",
+      "name": "Splat",
+      "cs": "BS.BSSplat",
       "base": "BS.BSComponentBase",
       "fields": [
-        {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61},
-        {"name": "key", "attr": "See", "type": "System.String", "wire": "String", "propId": 367, "retired": true}
+        {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61}
       ],
       "methods": [],
       "tsConstructor": ["url: String | any = new String()"]

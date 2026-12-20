@@ -6,8 +6,8 @@ using UnityEngine.Rendering.Universal;
 namespace BS
 {
     /// <summary>
-    /// Draws <see cref="BSSplat"/>s and <see cref="BSStreamingSplat"/>s with the RIGS Player
-    /// (com.sidequest.creator-sdk.rigs-player): a child with a <c>RigsPlayer</c> that opens the .rigs file or stream. RIGS
+    /// Draws <see cref="BSSplat"/>s with the RIGS Player (com.sidequest.creator-sdk.rigs-player): a child with a
+    /// <c>RigsPlayer</c> that opens the .rigs file or stream. RIGS
     /// draws through its renderer feature, which must be on the URP renderer. Nothing here may be a component: the BS.SDK.
     /// prefix makes this assembly world content.
     /// </summary>
@@ -23,12 +23,7 @@ namespace BS
         static bool s_ToldProblem;
 #endif
 
-        public GameObject Show(BSSplat splat, string absolutePath, HideFlags hideFlags) =>
-            Open(splat.transform, BSSplat.FileChildName, absolutePath, hideFlags, splat);
-
-        public GameObject ShowStream(Transform parent, string url) => Open(parent, BSSplat.StreamChildName, url, HideFlags.None);
-
-        static GameObject Open(Transform parent, string name, string source, HideFlags hideFlags, BSSplat options = null)
+        public GameObject Show(BSSplat splat, string pathOrUrl, HideFlags hideFlags)
         {
 #if UNITY_EDITOR
             // In the app the renderers carry the feature; a creator's project may not, and then nothing draws.
@@ -36,27 +31,24 @@ namespace BS
             if (problem != null && !s_ToldProblem)
             {
                 s_ToldProblem = true;
-                Debug.LogWarning($"[BSSplat] {problem}", parent);
+                Debug.LogWarning($"[BSSplat] {problem}", splat);
             }
 #endif
-            var child = new GameObject(name) { hideFlags = hideFlags };
+            var child = new GameObject(BSSplat.ChildName) { hideFlags = hideFlags };
             // Inactive while it's set up, so the player opens the clip once, with these settings.
             child.SetActive(false);
             try
             {
-                child.layer = parent.gameObject.layer;
-                child.transform.SetParent(parent, false);
+                child.layer = splat.gameObject.layer;
+                child.transform.SetParent(splat.transform, false);
                 var player = child.AddComponent<RigsPlayer>();
                 // The app sets the render scale and foveation itself (its graphics settings and crowd savers): RIGS mustn't
                 // lower the whole view's resolution behind their backs.
                 player.AdaptiveResolution = false;
-                if (options != null)
-                {
-                    Apply(player, options);
-                    if (!options.playing)
-                        player.Pause();
-                }
-                player.Load(source);
+                Apply(player, splat);
+                if (!splat.playing)
+                    player.Pause();
+                player.Load(pathOrUrl);
                 child.SetActive(true);
                 return child;
             }
@@ -77,7 +69,7 @@ namespace BS
                 Apply(player, splat);
         }
 
-        // Not AdaptiveResolution: see Open.
+        // Not AdaptiveResolution: see Show.
         static void Apply(RigsPlayer player, BSSplat splat)
         {
             player.Loop = splat.loop;

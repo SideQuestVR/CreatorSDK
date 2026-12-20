@@ -1,9 +1,20 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
 namespace BS
 {
+    /// <summary>Where a <see cref="BSSplat"/> gets its splat.</summary>
+    public enum BSSplatSource
+    {
+        /// <summary>A .rigs file in the project, which goes into the world's bundle.</summary>
+        File,
+        /// <summary>An address the splat streams from.</summary>
+        [InspectorName("URL")] Url,
+    }
+
     /// <summary>How many blobs a <see cref="BSSplat"/> may draw.</summary>
     public enum BSSplatQuality
     {
@@ -24,31 +35,50 @@ namespace BS
         Fov,
     }
 
+    /*
+    #### BS Splat
+    Shows a Gaussian splat (a .rigs file) at this GameObject's position, rotation and scale, drawn by the RIGS Player: a
+    still scan, a large scan that loads detail as you move through it, or a movie. It works like Unity's Video Player:
+    Source picks a file from your project, which goes into your world's bundle, or a URL, which it streams from.
+
+    A page can only give it a URL, because a file has to be an asset in your project. Setting `url` switches the splat to it.
+    The server must answer byte-range requests with exact `206` responses, without compression or redirects: the player
+    reads the header first, then only the parts it needs. The space's load doesn't wait for a splat.
+
+    **Properties**
+    - `url` - The .rigs file's https address. Set another to show another splat; empty ends the stream (disabling only hides it).
+
+    **Code Example**
+    ```js
+        const gameObject = new BS.GameObject("MySplat");
+        const splat = await gameObject.AddComponent(new BS.Splat({ url: "https://example.com/my-scan.rigs" }));
+    ```
+    */
     /// <summary>
-    /// Shows a Gaussian splat (a .rigs file) at this object's position, rotation and scale, drawn by the RIGS Player. The
-    /// file's bytes go into the world's bundle with it (see <see cref="BSSplatAsset"/>), so nothing has to be hosted. In
-    /// the app they're written to a cache file, which RIGS reads (see <see cref="BSSplatFiles"/>), and that file goes when
-    /// the last splat using it does.
+    /// Shows a Gaussian splat at this object's position, rotation and scale, drawn by the RIGS Player. With
+    /// <see cref="BSSplatSource.File"/> the file's bytes go into the world's bundle (see <see cref="BSSplatAsset"/>); in the
+    /// app they're written to a cache file, which RIGS reads (see <see cref="BSSplatFiles"/>), and that file goes when the
+    /// last splat using it does. With <see cref="BSSplatSource.Url"/> RIGS streams it from an address.
     /// <para>The splat shows on a child object made for it. While you edit, that child is a preview in the Scene view:
     /// hidden in the Hierarchy and never saved or built. Disable the component or the object to hide the splat.</para>
-    /// <para>A plain component on purpose, with nothing on the bridge: the file must be a project asset, so a page can't
-    /// make one. Visual Scripting can swap the file (<see cref="Splat"/>) or turn it off. A splat streamed from an address
-    /// is <see cref="BSStreamingSplat"/>. For worlds and snippet bundles only: inventory objects and avatars may not
-    /// carry it.</para>
+    /// <para>On the bridge for its <see cref="url"/> only: a file must be a project asset, so a page can't give one. Visual
+    /// Scripting can set the rest. For worlds and snippet bundles only: inventory objects and avatars may not carry it.</para>
     /// </summary>
     [AddComponentMenu("BS/BSSplat")]
+    [RequireComponent(typeof(BSObjectId))]
+    [WatchComponent]
     [ExecuteAlways]
     [DisallowMultipleComponent]
-    public class BSSplat : MonoBehaviour
+    public partial class BSSplat : BSComponentBase
     {
         /// <summary>Draws splats. BS.SDK.Rigs provides it with the RIGS Player.</summary>
         internal interface IRenderer
         {
             /// <summary>
             /// Makes a child of <paramref name="splat"/>, with <paramref name="hideFlags"/> and the splat's options, that
-            /// draws the .rigs file at <paramref name="absolutePath"/>. The caller destroys it.
+            /// draws the .rigs file at <paramref name="pathOrUrl"/>. The caller destroys it.
             /// </summary>
-            GameObject Show(BSSplat splat, string absolutePath, HideFlags hideFlags);
+            GameObject Show(BSSplat splat, string pathOrUrl, HideFlags hideFlags);
 
             /// <summary>Puts the options of <paramref name="splat"/> on a child from <see cref="Show"/>, all but whether it plays.</summary>
             void Apply(GameObject shown, BSSplat splat);
@@ -59,13 +89,10 @@ namespace BS
             /// <summary>Whether a movie is running: false once one without Loop has ended.</summary>
             bool IsPlaying(GameObject shown);
 
-            /// <summary>Makes a child of <paramref name="parent"/> that streams the .rigs archive at <paramref name="url"/>. The caller destroys it.</summary>
-            GameObject ShowStream(Transform parent, string url);
-
-            /// <summary>Lets go of the file or stream behind a child from <see cref="Show"/> or <see cref="ShowStream"/>.</summary>
+            /// <summary>Lets go of the file or stream behind a child from <see cref="Show"/>.</summary>
             void Unload(GameObject shown);
 
-            /// <summary>True for a child <see cref="Show"/> or <see cref="ShowStream"/> made (a copied object carries one).</summary>
+            /// <summary>True for a child <see cref="Show"/> made (a copied object carries one).</summary>
             bool IsShown(GameObject child);
 
             /// <summary>Why splats wouldn't be drawn in this project (no RIGS feature on the URP renderer), or null.</summary>
@@ -75,13 +102,17 @@ namespace BS
         /// <summary>The renderer in this app or project; null without the RIGS Player.</summary>
         internal static IRenderer Renderer { get; set; }
 
-        /// <summary>The names of the children a renderer makes, so a BSSplat and a BSStreamingSplat on one object keep each other's.</summary>
-        internal const string FileChildName = "Splat (RIGS)", StreamChildName = "Streaming Splat (RIGS)";
+        /// <summary>The name of the child a renderer makes.</summary>
+        internal const string ChildName = "Splat (RIGS)";
 
         const string Tag = "[BSSplat]";
 
+        [Tooltip("File: a .rigs in your project, which goes into your world's bundle. URL: streamed from an address, so your world stays small.")]
+        [SerializeField] internal BSSplatSource source;
         [Tooltip("The splat file: a .rigs in your project. Its bytes go into your world's bundle.")]
         [SerializeField] internal BSSplatAsset splat;
+        [Tooltip("The .rigs file's https address. A path to a file on this computer works too, but only in the editor.")]
+        [See(initial = "")][SerializeField] internal string url = "";
 
         // The ranges are the RIGS Player's own.
         internal const int MinBudget = 25000, MaxBudget = 400000, MaxDetailSlots = 160;
@@ -162,23 +193,63 @@ namespace BS
                 Renderer?.SetPlaying(_shown, playing);
         }
 
-        [System.NonSerialized] bool _appliedPlaying;
+        [NonSerialized] bool _appliedPlaying;
 
-        /// <summary>The splat this component shows. Setting another one (or none) swaps it.</summary>
+        /// <summary>Where the splat comes from. Setting <see cref="Splat"/> or the URL picks it too, as on Unity's Video Player.</summary>
+        public BSSplatSource Source
+        {
+            get => source;
+            set
+            {
+                source = value;
+                ShowChosen();
+            }
+        }
+
+        /// <summary>The splat file this component shows with <see cref="BSSplatSource.File"/>. Setting one picks that source.</summary>
         public BSSplatAsset Splat
         {
             get => splat;
             set
             {
-                if (splat == value)
-                    return;
                 splat = value;
-                Swap();
+                if (value != null)
+                    source = BSSplatSource.File;
+                ShowChosen();
             }
         }
 
-        /// <summary>Lets go of the splat shown now and, while enabled, shows <see cref="splat"/> instead.</summary>
-        void Swap()
+        string Address => (url ?? "").Trim();
+
+        // The URL as last seen: Refresh sends every property again, and only a new URL may change the source.
+        [NonSerialized] string _seenAddress;
+
+        internal void UpdateCallback(List<PropertyName> changedProperties)
+        {
+            if (!changedProperties.Contains(PropertyName.url))
+                return;
+            string address = Address;
+            if (address.Length > 0 && address != _seenAddress)
+                source = BSSplatSource.Url;
+            _seenAddress = address;
+            ShowChosen();
+        }
+
+        // Nothing waits for a splat: it fills in after the world opens. OnEnable shows it.
+        internal override void StartStuff() => SetLoadedIfNot();
+
+        internal override void UpdateStuff() { }
+
+        internal override void DestroyStuff() => Hide();
+
+        /// <summary>What the fields ask for. Everything empty when there is nothing to show.</summary>
+        (BSSplatAsset file, string address) Choice => source == BSSplatSource.Url ? (null, Address) : (splat, "");
+
+        // What is shown or loading now.
+        [NonSerialized] (BSSplatAsset file, string address) _chosen;
+
+        /// <summary>Shows what the fields ask for now, keeping what already shows when that is the same.</summary>
+        void ShowChosen()
         {
             if (!Application.isPlaying)
             {
@@ -188,14 +259,43 @@ namespace BS
 #endif
                 return;
             }
+            if ((_shown != null || _loading != null) && Choice == _chosen)
+                return;
             if (_loading != null)
             {
                 StopCoroutine(_loading);
                 _loading = null;
             }
+            // Another choice ends the old file or stream even while disabled; OnEnable shows the new one then.
             Hide();
             if (isActiveAndEnabled)
-                _loading = StartCoroutine(Load());
+                StartLoad();
+        }
+
+        /// <summary>Why the app can't show the splat at <paramref name="address"/>, or null when it can.</summary>
+        internal static string AddressProblem(string address)
+        {
+            if (IsFilePath(address))
+                return "This is a file on your own computer, so players won't see it. Upload the file and use its https address, or set Source to File";
+            string problem = PageUrl.Problem(address);
+            if (problem != null)
+                return problem;
+            // RIGS streams over https only (plain http just to this device), so say so here rather than fail later.
+            return Uri.TryCreate(address, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp && uri.IsLoopback)
+                    ? null
+                    : "Splats stream from https addresses only";
+        }
+
+        /// <summary>A path (absolute, or from the project folder) or a file:// address, as Unity's Video Player takes in its URL.</summary>
+        internal static bool IsFilePath(string address) =>
+            address.StartsWith("file:", StringComparison.OrdinalIgnoreCase) || !address.Contains("://");
+
+        /// <summary>Whether this may be opened here: an address the app can show, or in the editor a file on this computer.</summary>
+        static bool MayOpen(string address, out string problem)
+        {
+            problem = Application.isEditor && IsFilePath(address) ? null : AddressProblem(address);
+            return problem == null;
         }
 
         GameObject _shown;
@@ -212,10 +312,17 @@ namespace BS
                 return;
             }
 #endif
+            // Splats placed before this was a bridge component have no id, and a component without one never registers.
+            if (GetComponent<BSObjectId>() == null)
+            {
+                gameObject.AddComponent<BSObjectId>();
+                scene.RegisterComponentOnMainThread(gameObject, this);
+            }
+            _seenAddress ??= Address;
             if (_shown != null)
                 _shown.SetActive(true);
             else if (_loading == null)
-                _loading = StartCoroutine(Load());
+                StartLoad();
         }
 
         void OnDisable()
@@ -237,8 +344,6 @@ namespace BS
                 _shown.SetActive(false);
         }
 
-        void OnDestroy() => Hide();
-
         void Hide()
         {
             if (_shown != null)
@@ -255,11 +360,23 @@ namespace BS
             _lease = null;
         }
 
+        // A load that needn't wait is over before StartCoroutine returns.
+        void StartLoad()
+        {
+            _finished = false;
+            var routine = StartCoroutine(Load());
+            _loading = _finished ? null : routine;
+        }
+
+        [NonSerialized] bool _finished;
+
         IEnumerator Load()
         {
-            if (splat == null)
+            _chosen = Choice;
+            var (file, address) = _chosen;
+            if (file == null && address.Length == 0)
             {
-                _loading = null;
+                _finished = true;
                 yield break;
             }
             if (Renderer == null)
@@ -267,23 +384,29 @@ namespace BS
                 if (!s_ToldNoRenderer)
                 {
                     s_ToldNoRenderer = true;
-                    Debug.LogWarning($"{Tag} Gaussian splats need the RIGS Player (com.sidequest.creator-sdk.rigs-player, which comes with the SDK), and it isn't in this project, so '{name}' isn't shown here. It still goes into your build.", this);
+                    Debug.LogWarning($"{Tag} Gaussian splats need the RIGS Player (com.sidequest.creator-sdk.rigs-player, which comes with the SDK), and it isn't in this project, so '{name}' isn't shown here. It still works in the app.", this);
                 }
-                _loading = null;
+                _finished = true;
                 yield break;
             }
             DropCopiedSplats();
 
-            string path = ProjectFilePath(splat);
-            if (path == null)
+            string path = file != null ? ProjectFilePath(file) : address;
+            if (file == null && !MayOpen(address, out string problem))
+            {
+                Debug.LogWarning($"{Tag} '{name}': {problem}: {address}", this);
+                path = null;
+            }
+            else if (path == null)
             {
                 if (_lease == null)
-                    _lease = BSSplatFiles.Acquire(splat);
+                    _lease = BSSplatFiles.Acquire(file);
                 while (!_lease.IsDone)
                     yield return null;
                 path = _lease.Path;
             }
             _loading = null;
+            _finished = true;
             if (path == null)
                 yield break;
             try
@@ -291,7 +414,7 @@ namespace BS
                 _shown = Renderer.Show(this, path, HideFlags.None);
                 _appliedPlaying = playing;
             }
-            catch (System.Exception e)
+            catch (Exception e)
             {
                 Debug.LogError($"{Tag} '{name}': {e.Message}", this);
             }
@@ -306,7 +429,7 @@ namespace BS
             for (int i = transform.childCount - 1; i >= 0; i--)
             {
                 var child = transform.GetChild(i).gameObject;
-                if (child != _shown && child.name == FileChildName && Renderer.IsShown(child))
+                if (child != _shown && child.name == ChildName && Renderer.IsShown(child))
                 {
                     Renderer.Unload(child);
                     Destroy(child);
@@ -327,13 +450,16 @@ namespace BS
 
 #if UNITY_EDITOR
         // Not kept through a domain reload, which drops the queued callback.
-        [System.NonSerialized] bool _previewQueued;
+        [NonSerialized] bool _previewQueued;
 
         void OnValidate()
         {
             if (Application.isPlaying)
             {
-                // Options changed in the inspector while playing.
+                // Changed in the inspector while playing.
+                _seenAddress = Address;
+                if (_chosen != Choice)
+                    UnityEditor.EditorApplication.delayCall += () => { if (this != null && Application.isPlaying) ShowChosen(); };
                 ApplyOptions();
                 if (_shown != null && _appliedPlaying != playing)
                     ApplyPlaying();
@@ -360,7 +486,7 @@ namespace BS
             if (this == null || Application.isPlaying || !isActiveAndEnabled)
                 return;
             // Not in a prefab asset (no scene to draw in); prefab mode and scenes are fine.
-            string path = showInSceneView && splat != null && Renderer != null && gameObject.scene.IsValid() ? ProjectFilePath(splat) : null;
+            string path = showInSceneView && Renderer != null && gameObject.scene.IsValid() ? PreviewPath() : null;
             // Any other change to this component (an undo, say) keeps the preview: opening a large scan again takes a while.
             if (_shown != null && _shownPath == path)
             {
@@ -375,7 +501,16 @@ namespace BS
             _shownPath = path;
         }
 
-        [System.NonSerialized] string _shownPath;
+        /// <summary>What the preview opens, or null for nothing. The inspector says what is wrong with an address.</summary>
+        string PreviewPath()
+        {
+            if (source == BSSplatSource.File)
+                return splat != null ? ProjectFilePath(splat) : null;
+            string address = Address;
+            return address.Length > 0 && MayOpen(address, out _) ? address : null;
+        }
+
+        [NonSerialized] string _shownPath;
 
         void ClearPreview()
         {
@@ -388,7 +523,7 @@ namespace BS
             for (int i = transform.childCount - 1; i >= 0; i--)
             {
                 var child = transform.GetChild(i).gameObject;
-                if (child.name == FileChildName && (child.hideFlags & HideFlags.HideAndDontSave) == HideFlags.HideAndDontSave)
+                if (child.name == ChildName && (child.hideFlags & HideFlags.HideAndDontSave) == HideFlags.HideAndDontSave)
                     DestroyImmediate(child);
             }
         }
