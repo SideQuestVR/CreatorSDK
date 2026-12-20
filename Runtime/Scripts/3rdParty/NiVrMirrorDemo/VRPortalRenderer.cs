@@ -359,6 +359,9 @@ public class VRPortalRenderer : MonoBehaviour {
         if (XRSettings.isDeviceActive) {
             TryGetEye(out deviceEyePoseL.position, out deviceEyePoseL.rotation, XRNode.LeftEye);
             TryGetEye(out deviceEyePoser.position, out deviceEyePoser.rotation, XRNode.RightEye);
+            // Tilted like the head camera for a player lying down (FlexaBody TrackingTilt; nothing changes when it is off).
+            deviceEyePoseL = SideQuest.FlexaBody.TrackingTilt.Apply(deviceEyePoseL);
+            deviceEyePoser = SideQuest.FlexaBody.TrackingTilt.Apply(deviceEyePoser);
         } else {
             deviceEyePoseL.position = deviceEyePoser.position = Camera.main.transform.position;
             deviceEyePoseL.rotation = deviceEyePoser.rotation = Camera.main.transform.rotation;
