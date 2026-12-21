@@ -86,13 +86,15 @@
     {"id": 81, "name": "WorldOption"},
     {"id": 82, "name": "AvatarMirror"},
     {"id": 83, "name": "PhotoWall"},
-    {"id": 84, "name": "GaussianSplat"},
+    {"id": 84, "name": "GaussianSplat", "retired": true},
     {"id": 85, "name": "LargeWorld"},
     {"id": 86, "name": "VerifyGroup"},
     {"id": 87, "name": "InstanceJoin"},
     {"id": 88, "name": "PlayerPhysics"},
     {"id": 89, "name": "MovementWatch"},
-    {"id": 90, "name": "ContentPack", "retired": true}
+    {"id": 90, "name": "ContentPack", "retired": true},
+    {"id": 91, "name": "StreamingSplat", "retired": true},
+    {"id": 92, "name": "Splat"}
   ],
   "propertyNames": [
     {"id": 0, "name": "hasUnity"},
@@ -412,13 +414,13 @@
     {"id": 314, "name": "columns"},
     {"id": 315, "name": "includeOnLowEndMobile"},
     {"id": 316, "name": "includeOnHighEndMobile"},
-    {"id": 317, "name": "maxSplats"},
-    {"id": 318, "name": "autoQuality"},
-    {"id": 319, "name": "occludeByWorld"},
-    {"id": 320, "name": "shDegree"},
-    {"id": 321, "name": "loadState"},
-    {"id": 322, "name": "loadError"},
-    {"id": 323, "name": "splatCount"},
+    {"id": 317, "name": "maxSplats", "retired": true},
+    {"id": 318, "name": "autoQuality", "retired": true},
+    {"id": 319, "name": "occludeByWorld", "retired": true},
+    {"id": 320, "name": "shDegree", "retired": true},
+    {"id": 321, "name": "loadState", "retired": true},
+    {"id": 322, "name": "loadError", "retired": true},
+    {"id": 323, "name": "splatCount", "retired": true},
     {"id": 324, "name": "enableMegaphone"},
     {"id": 325, "name": "isMegaphoneLocked"},
     {"id": 326, "name": "autoShift"},
@@ -459,7 +461,11 @@
     {"id": 361, "name": "unloadWhen", "retired": true},
     {"id": 362, "name": "useCustomUserAgent"},
     {"id": 363, "name": "userAgent"},
-    {"id": 364, "name": "failure"}
+    {"id": 364, "name": "failure"},
+    {"id": 365, "name": "shaderProperties"},
+    {"id": 366, "name": "part"},
+    {"id": 367, "name": "key", "retired": true},
+    {"id": 368, "name": "takeFromHand"}
   ],
   "tags": [
     {"index": 0, "name": "UserTag1"},
@@ -732,7 +738,8 @@
     {"name": "POINTER_EXIT", "code": "pex!"},
     {"name": "WATCH_POINTER", "code": "!wptr!"},
     {"name": "PLAYER_ANOMALY", "code": "pan!"},
-    {"name": "SHOW_TOAST", "code": "!toast!"}
+    {"name": "SHOW_TOAST", "code": "!toast!"},
+    {"name": "OPEN_MENU_PAGE", "code": "!omp!"}
   ],
   "uiCommands": [
     {"name": "CREATE_UI_ELEMENT", "code": "!cui!"},
@@ -2566,10 +2573,12 @@
         {"name": "roughnessMap", "attr": "See", "type": "System.String", "wire": "String", "propId": 251, "assetRef": true},
         {"name": "aoMap", "attr": "See", "type": "System.String", "wire": "String", "propId": 252, "assetRef": true},
         {"name": "textureScale", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 253, "initial": "1"},
-        {"name": "normalStrength", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 254, "initial": "1"}
+        {"name": "normalStrength", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 254, "initial": "1"},
+        {"name": "shaderProperties", "attr": "See", "type": "System.String", "wire": "String", "propId": 365},
+        {"name": "part", "attr": "See", "type": "System.String", "wire": "String", "propId": 366}
       ],
       "methods": [],
-      "tsConstructor": ["shaderName: String | any = new String(\"Unlit/Diffuse\")", "texture: String = new String()", "color: Vector4 = new Vector4(1,1,1,1)", "side: MaterialSide = 0", "generateMipMaps: boolean = false", "cacheBust: String = new String()", "normalMap: String = new String()", "roughnessMap: String = new String()", "aoMap: String = new String()", "textureScale: number = 1", "normalStrength: number = 1"]
+      "tsConstructor": ["shaderName: String | any = new String(\"Unlit/Diffuse\")", "texture: String = new String()", "color: Vector4 = new Vector4(1,1,1,1)", "side: MaterialSide = 0", "generateMipMaps: boolean = false", "cacheBust: String = new String()", "normalMap: String = new String()", "roughnessMap: String = new String()", "aoMap: String = new String()", "textureScale: number = 1", "normalStrength: number = 1", "shaderProperties: String = new String()", "part: String = new String()"]
     },
     {
       "name": "MeshCollider",
@@ -3037,13 +3046,14 @@
         {"name": "takeOwnershipOnGrab", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 216, "initial": "true"},
         {"name": "kinematicIfNotOwned", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 217, "initial": "false"},
         {"name": "resetAfterSeconds", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 287, "initial": "-1"},
-        {"name": "takeOwnershipOnProximity", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 300, "initial": "true"}
+        {"name": "takeOwnershipOnProximity", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 300, "initial": "true"},
+        {"name": "takeFromHand", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 368, "initial": "true"}
       ],
       "methods": [
         {"name": "_TakeOwnership", "returns": "System.Void", "params": []},
         {"name": "_DoIOwn", "returns": "System.Boolean", "params": []}
       ],
-      "tsConstructor": ["syncPosition: boolean | any = true", "syncRotation: boolean = true", "takeOwnershipOnCollision: boolean = true", "takeOwnershipOnGrab: boolean = true", "kinematicIfNotOwned: boolean = false", "resetAfterSeconds: number = -1", "takeOwnershipOnProximity: boolean = true"]
+      "tsConstructor": ["syncPosition: boolean | any = true", "syncRotation: boolean = true", "takeOwnershipOnCollision: boolean = true", "takeOwnershipOnGrab: boolean = true", "kinematicIfNotOwned: boolean = false", "resetAfterSeconds: number = -1", "takeOwnershipOnProximity: boolean = true", "takeFromHand: boolean = true"]
     },
     {
       "name": "Text",
@@ -3447,24 +3457,6 @@
       "tsConstructor": ["rows: number | any = 3", "columns: number = 6", "photoSize: number = 0.24", "replaceOldest: boolean = true", "adminsOnly: boolean = false"]
     },
     {
-      "name": "GaussianSplat",
-      "cs": "BS.BSGaussianSplat",
-      "base": "BS.BSComponentBase",
-      "fields": [
-        {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61},
-        {"name": "maxSplats", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 317, "initial": "0"},
-        {"name": "resolution", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 225, "initial": "0"},
-        {"name": "autoQuality", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 318, "initial": "true"},
-        {"name": "occludeByWorld", "attr": "See", "type": "System.Boolean", "wire": "Bool", "propId": 319, "initial": "true"},
-        {"name": "shDegree", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 320, "initial": "-1"},
-        {"name": "loadState", "attr": "See", "type": "System.String", "wire": "String", "propId": 321, "initial": "\"none\""},
-        {"name": "loadError", "attr": "See", "type": "System.String", "wire": "String", "propId": 322},
-        {"name": "splatCount", "attr": "See", "type": "System.Int32", "wire": "Int", "propId": 323, "initial": "0"}
-      ],
-      "methods": [],
-      "tsConstructor": ["url: String | any = new String()", "maxSplats: number = 0", "resolution: number = 0", "autoQuality: boolean = true", "occludeByWorld: boolean = true", "shDegree: number = -1", "loadState: String = new String(\"none\")", "loadError: String = new String()", "splatCount: number = 0"]
-    },
-    {
       "name": "LargeWorld",
       "cs": "BS.BSLargeWorld",
       "base": "BS.BSComponentBase",
@@ -3572,6 +3564,16 @@
       ],
       "methods": [],
       "tsConstructor": ["kinds: String | any = new String()", "margin: number = 1.5", "seconds: number = 0.5"]
+    },
+    {
+      "name": "Splat",
+      "cs": "BS.BSSplat",
+      "base": "BS.BSComponentBase",
+      "fields": [
+        {"name": "url", "attr": "See", "type": "System.String", "wire": "String", "propId": 61}
+      ],
+      "methods": [],
+      "tsConstructor": ["url: String | any = new String()"]
     }
   ],
   "jsAliases": [

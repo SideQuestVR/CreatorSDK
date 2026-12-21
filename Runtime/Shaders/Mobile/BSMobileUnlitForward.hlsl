@@ -8,6 +8,7 @@
 //   BS_FIXED_RENDER_MODE    the particle shaders' fixed blend (see BSMobileCore.hlsl).
 //   BS_STEREO_UV            each eye samples its own half of the base map, through the shader's BSStereoUV and
 //                           BSStereoClamp (Stereo).
+//   BS_UV_SCROLL, BS_WIND   defined in the shader's HLSLINCLUDE (Unlit): see BSMobileVertex.hlsl.
 #ifndef BS_MOBILE_UNLIT_FORWARD_INCLUDED
 #define BS_MOBILE_UNLIT_FORWARD_INCLUDED
 
@@ -17,6 +18,9 @@ struct BSUnlitAttributes
 {
     float4 positionOS : POSITION;
     float2 texcoord   : TEXCOORD0;
+#if defined(BS_WIND)
+    float2 texcoord1  : TEXCOORD1; // UV2 for the wind mask
+#endif
     half4 color       : COLOR;
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
@@ -41,8 +45,12 @@ BSUnlitVaryings BSUnlitVertex(BSUnlitAttributes input)
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
+#if defined(BS_WIND)
+    output.positionCS = TransformWorldToHClip(BSWind(TransformObjectToWorld(input.positionOS.xyz), input.color, input.texcoord, input.texcoord1));
+#else
     output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
-    output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
+#endif
+    output.uv = BSBaseUV(input.texcoord);
 #if defined(BS_STEREO_UV)
     output.uv = BSStereoUV(output.uv, output.stereoBounds);
 #endif

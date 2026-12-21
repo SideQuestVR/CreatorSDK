@@ -268,3 +268,65 @@
     border-color: rgb(214, 66, 126);
     color: rgb(255, 255, 255);
 }
+
+/* -- A version against its level's limits, under its slot ---------------------------------- */
+
+.objects__meters {
+    margin: 2px 0 4px 0;
+}
+
+.objects__meter {
+    margin-bottom: 6px;
+}
+
+.objects__meter-top {
+    flex-direction: row;
+}
+
+.objects__meter-label {
+    flex-grow: 1;
+}
+
+.objects__meter-value {
+    -unity-font-style: bold;
+}
+
+.objects__meter-bar {
+    height: 6px;
+    margin-top: 3px;
+    border-radius: 3px;
+    background-color: rgba(128, 128, 128, 0.25);
+}
+
+.objects__meter-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 3px;
+}
+
+.objects__meter-fill--fits {
+    background-color: rgb(122, 217, 143);
+}
+
+.objects__meter-fill--warn {
+    background-color: rgb(242, 201, 77);
+}
+
+.objects__meter-fill--over {
+    background-color: rgb(230, 84, 74);
+}
+
+.objects__meter-mark {
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    width: 2px;
+    background-color: rgba(230, 230, 235, 0.8);
+}
+
+.objects__meter-fit {
+    align-self: flex-start;
+    margin: 2px 0 0 0;
+}

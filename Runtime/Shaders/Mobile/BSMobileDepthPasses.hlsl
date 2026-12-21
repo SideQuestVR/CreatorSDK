@@ -5,8 +5,13 @@
 //
 // Define BS_SHADOW_CASTER_PASS, BS_DEPTH_ONLY_PASS or BS_DEPTH_NORMALS_PASS before including, and BS_STEREO_UV when
 // cutout reads each eye's half of the base map through the shader's BSStereoUV and BSStereoClamp (Stereo).
+// BS_UV_SCROLL and BS_WIND, defined in the shader's HLSLINCLUDE, move the cutout and the vertices here exactly as in
+// the forward pass (BSMobileVertex.hlsl), so holes, depth and shadows follow the surface. The shadow pass sways only
+// under the _WIND_ON keyword (see the ShadowCaster pass of a shader with wind for why).
 #ifndef BS_MOBILE_DEPTH_PASSES_INCLUDED
 #define BS_MOBILE_DEPTH_PASSES_INCLUDED
+
+#include "BSMobileVertex.hlsl"
 
 #if defined(BS_SHADOW_CASTER_PASS)
     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
@@ -21,6 +26,10 @@ struct BSDepthAttributes
     float4 positionOS : POSITION;
     float3 normalOS   : NORMAL;
     float2 texcoord   : TEXCOORD0;
+#if defined(BS_WIND)
+    float2 texcoord1  : TEXCOORD1; // UV2 for the wind mask
+    half4 color       : COLOR;
+#endif
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 
@@ -48,7 +57,7 @@ BSDepthVaryings BSDepthVertex(BSDepthAttributes input)
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
 #if defined(_ALPHATEST_ON)
-    output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
+    output.uv = BSBaseUV(input.texcoord);
     #if defined(BS_STEREO_UV)
     output.uv = BSStereoUV(output.uv, output.stereoBounds);
     #endif
@@ -56,6 +65,9 @@ BSDepthVaryings BSDepthVertex(BSDepthAttributes input)
 
 #if defined(BS_SHADOW_CASTER_PASS)
     float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+    #if defined(BS_WIND) && defined(_WIND_ON)
+    positionWS = BSWind(positionWS, input.color, input.texcoord, input.texcoord1);
+    #endif
     float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
     #if _CASTING_PUNCTUAL_LIGHT_SHADOW
         float3 lightDirectionWS = normalize(_LightPosition - positionWS);
@@ -63,6 +75,8 @@ BSDepthVaryings BSDepthVertex(BSDepthAttributes input)
         float3 lightDirectionWS = _LightDirection;
     #endif
     output.positionCS = ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirectionWS)));
+#elif defined(BS_WIND)
+    output.positionCS = TransformWorldToHClip(BSWind(TransformObjectToWorld(input.positionOS.xyz), input.color, input.texcoord, input.texcoord1));
 #else
     output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
 #endif

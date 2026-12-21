@@ -23,7 +23,8 @@ namespace BS.AvatarCreator
         {
             if (material == null) return null;
             if (material.HasProperty("_BaseMap") && material.GetTexture("_BaseMap") != null) return material.GetTexture("_BaseMap");
-            return material.HasProperty("_MainTex") ? material.GetTexture("_MainTex") : null;
+            if (material.HasProperty("_MainTex") && material.GetTexture("_MainTex") != null) return material.GetTexture("_MainTex");
+            return VrcSetup.SavedMainTexture(material);
         }
 
         static IEnumerable<Material> Materials(GameObject target) =>
@@ -75,6 +76,45 @@ namespace BS.AvatarCreator
             return folder;
         }
 
+        static readonly Regex Primitive = new Regex(@"^((Ico|UV|Quad)?Sphere|Cube|Cylinder|Cone|Torus|Plane|Circle|Grid|Suzanne|Monkey)(\.\d+)?$", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Leftovers from the 3D app: an unskinned mesh named like one of its default shapes (Icosphere, Cube...) hanging outside the
+        /// skeleton, so it would stand still while the body moves. Save leaves them out.
+        /// </summary>
+        internal static List<Renderer> Leftovers(GameObject target)
+        {
+            var found = new List<Renderer>();
+            if (target == null) return found;
+            var bones = new HashSet<Transform>(target.GetComponentsInChildren<SkinnedMeshRenderer>(true).SelectMany(s => s.bones).Where(b => b != null));
+            foreach (var renderer in target.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!Primitive.IsMatch(renderer.name) || renderer.transform == target.transform) continue;
+                var onBone = false;
+                for (var t = renderer.transform.parent; t != null && !onBone; t = t.parent) onBone = bones.Contains(t);
+                if (!onBone && renderer.GetComponentsInChildren<Renderer>(true).Length == 1) found.Add(renderer);
+            }
+            return found;
+        }
+
+        /// <summary>Editable materials that could use their mesh's vertex colours (not all one colour) but have them off.</summary>
+        static List<Material> VertexColorIgnored(GameObject target)
+        {
+            var found = new List<Material>();
+            foreach (var renderer in target.GetComponentsInChildren<Renderer>(true))
+            {
+                var mesh = renderer is SkinnedMeshRenderer skinned ? skinned.sharedMesh : renderer.GetComponent<MeshFilter>()?.sharedMesh;
+                if (mesh == null || !mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color)) continue;
+                var colors = mesh.colors32;
+                if (colors.Length == 0 || colors.All(c => c.r == colors[0].r && c.g == colors[0].g && c.b == colors[0].b)) continue;
+                foreach (var m in renderer.sharedMaterials)
+                    if (m != null && m.HasProperty("_VertexColor") && m.GetFloat("_VertexColor") < 0.5f && !found.Contains(m)
+                        && AssetDatabase.GetAssetPath(m).EndsWith(".mat", StringComparison.OrdinalIgnoreCase))
+                        found.Add(m);
+            }
+            return found;
+        }
+
         internal static List<CheckRow> Run(GameObject target, ModelImporter importer, Action changed)
         {
             var rows = new List<CheckRow>();
@@ -83,11 +123,24 @@ namespace BS.AvatarCreator
                 if (renderer.sharedMaterials.Any(m => m == null))
                     rows.Add(new CheckRow(Severity.Blocks, $"\"{renderer.name}\" has an empty material slot: that part shows pink.") { Ping = renderer.gameObject });
 
+            var leftovers = Leftovers(target);
+            if (leftovers.Count > 0)
+                rows.Add(new CheckRow(Severity.Tip, $"{string.Join(", ", leftovers.Take(3).Select(r => $"\"{r.name}\""))}{(leftovers.Count > 3 ? $" and {leftovers.Count - 3} more" : "")}"
+                    + $" {(leftovers.Count == 1 ? "looks like a shape" : "look like shapes")} left over in the 3D app, outside the skeleton: Save leaves {(leftovers.Count == 1 ? "it" : "them")} out.")
+                { Ping = leftovers[0].gameObject });
+
+            var toon = new List<Material>();
             foreach (var material in Materials(target))
             {
                 var shader = material.shader;
                 var name = shader != null ? shader.name : "";
                 if (shader != null && shader.isSupported && !BuiltIn.Any(name.StartsWith) && name != "Hidden/InternalErrorShader") continue;
+                // VRChat's shaders (Poiyomi, lilToon, VRChat Mobile) aren't here: Save converts them, as it does for a VRChat avatar.
+                if (VrcSetup.ToonFamily(material) != null)
+                {
+                    toon.Add(material);
+                    continue;
+                }
                 var editable = AssetDatabase.GetAssetPath(material).EndsWith(".mat", StringComparison.OrdinalIgnoreCase);
                 rows.Add(new CheckRow(Severity.Blocks, $"Material \"{material.name}\" uses {(name.Length > 0 ? name : "no shader")}, which our renderer can't draw: it shows pink."
                     + (editable ? "" : " Extract it (model Materials tab) to change it."))
@@ -97,6 +150,22 @@ namespace BS.AvatarCreator
                 });
             }
 
+            if (toon.Count > 0)
+            {
+                var families = string.Join(" and ", toon.Select(VrcSetup.ToonFamily).Distinct().Select(f => f == "missing shader" ? "missing" : f));
+                rows.Add(new CheckRow(Severity.Tip, $"{(toon.Count == 1 ? $"\"{toon[0].name}\" uses a" : $"{toon.Count} materials use")} {families} shader{(toon.Count == 1 ? "" : "s")}:"
+                    + $" Save gives the avatar {(toon.Count == 1 ? "a Toon copy of it, with its" : "Toon copies of them, with their")} textures and colours.") { Ping = toon[0] });
+            }
+
+            var ignored = VertexColorIgnored(target);
+            if (ignored.Count > 0)
+                rows.Add(new CheckRow(Severity.Tip, $"{(ignored.Count == 1 ? $"\"{ignored[0].name}\"'s mesh has" : $"{ignored.Count} materials' meshes have")} vertex colours the material leaves out."
+                    + " If the colours look wrong or flat, use them.")
+                {
+                    Ping = ignored[0], FixLabel = "Use vertex colours",
+                    Fix = () => { foreach (var m in ignored) { Undo.RecordObject(m, "Use vertex colours"); m.SetFloat("_VertexColor", 1f); EditorUtility.SetDirty(m); } changed(); },
+                });
+
             var untextured = Materials(target).Where(m => MainTexture(m) == null).ToList();
             var file = FileOf(importer);
             if (untextured.Count == 0 || file == null) return rows;
@@ -105,6 +174,14 @@ namespace BS.AvatarCreator
             var found = wanted.Where(n => AssetDatabase.FindAssets(Path.GetFileNameWithoutExtension(n) + " t:Texture2D")
                 .Select(AssetDatabase.GUIDToAssetPath).Any(p => Path.GetFileName(p).Equals(n, StringComparison.OrdinalIgnoreCase))).ToList();
             var missing = wanted.Except(found, StringComparer.OrdinalIgnoreCase).ToList();
+            // Textures its materials already show are no help to the untextured ones.
+            var used = new HashSet<string>(Materials(target).SelectMany(m => m.GetTexturePropertyNames().Select(m.GetTexture)).Where(t => t != null)
+                .Select(t => Path.GetFileName(AssetDatabase.GetAssetPath(t))), StringComparer.OrdinalIgnoreCase);
+            found.RemoveAll(used.Contains);
+            missing.RemoveAll(used.Contains);
+            if (found.Count == 0 && missing.Count == 0 && EmbeddedImages(file) == 0)
+                rows.Add(new CheckRow(Severity.Differs, $"{untextured.Count} material(s) show without texture: the model file names none for them."
+                    + " Give them their textures in your 3D app, or set them on extracted materials.") { Ping = untextured[0] });
             if (EmbeddedImages(file) > 0)
                 rows.Add(new CheckRow(Severity.Differs, "Its textures are packed inside the model file and aren't used yet.")
                 {

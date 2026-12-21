@@ -10,6 +10,7 @@ using SideQuest.FlexaBody;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
@@ -45,6 +46,8 @@ namespace BS.AvatarCreator
         internal bool Playing, Loop = true, MoveWithClip;
         /// <summary>Not playing, the avatar stands in a relaxed A-pose (the Move step) instead of its rest pose or a frame.</summary>
         internal bool RelaxAtRest;
+        /// <summary>Not playing, the avatar stands in the T-pose it is lined up with the robot in (the Setup step).</summary>
+        internal bool TPose;
         /// <summary>The paused clip's frame is shown (the time slider was moved), not the relaxed pose.</summary>
         internal bool ShowFrame;
         /// <summary>Walks the clip round a circle at its own speed: steady travel and turning, so jiggle shows without jumps.</summary>
@@ -67,7 +70,35 @@ namespace BS.AvatarCreator
         internal float Yaw = 160f, Pitch = 8f, Zoom = 1f;
         /// <summary>How far the avatar is turned about the vertical (degrees): dragging in the view turns it, so jiggle swings.</summary>
         internal float Spin;
+        /// <summary>The camera is only turned by hand: the 2D follow camera and the hands close-up keep the angle it was left at.</summary>
+        internal bool FreeOrbit;
         Quaternion SpinTurn => Quaternion.Euler(0f, Spin, 0f);
+
+        /// <summary>The spin and camera as drawn: they follow <see cref="Spin"/>, <see cref="Yaw"/> and <see cref="Pitch"/> smoothly.</summary>
+        float shownSpin, spinSpeed, shownYaw, shownPitch;
+        bool cameraShown;
+
+        /// <summary>The drawn spin's top speed (degrees a second), so a flung drag turns the avatar briskly, not the jiggle wild.</summary>
+        const float MaxSpinSpeed = 900f;
+
+        /// <summary>Springs the drawn spin toward <see cref="Spin"/>: it eases in and settles with a bounce.</summary>
+        void FollowSpin(float dt)
+        {
+            if (dt <= 0f) return;
+            // Spin adds up as it is dragged, so it is followed the long way round too (a fast drag past half a turn
+            // mustn't spin back); whole turns that it was set across are dropped.
+            float behind = Spin - shownSpin;
+            if (Mathf.Abs(behind) > 360f) shownSpin += 360f * (int)(behind / 360f);
+            // Underdamped (damping ratio 0.45): it starts smoothly from rest, then overshoots and settles with a bounce.
+            const float stiffness = 160f, damping = 11.4f;
+            // Small steps so a slow editor frame can't blow the spring up.
+            for (float left = dt; left > 0f; left -= 0.01f)
+            {
+                float step = Mathf.Min(0.01f, left);
+                spinSpeed = Mathf.Clamp(spinSpeed + ((Spin - shownSpin) * stiffness - spinSpeed * damping) * step, -MaxSpinSpeed, MaxSpinSpeed);
+                shownSpin += spinSpeed * step;
+            }
+        }
         internal GameObject Source { get; private set; }
         internal AnimationClip Clip => clip;
         internal int JiggleRigCount => rigs.Length;
@@ -117,10 +148,116 @@ namespace BS.AvatarCreator
         /// <summary>The handles' poses in the play space (floor at y 0): head, left controller, right controller.</summary>
         internal readonly Pose[] HandlePoses = new Pose[3];
         internal readonly int[] Gesture = { -1, -1 };
-        internal bool FocusHands, ShowEye = true;
+        internal bool FocusHands, ShowEye;
+
+        /// <summary>The camera close on the face (the eyes, else the head bone).</summary>
+        internal bool FocusFace;
+        /// <summary>Draws the humanoid skeleton, fingers too, over the mesh.</summary>
+        internal bool ShowBones;
+
+        /// <summary>Hides the head, as the wearer's own camera does in the app: the head mesh goes, a tucked neck stays.</summary>
+        internal bool HideHead
+        {
+            get => hideHead;
+            set
+            {
+                if (hideHead == value) return;
+                hideHead = value;
+                if (value) HideHeadNow();
+                else ShowHeadAgain();
+            }
+        }
+        bool hideHead;
+        readonly List<(Renderer renderer, Mesh mesh, Material[] materials, ShadowCastingMode shadows, bool enabled)> headless =
+            new List<(Renderer, Mesh, Material[], ShadowCastingMode, bool)>();
+        readonly List<Object> headMade = new List<Object>();
+        static readonly string[] HeadPasses =
+        {
+            "UniversalForward", "UniversalForwardOnly", "SRPDefaultUnlit", "UniversalGBuffer",
+            "DepthOnly", "DepthNormals", "DepthNormalsOnly", "MotionVectors", "ShadowCaster",
+        };
+
+        void HideHeadNow()
+        {
+            ShowHeadAgain();
+            var head = animator != null && animator.avatar != null && animator.avatar.isHuman ? FirstPersonHeadMesh.HeadOf(animator) : null;
+            if (head == null) return;
+            var standIns = new Dictionary<Material, Material>();
+            Material StandIn(Material material)
+            {
+                if (material == null) return null;
+                if (standIns.TryGetValue(material, out var copy)) return copy;
+                copy = new Material(material) { name = material.name + " (head hidden)", hideFlags = HideFlags.HideAndDontSave };
+                foreach (var pass in HeadPasses) copy.SetShaderPassEnabled(pass, false);
+                headMade.Add(copy);
+                return standIns[material] = copy;
+            }
+            foreach (var r in instance.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is SkinnedMeshRenderer skin && skin.sharedMesh != null && skin.bones.Length > 0)
+                {
+                    try
+                    {
+                        if (!FirstPersonHeadMesh.TouchesHead(skin, head, out var all)) continue;
+                        if (all)
+                        {
+                            headless.Add((skin, null, null, skin.shadowCastingMode, skin.enabled));
+                            skin.enabled = false;
+                            continue;
+                        }
+                        var original = skin.sharedMaterials;
+                        int n = skin.sharedMesh.subMeshCount;
+                        var triangles = FirstPersonHeadMesh.HeadTriangles(skin, head, out var count);
+                        if (triangles == null || original.Length != n) continue;
+                        var mesh = FirstPersonHeadMesh.Split(skin, head, triangles, count);
+                        if (mesh == null) continue;
+                        mesh.hideFlags = HideFlags.HideAndDontSave;
+                        headMade.Add(mesh);
+                        bool tucked = mesh.subMeshCount == n * 3;
+                        var set = new Material[n * (tucked ? 3 : 2)];
+                        for (int s = 0; s < n; s++)
+                        {
+                            set[s] = original[s];
+                            set[n + s] = StandIn(original[s]);
+                            if (tucked) set[2 * n + s] = original[s];
+                        }
+                        headless.Add((skin, skin.sharedMesh, original, skin.shadowCastingMode, skin.enabled));
+                        skin.sharedMesh = mesh;
+                        skin.sharedMaterials = set;
+                    }
+                    catch (Exception e) { Debug.LogWarning($"[Avatar Creator] {skin.name}: its head can't be hidden ({e.Message})."); }
+                }
+                else if (r.transform.IsChildOf(head))
+                {
+                    headless.Add((r, null, null, r.shadowCastingMode, r.enabled));
+                    r.enabled = false;
+                }
+            }
+        }
+
+        void ShowHeadAgain()
+        {
+            foreach (var (renderer, mesh, materials, shadows, enabled) in headless)
+            {
+                if (renderer == null) continue;
+                if (mesh != null && renderer is SkinnedMeshRenderer skin)
+                {
+                    skin.sharedMesh = mesh;
+                    skin.sharedMaterials = materials;
+                }
+                renderer.shadowCastingMode = shadows;
+                renderer.enabled = enabled;
+            }
+            headless.Clear();
+            foreach (var made in headMade)
+                if (made != null) Object.DestroyImmediate(made);
+            headMade.Clear();
+        }
         internal int FocusSide = 1;
         /// <summary>2D hand close-ups: degrees round from the front view (90: from the avatar's right).</summary>
         internal float HandYaw;
+        /// <summary>How far the framed hand(s) reach towards the camera: nearer than that is cut away.</summary>
+        float handReach = 0.2f;
         internal string VrError { get; private set; }
 
         /// <summary>The walk clip whose legs "Walk with stick" uses; the play space moves forward at its speed.</summary>
@@ -167,7 +304,7 @@ namespace BS.AvatarCreator
             var camera = utility.camera;
             camera.fieldOfView = 30f;
             camera.nearClipPlane = 0.05f;
-            camera.farClipPlane = 100f;
+            camera.farClipPlane = 500f;
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = Backdrop;
             // Key light with soft shadows, a dimmer fill, both turning with the camera (see Draw); a cool sky ambient.
@@ -195,6 +332,8 @@ namespace BS.AvatarCreator
             ClearInstance();
             ForgetDrive();
             circleAlong = 0f;
+            shownSpin = Spin;
+            spinSpeed = 0f;
             Source = source;
             if (source == null || EditorApplication.isPlayingOrWillChangePlaymode) return;
             instance = (GameObject)PrefabUtility.InstantiatePrefab(source, utility.camera.scene);
@@ -208,6 +347,8 @@ namespace BS.AvatarCreator
             restBones = null;
             height = Mathf.Max(0.3f, AvatarRigCheck.MeshBounds(instance).size.y);
             FindEye();
+            ApplyLod();
+            if (hideHead) HideHeadNow();
             handPoses = AppOnlyPreview.GesturesFor(instance);
             var names = AppOnlyPreview.GestureNames;
             FingerProblems = new List<string>();
@@ -352,6 +493,7 @@ namespace BS.AvatarCreator
             Object.DestroyImmediate(holder);
             foreach (var t in others.GetComponentsInChildren<Transform>(true)) t.gameObject.hideFlags = HideFlags.HideAndDontSave;
             others.transform.position = othersStart;
+            ApplyLod();
             try { SdkBridge.StripFor(others, othersLevel, OthersNotes); }
             catch (Exception e) { OthersNotes.Add("Couldn't strip it like the app: " + (e.InnerException ?? e).Message); }
             foreach (var a in others.GetComponentsInChildren<Animator>(true)) a.enabled = false;
@@ -442,6 +584,14 @@ namespace BS.AvatarCreator
         // Between the knuckles and the fingertips: the index's middle bone, else any finger's, else the hand (no fingers).
         static readonly int[] MiddleBones = { 4, 7, 10, 13 };
 
+        /// <summary>The middle of a hand: its fingers' roots, else the hand bone (an avatar without finger bones).</summary>
+        Vector3? HandAt(int side)
+        {
+            if (handPoses != null && handPoses.Hands[side] != null) return HandMiddle(side);
+            var hand = animator != null && animator.isHuman ? animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand) : null;
+            return hand != null ? hand.position : (Vector3?)null;
+        }
+
         Vector3 HandMiddle(int side)
         {
             foreach (int b in MiddleBones)
@@ -463,7 +613,7 @@ namespace BS.AvatarCreator
                 // Follows like a game camera: it eases after the avatar's turns and steps instead of being bolted on.
                 float ease = 1f - Mathf.Exp(-6f * aimDt);
                 // Standing and showing a gesture: round to the front, where the hands can be seen.
-                Yaw = Mathf.LerpAngle(Yaw, ShowsGestureFront ? Spin + 180f : Spin, ease);
+                if (!FreeOrbit) Yaw = Mathf.LerpAngle(Yaw, ShowsGestureFront ? Spin + 180f : Spin, ease);
                 Pitch = Mathf.Clamp(Pitch, 5f, 40f);
                 Pan = Vector2.zero;
                 var target = instance.transform.position + Vector3.up * height * 0.65f;
@@ -491,19 +641,30 @@ namespace BS.AvatarCreator
                 center = eyeAt;
                 distance = 1.1f * Zoom * height / PlayerHeight;
             }
-            else if (FocusHands && handPoses != null && handPoses.Hands[0] != null && handPoses.Hands[1] != null)
+            else if (FocusFace && (EyeWorld ?? HeadBone?.position) is Vector3 faceAt)
+            {
+                center = faceAt;
+                distance = 0.7f * Zoom * height / PlayerHeight;
+            }
+            else if (FocusHands && HandAt(0) is Vector3 left && HandAt(1) is Vector3 right)
             {
                 // Both hands when they are together (a clap, the heart), else the chosen one.
-                var left = HandMiddle(0);
-                var right = HandMiddle(1);
                 bool together = Vector3.Distance(left, right) < 0.35f;
                 center = together ? Vector3.Lerp(left, right, 0.5f) : FocusSide == 0 ? left : right;
                 distance = (together ? 0.75f : 0.5f) * Zoom;
+                handReach = (together ? 0.2f : 0.12f) * Zoom;
                 // 2D: the camera isn't orbited by hand there; the hands are seen from the front.
-                if (desktop) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f + HandYaw, 1f - Mathf.Exp(-6f * aimDt));
+                if (desktop && !FreeOrbit) Yaw = Mathf.LerpAngle(Yaw, instance.transform.eulerAngles.y + 180f + HandYaw, 1f - Mathf.Exp(-6f * aimDt));
             }
-            var rotation = Quaternion.Euler(Pitch, Yaw, 0f);
+            // The orbit glides after the mouse instead of jumping with it.
+            if (!cameraShown) { shownYaw = Yaw; shownPitch = Pitch; cameraShown = true; }
+            float glide = 1f - Mathf.Exp(-14f * aimDt);
+            shownYaw = Mathf.LerpAngle(shownYaw, Yaw, glide);
+            shownPitch = Mathf.Lerp(shownPitch, Pitch, glide);
+            var rotation = Quaternion.Euler(shownPitch, shownYaw, 0f);
             var camera = utility.camera;
+            // Close on a hand, whatever stands between it and the camera (the head, hair, a hat) is cut away.
+            camera.nearClipPlane = FocusHands && !EyeEdit && FocusPoint == null ? Mathf.Max(0.05f, distance - handReach) : 0.05f;
             // Placing the eye point: a flat (orthographic) front or side view, like a drawing board.
             camera.orthographic = EyeEdit && FocusPoint == null;
             camera.orthographicSize = 0.17f * Zoom * height / PlayerHeight;
@@ -511,8 +672,8 @@ namespace BS.AvatarCreator
             center += rotation * new Vector3(Pan.x, Pan.y, 0f);
             lastDistance = distance;
             camera.transform.SetPositionAndRotation(center - rotation * Vector3.forward * distance, rotation);
-            utility.lights[0].transform.rotation = Quaternion.Euler(50f, Yaw + 35f, 0f);
-            utility.lights[1].transform.rotation = Quaternion.Euler(20f, Yaw - 70f, 0f);
+            utility.lights[0].transform.rotation = Quaternion.Euler(50f, shownYaw + 35f, 0f);
+            utility.lights[1].transform.rotation = Quaternion.Euler(20f, shownYaw - 70f, 0f);
             if (ground != null)
             {
                 var span = others != null ? Vector3.Distance(instance.transform.position, others.transform.position) : 0f;
@@ -564,6 +725,8 @@ namespace BS.AvatarCreator
         internal void Frame()
         {
             Spin = 0f;
+            // Back at once, not swung round.
+            shownSpin = spinSpeed = 0f;
             Pan = Vector2.zero;
             Zoom = 1f;
         }
@@ -626,6 +789,72 @@ namespace BS.AvatarCreator
         }
 
         /// <summary>Sets arm and leg space on the shown copies at once (FlexaBody reads them every frame).</summary>
+        /// <summary>The most levels any of the avatar's LOD groups or mesh LODs has (0 without any).</summary>
+        internal int LodCount => instance == null ? 0 : Math.Max(
+            instance.GetComponentsInChildren<LODGroup>(true).Select(g => g.lodCount).DefaultIfEmpty(0).Max(),
+            instance.GetComponentsInChildren<Renderer>(true).Select(r => MeshOf(r)?.lodCount ?? 0).DefaultIfEmpty(0).Max());
+
+        static Mesh MeshOf(Renderer r) => r is SkinnedMeshRenderer skinned ? skinned.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
+
+        /// <summary>The LOD level shown (-1: the camera's distance picks, as in the app).</summary>
+        internal int ForcedLod
+        {
+            get => forcedLod;
+            set
+            {
+                forcedLod = value;
+                ApplyLod();
+            }
+        }
+
+        int forcedLod = -1;
+
+        void ApplyLod()
+        {
+            foreach (var copy in new[] { instance, others })
+                if (copy != null)
+                {
+                    foreach (var group in copy.GetComponentsInChildren<LODGroup>(true))
+                        group.ForceLOD(forcedLod < group.lodCount ? forcedLod : group.lodCount - 1);
+                    // Mesh LODs (Optimize's Full bake makes them): -1 lets the camera's distance pick.
+                    foreach (var r in copy.GetComponentsInChildren<Renderer>(true))
+                        if (MeshOf(r) is Mesh mesh && mesh.lodCount > 1)
+                            r.forceMeshLod = (short)(forcedLod < 0 ? -1 : Math.Min(forcedLod, mesh.lodCount - 1));
+                }
+        }
+
+        /// <summary>Triangles drawn at LOD <paramref name="level"/>: its renderers in every LOD group, and any renderer in none.</summary>
+        internal int LodTriangles(int level)
+        {
+            if (instance == null) return 0;
+            var inGroups = new HashSet<Renderer>();
+            int count = 0;
+            foreach (var group in instance.GetComponentsInChildren<LODGroup>(true))
+            {
+                var lods = group.GetLODs();
+                for (int i = 0; i < lods.Length; i++)
+                    foreach (var r in lods[i].renderers)
+                    {
+                        if (r == null) continue;
+                        inGroups.Add(r);
+                        if (i == Mathf.Min(level, lods.Length - 1)) count += Triangles(r);
+                    }
+            }
+            foreach (var r in instance.GetComponentsInChildren<Renderer>(true))
+                if (!inGroups.Contains(r)) count += Triangles(r, Math.Max(0, level));
+            return count;
+        }
+
+        static int Triangles(Renderer r, int level = 0)
+        {
+            var mesh = MeshOf(r);
+            if (mesh == null) return 0;
+            long indices = 0;
+            var lod = Math.Min(level, mesh.lodCount - 1);
+            for (int s = 0; s < mesh.subMeshCount; s++) indices += lod > 0 ? mesh.GetLod(s, lod).indexCount : mesh.GetIndexCount(s);
+            return (int)(indices / 3);
+        }
+
         internal void SetBodySpace(int arm, int leg)
         {
             foreach (var copy in new[] { instance, others })
@@ -655,6 +884,23 @@ namespace BS.AvatarCreator
             DrawHandles();
             DrawEye();
             DrawChain();
+            DrawSkeleton();
+        }
+
+        void DrawSkeleton()
+        {
+            if (!ShowBones || animator == null || animator.avatar == null || !animator.avatar.isHuman) return;
+            dotColor ??= new MaterialPropertyBlock();
+            var left = new Color(0.35f, 0.62f, 1f, 0.9f);
+            var right = new Color(1f, 0.45f, 0.72f, 0.9f);
+            var centre = new Color(0.45f, 0.92f, 0.72f, 0.9f);
+            for (var b = HumanBodyBones.Hips; b < HumanBodyBones.LastBone; b++)
+            {
+                var bone = animator.GetBoneTransform(b);
+                if (bone == null) continue;
+                var name = b.ToString();
+                DrawBone(bone, name.StartsWith("Left") ? left : name.StartsWith("Right") ? right : centre, 0.6f);
+            }
         }
 
         void EnsureChainMaterial()
@@ -775,9 +1021,11 @@ namespace BS.AvatarCreator
                 {
                     ShowGestures(dt);
                     PoseHands();
+                    FitHeart(dt);
                 }
                 Network(now);
                 FollowLimbs();
+                TickFace(dt);
                 TickJiggle(now);
                 Changed?.Invoke();
                 return;
@@ -798,6 +1046,7 @@ namespace BS.AvatarCreator
                         if (Playing) TrackTime += dt * Speed;
                         if (Recording != null) Recording.Evaluate(TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
                         else MotionTracks.Evaluate(Track, TrackTime, PlayerHeight * EyeShare, out head, out left, out right);
+                        if (Recording == null && Track == MotionTracks.Idle) HangHands(ref left, ref right, dt);
                         DriveHead(ref head, ref left, ref right, dt);
                         SeatHead(ref head, ref left, ref right);
                         FlyPoses(ref head, ref left, ref right, dt);
@@ -823,18 +1072,21 @@ namespace BS.AvatarCreator
                     }
                     if (eyeMarker != null && flexa != null)
                     {
-                        eyeMarker.SetActive(ShowEye);
+                        // Off while the face moves: it sits on the face.
+                        eyeMarker.SetActive(ShowEye && !Talk && !Eyes);
                         eyeMarker.transform.position = flexa.EyeWorld;
                     }
                 }
                 if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
                 Network(now);
                 FollowLimbs();
+                TickFace(dt);
                 TickJiggle(now);
                 Changed?.Invoke();
                 return;
             }
-            if (RelaxAtRest && !Playing && !ShowFrame && !jumping) Relax();
+            if (TPose && !Playing && !jumping) PoseT();
+            else if (RelaxAtRest && !Playing && !ShowFrame && !jumping) Relax();
             else if (graph.IsValid()) Evaluate();
 
             var root = rootStart;
@@ -853,10 +1105,13 @@ namespace BS.AvatarCreator
                 var travel = clip.averageSpeed.magnitude * Time;
                 root += rootTurn * Vector3.forward * travel;
             }
-            instance.transform.SetPositionAndRotation(rootStart + SpinTurn * (root - rootStart), SpinTurn * turn);
+            FollowSpin(dt);
+            var spun = Quaternion.Euler(0f, shownSpin, 0f);
+            instance.transform.SetPositionAndRotation(rootStart + spun * (root - rootStart), spun * turn);
             if (!ApplyEmote(Playing ? dt : 0f)) PoseHands();
             Network(now);
             FollowLimbs();
+            TickFace(dt);
             TickJiggle(now);
             Changed?.Invoke();
         }
@@ -933,10 +1188,20 @@ namespace BS.AvatarCreator
         const float RelaxedArmDown = 62f, RelaxedArmForward = 6f, RelaxedElbow = 12f;
         (Transform bone, Vector3 position, Quaternion rotation)[] restBones;
 
-        /// <summary>The rest pose with the arms down by the sides, the elbows a little bent and the hands relaxed.</summary>
-        void Relax()
+        /// <summary>The rest pose turned onto the T-pose, as the Builder lines the avatar up with the robot.</summary>
+        void PoseT()
         {
-            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return;
+            if (!RestPose()) return;
+            var bones = BSAvatarFit.HumanBones(instance);
+            if (bones != null) AvatarAlignment.Align(instance.transform, bones, AvatarAlignment.TPose());
+            for (int side = 0; side < 2; side++)
+                if (handPoses != null && Gesture[side] < 0) handPoses.Apply(side, HandGesture.Neutral);
+        }
+
+        /// <summary>The avatar's own rest pose (its rig's skeleton). False when it isn't humanoid.</summary>
+        bool RestPose()
+        {
+            if (animator == null || animator.avatar == null || !animator.avatar.isHuman) return false;
             if (restBones == null || restBones.Length == 0 || restBones[0].bone == null)
             {
                 var byName = instance.GetComponentsInChildren<Transform>(true).GroupBy(t => t.name).ToDictionary(g => g.Key, g => g.First());
@@ -949,6 +1214,13 @@ namespace BS.AvatarCreator
                 bone.localPosition = position;
                 bone.localRotation = rotation;
             }
+            return true;
+        }
+
+        /// <summary>The rest pose with the arms down by the sides, the elbows a little bent and the hands relaxed.</summary>
+        void Relax()
+        {
+            if (!RestPose()) return;
             var frame = instance.transform;
             for (int side = 0; side < 2; side++)
             {
@@ -1039,11 +1311,13 @@ namespace BS.AvatarCreator
             return arms;
         }
 
+        /// <summary>The picked gestures; in VR a hand without one relaxes as the app's controller hands do.</summary>
         void PoseHands()
         {
             if (handPoses == null) return;
             for (int side = 0; side < 2; side++)
                 if (Gesture[side] >= 0 && Gesture[side] < handPoses.Poses.GetLength(1)) handPoses.Apply(side, Gesture[side]);
+                else if (mode == PreviewMode.VR) handPoses.Apply(side, HandGesture.Neutral);
         }
 
         /// <summary>Extra limbs copying their humanoid limb (<see cref="BS.BSLimbFollow"/>): in edit mode nothing runs them.</summary>
@@ -1174,7 +1448,9 @@ namespace BS.AvatarCreator
 
         void ClearInstance()
         {
+            ShowHeadAgain();
             StopEmote();
+            Array.Clear(hangGrip, 0, hangGrip.Length);
             humanBones = null;
             StopGraph();
             StopJiggle();

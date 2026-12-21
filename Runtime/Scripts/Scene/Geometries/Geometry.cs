@@ -24,6 +24,15 @@ namespace BS
         public List<Vector3> normals;
         public List<Vector2> uvs;
 
+        /// <summary>The second UV set: the lightmap layout <see cref="GeometryLightmap"/> makes, in <see cref="Generate"/>,
+        /// from the charts the builder names. Null when it names none.</summary>
+        public List<Vector2> uv2;
+        /// <summary>The rectangle of texels <see cref="uv2"/> is laid out for, and its texels per metre at scale 1.</summary>
+        public Vector2Int lightmapGrid;
+        public float lightmapTexelsPerMetre;
+        /// <summary>The pieces the lightmap layout is made of, named by the builder from its own construction.</summary>
+        [System.NonSerialized] public List<LightmapChart> lightmapCharts;
+
         public Mesh Generate()
         {
             Mesh mesh = new Mesh();
@@ -45,7 +54,63 @@ namespace BS
             {
                 mesh.normals = normals.ToArray();
             }
+
+            // Laid out here, from the finished positions: builders that rescale after their constructor
+            // (FitToUnitCube, Recentre) would otherwise be laid out at the wrong size.
+            if (GeometryLightmap.Write(this, out string problem))
+            {
+                mesh.SetUVs(1, uv2);
+            }
+            else if (warned.Add(GetType().Name))
+            {
+                Debug.LogWarning($"[BSGeometry] A {GetType().Name} got no lightmap layout ({problem}): it blocks light in bakes and takes none. Said once per shape type.");
+            }
             return mesh;
+        }
+
+        static readonly HashSet<string> warned = new HashSet<string>();
+
+        /// <summary>
+        /// A flat chart of a disc or a cap holds only when it turns once at most: more, and the surface lies over
+        /// itself, which no flat layout can tell apart. Such shapes then get no layout (they still block light).
+        /// </summary>
+        protected static bool TurnsOnceAtMost(float thetaLength)
+        {
+            return Mathf.Abs(thetaLength) <= Mathf.PI * 2 + 1e-4f;
+        }
+
+        /// <summary>
+        /// Names a lightmap chart that is a grid: vertex (row r, column c) is
+        /// first + c * alongStride + r * acrossStride. Each row keeps its own length on the layout.
+        /// </summary>
+        protected void ChartGrid(int first, int alongCount, int alongStride, int acrossCount, int acrossStride)
+        {
+            (lightmapCharts ??= new List<LightmapChart>()).Add(new LightmapChart
+            {
+                IsGrid = true,
+                First = first,
+                AlongCount = alongCount,
+                AlongStride = alongStride,
+                AcrossCount = acrossCount,
+                AcrossStride = acrossStride,
+            });
+        }
+
+        /// <summary>Names a lightmap chart that is a flat patch: <paramref name="count"/> vertices from <paramref name="first"/>.</summary>
+        protected void ChartFlat(int first, int count)
+        {
+            var list = new List<int>(count);
+            for (int i = 0; i < count; i++)
+            {
+                list.Add(first + i);
+            }
+            ChartFlat(list);
+        }
+
+        /// <summary>Names a lightmap chart that is a flat (or nearly flat) patch made of these vertices.</summary>
+        protected void ChartFlat(List<int> vertexList)
+        {
+            (lightmapCharts ??= new List<LightmapChart>()).Add(new LightmapChart { Vertices = vertexList });
         }
 
         /// <summary>

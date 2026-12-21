@@ -16,6 +16,7 @@ namespace BS
         public bool takeOwnershipOnGrab;
         public bool kinematicIfNotOwned;
         public float resetAfterSeconds;
+        public bool takeFromHand;
     }
     [DefaultExecutionOrder(-1)]
     [RequireComponent(typeof(BSObjectId))]
@@ -53,6 +54,12 @@ namespace BS
                  "never takes it, e.g. a ball people stand around; with Take Ownership On Collision it's then taken " +
                  "on touch instead.")]
         [See(initial = "true")][SerializeField] internal bool takeOwnershipOnProximity = true;
+
+        // Also declared after the others, for the same reason.
+        [Tooltip("With Take Ownership On Grab: another player who closes a hand on it while someone holds it takes it " +
+                 "from them (a hand-over: the holder's hand lets go and nothing drops). Untick so whoever holds it keeps " +
+                 "it until they let go; others can't take it from their hand.")]
+        [See(initial = "true")][SerializeField] internal bool takeFromHand = true;
 
         [Method]
         public void _TakeOwnership()
@@ -92,6 +99,7 @@ namespace BS
             synced.takeOwnershipOnGrab = takeOwnershipOnGrab;
             synced.kinematicIfNotOwned = kinematicIfNotOwned;
             synced.resetAfterSeconds = resetAfterSeconds;
+            synced.takeFromHand = takeFromHand;
             scene.events.OnSyncedObject.Invoke(synced, this);
         }
     }

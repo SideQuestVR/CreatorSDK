@@ -14,8 +14,9 @@ namespace BS.AvatarCreator
 {
     /// <summary>
     /// Test drive: Play mode with a saved avatar on the real FlexaBody player, in 2D or in a headset, bound by the player's
-    /// own loader as the app binds a worn avatar. Beside it, another player's copy: what others get over the network (the
-    /// synced bones, late, with the network's jitter and loss) and what their safety level lets it run.
+    /// own loader as the app binds a worn avatar. Beside it, a remote copy: what others get over the network (the synced
+    /// bones, late) and what their safety level lets it run. It plays every move but stays where it was made, so the
+    /// player can walk round it.
     /// <para>It plays the open scene. A scene with its own FlexaBody player (or the SDK's, made at Play) keeps it; else the
     /// whole player is dropped in where the Scene view looks, with a floor under it when there is none. Nothing is saved:
     /// all of it, and the player settings it changed, end with Play mode.</para>
@@ -54,6 +55,9 @@ namespace BS.AvatarCreator
         static int waitFrames;
         static GameObject others;
         static Transform[] youBones = Array.Empty<Transform>(), othersBones = Array.Empty<Transform>();
+        static Transform youLeftFoot, youRightFoot;
+        /// <summary>How far the feet bones sit above the floor at rest (the ankle height): the lowest bone stays that far up.</summary>
+        static float soleLift;
         static readonly List<Packet> packets = new List<Packet>();
         static double lastSent;
         static bool startedXR;
@@ -65,12 +69,13 @@ namespace BS.AvatarCreator
             public Quaternion[] Rotations;
         }
 
+        /// <summary>Only the switch is kept; the network itself is the app's usual one.</summary>
         static Network Load()
         {
             var json = EditorPrefs.GetString(Key + ".Net", "");
-            var net = new Network();
-            if (!string.IsNullOrEmpty(json)) JsonUtility.FromJsonOverwrite(json, net);
-            return net;
+            var stored = new Network();
+            if (!string.IsNullOrEmpty(json)) JsonUtility.FromJsonOverwrite(json, stored);
+            return new Network { Others = stored.Others };
         }
 
         /// <summary>The network options changed: kept for the next test drive, and the copy remade with its level.</summary>
@@ -79,6 +84,9 @@ namespace BS.AvatarCreator
             EditorPrefs.SetString(Key + ".Net", JsonUtility.ToJson(Net));
             if (EditorApplication.isPlaying && Worn != null) MakeOthers();
         }
+
+        /// <summary>Starts a test drive of <paramref name="prefab"/>: in VR when a headset answers, else in 2D.</summary>
+        internal static void Start(GameObject prefab) => Start(prefab, vr: true);
 
         /// <summary>Starts a test drive of <paramref name="prefab"/> (in Play mode already: wears it now).</summary>
         internal static void Start(GameObject prefab, bool vr)
@@ -294,15 +302,22 @@ namespace BS.AvatarCreator
             // As in the app: limbs posed far from the bind pose are not culled.
             foreach (var r in copy.GetComponentsInChildren<SkinnedMeshRenderer>(true)) r.updateWhenOffscreen = true;
             Worn = copy;
-            Group(copy, body.GetComponentInParent<FlexabodyPlayer>().transform.root.gameObject);
+            var playerRoot = body.GetComponentInParent<FlexabodyPlayer>().transform.root;
+            Group(copy, playerRoot.gameObject);
+            // In a headset, the wearer's own camera leaves the head out, as the app does.
+            OwnHead.Clear();
+            if (VR) OwnHead.Apply(copy, playerRoot);
             MakeOthers();
             RenderPipelineManager.beginContextRendering -= BeforeRender;
             RenderPipelineManager.beginContextRendering += BeforeRender;
             Changed?.Invoke();
         }
 
+        /// <summary>A test drive lasts one Play session: the next Play is the scene's own again (its XR, its avatar).</summary>
         static void End()
         {
+            SessionState.EraseString(Key);
+            OwnHead.Clear();
             EditorApplication.update -= WaitForPlayer;
             RenderPipelineManager.beginContextRendering -= BeforeRender;
             pendingPath = null;
@@ -367,6 +382,12 @@ namespace BS.AvatarCreator
             youBones = new Transform[synced.Length];
             othersBones = new Transform[synced.Length];
             if (animator == null) return;
+            youLeftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            youRightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
+            // Measured on the copy at rest, which stands with its root on the floor.
+            var restAnimator = others.GetComponentsInChildren<Animator>(true).FirstOrDefault(a => a.avatar != null && a.avatar.isHuman);
+            var restFeet = restAnimator != null ? new[] { restAnimator.GetBoneTransform(HumanBodyBones.LeftFoot), restAnimator.GetBoneTransform(HumanBodyBones.RightFoot) }.Where(f => f != null).ToArray() : Array.Empty<Transform>();
+            soleLift = restFeet.Length > 0 ? Mathf.Clamp(restFeet.Min(f => f.position.y) - others.transform.position.y, 0f, 0.3f) : 0.08f;
             for (int i = 0; i < synced.Length; i++)
             {
                 var bone = animator.GetBoneTransform(synced[i]);
@@ -388,14 +409,23 @@ namespace BS.AvatarCreator
                 lastSent = now;
                 if (Random.value * 100f >= Net.LossPercent)
                 {
+                    // In the player's own frame (between the feet, facing its way), so the copy moves on the spot;
+                    // its lowest bone (feet standing, knees and hands crawling) stays on the floor.
+                    var hip = youBones[0];
+                    float lowest = float.MaxValue;
+                    foreach (var bone in youBones)
+                        if (bone != null) lowest = Mathf.Min(lowest, bone.position.y);
+                    var feet = youLeftFoot != null && youRightFoot != null ? (youLeftFoot.position + youRightFoot.position) * 0.5f : hip.position;
+                    var forward = Vector3.ProjectOnPlane(Worn.transform.forward, Vector3.up);
+                    var frame = Quaternion.Inverse(forward.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(forward) : Quaternion.identity);
                     var rotations = new Quaternion[youBones.Length];
                     for (int i = 0; i < youBones.Length; i++)
-                        if (youBones[i] != null) rotations[i] = i == 0 ? youBones[i].rotation : youBones[i].localRotation;
+                        if (youBones[i] != null) rotations[i] = i == 0 ? frame * hip.rotation : youBones[i].localRotation;
                     packets.Add(new Packet
                     {
                         Sent = now,
                         Arrives = now + (Net.LatencyMs + Random.value * Net.JitterMs) / 1000.0,
-                        Hip = youBones[0].position,
+                        Hip = frame * new Vector3(hip.position.x - feet.x, 0f, hip.position.z - feet.z) + Vector3.up * (hip.position.y - lowest + soleLift),
                         Rotations = rotations,
                     });
                 }
@@ -420,7 +450,7 @@ namespace BS.AvatarCreator
             {
                 if (othersBones[i] == null || a.Rotations == null) continue;
                 var rotation = Quaternion.Slerp(a.Rotations[i], b.Rotations[i], t);
-                if (i == 0) othersBones[i].SetPositionAndRotation(Vector3.Lerp(a.Hip, b.Hip, t) + OthersOffset, rotation);
+                if (i == 0) othersBones[i].SetPositionAndRotation(others.transform.TransformPoint(Vector3.Lerp(a.Hip, b.Hip, t) / Mathf.Max(1e-4f, others.transform.lossyScale.y)), others.transform.rotation * rotation);
                 else othersBones[i].localRotation = rotation;
             }
         }
@@ -449,7 +479,10 @@ namespace BS.AvatarCreator
                 type.GetMethod("InitializeLoaderSync")?.Invoke(manager, null);
                 if (type.GetProperty("activeLoader")?.GetValue(manager) == null)
                 {
-                    Problem = "No headset answered: start it (SteamVR, Link), then press VR again.";
+                    // No headset: the same drive in 2D.
+                    VR = false;
+                    SessionState.SetBool(Key + ".VR", false);
+                    Problem = "No headset found: playing in 2D.";
                     return;
                 }
                 type.GetMethod("StartSubsystems")?.Invoke(manager, null);
@@ -465,6 +498,130 @@ namespace BS.AvatarCreator
             var type = manager.GetType();
             type.GetMethod("StopSubsystems")?.Invoke(manager, null);
             type.GetMethod("DeinitializeLoader")?.Invoke(manager, null);
+        }
+
+        /// <summary>
+        /// The worn avatar's head left out of the wearer's own camera (in the player), as the app does: renderers that are all
+        /// head draw only their shadow, and a skin that is partly head gets a split copy whose head sub-meshes take a stand-in
+        /// that draws only the shadow, with the neck tucked in round the cut. Every other camera, mirrors too, sees all of it.
+        /// </summary>
+        static class OwnHead
+        {
+            sealed class Split
+            {
+                public SkinnedMeshRenderer Renderer;
+                public Material[] Shown, Hidden;
+            }
+
+            /// <summary>Passes the stand-in leaves out; its shadow stays.</summary>
+            static readonly string[] DrawnPasses =
+            {
+                "UniversalForward", "UniversalForwardOnly", "SRPDefaultUnlit", "UniversalGBuffer",
+                "DepthOnly", "DepthNormals", "DepthNormalsOnly", "MotionVectors",
+            };
+
+            static readonly List<Split> splits = new List<Split>();
+            static readonly List<(Renderer renderer, ShadowCastingMode mode)> whole = new List<(Renderer, ShadowCastingMode)>();
+            static readonly List<Object> made = new List<Object>();
+            static Transform player;
+            static bool hidden;
+
+            internal static void Apply(GameObject avatar, Transform playerRoot)
+            {
+                var animator = avatar.GetComponentsInChildren<Animator>(true).FirstOrDefault(a => a.avatar != null && a.avatar.isHuman);
+                var head = animator != null ? FirstPersonHeadMesh.HeadOf(animator) : null;
+                if (head == null) return;
+                player = playerRoot;
+                var standIns = new Dictionary<Material, Material>();
+                Material StandIn(Material material)
+                {
+                    if (material == null) return null;
+                    if (standIns.TryGetValue(material, out var copy)) return copy;
+                    copy = new Material(material) { name = material.name + " (first person, hidden)", hideFlags = HideFlags.DontSave };
+                    foreach (var pass in DrawnPasses) copy.SetShaderPassEnabled(pass, false);
+                    made.Add(copy);
+                    return standIns[material] = copy;
+                }
+                foreach (var r in avatar.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r is SkinnedMeshRenderer skin && skin.sharedMesh != null && skin.bones.Length > 0)
+                    {
+                        try
+                        {
+                            if (!FirstPersonHeadMesh.TouchesHead(skin, head, out var all)) continue;
+                            if (all)
+                            {
+                                whole.Add((skin, skin.shadowCastingMode));
+                                continue;
+                            }
+                            var n = skin.sharedMesh.subMeshCount;
+                            var original = skin.sharedMaterials;
+                            var triangles = FirstPersonHeadMesh.HeadTriangles(skin, head, out var count);
+                            if (triangles == null || original.Length != n) continue;
+                            var mesh = FirstPersonHeadMesh.Split(skin, head, triangles, count);
+                            if (mesh == null) continue;
+                            mesh.hideFlags = HideFlags.DontSave;
+                            made.Add(mesh);
+                            bool tucked = mesh.subMeshCount == n * 3;
+                            var shown = new Material[n * 2];
+                            var hiddenSet = new Material[n * (tucked ? 3 : 2)];
+                            for (int s = 0; s < n; s++)
+                            {
+                                shown[s] = shown[n + s] = hiddenSet[s] = original[s];
+                                hiddenSet[n + s] = StandIn(original[s]);
+                                if (tucked) hiddenSet[2 * n + s] = original[s];
+                            }
+                            skin.sharedMesh = mesh;
+                            skin.sharedMaterials = shown;
+                            splits.Add(new Split { Renderer = skin, Shown = shown, Hidden = hiddenSet });
+                        }
+                        catch (Exception e) { Debug.LogWarning($"[Avatar Creator] {skin.name}: its head stays in first person ({e.Message})."); }
+                    }
+                    else if (r.transform.IsChildOf(head)) whole.Add((r, r.shadowCastingMode));
+                }
+                RenderPipelineManager.beginCameraRendering += Begin;
+                RenderPipelineManager.endCameraRendering += Finish;
+            }
+
+            static bool Own(Camera camera) => player != null && camera != null && camera.cameraType == CameraType.Game && camera.transform.IsChildOf(player);
+
+            static void Begin(ScriptableRenderContext context, Camera camera)
+            {
+                if (hidden || !Own(camera)) return;
+                foreach (var (renderer, _) in whole)
+                    if (renderer != null) renderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                foreach (var split in splits)
+                    if (split.Renderer != null) split.Renderer.sharedMaterials = split.Hidden;
+                hidden = true;
+            }
+
+            static void Finish(ScriptableRenderContext context, Camera camera)
+            {
+                if (hidden && Own(camera)) Show();
+            }
+
+            static void Show()
+            {
+                if (!hidden) return;
+                foreach (var (renderer, mode) in whole)
+                    if (renderer != null) renderer.shadowCastingMode = mode;
+                foreach (var split in splits)
+                    if (split.Renderer != null) split.Renderer.sharedMaterials = split.Shown;
+                hidden = false;
+            }
+
+            internal static void Clear()
+            {
+                RenderPipelineManager.beginCameraRendering -= Begin;
+                RenderPipelineManager.endCameraRendering -= Finish;
+                Show();
+                splits.Clear();
+                whole.Clear();
+                foreach (var o in made)
+                    if (o != null) Object.Destroy(o);
+                made.Clear();
+                player = null;
+            }
         }
     }
 }

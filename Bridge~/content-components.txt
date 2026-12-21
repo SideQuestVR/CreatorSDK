@@ -54,6 +54,8 @@ component   BS.BSAvatarMenu                                              -      
 component   BS.BSAvatarLocomotion                                        -         safe
 # An extra limb copying a humanoid arm or leg (bones inside the avatar only).
 component   BS.BSLimbFollow                                              -         safe
+# How the mouth shows speech (blendshapes, jaw, bone poses or a mouth atlas), on the root only; everything it moves inside the avatar.
+component   BS.BSAvatarFace                                              -         safe
 asset       TMPro.TMP_FontAsset                                          safe      safe
 asset       TMPro.TMP_SpriteAsset                                        safe      safe
 asset       TMPro.TMP_ColorGradient                                      safe      safe
@@ -122,7 +124,6 @@ component   BS.BSVideoPlayer                                             full   
 component   UnityEngine.Video.VideoPlayer                                full      full
 component   BS.BSAudioSource                                             full      full
 component   BS.BSGLTF                                                    full      full
-component   BS.BSGaussianSplat                                           full      full
 component   BS.BSPhotoWall                                               full      full
 component   BS.BSMaterial                                                full      full
 component   BS.BSUIPanel                                                 full      full
@@ -159,6 +160,9 @@ component   BS.BSKitAsset                                                -      
 component   BS.BSMegaphoneVolume                                         -         -
 component   BS.BSPlatformFilter                                          -         -
 component   BS.BSSyncedObject                                            -         -
+# Gaussian splats: worlds and snippet bundles only (a cache file written from the bundle, and the RIGS Player's GPU cost).
+component   BS.BSSplat                                                   -         -
+asset       BS.BSSplatAsset                                              -         -
 component   Unity.Cinemachine.CinemachineBrain                           -         -
 component   Unity.Cinemachine.CinemachineCamera                          -         -
 component   UnityEngine.CharacterController                              -         -

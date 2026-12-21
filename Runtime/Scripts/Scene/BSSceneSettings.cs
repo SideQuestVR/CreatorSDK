@@ -136,8 +136,8 @@ namespace BS
                 scene.events.OnIsObjectSpawningLockedChanged.Invoke(true);
             }
         }
-        // TODO(not wired up in the app yet): custom avatars and their scripts. Nothing in the client reads these four; the
-        // locks already latch, like IsMegaphoneLocked.
+        // Custom avatars and their scripts, read by the app's avatar services. The locks latch, like IsMegaphoneLocked; while
+        // the site controls the world, its allow_custom_avatars and allow_custom_avatar_scripting decide both (ApplySite).
         private bool _CustomAvatarsAllowed = true;
         public bool CustomAvatarsAllowed { get { return _CustomAvatarsAllowed; } set { _CustomAvatarsAllowed = value; scene.events.OnCustomAvatarsAllowedChanged.Invoke(value); } }
         private bool _IsCustomAvatarsLocked = false;
@@ -313,9 +313,8 @@ namespace BS
         public float PhysicsAirControlAcceleration { get { return InPlay("physics_air_control_acceleration", _physicsAirControlAcceleration); } set { _physicsAirControlAcceleration = value; scene.events.OnPhysicsAirControlAccelerationChanged.Invoke(PhysicsAirControlAcceleration); } }
         private float _physicsDrag = Defaults.PhysicsDrag;
         public float PhysicsDrag { get { return InPlay("physics_drag", _physicsDrag); } set { _physicsDrag = value; scene.events.OnPhysicsDragChanged.Invoke(PhysicsDrag); } }
-        // TODO(not wired up in the app yet): angular drag while the player's body tumbles freely (zero gravity, ragdoll
-        // falls). The client applies it to the torso (ScenePhysicsApplier), but the torso's rotation is always frozen,
-        // so it has no effect until free rotation is used.
+        // Angular drag while the player's body tumbles freely: the client applies it to the torso (ScenePhysicsApplier),
+        // whose rotation is free only for players who turned on Free Fall in their own settings.
         private float _physicsFreeFallAngularDrag = Defaults.PhysicsFreeFallAngularDrag;
         public float PhysicsFreeFallAngularDrag { get { return _physicsFreeFallAngularDrag; } set { _physicsFreeFallAngularDrag = value; scene.events.OnPhysicsFreeFallAngularDragChanged.Invoke(value); } }
         private float _physicsJumpStrength = Defaults.PhysicsJumpStrength;
@@ -444,15 +443,21 @@ namespace BS
                 ? before != raw
                 : !BSSiteSettings.IsDefault(setting, BSSiteSettings.ReadPageValue(setting, raw)));
             _pageSent[setting] = raw;
+            // A latch's "0" does nothing (they only ever lock), so it is no change and no choice of the world's.
+            if (IsLatch(setting) && raw != "1") return false;
             // A value a lock kept out never became the world's.
             if (changed && !IsLockedFor(setting)) MarkScriptSet(setting);
             return changed;
         }
 
-        /// <summary>Whether the world's own lock keeps a SetSettings value out (the megaphone lock is a latch apart).</summary>
+        /// <summary>The site-owned latches: they only ever lock, whatever SettingsLocked says.</summary>
+        static bool IsLatch(string setting) =>
+            setting == SettingsMap.MegaphoneLocked || setting == SettingsMap.CustomAvatarsLocked ||
+            setting == SettingsMap.CustomAvatarScriptingLocked;
+
+        /// <summary>Whether the world's own lock keeps a SetSettings value out (the latches are apart from the locks).</summary>
         bool IsLockedFor(string setting) =>
-            setting != SettingsMap.MegaphoneLocked &&
-            (setting.StartsWith("Physics", StringComparison.Ordinal) ? IsPhysicsSettingsLocked : IsSettingsLocked);
+            !IsLatch(setting) && (setting.StartsWith("Physics", StringComparison.Ordinal) ? IsPhysicsSettingsLocked : IsSettingsLocked);
 
         /// <summary>The world's own script chose this one (by SetSettings name or BS Settings property).</summary>
         internal void MarkScriptSet(string setting)
@@ -510,6 +515,26 @@ namespace BS
             if (Site("enable_user_ui_collider")) Change(_EnableUserUICollider, from.On("enable_user_ui_collider", true), v => EnableUserUICollider = v);
             if (Site("enable_browser_streaming")) Change(_EnableBrowserStreaming, from.On("enable_browser_streaming", true), v => EnableBrowserStreaming = v);
             if (Site("enable_portals")) Change(_EnablePortals, from.On("enable_portals", true), v => EnablePortals = v);
+            // Each switch takes its lock with it, as the megaphone's choice does: the world's latch doesn't hold against
+            // its owner's choice.
+            if (Site("allow_custom_avatars"))
+            {
+                Change(_CustomAvatarsAllowed, from.On("allow_custom_avatars", true), v => CustomAvatarsAllowed = v);
+                if (_IsCustomAvatarsLocked)
+                {
+                    _IsCustomAvatarsLocked = false;
+                    scene.events.OnIsCustomAvatarsLockedChanged.Invoke(false);
+                }
+            }
+            if (Site("allow_custom_avatar_scripting"))
+            {
+                Change(_CustomAvatarScriptingAllowed, from.On("allow_custom_avatar_scripting", false), v => CustomAvatarScriptingAllowed = v);
+                if (_IsCustomAvatarScriptingLocked)
+                {
+                    _IsCustomAvatarScriptingLocked = false;
+                    scene.events.OnIsCustomAvatarScriptingLockedChanged.Invoke(false);
+                }
+            }
 
             if (Site("voice_distance_multiplier")) Change(_VoiceDistanceMultiplier, from.Number("voice_distance_multiplier", 1f, 0.1f, 10f), v => VoiceDistanceMultiplier = v);
             if (Site("megaphone"))
@@ -548,6 +573,7 @@ namespace BS
             if (Site("physics_air_control_speed")) Change(_physicsAirControlSpeed, from.Number("physics_air_control_speed", Defaults.PhysicsAirControlSpeed, 0f, physicsMax), v => PhysicsAirControlSpeed = v);
             if (Site("physics_air_control_acceleration")) Change(_physicsAirControlAcceleration, from.Number("physics_air_control_acceleration", Defaults.PhysicsAirControlAcceleration, 0f, physicsMax), v => PhysicsAirControlAcceleration = v);
             if (Site("physics_drag")) Change(_physicsDrag, from.Number("physics_drag", Defaults.PhysicsDrag, 0f, physicsMax), v => PhysicsDrag = v);
+            if (Site("physics_free_fall_angular_drag")) Change(_physicsFreeFallAngularDrag, from.Number("physics_free_fall_angular_drag", Defaults.PhysicsFreeFallAngularDrag, 0f, physicsMax), v => PhysicsFreeFallAngularDrag = v);
             if (Site("physics_jump_strength")) Change(_physicsJumpStrength, from.Number("physics_jump_strength", Defaults.PhysicsJumpStrength, 0f, physicsMax), v => PhysicsJumpStrength = v);
             if (Site("physics_hand_position_strength")) Change(_physicsHandPositionStrength, from.Number("physics_hand_position_strength", Defaults.PhysicsHandPositionStrength, 0f, physicsMax), v => PhysicsHandPositionStrength = v);
             if (Site("physics_hand_rotation_strength")) Change(_physicsHandRotationStrength, from.Number("physics_hand_rotation_strength", Defaults.PhysicsHandRotationStrength, 0f, physicsMax), v => PhysicsHandRotationStrength = v);

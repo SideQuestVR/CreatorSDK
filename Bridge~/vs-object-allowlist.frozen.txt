@@ -82,6 +82,7 @@ BS.SyncedClock.Phase01(System.Double)
 BS.VisualScripting.AttachToPlayer full
 BS.VisualScripting.ColorUtilityTryParseHtmlString
 BS.VisualScripting.DetachFromPlayer full
+BS.VisualScripting.FindLinkedObjects
 BS.VisualScripting.GetLocalUserInfo full
 BS.VisualScripting.GetLocalUserState full
 BS.VisualScripting.GetPlatform
@@ -95,6 +96,7 @@ BS.VisualScripting.IsLowEndMobile
 BS.VisualScripting.IsOwner
 BS.VisualScripting.IsVR
 BS.VisualScripting.IsWindows
+BS.VisualScripting.LinkedObjectPose
 BS.VisualScripting.OnBSPointerEnter
 BS.VisualScripting.OnBSPointerExit
 BS.VisualScripting.OnBSPointerMove
@@ -112,6 +114,7 @@ BS.VisualScripting.OnThumbClickUp
 BS.VisualScripting.OnThumbstick
 BS.VisualScripting.OnTrigger
 BS.VisualScripting.ParseStringInvariant
+BS.VisualScripting.ReadLinkedSyncedValue
 BS.VisualScripting.SelfCast
 BS.VisualScripting.SendHapticImpulse full
 BS.VisualScripting.SetSyncedValue full

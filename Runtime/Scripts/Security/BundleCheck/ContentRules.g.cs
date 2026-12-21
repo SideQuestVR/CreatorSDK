@@ -7,7 +7,7 @@ namespace BS.Security
     internal static partial class ContentRules
     {
         /// <summary>Changes with every row of the table.</summary>
-        internal const string TableHash = "85f02a16";
+        internal const string TableHash = "9c14595a";
 
         /// <summary>Components an inventory object may carry, and the level at which another player's copy keeps each.</summary>
         internal static readonly Dictionary<string, ContentRole> ObjectComponents = new Dictionary<string, ContentRole>(StringComparer.Ordinal)
@@ -85,7 +85,6 @@ namespace BS.Security
             ["UnityEngine.Video.VideoPlayer"] = ContentRole.FullTrust,
             ["BS.BSAudioSource"] = ContentRole.FullTrust,
             ["BS.BSGLTF"] = ContentRole.FullTrust,
-            ["BS.BSGaussianSplat"] = ContentRole.FullTrust,
             ["BS.BSPhotoWall"] = ContentRole.FullTrust,
             ["BS.BSMaterial"] = ContentRole.FullTrust,
             ["BS.BSUIPanel"] = ContentRole.FullTrust,
@@ -148,6 +147,7 @@ namespace BS.Security
             ["BS.BSAvatarMenu"] = ContentRole.Safe,
             ["BS.BSAvatarLocomotion"] = ContentRole.Safe,
             ["BS.BSLimbFollow"] = ContentRole.Safe,
+            ["BS.BSAvatarFace"] = ContentRole.Safe,
             ["UnityEngine.AudioSource"] = ContentRole.Balanced,
             ["UnityEngine.Light"] = ContentRole.Balanced,
             ["UnityEngine.Rendering.Universal.UniversalAdditionalLightData"] = ContentRole.Balanced,
@@ -163,7 +163,6 @@ namespace BS.Security
             ["UnityEngine.Video.VideoPlayer"] = ContentRole.FullTrust,
             ["BS.BSAudioSource"] = ContentRole.FullTrust,
             ["BS.BSGLTF"] = ContentRole.FullTrust,
-            ["BS.BSGaussianSplat"] = ContentRole.FullTrust,
             ["BS.BSPhotoWall"] = ContentRole.FullTrust,
             ["BS.BSMaterial"] = ContentRole.FullTrust,
             ["BS.BSUIPanel"] = ContentRole.FullTrust,

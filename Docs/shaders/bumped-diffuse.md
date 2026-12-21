@@ -4,7 +4,7 @@
 
 **Use it in place of:** VRChat/Mobile/Bumped Diffuse, and the built-in legacy and mobile Bumped Diffuse.
 
-**Cost:** low. 32 instructions per pixel, 52 with every keyword feature on; 75 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
+**Cost:** low. 34 instructions per pixel, 54 with every keyword feature on; 75 per vertex. With a baked lightmap, 78 per pixel and 69 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
 
 ## Properties
 
@@ -18,4 +18,6 @@
 
 And the [common settings](overview.md#common-settings).
 
-**Keywords:** `_ALPHATEST_ON` for Cutout. The normal map is always read, so without one use [Diffuse](diffuse.md).
+**Keywords:** `_ALPHATEST_ON` for Cutout, `LIGHTMAP_ON` on a mesh with a baked lightmap. The normal map is always read, so without one use [Diffuse](diffuse.md).
+
+**Baked lightmaps:** a mesh with a lightmap is lit by it in place of the light probes. The normal map shapes the main light but not the baked light. See [Lighting](overview.md#lighting).

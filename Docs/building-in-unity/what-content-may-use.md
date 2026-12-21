@@ -54,6 +54,7 @@ Every copy keeps these, at every level.
 | BSAvatarMenu | BS.BSAvatarMenu | No | Yes |
 | BSAvatarLocomotion | BS.BSAvatarLocomotion | No | Yes |
 | BSLimbFollow | BS.BSLimbFollow | No | Yes |
+| BSAvatarFace | BS.BSAvatarFace | No | Yes |
 | Rigidbody | UnityEngine.Rigidbody | Yes | No |
 | BoxCollider | UnityEngine.BoxCollider | Yes | No |
 | SphereCollider | UnityEngine.SphereCollider | Yes | No |
@@ -176,6 +177,8 @@ Nothing may carry these, at any level: they are the world owner's, or they load 
 | BSMegaphoneVolume | BS.BSMegaphoneVolume |
 | BSPlatformFilter | BS.BSPlatformFilter |
 | BSSyncedObject | BS.BSSyncedObject |
+| BSSplat | BS.BSSplat |
+| BSSplatAsset | BS.BSSplatAsset |
 | CinemachineBrain | Unity.Cinemachine.CinemachineBrain |
 | CinemachineCamera | Unity.Cinemachine.CinemachineCamera |
 | CharacterController | UnityEngine.CharacterController |
@@ -195,6 +198,7 @@ run.
 | AttachToPlayer | BS.VisualScripting | Full Trust only |
 | ColorUtilityTryParseHtmlString | BS.VisualScripting | Balanced and up |
 | DetachFromPlayer | BS.VisualScripting | Full Trust only |
+| FindLinkedObjects | BS.VisualScripting | Balanced and up |
 | GetLocalUserInfo | BS.VisualScripting | Full Trust only |
 | GetLocalUserState | BS.VisualScripting | Full Trust only |
 | GetPlatform | BS.VisualScripting | Balanced and up |
@@ -208,6 +212,7 @@ run.
 | IsOwner | BS.VisualScripting | Balanced and up |
 | IsVR | BS.VisualScripting | Balanced and up |
 | IsWindows | BS.VisualScripting | Balanced and up |
+| LinkedObjectPose | BS.VisualScripting | Balanced and up |
 | OnBSPointerEnter | BS.VisualScripting | Balanced and up |
 | OnBSPointerExit | BS.VisualScripting | Balanced and up |
 | OnBSPointerMove | BS.VisualScripting | Balanced and up |
@@ -225,6 +230,7 @@ run.
 | OnThumbstick | BS.VisualScripting | Balanced and up |
 | OnTrigger | BS.VisualScripting | Balanced and up |
 | ParseStringInvariant | BS.VisualScripting | Balanced and up |
+| ReadLinkedSyncedValue | BS.VisualScripting | Balanced and up |
 | SelfCast | BS.VisualScripting | Balanced and up |
 | SendHapticImpulse | BS.VisualScripting | Full Trust only |
 | SetSyncedValue | BS.VisualScripting | Full Trust only |
@@ -495,7 +501,7 @@ run.
 
 ## Script graphs in avatars
 
-Scripts in custom avatars run only in spaces that allow them (`customAvatarScriptingAllowed`).
+Scripts in custom avatars run in spaces that allow them (`customAvatarScriptingAllowed`), and anywhere for players who give the wearer Full Trust.
 
 | Node | From | On other players' copies |
 | --- | --- | --- |

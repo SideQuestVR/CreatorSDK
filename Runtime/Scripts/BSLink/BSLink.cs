@@ -485,6 +485,10 @@ namespace BS
                 {
                     scene.ShowToast(GetMsgData(msg, APICommands.SHOW_TOAST));
                 }
+                else if (msg.StartsWith(APICommands.OPEN_MENU_PAGE))
+                {
+                    scene.OpenMenuPage(GetMsgData(msg, APICommands.OPEN_MENU_PAGE));
+                }
                 else if (msg.StartsWith(APICommands.YT_INFO))
                 {
                     scene.YtInfo(GetMsgData(msg, APICommands.YT_INFO), id);

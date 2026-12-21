@@ -9,6 +9,11 @@
 //   - the rim light's width, blur and power shaping;
 //   - the property names, so a Poiyomi material's values carry over when the shader is swapped.
 // Everything else (audio link, decals, multiple layers, the light-volume code and so on) is left out.
+//
+// LIGHTMAP_ON: on a renderer with a baked lightmap the lightmap is the ambient, read per pixel. Baked light holds
+// its own shadows, so the shadow step or ramp then shades the realtime main light only. On a complete bake
+// (BSMobileCore.hlsl) the lighting is the lightmap alone, and Toon's highlight is the baked sun's.
+// BS_WIND, defined in Toon Lit's HLSLINCLUDE, is in BSMobileVertex.hlsl.
 #ifndef BS_MOBILE_TOON_FORWARD_INCLUDED
 #define BS_MOBILE_TOON_FORWARD_INCLUDED
 
@@ -24,6 +29,9 @@ struct BSToonAttributes
     float4 tangentOS  : TANGENT;
 #endif
     float2 texcoord   : TEXCOORD0;
+#if defined(LIGHTMAP_ON) || defined(BS_WIND)
+    float2 texcoord1  : TEXCOORD1; // lightmap UV; UV2 for the wind mask
+#endif
     half4 color       : COLOR;
     UNITY_VERTEX_INPUT_INSTANCE_ID
 };
@@ -41,6 +49,9 @@ struct BSToonVaryings
 #if defined(_NORMALMAP)
     half4 tangentWS   : TEXCOORD5;
 #endif
+#if defined(LIGHTMAP_ON)
+    float2 lightmapUV : TEXCOORD6;
+#endif
     half4 color       : COLOR;
     UNITY_VERTEX_INPUT_INSTANCE_ID
     UNITY_VERTEX_OUTPUT_STEREO
@@ -54,6 +65,9 @@ BSToonVaryings BSToonVertex(BSToonAttributes input)
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
     float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+#if defined(BS_WIND)
+    positionWS = BSWind(positionWS, input.color, input.texcoord, input.texcoord1);
+#endif
     output.positionCS = TransformWorldToHClip(positionWS);
     output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
 
@@ -67,7 +81,13 @@ BSToonVaryings BSToonVertex(BSToonAttributes input)
 #endif
     output.color = lerp(half4(1.0, 1.0, 1.0, 1.0), input.color, _VertexColor);
 
+#if defined(LIGHTMAP_ON)
+    // The baked lightmap is the ambient, read per pixel.
+    output.lightmapUV = BSLightmapUV(input.texcoord1);
+    output.ambient = half4(0.0, 0.0, 0.0, ComputeFogFactor(output.positionCS.z));
+#else
     output.ambient = half4(BSAmbient(positionWS, normalWS), ComputeFogFactor(output.positionCS.z));
+#endif
     output.addLights = BSAdditionalLightsVertex(positionWS, normalWS, BS_TOON_WRAP);
     return output;
 }
@@ -80,7 +100,7 @@ half BSToonEdge(half value, half border, half blur, half fw)
     return saturate((value - borderMin) / max(saturate(borderMax - borderMin + fw), half(0.0001)));
 }
 
-half4 BSToonFragment(BSToonVaryings input) : SV_Target
+half4 BSToonFragment(BSToonVaryings input, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
 {
     UNITY_SETUP_INSTANCE_ID(input);
     UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -95,19 +115,33 @@ half4 BSToonFragment(BSToonVaryings input) : SV_Target
 #else
     half3 normalWS = NormalizeNormalPerPixel(input.normalWS);
 #endif
+    normalWS = BSFaceNormal(normalWS, facing);
 
     Light mainLight = GetMainLight();
+    half3 lightDirection = mainLight.direction;
     half3 direct = BSMainLightColor(mainLight);
+#if !defined(BS_TOON_LITE)
+    half3 highlightColor = direct;
+    #if defined(LIGHTMAP_ON)
+        // On a complete bake the highlight, and the shading that hides it in shadow, are the baked sun's.
+        BSBakedSunHighlight(input.lightmapUV, lightDirection, highlightColor);
+    #endif
+#endif
     half3 lit = direct + input.ambient.rgb;
 
     // Half-Lambert light map and the shadow edge.
-    half lightMap = saturate(dot(normalWS, mainLight.direction) * half(0.5) + half(0.5));
+    half lightMap = saturate(dot(normalWS, lightDirection) * half(0.5) + half(0.5));
     half fwLightMap = half(fwidth(lightMap));
 
 #if defined(BS_TOON_LITE)
     // One hard step at _ShadowBorder, anti-aliased over a pixel.
     half edge = BSToonEdge(lightMap, _ShadowBorder, half(0.0), fwLightMap);
-    half3 lighting = lerp(lit * _ShadowColor.rgb, lit, edge);
+    #if defined(LIGHTMAP_ON)
+        // A Unity bake's lightmap is added to the shaded main light. A complete bake's lightmap is all of the light.
+        half3 lighting = BSBakedLight(input.lightmapUV, normalWS, direct * lerp(_ShadowColor.rgb, half3(1.0, 1.0, 1.0), edge));
+    #else
+        half3 lighting = lerp(lit * _ShadowColor.rgb, lit, edge);
+    #endif
     lighting += input.addLights;
     #if BS_ADDITIONAL_LIGHTS_PER_PIXEL
         lighting += BSAdditionalLightsPixel(input.positionCS, input.positionWS, normalWS, BS_TOON_WRAP);
@@ -132,7 +166,11 @@ half4 BSToonFragment(BSToonVaryings input) : SV_Target
         half4 shadowMap = SAMPLE_TEXTURE2D_GRAD(_ShadowColorTex, sampler_BaseMap, uv, uvDx, uvDy);
         shadowColor *= lerp(half3(1.0, 1.0, 1.0), shadowMap.rgb, shadowMap.a);
     }
-    half3 lighting = lerp(lit * shadowColor, lit, ramp);
+    #if defined(LIGHTMAP_ON)
+        half3 lighting = BSBakedLight(input.lightmapUV, normalWS, direct * lerp(shadowColor, half3(1.0, 1.0, 1.0), ramp));
+    #else
+        half3 lighting = lerp(lit * shadowColor, lit, ramp);
+    #endif
     lighting += input.addLights;
     #if BS_ADDITIONAL_LIGHTS_PER_PIXEL
         lighting += BSAdditionalLightsPixel(input.positionCS, input.positionWS, normalWS, BS_TOON_WRAP);
@@ -176,10 +214,10 @@ half4 BSToonFragment(BSToonVaryings input) : SV_Target
     // Toon highlight: a hard-edged spot from the main light, hidden in shadow.
     UNITY_BRANCH if (_SpecularStrength > 0.0)
     {
-        half ndh = saturate(dot(normalWS, SafeNormalize(mainLight.direction + viewDirWS)));
+        half ndh = saturate(dot(normalWS, SafeNormalize(lightDirection + viewDirWS)));
         half threshold = half(1.0) - _SpecularSize * _SpecularSize;
         half spot = smoothstep(threshold - _SpecularBlur * half(0.5), threshold + _SpecularBlur * half(0.5) + half(0.0001), ndh);
-        color += _SpecularColor.rgb * direct * (spot * _SpecularStrength * Luminance(ramp));
+        color += _SpecularColor.rgb * highlightColor * (spot * _SpecularStrength * Luminance(ramp));
     }
     color += emission;
 #endif
@@ -193,7 +231,8 @@ half4 BSToonFragment(BSToonVaryings input) : SV_Target
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Outline (Toon Outline only): an inverse hull, pushed out along the normal in object space by _LineWidth centimetres
-// (Poiyomi's units) times _OutlineMask (R). Lit by the main light and ambient without shading.
+// (Poiyomi's units) times _OutlineMask (R). Lit by the main light and ambient without shading. On a renderer with a
+// complete bake (BSMobileCore.hlsl) it is lit by the lightmap instead, and by nothing realtime.
 #if defined(BS_TOON_OUTLINE)
 
 struct BSOutlineVaryings
@@ -201,6 +240,9 @@ struct BSOutlineVaryings
     float4 positionCS : SV_POSITION;
     float2 uv         : TEXCOORD0;
     half4 light       : TEXCOORD1; // rgb: light, a: fog factor
+#if defined(LIGHTMAP_ON)
+    float2 lightmapUV : TEXCOORD2;
+#endif
     UNITY_VERTEX_INPUT_INSTANCE_ID
     UNITY_VERTEX_OUTPUT_STEREO
 };
@@ -222,6 +264,9 @@ BSOutlineVaryings BSOutlineVertex(BSToonAttributes input)
     Light mainLight = GetMainLight();
     half3 light = min(BSMainLightColor(mainLight) + BSAmbient(positionWS, normalWS), half3(1.0, 1.0, 1.0));
     output.light = half4(max(light, _LightingMinLightBrightness), ComputeFogFactor(output.positionCS.z));
+#if defined(LIGHTMAP_ON)
+    output.lightmapUV = BSLightmapUV(input.texcoord1);
+#endif
     return output;
 }
 
@@ -234,7 +279,13 @@ half4 BSOutlineFragment(BSOutlineVaryings input) : SV_Target
 #if defined(_ALPHATEST_ON)
     alpha = BSAlphaTest(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).a * _BaseColor.a);
 #endif
-    return BSOutput(_LineColor.rgb * input.light.rgb, alpha, input.light.a);
+    half3 light = input.light.rgb;
+#if defined(LIGHTMAP_ON)
+    // A complete bake holds all of the light. A Unity bake leaves the outline as it was.
+    UNITY_BRANCH if (BSBakedLightIsComplete())
+        light = max(min(BSCompleteBakedLight(input.lightmapUV), half3(1.0, 1.0, 1.0)), _LightingMinLightBrightness);
+#endif
+    return BSOutput(_LineColor.rgb * light, alpha, input.light.a);
 }
 
 #endif // BS_TOON_OUTLINE

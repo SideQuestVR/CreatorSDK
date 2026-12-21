@@ -60,6 +60,8 @@ namespace BS
                 uvs.Add(new Vector2(p.x, p.y));
             }
 
+            ChartFlat(indexOffset, all.Count);
+
             foreach (var f in faces)
             {
                 indices.Add(f + indexOffset);

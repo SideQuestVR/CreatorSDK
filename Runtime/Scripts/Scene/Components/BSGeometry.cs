@@ -169,6 +169,7 @@ namespace BS
                 Destroy(geo.Value);
             }
             geometryCache.Clear();
+            GeometryLightmap.Clear();
         }
 
         /// <summary>
@@ -195,7 +196,7 @@ namespace BS
                 { ParametricGeometryType.Spring, (st, sl) => new Spring(st, sl) },
             };
 
-        Mesh BuildParametric()
+        Geometry BuildParametric()
         {
             if (parametricType == ParametricGeometryType.Custom)
             {
@@ -213,7 +214,7 @@ namespace BS
                 try
                 {
                     var pointsData = JsonUtility.FromJson<ParametricPoints>(parametricPoints);
-                    return new ParametricGeometry(stacks, slices, null, pointsData.points).Generate();
+                    return new ParametricGeometry(stacks, slices, null, pointsData.points);
                 }
                 catch (Exception e)
                 {
@@ -223,7 +224,7 @@ namespace BS
             }
 
             return ParametricFactory.TryGetValue(parametricType, out var build)
-                ? build(stacks, slices).Generate()
+                ? build(stacks, slices)
                 : null;
         }
 
@@ -237,29 +238,30 @@ namespace BS
             else
             {
                 Mesh mesh = null;
+                Geometry geometry = null;
                 switch (geometryType)
                 {
                     case GeometryType.BoxGeometry:
-                        mesh = new Box(width, height, depth, widthSegments, heightSegments, depthSegments).Generate();
+                        geometry = new Box(width, height, depth, widthSegments, heightSegments, depthSegments);
                         break;
                     case GeometryType.CircleGeometry:
-                        mesh = new Circle(radius, segments, thetaStart, thetaLength).Generate();
+                        geometry = new Circle(radius, segments, thetaStart, thetaLength);
                         break;
                     case GeometryType.ConeGeometry:
                         // A cone is a cylinder with radiusTop == 0 by definition. radiusTop belongs
                         // to CylinderGeometry and defaults to a non-zero value, and the generated JS
                         // coalesces a caller-supplied 0 back to that default, so the only place this
                         // can be forced is here. Without it ConeGeometry renders a cylinder.
-                        mesh = new Cone(radius, height, radialSegments, heightSegments, openEnded, thetaStart, thetaLength).Generate();
+                        geometry = new Cone(radius, height, radialSegments, heightSegments, openEnded, thetaStart, thetaLength);
                         break;
                     case GeometryType.CylinderGeometry:
-                        mesh = new Cylinder(radiusTop, radiusBottom, height, radialSegments, heightSegments, openEnded, thetaStart, thetaLength).Generate();
+                        geometry = new Cylinder(radiusTop, radiusBottom, height, radialSegments, heightSegments, openEnded, thetaStart, thetaLength);
                         break;
                     case GeometryType.PlaneGeometry:
-                        mesh = new Plane(width, height, widthSegments, heightSegments).Generate();
+                        geometry = new Plane(width, height, widthSegments, heightSegments);
                         break;
                     case GeometryType.RingGeometry:
-                        mesh = new Ring(innerRadius, outerRadius, thetaSegments, phiSegments, thetaStart, thetaLength).Generate();
+                        geometry = new Ring(innerRadius, outerRadius, thetaSegments, phiSegments, thetaStart, thetaLength);
                         break;
                     case GeometryType.SphereGeometry:
                         // widthSegments/heightSegments and thetaLength are shared with shapes that
@@ -267,22 +269,22 @@ namespace BS
                         // a thetaLength of 2*PI, emits zero triangles and renders as nothing. Only
                         // values that are degenerate for a sphere are replaced, so a deliberately
                         // low-poly or hemispherical sphere still works.
-                        mesh = new Sphere(radius,
+                        geometry = new Sphere(radius,
                             widthSegments <= 2 ? 32 : widthSegments,
                             heightSegments <= 1 ? 16 : heightSegments,
                             phiStart, phiLength, thetaStart,
-                            Mathf.Min(thetaLength, Mathf.PI)).Generate();
+                            Mathf.Min(thetaLength, Mathf.PI));
                         break;
                     case GeometryType.TorusGeometry:
                         // `radius` is the overall outer radius here, not three.js's ring radius, so
                         // that one shared radius field means the same thing for every shape and the
                         // defaults land inside a 1m cube.
-                        mesh = new Torus(Mathf.Max(0.001f, radius - tube), tube, radialSegments, tubularSegments, arc).Generate();
+                        geometry = new Torus(Mathf.Max(0.001f, radius - tube), tube, radialSegments, tubularSegments, arc);
                         break;
                     case GeometryType.TorusKnotGeometry:
                         // Largest extent of the knot is 3R + 2*tube; solving for an overall radius
                         // keeps `radius` consistent with the other shapes.
-                        mesh = new TorusKnot(Mathf.Max(0.001f, (2 * radius - 2 * tube) / 3), tube, radialSegments, tubularSegments, p, q).Generate();
+                        geometry = new TorusKnot(Mathf.Max(0.001f, (2 * radius - 2 * tube) / 3), tube, radialSegments, tubularSegments, p, q);
                         break;
                     case GeometryType.CapsuleGeometry:
                         // `height` is the total height and `radius` the overall bounding radius, so
@@ -291,34 +293,34 @@ namespace BS
                         // plain sphere. heightSegments doubles as the cap resolution, and its shared
                         // default of 1 (Box's value) would give a two-ring hemisphere.
                         var capRadius = Mathf.Min(radius / 2, height / 2);
-                        mesh = new Capsule(capRadius, Mathf.Max(0, height - 2 * capRadius),
-                            heightSegments <= 1 ? 8 : heightSegments, radialSegments).Generate();
+                        geometry = new Capsule(capRadius, Mathf.Max(0, height - 2 * capRadius),
+                            heightSegments <= 1 ? 8 : heightSegments, radialSegments);
                         break;
                     case GeometryType.DodecahedronGeometry:
-                        mesh = new Dodecahedron(radius, detail).Generate();
+                        geometry = new Dodecahedron(radius, detail);
                         break;
                     case GeometryType.IcosahedronGeometry:
-                        mesh = new Icosahedron(radius, detail).Generate();
+                        geometry = new Icosahedron(radius, detail);
                         break;
                     case GeometryType.OctahedronGeometry:
-                        mesh = new Octahedron(radius, detail).Generate();
+                        geometry = new Octahedron(radius, detail);
                         break;
                     case GeometryType.TetrahedronGeometry:
-                        mesh = new Tetrahedron(radius, detail).Generate();
+                        geometry = new Tetrahedron(radius, detail);
                         break;
                     case GeometryType.TubeGeometry:
                         var path = CurveDefinition.Parse(curvePoints);
                         if (path != null)
                         {
-                            mesh = new Tube(path, tubularSegments, radius, radialSegments,
-                                path is CatmullRomCurve3 crc && crc.closed).Generate();
+                            geometry = new Tube(path, tubularSegments, radius, radialSegments,
+                                path is CatmullRomCurve3 crc && crc.closed);
                         }
                         break;
                     case GeometryType.ShapeGeometry:
                         var shape = ShapeCommands.Parse(shapePoints);
                         if (shape != null)
                         {
-                            mesh = new ShapeGeometry(shape, segments).Generate();
+                            geometry = new ShapeGeometry(shape, segments);
                         }
                         break;
                     case GeometryType.ExtrudeGeometry:
@@ -327,24 +329,30 @@ namespace BS
                         {
                             // depthSegments doubles as three.js's `steps`; both mean subdivisions
                             // along the extrusion axis and share a default of 1.
-                            mesh = new ExtrudeGeometry(extrudeShape, depth, depthSegments, segments,
-                                CurveDefinition.Parse(curvePoints)).Generate();
+                            geometry = new ExtrudeGeometry(extrudeShape, depth, depthSegments, segments,
+                                CurveDefinition.Parse(curvePoints));
                         }
                         break;
                     case GeometryType.LatheGeometry:
                         var profile = ShapeCommands.Parse(shapePoints);
                         if (profile != null)
                         {
-                            mesh = new Lathe(profile.GetPoints2D(segments), radialSegments, phiStart, phiLength).Generate();
+                            geometry = new Lathe(profile.GetPoints2D(segments), radialSegments, phiStart, phiLength);
                         }
                         break;
                     case GeometryType.ParametricGeometry:
-                        mesh = BuildParametric();
+                        geometry = BuildParametric();
                         break;
+                }
+                if (geometry != null)
+                {
+                    mesh = geometry.Generate();
                 }
                 if (mesh)
                 {
                     geometryCache.Add(signature, mesh);
+                    // Its lightmap layout, for a light bake to find by mesh.
+                    GeometryLightmap.Register(mesh, geometry);
                 }
                 return mesh;
             }

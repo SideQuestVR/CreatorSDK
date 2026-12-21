@@ -9,6 +9,12 @@ namespace BS
     /// them over as it joins the world's room (<see cref="BSSceneSettings.ApplySite"/>). The list is sparse: a setting
     /// that isn't in it has its default. The API's WorldSpaceSettings.ts repeats the names, defaults and limits.
     /// </summary>
+    /// <remarks>
+    /// Every setting a page's SetSettings sends is on the site, apart from ones that aren't rules for players: the
+    /// spawn point, the locks (nothing in the world changes the site's values anyway), the A-Frame pose extras and
+    /// Visual Scripting acceleration. Guests, capacity and object spawning are the site's own switches, which the
+    /// server checks, so a world's own values for those still apply as well.
+    /// </remarks>
     public static class BSSiteSettings
     {
         public const string MegaphoneModerators = "moderators";
@@ -16,9 +22,12 @@ namespace BS
         public const string MegaphoneEveryone = "everyone";
 
         // By their SetSettings names. Case is ignored so that BSSettings' property names (enableTeleport) match too;
-        // its isMegaphoneLocked is the one that doesn't.
+        // the locks' (isMegaphoneLocked, isCustomAvatarsLocked) don't, so the custom avatar ones are listed by both.
         static readonly HashSet<string> Owned = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
+            SettingsMap.CustomAvatarsAllowed, SettingsMap.CustomAvatarsLocked, "isCustomAvatarsLocked",
+            SettingsMap.CustomAvatarScriptingAllowed, SettingsMap.CustomAvatarScriptingLocked, "isCustomAvatarScriptingLocked",
+            SettingsMap.PhysicsFreeFallAngularDrag,
             SettingsMap.EnableTeleport, SettingsMap.TeleportMaxRange, SettingsMap.EnableRun, SettingsMap.EnableForceGrab,
             SettingsMap.EnableSpiderMan, SettingsMap.EnableBirdFlight, SettingsMap.EnableNametags, SettingsMap.EnableRadar,
             SettingsMap.EnableHandHold, SettingsMap.EnableAvatars, SettingsMap.EnableUserUICollider,
@@ -48,9 +57,15 @@ namespace BS
         public const string ScriptPhysicsAny = "any";
 
         // A SetSettings name (or a BS Settings property, by case) and the site key it is kept under. MegaphoneLocked and
-        // EnableMegaphone are both the site's one choice; ClippingPlane is both clipping keys, filed under the near one.
+        // EnableMegaphone are both the site's one choice, and each custom avatar switch takes its lock with it;
+        // ClippingPlane is both clipping keys, filed under the near one.
         static readonly Dictionary<string, string> SiteKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
+            { SettingsMap.CustomAvatarsAllowed, "allow_custom_avatars" }, { SettingsMap.CustomAvatarsLocked, "allow_custom_avatars" },
+            { "isCustomAvatarsLocked", "allow_custom_avatars" },
+            { SettingsMap.CustomAvatarScriptingAllowed, "allow_custom_avatar_scripting" },
+            { SettingsMap.CustomAvatarScriptingLocked, "allow_custom_avatar_scripting" }, { "isCustomAvatarScriptingLocked", "allow_custom_avatar_scripting" },
+            { SettingsMap.PhysicsFreeFallAngularDrag, "physics_free_fall_angular_drag" },
             { SettingsMap.EnableTeleport, "enable_teleport" }, { SettingsMap.TeleportMaxRange, "teleport_max_range" },
             { SettingsMap.EnableRun, "enable_run" }, { SettingsMap.EnableForceGrab, "enable_force_grab" },
             { SettingsMap.EnableSpiderMan, "enable_spider_man" }, { SettingsMap.EnableBirdFlight, "enable_bird_flight" },
@@ -82,6 +97,10 @@ namespace BS
         // SetSettings name: a value that equals it is one the world never chose.
         static readonly Dictionary<string, object> Defaults = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase)
         {
+            { SettingsMap.CustomAvatarsAllowed, true }, { SettingsMap.CustomAvatarsLocked, false }, { "isCustomAvatarsLocked", false },
+            { SettingsMap.CustomAvatarScriptingAllowed, false }, { SettingsMap.CustomAvatarScriptingLocked, false },
+            { "isCustomAvatarScriptingLocked", false },
+            { SettingsMap.PhysicsFreeFallAngularDrag, BSSceneSettings.Defaults.PhysicsFreeFallAngularDrag },
             { SettingsMap.EnableTeleport, true }, { SettingsMap.TeleportMaxRange, 0f }, { SettingsMap.EnableRun, true },
             { SettingsMap.EnableForceGrab, true }, { SettingsMap.EnableSpiderMan, false }, { SettingsMap.EnableBirdFlight, true },
             { SettingsMap.EnableNametags, true }, { SettingsMap.EnableRadar, true }, { SettingsMap.EnableHandHold, true },

@@ -4,7 +4,7 @@
 
 **Use it in place of:** Poiyomi Toon and other toon shaders (see [Porting](overview.md#toon-shaders)), and VRChat/Mobile/Toon Standard.
 
-**Cost:** about Toon Lit's with its extras off; with everything on, the highest in the set. 33 instructions per pixel with its matcap, rim light, highlight and ramp off, 177 with every feature on; 66 per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
+**Cost:** about Toon Lit's with its extras off; with everything on, the highest in the set. 36 instructions per pixel with its matcap, rim light, highlight, ramp and shadow colour map off, 192 with every feature on; 68 per vertex. A baked lightmap adds about 55 per pixel and takes 6 off per vertex (Direct3D 11, a rough guide: see [The Shaders](overview.md#the-shaders)).
 
 ## Properties
 
@@ -47,10 +47,13 @@
 | **Rim Emission** | `_RimStrength` | Range 0 to 20 | 0 | The rim added as light of its own, which shows in the dark |
 | **Emission Map** | `_EmissionMap` | Texture | White | Light the surface gives off, multiplied by Emission Color |
 | **Emission Color** | `_EmissionColor` | HDR Color | Black | Black turns emission off |
+| **Global Illumination** | | Popup | None | Shown under the emission. **Baked** has a lightmap bake take the emission as light for the things around it |
 
 The matcap and rim light change the base colour before it's lit, so they darken in shadow and in dark worlds. Masks use the base map's tiling and offset. And the [common settings](overview.md#common-settings).
 
-**Keywords:** `_NORMALMAP` when a normal map is set, `_EMISSION` when Emission Color isn't black, `_ALPHATEST_ON` for Cutout. The matcap, rim light, highlight, ramp and shadow colour map have no keyword: they're skipped when they're off (the shadow colour map when none is set).
+**Keywords:** `_NORMALMAP` when a normal map is set, `_EMISSION` when Emission Color isn't black, `_ALPHATEST_ON` for Cutout, `LIGHTMAP_ON` on a mesh with a baked lightmap. The matcap, rim light, highlight, ramp and shadow colour map have no keyword: they're skipped when they're off (the shadow colour map when none is set).
+
+**Baked lightmaps:** a mesh with a lightmap is lit by it in place of the light probes. As on [Toon Lit](toon-lit.md), the baked light is used as it was baked: the ramp or step and **Shadow Color** shade only the main light added on top, and **Min Brightness** and **Max Brightness** still hold the total. On light baked in the app nothing is added on top, and the highlight follows the baked sun. See [Lighting](overview.md#lighting).
 
 ## From Poiyomi
 

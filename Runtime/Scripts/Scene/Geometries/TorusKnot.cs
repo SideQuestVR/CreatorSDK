@@ -60,6 +60,7 @@ namespace BS
             vertices = tubeMesh.vertices;
             normals = tubeMesh.normals;
             uvs = tubeMesh.uvs;
+            lightmapCharts = tubeMesh.lightmapCharts;
         }
     }
 }

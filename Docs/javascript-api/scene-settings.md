@@ -24,12 +24,12 @@ window.addEventListener("bs-loaded", async () => {
 - **A [Scene Settings](../components/player-setup.md#settings) object in the scene** (see [Easy Prefabs](../building-in-unity/easy-prefabs.md#scene-settings-bssettings)) sets the same values when it starts, again whenever the page reloads, and whenever one of its properties changes. Between the two, whichever runs last wins: a `SetSettings` call after it replaces all of its values, and it replaces yours. Use one or the other, or lock them. Neither changes what altvr.app sets.
 - **Locks.** Once `SettingsLocked` is `true`, nothing can change the general settings (the first table) until the player leaves: later `SetSettings` calls and Scene Settings objects are ignored for them. `PhysicsSettingsLocked` does the same for the physics settings. The call that sets a lock still applies its own values first, and a lock can't be undone. A Scene Settings object that set a lock can still change its own values. Locks don't hold against settings saved on altvr.app.
 - **The megaphone lock.** `MegaphoneLocked` works on its own: `true` keeps the megaphone to moderators until the player leaves or rejoins, and nothing can unlock it before then (`false` is ignored). `SettingsLocked` doesn't stop a page setting it. In a world whose settings are saved on altvr.app, those decide instead. See [Megaphone](#megaphone).
-- **The object spawning lock.** `ObjectSpawningLocked` works the same way: `true` keeps object spawning to moderators until the player leaves or rejoins, nothing can unlock it before then (`false` is ignored), and `SettingsLocked` doesn't stop a page setting it. See [Object spawning](#object-spawning). `CustomAvatarsLocked` and `CustomAvatarScriptingLocked` lock the same way, except that they turn custom avatars (or their scripts) off with no exception for moderators. (Whether custom avatars show is each player's choice in the end: the world's setting and lock decide for players who leave it World Controlled.)
+- **The object spawning lock.** `ObjectSpawningLocked` works the same way: `true` keeps object spawning to moderators until the player leaves or rejoins, nothing can unlock it before then (`false` is ignored), and `SettingsLocked` doesn't stop a page setting it. See [Object spawning](#object-spawning). `CustomAvatarsLocked` and `CustomAvatarScriptingLocked` lock the same way, except that they turn custom avatars (or their scripts) off with no exception for moderators. (Whether custom avatars show is each player's choice in the end: the world's setting and lock decide for players who leave it World Controlled. A player who gives a wearer Full Trust runs that wearer's avatar scripts whatever the scripts setting and its lock say.) In a world whose settings are saved on altvr.app, its **Custom avatars** and **Custom avatar scripts** switches decide instead, locks included, unless **Scripts may change physics** is **Any script**.
 - **In SDK Play Mode** only `ClippingPlane` has an effect. Everything else needs the app.
 
 ### What stays the world's
 
-These are always set by your page or a Scene Settings object, also in a world whose settings are saved on altvr.app: `SpawnPoint`, `EnableGuests`, `EnableObjectSpawning` and `ObjectSpawningLocked`, the custom avatar settings and their locks, `SettingsLocked` and `PhysicsSettingsLocked`, and [Visual Scripting acceleration](#visual-scripting-acceleration). (altvr.app has its own switches for guests and object spawning, which apply as well; see the notes on [guests](#general-settings) and [object spawning](#object-spawning).)
+These are always set by your page or a Scene Settings object, also in a world whose settings are saved on altvr.app: `SpawnPoint`, `EnableGuests`, `EnableObjectSpawning` and `ObjectSpawningLocked`, `SettingsLocked` and `PhysicsSettingsLocked`, and [Visual Scripting acceleration](#visual-scripting-acceleration). (altvr.app has its own switches for guests and object spawning, which apply as well; see the notes on [guests](#general-settings) and [object spawning](#object-spawning).)
 
 ## General Settings
 
@@ -50,7 +50,8 @@ These are always set by your page or a Scene Settings object, also in a world wh
 | `EnableBrowserStreaming` | boolean | true | Players can stream their menu browser into the space for everyone to see and hear. Set `false` to forbid it: the stream controls are hidden, a running stream stops, and streams shared by other players are not shown. Browsers you place in the space yourself are not affected. A-Frame pages: `sq-disablebrowserstreaming` on the scene. |
 | `EnableUserUICollider` | boolean | true | Pointers land on other players, and clicking one opens their profile. Set `false` so pointers pass through players, for a world that aims at them itself (a gun, a game of tag): no laser or hover on them, and their profiles open only from the People list. A-Frame pages: `sq-disableuseruicollider` on the scene. |
 | `EnableNametags` | boolean | true | The name tags over other players. `false` hides them, whatever each player's own Nametags option says. |
-| `EnableAvatars` | boolean | true | Other players' avatars. `false` shows everyone else as a plain placeholder body, and their avatars aren't downloaded. Your own avatar isn't affected. |
+| `EnablePortals` | boolean | true | Players can open portals to other spaces from their menu. `false` stops that, and portals other players open aren't shown. Portals you build into the world yourself still work. |
+| `EnableAvatars` | boolean | true | Other players' avatars. `false` draws nothing of everyone else: their avatars still load, unseen, so their bones keep moving and objects attached to them (an [AttachedObject](../components/vr-interaction.md#attachedobject) on any `BS.AvatarBoneName`) stay where they are. Name tags are hidden too, and custom avatars aren't downloaded. Your own avatar isn't affected. |
 | `EnableGuests` | boolean | true | `false` turns away players who aren't signed in: their load is stopped with a message asking them to sign in. Signed-in players are never turned away. See the note below. |
 | `RefreshRate` | number | 72 | The display refresh rate, on headsets that let apps change it (Quest). The headset's highest supported rate at or below this is used; elsewhere it's ignored. |
 | `ClippingPlane` | Vector2 | (0.02, 1500) | The player's camera near (`x`) and far (`y`) clipping planes, in metres. |
@@ -58,12 +59,12 @@ These are always set by your page or a Scene Settings object, also in a world wh
 | `EnableMegaphone` | boolean | false | Anyone in the space can turn their own megaphone on from the radial menu, so they're heard across the room. Off by default: only moderators can megaphone people. [Megaphone Volumes](../components/special.md#megaphonevolume) work either way. A-Frame pages: `sq-enablemegaphone` on the scene. |
 | `EnableObjectSpawning` | boolean | true | Players can spawn objects from their inventory in this space. On by default; the space's moderators always can. A-Frame pages: `sq-disableobjectspawning` on the scene. |
 | `CustomAvatarsAllowed` | boolean | true | Players' [custom avatars](../building-in-unity/custom-avatars.md) show in this space; off, they wear their usual look. It decides for players whose Custom Avatars setting is World Controlled (the default); a player can choose to always show or hide them, and to always show their friends'. A-Frame pages: `sq-disablecustomavatars` on the scene. |
-| `CustomAvatarScriptingAllowed` | boolean | false | Custom avatars run their scripts in this space. A-Frame pages: `sq-customavatarscriptingallowed` on the scene. |
+| `CustomAvatarScriptingAllowed` | boolean | false | Custom avatars run their scripts in this space (players who give a wearer Full Trust run them anyway). A-Frame pages: `sq-customavatarscriptingallowed` on the scene. |
 | `SettingsLocked` | boolean | false | Locks the settings in this table (not the four locks below it). See [Locks](#how-settings-are-applied). |
 | `MegaphoneLocked` | boolean | false | Locks the megaphone: only moderators can megaphone people, and Megaphone Volumes and `EnableMegaphone` stop working. Players can still turn their own megaphone off. Once `true` it stays on until the player leaves or rejoins the space: nothing can unlock it before then. A-Frame pages: `sq-megaphonelocked` on the scene. |
 | `ObjectSpawningLocked` | boolean | false | Locks object spawning: only moderators (the owner, moderators and staff) can spawn objects, whatever `EnableObjectSpawning` says. Once `true` it stays on until the player leaves or rejoins the space: nothing can unlock it before then. A-Frame pages: `sq-objectspawninglocked` on the scene. |
 | `CustomAvatarsLocked` | boolean | false | Once `true`, custom avatars are off until the player leaves or rejoins the space, for players whose setting is World Controlled. A-Frame pages: `sq-customavatarslocked` on the scene. |
-| `CustomAvatarScriptingLocked` | boolean | false | Once `true`, custom avatars' scripts are off until the player leaves or rejoins the space. A-Frame pages: `sq-customavatarscriptinglocked` on the scene. |
+| `CustomAvatarScriptingLocked` | boolean | false | Once `true`, custom avatars' scripts are off until the player leaves or rejoins the space, except for players who give a wearer Full Trust. A-Frame pages: `sq-customavatarscriptinglocked` on the scene. |
 
 `EnableGuests` is a check in the app, made as your space loads. To really keep guests out, use your world's settings on altvr.app: **Edit world > Who is turned away > Guests**. That stops guests at the door, before they get in.
 
@@ -106,6 +107,7 @@ How the local player moves. Each player's app applies them to that player.
 | `PhysicsAirControlSpeed` | number | 2.4 | How fast players can steer themselves in the air, in metres per second. Moving faster than this, steering can still turn or slow them, but not speed them up. |
 | `PhysicsAirControlAcceleration` | number | 6 | How quickly they steer in the air, in metres per second per second. |
 | `PhysicsDrag` | number | 0 | Air resistance on the player's body. It slows walking a little too. |
+| `PhysicsFreeFallAngularDrag` | number | 6 | How quickly a tumbling player's spin slows. Only players who turned on Free Fall in their own settings tumble. |
 | `PhysicsJumpStrength` | number | 1 | Multiplies the jump: 2 jumps harder, 0.5 jumps lower. How firmly players stand doesn't change. To turn jumping off, use `SetCanJump(false)`. |
 | `PhysicsHandPositionStrength` | number | 1 | Multiplies how strongly the hands are pulled to the controllers: lower is floppier, higher is stiffer. |
 | `PhysicsHandRotationStrength` | number | 1 | The same for the hands' rotation. |
@@ -176,10 +178,9 @@ await scene.SetWorldBuilding(false);
 
 - `EnableHandHold`: players will be able to hold other players' hands.
 - `EnableRadar`: a marker over other players, so they can be found through walls.
-- `PhysicsFreeFallAngularDrag`: how quickly a tumbling player's spin slows. The app applies it, but players don't tumble yet.
 - `EnableQuaternionPose`, `EnableControllerExtras`: extra pose data for A-Frame pages.
 
-`EnablePortals` and `EnableDevTools` do nothing either: whether players can open portals from their menu, and whether everyone can open your page's developer tools, are your world's settings on altvr.app ([All settings](../settings/all-settings.md)).
+`EnableDevTools` does nothing either: whether everyone can open your page's developer tools is your world's setting on altvr.app ([All settings](../settings/all-settings.md)).
 
 ## Scene Physics Methods
 
@@ -281,7 +282,7 @@ Like the abilities above, blocks stay until you lift them. Blocking a control on
 
 The app sends your page the local player's controller input: a VR controller's own buttons and sticks, the grab and
 trigger of each hand from any device, and in 2D the sticks and buttons of a gamepad or the touchscreen controls (see
-[which device sends what](#which-device-sends-what)). They don't fire in SDK Play Mode.
+[which device sends what](#which-device-sends-what)).
 
 ```js
 // A button went down or up
@@ -305,7 +306,7 @@ scene.On("trigger-axis-update", (e) => {
 
 | Event | `detail` |
 |---|---|
-| `button-pressed`, `button-released` | `button`: a `BS.ButtonType` (`TRIGGER`, `GRIP`, `PRIMARY` (A or X), `SECONDARY` (B or Y), `THUMBSTICKCLICK`: a VR controller's buttons; `GRAB_ACTION`, `TRIGGER_ACTION`: the hand's grab and trigger from any device, see [enums](../reference/enums.md#buttontype)). `side`: a `BS.HandSide` (`LEFT`, `RIGHT`). |
+| `button-pressed`, `button-released` | `button`: a `BS.ButtonType` (`TRIGGER`, `GRIP`, `PRIMARY` (A or X), `SECONDARY` (B or Y), `THUMBSTICKCLICK`: a VR controller's buttons, and what stands in for them in 2D; `GRAB_ACTION`, `TRIGGER_ACTION`: the hand's grab and trigger from any device, see [enums](../reference/enums.md#buttontype)). `side`: a `BS.HandSide` (`LEFT`, `RIGHT`). |
 | `controller-axis-update` | `hand`: a `BS.HandSide`. `x` and `y`: the thumbstick, -1 to 1 (left/right, down/up). Sent when the stick moves by more than 0.01. |
 | `trigger-axis-update` | `hand`: a `BS.HandSide`. `value`: how far the trigger is pressed, 0 to 1. Sent when it changes by more than 0.01. |
 
@@ -313,15 +314,15 @@ scene.On("trigger-axis-update", (e) => {
 
 | Event / `ButtonType` | VR controller | Hand tracking | Gamepad (2D) | Touchscreen (2D) | Desktop keyboard and mouse |
 |---|---|---|---|---|---|
-| `TRIGGER` (0) | trigger | | | | |
-| `GRIP` (1) | grip | | | | |
+| `TRIGGER` (0) | trigger | | while holding something: as `TRIGGER_ACTION` | while holding something: as `TRIGGER_ACTION` | while holding something: as `TRIGGER_ACTION` |
+| `GRIP` (1) | grip | | while holding something: as `GRAB_ACTION` | while holding something: as `GRAB_ACTION` | while holding something: as `GRAB_ACTION` |
 | `PRIMARY` (2) | A (right), X (left) | | A (left), B (right) | jump (left) | |
 | `SECONDARY` (3) | B (right), Y (left) | | X (left), Y (right) | | |
 | `THUMBSTICKCLICK` (4) | stick press | | stick press (L3, R3) | the stick-click buttons | |
-| `GRAB_ACTION` (5) | grip | grab | shoulder buttons (LB, RB) | the Grab buttons | G (left), H (right), changeable |
-| `TRIGGER_ACTION` (6) | trigger | pinch | triggers (LT, RT) | the Trigger buttons | 1 (left), 3 (right) |
+| `GRAB_ACTION` (5) | grip | grab | shoulder buttons (LB, RB) | the Grab buttons | G (left), H (right), changeable; E for the main hand |
+| `TRIGGER_ACTION` (6) | trigger | pinch | triggers (LT, RT) | the Trigger buttons | 1 (left), 3 (right); the left mouse button for the hand that holds something |
 | `controller-axis-update` | thumbsticks | the pinch joysticks (middle finger) | left and right stick | move stick (left), look stick (right) | |
-| `trigger-axis-update` | how far the trigger is pressed | | | | |
+| `trigger-axis-update` | how far the trigger is pressed | | while holding something | while holding something, 0 or 1 | while holding something, 0 or 1 |
 
 - `GRAB_ACTION` and `TRIGGER_ACTION` are the ones to use for anything that should work on every device; keep `GRIP`
   and `TRIGGER` for what really is about a VR controller. Each press comes with its hand in `side`, so a grab with both
@@ -329,6 +330,10 @@ scene.On("trigger-axis-update", (e) => {
 - A press is sent past halfway and its release below about a third, once per hand. They aren't sent while something
   else has that hand: a held object that uses the trigger (its own `OnTrigger` fires instead), the hand camera, typing
   into a text field.
+- In 2D, `GRIP` and `TRIGGER` are sent only while the player holds something, so an object scripted for a controller's
+  trigger also works with a click. The click comes as `key-press` (`Mouse0`) and a click on the scene as well: act on
+  one of them. A trigger already down when something is picked up counts from its next press, and a hand whose trigger
+  your world blocks sends no `TRIGGER` in 2D.
 - Desktop keyboard and mouse sends no stick events (its look is the mouse); keys and mouse buttons come as
   `key-press` / `key-release`.
 - Switching from one kind of control to another releases anything still held and centres the sticks.

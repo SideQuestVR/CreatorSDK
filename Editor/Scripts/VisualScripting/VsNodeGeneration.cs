@@ -221,6 +221,7 @@ namespace BS.SDKEditor
             "UnityEngine.Timeline",
             "UnityEngine.ParticleSystemModule",
             "UnityEngine.ParticlesLegacyModule",
+            "UnityEngine.VFXModule", // VisualEffect (VFX Graph); AotPreBuilder allows only VisualEffect and VFXEventAttribute from it
             "UnityEngine.WindModule",
             "UnityEngine.ClothModule",
             "UnityEngine.TilemapModule",
@@ -378,6 +379,8 @@ namespace BS.SDKEditor
 
             // Particles
 
+            typeof(UnityEngine.VFX.VisualEffect),
+            typeof(UnityEngine.VFX.VFXEventAttribute),
             typeof(ParticleSystem),
             typeof(ParticleSystem.MainModule),
             typeof(ParticleSystem.EmissionModule),

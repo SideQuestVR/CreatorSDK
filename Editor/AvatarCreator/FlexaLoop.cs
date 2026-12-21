@@ -31,6 +31,10 @@ namespace BS.AvatarCreator
         readonly PhysicsScene physics;
         readonly HashSet<(Type, string)> failed = new HashSet<(Type, string)>();
         float fixedLeft;
+        // Bodies set to interpolate, and their poses after the last two steps: drawn between them, as Unity does in Play.
+        readonly Rigidbody[] smoothed;
+        readonly Pose[] stepBefore, stepNow;
+        bool shownBetween;
 
         internal FlexaLoop(GameObject root, Scene scene)
         {
@@ -41,6 +45,11 @@ namespace BS.AvatarCreator
                 .OrderBy(x => x.order).ThenBy(x => x.i)
                 .Select(x => x.b);
             behaviours = found.ToArray();
+            smoothed = root.GetComponentsInChildren<Rigidbody>(true).Where(r => r.interpolation != RigidbodyInterpolation.None).ToArray();
+            stepBefore = new Pose[smoothed.Length];
+            stepNow = new Pose[smoothed.Length];
+            for (int i = 0; i < smoothed.Length; i++)
+                stepBefore[i] = stepNow[i] = new Pose(smoothed[i].transform.position, smoothed[i].transform.rotation);
         }
 
         static int Order(MonoBehaviour b)
@@ -80,17 +89,40 @@ namespace BS.AvatarCreator
         {
             float step = Time.fixedDeltaTime > 0f ? Time.fixedDeltaTime : 0.02f;
             fixedLeft = Mathf.Min(fixedLeft + dt, step * 5f);
+            // The steps work on where the bodies really are, not where they were last drawn.
+            if (shownBetween) Show(1f);
             while (fixedLeft >= step)
             {
                 fixedLeft -= step;
                 input?.Invoke();
                 Call("FixedUpdate", activeOnly: true);
                 physics.Simulate(step);
+                for (int i = 0; i < smoothed.Length; i++)
+                {
+                    if (smoothed[i] == null) continue;
+                    stepBefore[i] = stepNow[i];
+                    stepNow[i] = new Pose(smoothed[i].transform.position, smoothed[i].transform.rotation);
+                }
             }
+            // Fixed steps don't line up with frames (50 against 60 a second: one frame in six has none), so a body moved only
+            // by them would stutter: drawn between its last two steps instead, it glides.
+            Show(fixedLeft / step);
             input?.Invoke();
             Call("Update", activeOnly: true);
             beforeLate?.Invoke();
             Call("LateUpdate", activeOnly: true);
+        }
+
+        void Show(float between)
+        {
+            for (int i = 0; i < smoothed.Length; i++)
+            {
+                if (smoothed[i] == null) continue;
+                smoothed[i].transform.SetPositionAndRotation(
+                    Vector3.Lerp(stepBefore[i].position, stepNow[i].position, between),
+                    Quaternion.Slerp(stepBefore[i].rotation, stepNow[i].rotation, between));
+            }
+            shownBetween = between < 1f;
         }
 
         void Call(string name, bool activeOnly)

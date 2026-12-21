@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -24,6 +25,19 @@ namespace BS.SDKEditor.BuildChecks
         public override string Description => $"The scene's textures are at most {MaxAndroidSize} px on Android, and the large ones are compressed.";
         public override int Order => 210;
 
+        /// <summary>
+        /// In a package the creator can't edit (one from the registry, like the Creator SDK itself): its import settings
+        /// can't be changed in the project, so a warning about it is one they can do nothing with (FB-1316).
+        /// </summary>
+        static bool IsReadOnlyPackageAsset(string path)
+        {
+            if (!path.StartsWith("Packages/", StringComparison.Ordinal))
+                return false;
+            var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(path);
+            return package != null && package.source != UnityEditor.PackageManager.PackageSource.Embedded
+                && package.source != UnityEditor.PackageManager.PackageSource.Local;
+        }
+
         public override void Run(BuildCheckContext context, List<BuildCheckIssue> issues)
         {
             if (!context.Targets.Contains(BuildTarget.Android))
@@ -33,7 +47,7 @@ namespace BS.SDKEditor.BuildChecks
             var uncompressed = new List<string>();
             foreach (var path in context.Dependencies)
             {
-                if (!(AssetImporter.GetAtPath(path) is TextureImporter importer))
+                if (!(AssetImporter.GetAtPath(path) is TextureImporter importer) || IsReadOnlyPackageAsset(path))
                     continue;
                 importer.GetSourceTextureWidthAndHeight(out var width, out var height);
                 var android = importer.GetPlatformTextureSettings("Android");

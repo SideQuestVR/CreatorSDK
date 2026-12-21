@@ -731,6 +731,64 @@ namespace BS
             UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() => events.OnLoadUrl.Invoke(url), $"{nameof(BSScene)}.{nameof(GoToUrl)}"));
 #endif
         }
+
+        /// <summary>
+        /// Shows the local player the app's page for group <paramref name="groupId"/> (the number in
+        /// altvr.app/groups/<i>id</i>), where they can join it: JS <c>scene.OpenGroup</c> and the Open Group Page node.
+        /// The app shows it only just after the player clicks something in the world, one page a click. SDK Play Mode
+        /// only logs.
+        /// </summary>
+        public void OpenGroup(long groupId) => RequestMenuPage(MenuPageKind.Group, groupId, null);
+
+        /// <summary>
+        /// Shows the local player the app's page for world <paramref name="worldId"/> (altvr.app/worlds/<i>id</i>), where
+        /// they can bookmark it: JS <c>scene.OpenWorld</c> and the Open World Page node. Shown as for <see cref="OpenGroup"/>.
+        /// </summary>
+        public void OpenWorld(long worldId) => RequestMenuPage(MenuPageKind.World, worldId, null);
+
+        /// <summary>
+        /// Shows the local player the app's page for an event, where they can follow it: the two parts of
+        /// altvr.app/events/<i>groupId</i>/<i>eventId</i>. JS <c>scene.OpenEvent</c> and the Open Event Page node. Shown as
+        /// for <see cref="OpenGroup"/>.
+        /// </summary>
+        public void OpenEvent(long groupId, string eventId) => RequestMenuPage(MenuPageKind.Event, groupId, eventId);
+
+        /// <summary>
+        /// The page's OPEN_MENU_PAGE: "kind¶id¶eventId", kind group, world or event, the event id wire-text encoded and
+        /// last (empty but for an event). Unanswered: the page sends it without a reply.
+        /// </summary>
+        public void OpenMenuPage(string msg)
+        {
+            var parts = msg.Split(MessageDelimiters.PRIMARY, 3);
+            MenuPageKind kind = default;
+            bool known = parts.Length == 3 && (parts[0] == "group" || parts[0] == "world" || parts[0] == "event");
+            if (known)
+                kind = parts[0] == "group" ? MenuPageKind.Group : parts[0] == "world" ? MenuPageKind.World : MenuPageKind.Event;
+            if (!known || !long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            {
+                // Not quoted: it is world content, and Player.log can be uploaded.
+                Debug.LogWarning("[BS] An OpenGroup, OpenWorld or OpenEvent message is malformed.");
+                return;
+            }
+            RequestMenuPage(kind, id, parts[2].Length == 0 ? null : WireText.Decode(parts[2]));
+        }
+
+        private void RequestMenuPage(MenuPageKind kind, long id, string eventId)
+        {
+            eventId = kind == MenuPageKind.Event ? eventId?.Trim() : null;
+            if (id <= 0 || (kind == MenuPageKind.Event && string.IsNullOrEmpty(eventId)))
+            {
+                Debug.LogWarning(kind == MenuPageKind.Event
+                    ? "[BS] OpenEvent needs the event's group id (above 0) and the event's id."
+                    : $"[BS] Open{kind} needs a {(kind == MenuPageKind.Group ? "group" : "world")} id above 0.");
+                return;
+            }
+#if UNITY_EDITOR && !GREENFIELD_PROJECT
+            // SDK Play Mode has no menu; the client shows the page after a click in the world.
+            Debug.Log($"[BS] In the client, Open{kind} shows the player the {kind.ToString().ToLowerInvariant()}'s page if they have just clicked something in your world. SDK Play Mode has no menu.");
+#endif
+            UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() => events.OnMenuPageRequested.Invoke(kind, id, eventId), $"{nameof(BSScene)}.Open{kind}"));
+        }
         public void StartTTS(string msg, int reqId)
         {
             if (RejectUnsupported(APICommands.START_TTS, reqId)) return;
@@ -766,13 +824,14 @@ namespace BS
         public void SetJsObjectId(string msg, int reqId)
         {
             var parts = msg.Split(MessageDelimiters.PRIMARY);
-            if (parts.Length < 2)
+            if (parts.Length < 2 || !int.TryParse(parts[0], out var oid))
             {
                 Debug.LogError("[Banter] SetJsObjectId message is malformed: " + msg);
                 SendError(reqId, "SET_OBJECT_ID: Message is malformed: " + msg);
                 return;
             }
-            var obj = GetObject(int.Parse(parts[0]));
+            // An object destroyed since the page sent this has nothing to name: answered all the same, without a fuss.
+            var obj = GetObject(oid);
             if (obj.id)
             {
                 obj.id.jsId = parts[1];
@@ -783,15 +842,24 @@ namespace BS
         public void SetJsComponentId(string msg, int reqId)
         {
             var parts = msg.Split(MessageDelimiters.PRIMARY);
-            if (parts.Length < 2)
+            if (parts.Length < 2 || !int.TryParse(parts[0], out var cid))
             {
                 Debug.LogError("[Banter] SetJsComponentId message is malformed: " + msg);
                 SendError(reqId, "SET_COMPONENT_ID: Message is malformed: " + msg);
                 return;
             }
-            var comp = GetBanterComponent(int.Parse(parts[0]));
-            comp.jsId = parts[1];
-            comp.Object().jsId = parts[1];
+            // A component destroyed since the page sent this (a world that makes and destroys objects quickly) has nothing
+            // to name: answered all the same, without a warning and stack trace in the log for each.
+            var comp = GetBanterComponent(cid);
+            if (comp != null)
+            {
+                comp.jsId = parts[1];
+                var unityComponent = comp.Object();
+                if (unityComponent != null)
+                {
+                    unityComponent.jsId = parts[1];
+                }
+            }
             link.Send(APICommands.REQUEST_ID + MessageDelimiters.REQUEST_ID + reqId);
 
         }
@@ -2792,6 +2860,13 @@ namespace BS
                      SendError(reqId, "ADD_COMPONENT: scene not ready");
                      return;
                  }
+                 // Destroyed since the request was read (the queue ran a frame or more later, after the page's own
+                 // destroy): AddComponent would throw out of here and the page would wait for ever.
+                 if (gameObject == null)
+                 {
+                     SendError(reqId, "ADD_COMPONENT: Object not found: " + oid);
+                     return;
+                 }
                  var comp = BSComponentFromType.CreateComponent(gameObject, componentType);
                  if (comp == null)
                  {
@@ -2820,6 +2895,11 @@ namespace BS
                      link.Send(APICommands.REQUEST_ID + MessageDelimiters.REQUEST_ID + reqId + MessageDelimiters.PRIMARY +
                      APICommands.COMPONENT_ADDED + MessageDelimiters.PRIMARY + banterComp.banterObject.oid + MessageDelimiters.PRIMARY + banterComp.cid +
                      MessageDelimiters.PRIMARY + (int)banterComp.type + MessageDelimiters.PRIMARY + linkId);
+                 }
+                 else
+                 {
+                     // Its object has left the scene's table (being destroyed): no link, but an answer.
+                     SendError(reqId, "ADD_COMPONENT: Object not found: " + oid);
                  }
 
                  var constructorProps = SetComponentProperties(3, parts, banterComp, msg);
@@ -3489,21 +3569,108 @@ namespace BS
                 Debug.LogError("[Banter] Error loading space image: " + url + " : " + e.Message);
             }
         }
+        /// <summary>
+        /// Optional host hook (the app's Pre-download Worlds): asked for every trip out of an open world, before anything of
+        /// the world being left closes; never for a reload, or a load with the loading screen already up.
+        /// <list type="bullet">
+        /// <item>Null back: the load starts at once, exactly as without the hook.</item>
+        /// <item>A task: the world stays open and <see cref="loading"/> stays false (so other joins still go through) until
+        /// it ends. True goes on with the load; false means the player stayed.</item>
+        /// </list>
+        /// The token ends only the waiting: a newer <see cref="LoadUrl"/> replaced this trip. What becomes of anything the host
+        /// started for it is the host's call.
+        /// </summary>
+        public static Func<string, CancellationToken, Task<bool>> PreDownload;
+
+        // The trip <see cref="PreDownload"/> holds, if any: every LoadUrl ends its wait first.
+        CancellationTokenSource preDownloadWait;
+
+        /// <summary>Where the player is going while <see cref="PreDownload"/> holds the trip (the world is still open); null otherwise.</summary>
+        public string PreDownloadingUrl { get; private set; }
+
         public Task LoadUrl(string url, bool isLoadingOpen = false)
+        {
+            EndPreDownloadWait();
+            var hook = PreDownload;
+            // A world is open: not loading, and not the failure screen (Cancel leaves loaded set and loading clear there).
+            if (hook != null && !isLoadingOpen && loaded && !loading && !HasLoadFailed() && BSPreLeave.ReasonFor(this, url) != BSPreLeave.ReasonReload)
+            {
+                var wait = new CancellationTokenSource();
+                Task<bool> held = null;
+                try { held = hook(url, wait.Token); }
+                catch (Exception e) { Debug.LogException(e); } // a failing hook never costs the player the trip
+                if (held != null)
+                {
+                    preDownloadWait = wait;
+                    PreDownloadingUrl = url;
+                    return ObserveLoadFailure(LoadAfterPreDownload(held, wait, url), url);
+                }
+                wait.Dispose();
+            }
+            return ObserveLoadFailure(StartLoad(url, isLoadingOpen), url);
+        }
+
+        /// <summary>
+        /// <see cref="LoadUrl"/> without asking <see cref="PreDownload"/>: for the host's own redirects (a kick, a ban, the
+        /// AFK world), which must not wait in the world being left. Ends a trip the hook was holding, as any load does.
+        /// </summary>
+        public Task LoadUrlNow(string url, bool isLoadingOpen = false)
+        {
+            EndPreDownloadWait();
+            return ObserveLoadFailure(StartLoad(url, isLoadingOpen), url);
+        }
+
+        /// <summary>The load as it always started. Not observed here: the caller is.</summary>
+        Task StartLoad(string url, bool isLoadingOpen)
         {
             // The world being left gets its user-leaving event first, while it can still write to the room. Nothing
             // listening (the usual case): the load starts as it always has, without even working out the reason.
             if (!BSPreLeave.HasListeners)
-                return ObserveLoadFailure(LoadUrlInternal(url, url, isLoadingOpen, isFallback: false), url);
+                return LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
             var preLeave = BSPreLeave.RunAsync(this, BSPreLeave.ReasonFor(this, url));
             if (preLeave.IsCompleted)
-                return ObserveLoadFailure(LoadUrlInternal(url, url, isLoadingOpen, isFallback: false), url);
+                return LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
             // Loading from now on, as LoadUrlInternal would have said at once: the guards on `loading` (portals, the
             // page's own LoadUrl, menu joins, rejoins) must refuse while the world leaves, or the leaving world could
             // send the player somewhere else, or back into itself, from its own handler.
             loading = true;
             pendingUrl = url;
-            return ObserveLoadFailure(LoadAfterPreLeave(preLeave, url, isLoadingOpen), url);
+            return LoadAfterPreLeave(preLeave, url, isLoadingOpen);
+        }
+
+        void EndPreDownloadWait()
+        {
+            var wait = preDownloadWait;
+            if (wait == null) return;
+            preDownloadWait = null;
+            PreDownloadingUrl = null;
+            wait.Cancel();
+        }
+
+        async Task LoadAfterPreDownload(Task<bool> held, CancellationTokenSource wait, string url)
+        {
+            bool go = true;
+            try
+            {
+                go = await held;
+            }
+            catch (OperationCanceledException) when (wait.IsCancellationRequested) { }
+            catch (Exception e)
+            {
+                Debug.LogException(e); // a failing hook never costs the player the trip
+            }
+            if (wait.IsCancellationRequested)
+                throw new OperationCanceledException($"Loading {url} was replaced by a newer load while it waited for its download.");
+            preDownloadWait = null;
+            PreDownloadingUrl = null;
+            wait.Dispose();
+            if (!go)
+                throw new OperationCanceledException($"Loading {url} was called off while it waited for its download.");
+            // Only LoadUrl starts a load from an open world, and every LoadUrl ends this wait; a load running now came
+            // some other way, and wins.
+            if (loading)
+                throw new OperationCanceledException($"Loading {url} was dropped: another load started while it waited for its download.");
+            await StartLoad(url, isLoadingOpen: false);
         }
 
         // Loads asked for while the user-leaving hook ran (only those that replace a running load get through, such as
@@ -4013,11 +4180,18 @@ namespace BS
                         return;
                     }
                     await banterComponent.GetProperties();
+                    // Null once the component is disposed (destroyed during the await above): as if it was never found,
+                    // without a warning in the log for each.
+                    var componentProperties = banterComponent.componentProperties;
+                    if (componentProperties == null)
+                    {
+                        SendError(reqId, "QUERY_COMPONENT: Component not found: " + cid);
+                        return;
+                    }
                     foreach (var prop in comParts[1].Split(MessageDelimiters.TERTIARY, StringSplitOptions.RemoveEmptyEntries))
                     {
                         if (!int.TryParse(prop, out var name)) continue;
-                        // Null once the component is disposed (during the await above): the catch answers.
-                        banterComponent.componentProperties.TryGetValue((PropertyName)name, out var property);
+                        componentProperties.TryGetValue((PropertyName)name, out var property);
                         if (property != null)
                         {
                             string change = Serialise(property, banterComponent);

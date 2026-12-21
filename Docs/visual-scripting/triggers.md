@@ -84,7 +84,7 @@ The **held events** react to the buttons of the hand holding the object: **On Gu
 | 5 | The hand's grab, from any device |
 | 6 | The hand's trigger, from any device |
 
-To react to one button, compare `Button Type` with its number (an **Equal** node with `2` for A / X) and branch with **If**. Which buttons arrive depends on the device: a VR controller sends all seven, a gamepad sends 2 to 6, a touchscreen 2, 4, 5 and 6, and a keyboard only 5 (G and H) and 6 (1 and 3). Buttons 5 and 6 come from every kind of device, so use them for anything every player must be able to do. See [Which device sends what](../javascript-api/scene-settings.md#which-device-sends-what), [ButtonType](../reference/enums.md#buttontype) and [HandSide](../reference/enums.md#handside).
+To react to one button, compare `Button Type` with its number (an **Equal** node with `2` for A / X) and branch with **If**. Which buttons arrive depends on the device: a VR controller sends all seven, a gamepad sends 2 to 6, a touchscreen 2, 4, 5 and 6, and a keyboard only 5 (G, H and E) and 6 (1, 3, and the left mouse button while holding something). In 2D, 0 and 1 arrive as well while the player holds something. Buttons 5 and 6 come from every kind of device, so use them for anything every player must be able to do. See [Which device sends what](../javascript-api/scene-settings.md#which-device-sends-what), [ButtonType](../reference/enums.md#buttontype) and [HandSide](../reference/enums.md#handside).
 
 **On Controller Axis Update** gives the thumbstick (`X Axis`, `Y Axis`) and **On Trigger Axis Update** how far the trigger is pulled. To stop the app using a button while your world does, see the **Set Block** nodes under [Player](overview.md#bs-node-categories).
 

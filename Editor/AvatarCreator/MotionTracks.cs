@@ -10,6 +10,9 @@ namespace BS.AvatarCreator
         /// <summary>The track whose legs come from the walk clip while the play space moves forward.</summary>
         internal const int Walk = 8;
 
+        /// <summary>The Idle preview's track (not in <see cref="Names"/>): arms hanging, the controllers pointing down so the wrists stay straight.</summary>
+        internal const int Idle = 9;
+
         /// <summary>Seconds one round of the track takes; the preview loops it.</summary>
         internal static float Length(int track) => track switch
         {
@@ -105,6 +108,15 @@ namespace BS.AvatarCreator
                     r = Vector3.Lerp(r, chest + new Vector3(gap, 0f, 0f), clap);
                     lRot = Quaternion.Slerp(lRot, Quaternion.Euler(-30f, 0f, 90f), clap);
                     rRot = Quaternion.Slerp(rRot, Quaternion.Euler(-30f, 0f, -90f), clap);
+                    break;
+                }
+                case Idle:
+                {
+                    // Breathing; the hands hang at the sides and sway a little with it.
+                    headAt.y += 0.005f * wave;
+                    l = new Vector3(-0.21f, eye * 0.5f, 0.03f + 0.01f * wave);
+                    r = new Vector3(0.21f, eye * 0.5f, 0.03f + 0.01f * wave);
+                    lRot = rRot = Quaternion.Euler(72f, 0f, 0f);
                     break;
                 }
                 case Walk:

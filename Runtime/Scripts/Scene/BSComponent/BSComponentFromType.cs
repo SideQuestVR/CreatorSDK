@@ -171,8 +171,6 @@ namespace BS
                     return gameObject.AddComponent<BSAvatarMirror>();
                 case ComponentType.PhotoWall:
                     return gameObject.AddComponent<BSPhotoWall>();
-                case ComponentType.GaussianSplat:
-                    return gameObject.AddComponent<BSGaussianSplat>();
                 case ComponentType.LargeWorld:
                     return gameObject.AddComponent<BSLargeWorld>();
                 case ComponentType.VerifyGroup:
@@ -183,6 +181,8 @@ namespace BS
                     return gameObject.AddComponent<BSPlayerPhysics>();
                 case ComponentType.MovementWatch:
                     return gameObject.AddComponent<BSMovementWatch>();
+                case ComponentType.Splat:
+                    return gameObject.AddComponent<BSSplat>();
                 default:
                     return null;
             }

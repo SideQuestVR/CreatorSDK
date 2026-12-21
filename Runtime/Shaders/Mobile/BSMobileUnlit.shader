@@ -1,5 +1,5 @@
 // BS/Mobile/Unlit: base map x colour (x vertex colour when ticked), no light. Opaque, cutout, transparent, additive
-// or multiply by render mode.
+// or multiply by render mode. The base map can scroll, and the mesh can sway in the wind.
 Shader "BS/Mobile/Unlit"
 {
     Properties
@@ -9,6 +9,10 @@ Shader "BS/Mobile/Unlit"
         _Cutoff("Alpha Cutoff", Range(0, 1)) = 0.5
         [ToggleUI] _VertexColor("Vertex Color", Float) = 0
         [ToggleUI] _AlphaOnly("Alpha Only Texture", Float) = 0
+        _ScrollSpeed("Scroll Speed", Vector) = (0, 0, 0, 0)
+        _WindStrength("Wind Strength", Range(0, 1)) = 0
+        _WindSpeed("Wind Speed", Range(0, 10)) = 1
+        [Enum(Whole Mesh, 0, Vertex Color Red, 1, Vertex Color Alpha, 2, UV1 Y, 3, UV2 Y, 4)] _WindMask("Wind Mask", Float) = 0
 
         // Render state. The inspector and BS.MobileShaders.SetupKeywordsAndRenderState set these from _RenderMode.
         [HideInInspector] _RenderMode("Render Mode", Float) = 0
@@ -38,7 +42,15 @@ Shader "BS/Mobile/Unlit"
             half _RenderMode;
             half _VertexColor;
             half _AlphaOnly;
+            float4 _ScrollSpeed;
+            float _WindStrength;
+            float _WindSpeed;
+            float _WindMask;
         CBUFFER_END
+
+        // Vertex extras, the same in every pass (BSMobileVertex.hlsl).
+        #define BS_UV_SCROLL
+        #define BS_WIND
 
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
         ENDHLSL

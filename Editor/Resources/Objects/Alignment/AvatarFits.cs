@@ -79,12 +79,97 @@ namespace BS.SDKEditor.Objects
             return false;
         }
 
-        /// <summary>What the build puts on the avatar's copy: each turned bone's rotation. Empty when nothing was turned.</summary>
-        internal static BSAvatarFit.Bone[] ToBuild(BSContentSetup.AvatarFit fit)
+        static readonly Dictionary<GameObject, (Hash128 hash, List<BSContentSetup.FitBone> fit, string kept)> AutoCache =
+            new Dictionary<GameObject, (Hash128, List<BSContentSetup.FitBone>, string)>();
+
+        // Past these, a limb isn't a human one (a spider's legs, say): it keeps its own pose.
+        const double MostLegTurn = 45, MostArmTurn = 100;
+
+        /// <summary>The limbs <see cref="Auto"/> left as they were modelled ("legs", "arms" or both); null when none.</summary>
+        internal static string AutoKept(GameObject prefab)
         {
-            if (fit?.bones == null) return Array.Empty<BSAvatarFit.Bone>();
+            Auto(prefab);
+            return prefab != null && AutoCache.TryGetValue(prefab, out var cached) ? cached.kept : null;
+        }
+
+        /// <summary>
+        /// <paramref name="prefab"/> lined up with the T-pose on its own (as Auto Align does it), worked out on a copy in a
+        /// scene of its own; the prefab never changes. Null when it isn't humanoid. Kept until the prefab changes.
+        /// </summary>
+        internal static List<BSContentSetup.FitBone> Auto(GameObject prefab)
+        {
+            if (prefab == null) return null;
+            var path = UnityEditor.AssetDatabase.GetAssetPath(prefab);
+            var hash = string.IsNullOrEmpty(path) ? default : UnityEditor.AssetDatabase.GetAssetDependencyHash(path);
+            if (hash.isValid && AutoCache.TryGetValue(prefab, out var cached) && cached.hash == hash) return cached.fit;
+
+            List<BSContentSetup.FitBone> fit = null;
+            string kept = null;
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+            try
+            {
+                // Made under an inactive parent, so nothing on it wakes.
+                var holder = new GameObject("Holder");
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(holder, scene);
+                holder.SetActive(false);
+                var copy = UnityEngine.Object.Instantiate(prefab, holder.transform);
+                var bones = BSAvatarFit.HumanBones(copy);
+                if (bones != null && bones.Length == (int)HumanBodyBones.LastBone)
+                {
+                    var before = PoseOf(copy.transform, bones);
+                    var aims = AvatarAlignment.TPose();
+                    AvatarAlignment.Align(copy.transform, bones, aims);
+                    var legs = TooFar(bones, before, MostLegTurn, "UpperLeg", "LowerLeg", "Foot");
+                    var arms = TooFar(bones, before, MostArmTurn, "UpperArm", "LowerArm", "Hand");
+                    if (legs || arms)
+                    {
+                        for (var i = 0; i < bones.Length; i++)
+                            if (bones[i] != null && before[i].HasValue) bones[i].localRotation = before[i].Value;
+                        for (var i = 0; i < aims.Length; i++)
+                        {
+                            var name = ((HumanBodyBones)i).ToString();
+                            var leg = name.Contains("Leg") || name.EndsWith("Foot") || name.EndsWith("Toes");
+                            var arm = name.Contains("Arm") || name.EndsWith("Hand") || name.Contains("Thumb") || name.Contains("Index")
+                                      || name.Contains("Middle") || name.Contains("Ring") || name.Contains("Little");
+                            if ((legs && leg) || (arms && arm)) aims[i] = default;
+                        }
+                        AvatarAlignment.Align(copy.transform, bones, aims);
+                        kept = legs && arms ? "arms and legs" : legs ? "legs" : "arms";
+                    }
+                    fit = Capture(copy.transform, bones, before);
+                }
+            }
+            finally
+            {
+                UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(scene);
+            }
+            if (hash.isValid) AutoCache[prefab] = (hash, fit, kept);
+            return fit;
+        }
+
+        static bool TooFar(Transform[] bones, Quaternion?[] before, double most, params string[] parts)
+        {
+            foreach (var side in new[] { "Left", "Right" })
+                foreach (var part in parts)
+                {
+                    var i = (int)Enum.Parse(typeof(HumanBodyBones), side + part);
+                    if (bones[i] != null && before[i].HasValue && Degrees(bones[i].localRotation, before[i].Value) > most) return true;
+                }
+            return false;
+        }
+
+        /// <summary>The alignment <paramref name="prefab"/> is worn in: the saved one, else the automatic one. Null when neither.</summary>
+        internal static List<BSContentSetup.FitBone> Worn(BSContentSetup setup, GameObject prefab) =>
+            setup?.FitFor(prefab)?.bones ?? Auto(prefab);
+
+        /// <summary>What the build puts on the avatar's copy: each turned bone's rotation. Empty when nothing was turned.</summary>
+        internal static BSAvatarFit.Bone[] ToBuild(BSContentSetup.AvatarFit fit) => ToBuild(fit?.bones);
+
+        internal static BSAvatarFit.Bone[] ToBuild(IEnumerable<BSContentSetup.FitBone> fit)
+        {
+            if (fit == null) return Array.Empty<BSAvatarFit.Bone>();
             var bones = new List<BSAvatarFit.Bone>();
-            foreach (var bone in fit.bones)
+            foreach (var bone in fit)
             {
                 if (BSAvatarFit.TryRotation(bone.rotation, out var rotation)) bones.Add(new BSAvatarFit.Bone { bone = bone.bone, rotation = rotation });
             }

@@ -135,11 +135,11 @@ namespace BS.SDKEditor.Objects
             _hasWorking = false;
             _working = new List<BSContentSetup.FitBone>();
             var fit = setup.FitFor(prefab);
-            SetStatus(fit == null ? "Not aligned yet: FlexaBody would wear the model's own pose."
+            SetStatus(fit == null ? "Auto-aligned. Check the fingers and feet; Save keeps any change."
                 : AvatarFits.IsOutOfDate(fit, prefab) ? "This is the saved alignment, but the model's pose has changed since it was saved. Check it, or Reset and Auto Align again."
                 : "This is the saved alignment.", fit != null && AvatarFits.IsOutOfDate(fit, prefab));
             SessionState.SetBool(SessionKey, true);
-            OpenStage(fit?.bones);
+            OpenStage(fit?.bones ?? AvatarFits.Auto(prefab));
         }
 
         void OpenStage(IEnumerable<BSContentSetup.FitBone> pose)

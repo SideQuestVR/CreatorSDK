@@ -29,6 +29,13 @@
 // turns it into _ADDITIONAL_LIGHTS: on PC the loop always runs and adds nothing without lamps.
 // Diffuse only: no shadows (Quest's pipeline asset has additional-light shadows off), no
 // highlight, and no rendering-layer masks or cookies (each would be another keyword set).
+//
+// Baked light (the two opaque shaders declare LIGHTMAP_ON): a renderer whose lightmap was written by the
+// runtime light baker (com.sidequest.lighting, Runtime/Bake) takes ALL its light from that lightmap: sun,
+// sky, lamps, bounces and ambient occlusion are in it, so the fake sun, the AO volume, the ambient and the
+// lamp loop are skipped for it and nothing is counted twice. Which renderers those are is asked per
+// renderer (SQBakedLightmap.hlsl). Any other lightmap, such as a creator's Unity bake, is ignored as it
+// always was. Variants without LIGHTMAP_ON are unchanged.
 #ifndef SQ_DIFFUSE_CORE_INCLUDED
 #define SQ_DIFFUSE_CORE_INCLUDED
 
@@ -43,6 +50,9 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 #if defined(_SQ_FAKE_SHADOWS) || defined(_SQ_AO_MAPS)
 #include "Packages/com.sidequest.creator-sdk/Runtime/Shaders/SQFakeShadow.hlsl"
+#endif
+#if defined(LIGHTMAP_ON)
+#include "Packages/com.sidequest.creator-sdk/Runtime/Shaders/SQBakedLightmap.hlsl"
 #endif
 
 #if defined(_SQ_FAKE_SHADOWS) || defined(_SQ_AO_MAPS) || defined(_BS_MASKMAPS) || SQ_TRIPLANAR || defined(_ADDITIONAL_LIGHTS)
@@ -84,6 +94,9 @@ struct Attributes
 #if SQ_NEEDS_TANGENT
 	float4 tangentOS  : TANGENT;
 #endif
+#if defined(LIGHTMAP_ON)
+	float2 uv1        : TEXCOORD1;   // the mesh's lightmap UVs
+#endif
 	UNITY_VERTEX_INPUT_INSTANCE_ID
 };
 
@@ -99,6 +112,9 @@ struct Varyings
 #endif
 #if SQ_NEEDS_TANGENT
 	half4  tangentWS  : TEXCOORD3;   // w = bitangent sign
+#endif
+#if defined(LIGHTMAP_ON)
+	float2 lightmapUV : TEXCOORD4;
 #endif
 	UNITY_VERTEX_INPUT_INSTANCE_ID
 	UNITY_VERTEX_OUTPUT_STEREO
@@ -153,6 +169,9 @@ Varyings vert(Attributes v)
 #endif
 #if SQ_NEEDS_TANGENT
 	o.tangentWS = half4(TransformObjectToWorldDir(v.tangentOS.xyz), v.tangentOS.w * GetOddNegativeScale());
+#endif
+#if defined(LIGHTMAP_ON)
+	o.lightmapUV = v.uv1 * unity_LightmapST.xy + unity_LightmapST.zw;
 #endif
 	return o;
 }
@@ -232,6 +251,28 @@ half4 frag(Varyings i, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
 	half3 L;
 	half3 lightCol;   // direct light colour, already attenuated by shadow where one exists
 	half  aoDirect = 1.0h;
+#if defined(LIGHTMAP_ON)
+	// A runtime bake is the whole light of this surface (see the header). The realtime code below, down
+	// to the lamps, is the other side of this branch and is not indented, so it reads as it always did.
+	if (SQBakedLightIsComplete())
+	{
+		lighting = SQSampleBakedLightmap(i.lightmapUV) * aoTex;
+		aoDirect = lerp(1.0h, aoTex, 0.5h);
+		// Only the highlight below still needs a sun: its direction, and its colour where the bake
+		// says the sun reaches.
+		#if defined(_SQ_FAKE_SHADOWS)
+		L = _SQ_FakeLightDir.xyz;
+		lightCol = _SQ_FakeLightColor.rgb;
+		#else
+		Light bakedSun = GetMainLight();
+		L = bakedSun.direction;
+		lightCol = bakedSun.color;
+		#endif
+		lightCol *= SQSampleBakedSunVisibility(i.lightmapUV);
+	}
+	else
+	{
+#endif
 #if defined(_SQ_FAKE_SHADOWS)
 	// Fake directional light: direction/colour come from the _SQ_ globals, never
 	// GetMainLight() - materials are shared scene-wide by BSMaterial's cache, so
@@ -291,6 +332,9 @@ half4 frag(Varyings i, FRONT_FACE_TYPE facing : FRONT_FACE_SEMANTIC) : SV_Target
 	lamps *= lampAO;   // the fake-sun branch already folds the volume into aoDirect
 	#endif
 	lighting += lamps;
+#endif
+#if defined(LIGHTMAP_ON)
+	}
 #endif
 
 	// Apply lighting to color

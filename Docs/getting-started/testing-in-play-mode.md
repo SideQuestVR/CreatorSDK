@@ -31,7 +31,7 @@ These are the app's desktop controls:
 |---|---|
 | Left click on a web page or UI panel (BS Browsers, BS UI panels, Unity canvases) | It gets the click, hover and scroll, as on a desktop. |
 | Left click on a collider on the **UI** (5) or **Menu** (22) layer | It's clicked: the page's `click` event and Visual Scripting's **On Click** fire. While the cursor is on it, the page's `pointer-enter`, `pointer-move` and `pointer-exit` events and **On BS Pointer Enter / Move / Exit** fire too, for the right hand. |
-| Left click while holding something | Uses it (the hand's trigger). |
+| Left click while holding something | Uses it (the hand's trigger). In Play mode only for your right hand; in the app for whichever hand holds it. |
 | E | Picks up what the cursor is on with your right hand, or puts down what it holds. Only objects with a collider on the **Grabbable** (20) or **UserLayer8** (12) layer can be picked up; far-away ones are pulled to you, where the space has **Enable Force Grab** on. A click alone doesn't pick anything up. |
 | G, H | Grab with the left or right hand; press again to let go. |
 | R, T | Raise the left or right hand, or lower it again. |
@@ -81,7 +81,7 @@ Play mode runs your page, scene and graphs for real, but some things only the ap
 | Portals | The Console says where it would go | Takes the player there |
 | [Scene settings](../javascript-api/scene-settings.md) | Enable Teleport, Teleport Max Range, Enable Force Grab, Enable Run, the safety net and its height, Enable Distance Limit and the clipping planes. Not the `Physics…` settings | Yes |
 | The grapple (Enable Spider Man) | Off, as for a new player in the app | Once the player switches it on |
-| [Controller events](../javascript-api/scene-settings.md#controller-input-events) (`button-pressed`, `button-released`, `controller-axis-update`, `trigger-axis-update`) | As in the app (see [Which device sends what](../javascript-api/scene-settings.md#which-device-sends-what)): on the keyboard, G and H send `GRAB_ACTION` and 1 and 3 `TRIGGER_ACTION`; a gamepad or a headset sends the rest | Yes |
+| [Controller events](../javascript-api/scene-settings.md#controller-input-events) (`button-pressed`, `button-released`, `controller-axis-update`, `trigger-axis-update`) | As in the app (see [Which device sends what](../javascript-api/scene-settings.md#which-device-sends-what)): on the keyboard, G and H send `GRAB_ACTION` and 1 and 3 `TRIGGER_ACTION`, and while you hold something `GRIP` and `TRIGGER` as well; a gamepad or a headset sends the rest | Yes |
 | [Keyboard events](../javascript-api/scene-events.md#keyboard-events) (`key-press`, `key-release`, `IsKeyDown`) | Yes, including the keys that move the player | Yes, on desktop |
 | `pose-update` | Only with local multiplayer on | Yes |
 | Space state | Yes, in memory until Play stops; a room's limits aren't applied | Yes: see [Multiplayer](../multiplayer/overview.md) |

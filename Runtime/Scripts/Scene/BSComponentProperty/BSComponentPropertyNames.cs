@@ -367,5 +367,9 @@ namespace BS
         useCustomUserAgent,
         userAgent,
         failure,
+        shaderProperties,
+        part,
+        key,
+        takeFromHand,
     }
 }

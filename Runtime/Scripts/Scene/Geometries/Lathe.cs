@@ -97,6 +97,7 @@ namespace BS
                 }
             }
 
+            ChartGrid(0, segments + 1, points.Count, points.Count, 1);
             ConvertToUnityHandedness();
         }
     }

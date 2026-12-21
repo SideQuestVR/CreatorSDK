@@ -117,6 +117,44 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void CustomAvatarsAndTheirScriptsComeFromTheSite()
+        {
+            Assert.That(_settings.CustomAvatarsAllowed, Is.True);
+            Assert.That(_settings.CustomAvatarScriptingAllowed, Is.False);
+            _settings.IsCustomAvatarScriptingLocked = true; // the world's own latch, as it loaded
+            _settings.ApplySite(Site(("script_physics", "off"), ("allow_custom_avatars", false), ("allow_custom_avatar_scripting", true)));
+            Assert.That(_settings.CustomAvatarsAllowed, Is.False);
+            Assert.That(_settings.CustomAvatarScriptingAllowed, Is.True);
+            Assert.That(_settings.IsCustomAvatarScriptingLocked, Is.False, "the owner's choice, past the world's latch");
+            _settings.ApplySite(Site(("script_physics", "off")));
+            Assert.That(_settings.CustomAvatarsAllowed, Is.True, "the defaults");
+            Assert.That(_settings.CustomAvatarScriptingAllowed, Is.False);
+            Assert.That(BSSiteSettings.Owns(SettingsMap.CustomAvatarScriptingLocked), "a page's lock is kept out too");
+            Assert.That(BSSiteSettings.Owns("isCustomAvatarsLocked"), "and a BS Settings component's");
+        }
+
+        [Test]
+        public void AnyScriptKeepsTheWorldsOwnCustomAvatarLock()
+        {
+            _settings.IsSettingsLocked = true; // the latches are not under it
+            Assert.That(_settings.PageChanged(SettingsMap.CustomAvatarScriptingLocked, "0"), Is.False, "sent at its default");
+            Assert.That(_settings.PageChanged(SettingsMap.CustomAvatarsLocked, "1"), Is.True);
+            _settings.IsCustomAvatarsLocked = true;
+            _settings.ApplySite(Site(("script_physics", "any"), ("allow_custom_avatars", true)));
+            Assert.That(_settings.IsCustomAvatarsLocked, Is.True, "the world locked them itself");
+        }
+
+        [Test]
+        public void FreeFallDragComesFromTheSite()
+        {
+            _settings.ApplySite(Site(("physics_free_fall_angular_drag", 2d)));
+            Assert.That(_settings.PhysicsFreeFallAngularDrag, Is.EqualTo(2f));
+            _settings.ApplySite(Site(("physics_free_fall_angular_drag", -1d)));
+            Assert.That(_settings.PhysicsFreeFallAngularDrag, Is.EqualTo(BSSceneSettings.Defaults.PhysicsFreeFallAngularDrag), "out of range is the default");
+            Assert.That(BSSiteSettings.SiteKey("physicsFreeFallAngularDrag"), Is.EqualTo("physics_free_fall_angular_drag"), "a BS Settings property, by case");
+        }
+
+        [Test]
         public void GravityOnlyWhenTheSiteHasOne()
         {
             _settings.ApplySite(Site(("script_physics", "off")));
