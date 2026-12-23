@@ -77,6 +77,7 @@ namespace Siccity.GLTFUtility {
 			}
 
 			public Matrix4x4[] ReadMatrix4x4() {
+				CheckSize();
 				if (!ValidateAccessorType(type, AccessorType.MAT4)) return new Matrix4x4[count];
 
 				Func<BufferedBinaryReader, float> floatReader = GetFloatReader(componentType);
@@ -140,6 +141,7 @@ namespace Siccity.GLTFUtility {
 			}
 
 			public Vector4[] ReadVec4(bool normalize = false) {
+				CheckSize();
 				if (!ValidateAccessorType(type, AccessorType.VEC4)) return new Vector4[count];
 
 				Func<BufferedBinaryReader, float> floatReader = normalize ? GetNormalizedFloatReader(componentType) : GetFloatReader(componentType);
@@ -179,6 +181,7 @@ namespace Siccity.GLTFUtility {
 			}
 
 			public Color[] ReadColor() {
+				CheckSize();
 				if (!ValidateAccessorTypeAny(type, AccessorType.VEC3, AccessorType.VEC4)) return new Color[count];
 
 				Func<BufferedBinaryReader, float> floatReader = GetNormalizedFloatReader(componentType);
@@ -236,6 +239,7 @@ namespace Siccity.GLTFUtility {
 			}
 
 			public Vector3[] ReadVec3(bool normalize = false) {
+				CheckSize();
 				if (!ValidateAccessorType(type, AccessorType.VEC3)) return new Vector3[count];
 
 				Func<BufferedBinaryReader, float> floatReader = normalize ? GetNormalizedFloatReader(componentType) : GetFloatReader(componentType);
@@ -273,6 +277,7 @@ namespace Siccity.GLTFUtility {
 			}
 
 			public Vector2[] ReadVec2(bool normalize = false) {
+				CheckSize();
 				if (!ValidateAccessorType(type, AccessorType.VEC2)) return new Vector2[count];
 
 				Func<BufferedBinaryReader, float> floatReader = normalize ? GetNormalizedFloatReader(componentType) : GetFloatReader(componentType);
@@ -308,6 +313,7 @@ namespace Siccity.GLTFUtility {
 			}
 
 			public float[] ReadFloat() {
+				CheckSize();
 				if (!ValidateAccessorType(type, AccessorType.SCALAR)) return new float[count];
 
 				Func<BufferedBinaryReader, float> floatReader = GetFloatReader(componentType);
@@ -341,6 +347,7 @@ namespace Siccity.GLTFUtility {
 			}
 
 			public int[] ReadInt() {
+				CheckSize();
 				if (!ValidateAccessorType(type, AccessorType.SCALAR)) return new int[count];
 
 				Func<BufferedBinaryReader, int> intReader = GetIntReader(componentType);
@@ -436,6 +443,17 @@ namespace Siccity.GLTFUtility {
 						Debug.LogWarning("No componentType defined");
 						return readMethod = x => x.ReadSingle();
 				}
+			}
+
+			// BS: the arrays below are made as long as the file says before anything is read, and a damaged file can say anything.
+			// Values with no data in the file (all zero, or sparse) have no such bound, so they only get a ceiling.
+			private const long MaxBytesWithoutData = 512L * 1024 * 1024;
+
+			private void CheckSize() {
+				long bytes = (long) count * GetComponentSize();
+				long limit = bufferView != null ? bufferView.stream.Length : MaxBytesWithoutData;
+				if (count < 0 || bytes > limit) throw new InvalidDataException("GLTFUtility: the model is damaged: it lists more data than it holds");
+				if (sparse != null && (sparse.count < 0 || sparse.count > count)) throw new InvalidDataException("GLTFUtility: the model is damaged: it lists more sparse values than values");
 			}
 
 			/// <summary> Get the size of the attribute type, in bytes </summary>

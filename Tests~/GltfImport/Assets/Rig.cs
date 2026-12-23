@@ -17,6 +17,13 @@ public class Rig : MonoBehaviour {
     var j = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"buffers\":[{\"byteLength\":" + bin.Length + "}],\"bufferViews\":[" + bv + "],\"accessors\":[" + acc + "],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}],\"nodes\":[" + nodes + "]" + extra + "}";
     while (j.Length % 4 != 0) j += " "; var jb = Encoding.UTF8.GetBytes(j); var ms = new MemoryStream(); var w = new BinaryWriter(ms);
     w.Write(0x46546C67u); w.Write(2u); w.Write((uint)(28 + jb.Length + bin.Length)); w.Write((uint)jb.Length); w.Write(0x4E4F534Au); w.Write(jb); w.Write((uint)bin.Length); w.Write(0x004E4942u); w.Write(bin); return ms.ToArray(); }
+  const string Picture = ",\"images\":[{\"bufferView\":1,\"mimeType\":\"image/png\"}],\"textures\":[{\"source\":0}]";
+  // the same file with one piece of its json changed
+  static byte[] Edit(byte[] glb, string from, string to) {
+    int n = BitConverter.ToInt32(glb, 12); var j = Encoding.UTF8.GetString(glb, 20, n).Replace(from, to);
+    if (j.Contains("\"images\"")) j = j.Replace("\"byteLength\":36}]", "\"byteLength\":36},{\"buffer\":0,\"byteOffset\":0,\"byteLength\":100000000}]");
+    while (j.Length % 4 != 0) j += " "; var jb = Encoding.UTF8.GetBytes(j);
+    return glb.Take(12).Concat(BitConverter.GetBytes(jb.Length)).Concat(glb.Skip(16).Take(4)).Concat(jb).Concat(glb.Skip(20 + n)).ToArray(); }
   static byte[] LongHeader(byte[] glb) { BitConverter.GetBytes(100_000_000u).CopyTo(glb, 12); return glb; }
   static int Loose() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Renderer>(false)).Count();
   IEnumerator Start() {
@@ -31,6 +38,9 @@ public class Rig : MonoBehaviour {
       ("texture naming a missing image", Glb(N, ",\"textures\":[{\"source\":5}]", null)),
       ("header longer than the file", LongHeader(Glb(N, "", null))),
       ("no nodes", Glb("", "", null)),
+      ("position count larger than the file", Edit(Glb(N, "", null), "\"count\":3,", "\"count\":30000000,")),
+      ("sparse values without data", Edit(Glb(N, "", null), "{\"bufferView\":0,\"componentType\":5126,\"count\":3,", "{\"componentType\":5126,\"count\":3,\"sparse\":{\"count\":1,\"indices\":{\"bufferView\":0,\"componentType\":5121},\"values\":{\"bufferView\":0}},")),
+      ("picture listed as longer than the file", Edit(Glb(N, Picture, null), "\"accessors\"", "\"accessors\"")),
     };
     foreach (var (name, bytes) in cases) foreach (var old in new[] { true, false }) {
       errors = 0; bool called = false; GameObject got = null; float s = Time.realtimeSinceStartup;
