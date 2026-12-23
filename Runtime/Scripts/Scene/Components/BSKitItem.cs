@@ -153,6 +153,7 @@ namespace BS
                     asset.transform.localPosition = Vector3.zero;
                     asset.transform.localRotation = Quaternion.identity;
                 }
+                BSRandomContainerGuard.WatchPrefab(asset);
                 item = Instantiate(asset, transform, false);
                 BSUnityEventGuard.SanitizeInstance(item, loadPath); // what only a live copy shows (legacy Animation states)
                 scene.kitItems.Add(item);

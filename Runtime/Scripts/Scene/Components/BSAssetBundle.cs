@@ -860,6 +860,7 @@ namespace BS
                           + walkClock.Elapsed.TotalMilliseconds.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)
                           + " ms (frame " + walkFrame + ").");
 #endif
+                BSRandomContainerGuard.WatchLoaded();
             }
         }
 
