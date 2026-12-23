@@ -40,6 +40,7 @@ namespace BS
         public const string EnableSafetyNet = "EnableSafetyNet";
         public const string SafetyNetHeight = "SafetyNetHeight";
         public const string EnableDistanceLimit = "EnableDistanceLimit";
+        public const string AvatarSaturation = "AvatarSaturation";
         public const string EnableRun = "EnableRun";
         public const string TeleportMaxRange = "TeleportMaxRange";
         public const string EnableBrowserStreaming = "EnableBrowserStreaming";
@@ -4576,6 +4577,20 @@ namespace BS
                          try { address = Uri.UnescapeDataString(setting[1]); }
                          catch (UriFormatException) { continue; }
                          BSSkybox.Set(address);
+                         continue;
+                     }
+                     // Not under SettingsLocked either: how the world looks. "saturation" or "saturation,seconds". SetSettings
+                     // sends it every time, so one meant for something else would undo a BS Settings object's value or
+                     // SetAvatarSaturation: only a value SetSettings itself changed counts.
+                     if (setting[0] == SettingsMap.AvatarSaturation)
+                     {
+                         var fade = setting[1].Split(',');
+                         if ((named || settings.PageChanged(setting[0], setting[1])) && NumberFormat.TryParse(fade[0], out var saturation))
+                         {
+                             float seconds = 0f;
+                             if (fade.Length > 1) NumberFormat.TryParse(fade[1], out seconds);
+                             settings.SetAvatarSaturation(saturation, seconds);
+                         }
                          continue;
                      }
                      if (setting[0] == SettingsMap.VisualScriptingAcceleration)

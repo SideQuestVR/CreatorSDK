@@ -700,6 +700,54 @@ namespace BS.SDKEditor.Tests
             CollectionAssert.AreEqual(new[] { false, true, false, true }, changes);
         }
 
+        [Test]
+        public void AvatarSaturation_KeepsAComponentsValueUntilThePageChangesIt()
+        {
+            var settings = UseSettings();
+            Assert.AreEqual(1f, settings.AvatarSaturation, "full colour unless the space sets it");
+            var changes = new List<float>();
+            _link.scene.events.OnAvatarSaturationChanged.AddListener(changes.Add);
+
+            var component = _go.AddComponent<BSSettings>();
+            Assert.AreEqual(1f, component.avatarSaturation);
+            component.avatarSaturation = 0f;
+            ApplyComponent(component, PropertyName.avatarSaturation);
+            Assert.AreEqual(0f, settings.AvatarSaturation);
+
+            // SetSettings sends every setting (SettingsLocked among them), so its default 1 is not a choice.
+            string all = P + "SettingsLocked" + S + "0";
+            PageSets("AvatarSaturation" + S + "1" + all);
+            Assert.AreEqual(0f, settings.AvatarSaturation, "a call meant for something else leaves the component's value");
+            PageSets("AvatarSaturation" + S + "0.5" + all);
+            Assert.AreEqual(0.5f, settings.AvatarSaturation);
+            PageSets("AvatarSaturation" + S + "1" + all);
+            Assert.AreEqual(1f, settings.AvatarSaturation, "back to 1 is a change after 0.5");
+
+            // SetSomeSettings names it alone: it is meant, whatever its value.
+            component.avatarSaturation = 0.25f;
+            ApplyComponent(component, PropertyName.avatarSaturation);
+            PageSets("AvatarSaturation" + S + "1");
+            Assert.AreEqual(1f, settings.AvatarSaturation);
+
+            // The world's look, not one of altvr.app's settings.
+            settings.ApplySite(Site());
+            PageSets("AvatarSaturation" + S + "0");
+            Assert.AreEqual(0f, settings.AvatarSaturation, "also in a world whose settings are saved on altvr.app");
+            PageSets("AvatarSaturation" + S + "1" + all);
+            Assert.AreEqual(0f, settings.AvatarSaturation, "SetSettings for something else leaves SetAvatarSaturation's value");
+            Assert.AreEqual(0f, settings.AvatarSaturationSeconds, "at once unless it says how long");
+            settings.IsSettingsLocked = true;
+            PageSets("AvatarSaturation" + S + "0.75,2.5");
+            Assert.AreEqual(0.75f, settings.AvatarSaturation, "how the world looks: the settings lock leaves it alone");
+            Assert.AreEqual(2.5f, settings.AvatarSaturationSeconds);
+            PageSets("AvatarSaturation" + S + "grey");
+            Assert.AreEqual(0.75f, settings.AvatarSaturation, "not a number: nothing changes");
+
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.AreEqual(1f, settings.AvatarSaturation, "leaving the space brings the colours back");
+            CollectionAssert.AreEqual(new[] { 0f, 0.5f, 1f, 0.25f, 1f, 0f, 0.75f, 1f }, changes);
+        }
+
         // ------------------------------------------------------------------------------------------------ settings from altvr.app
 
         static Dictionary<string, object> Site(params object[] pairs)
@@ -784,7 +832,7 @@ namespace BS.SDKEditor.Tests
             {
                 "EnableDevTools", "EnableGuests", "EnableObjectSpawning", "EnableQuaternionPose", "EnableControllerExtras", "MaxOccupancy",
                 "SpawnPoint", "Skybox", "WorldBuilding", "VisualScriptingAcceleration", "SettingsLocked", "PhysicsSettingsLocked",
-                "ObjectSpawningLocked",
+                "ObjectSpawningLocked", "AvatarSaturation",
             };
             int owned = 0;
             foreach (var field in typeof(SettingsMap).GetFields(BindingFlags.Public | BindingFlags.Static))

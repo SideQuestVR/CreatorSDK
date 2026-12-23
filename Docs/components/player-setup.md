@@ -194,6 +194,7 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `enableHandHold` | boolean | true | `EnableHandHold`: players can hold hands |
 | `enableRadar` | boolean | true | `EnableRadar`: the radar is shown |
 | `enableNametags` | boolean | true | `EnableNametags`: name tags show above players |
+| `avatarSaturation` | number | 1 | `AvatarSaturation`: how much colour players' avatars keep, from 1 (full colour) to 0 (black and white). A slider under **Look** in the Inspector. Only the player whose page or graph sets it sees the change |
 | `enablePortals` | boolean | true | `EnablePortals`: players can open portals to other spaces from their menu, and see the ones others open. Portals you build into the world still work |
 | `enableGuests` | boolean | true | `EnableGuests`: `false` turns away players who aren't signed in as the space loads |
 | `refreshRate` | number | 72 | `RefreshRate`: the display refresh rate on Quest, e.g. 72, 90 or 120 |

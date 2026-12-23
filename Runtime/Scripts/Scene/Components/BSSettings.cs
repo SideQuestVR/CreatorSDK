@@ -60,6 +60,7 @@ namespace BS
     - `isCustomAvatarsLocked` - Turns custom avatars off, moderators' included, for players who leave it World Controlled. Once on it stays on until the space is left or rejoined.
     - `customAvatarScriptingAllowed` - Custom avatars run their scripts here. Off by default.
     - `isCustomAvatarScriptingLocked` - Turns custom avatars' scripts off. Once on it stays on until the space is left or rejoined.
+    - `avatarSaturation` - How much colour players' avatars keep, on each player's own screen: 1 (the default) full colour, 0 black and white. Every avatar that player sees, custom ones too.
 
     **Code Example**
     ```js
@@ -235,6 +236,14 @@ namespace BS
                  "rejoined: nothing can unlock it before then.")]
         [See(initial = "false")][SerializeField] internal bool isCustomAvatarScriptingLocked = false;
 
+        // Last, so the page's constructor arguments keep their places.
+        [Header("Look")]
+        [Tooltip("How much colour players' avatars keep in this space: 1 (the default) is full colour, 0 is black and white. " +
+                 "For film noir, old photos or drawings. Custom avatars too; your own avatar in the menu keeps its colours. " +
+                 "Scripts can change it in play.")]
+        [Range(0f, 1f)]
+        [See(initial = "1")][SerializeField] internal float avatarSaturation = 1f;
+
         bool started;
         // The settings object (it is recreated on every page load) that this component locked, if any.
         // Its own locks don't stop it; locks set by anything else do.
@@ -304,6 +313,8 @@ namespace BS
                 return chose;
             }
 
+            // How the world looks, not a rule for players: the settings lock leaves it alone, as it does the sky.
+            if (Has(PropertyName.avatarSaturation, avatarSaturation)) settings.AvatarSaturation = avatarSaturation;
             if (!settings.IsSettingsLocked || lockedSettings == settings)
             {
                 if (Has(PropertyName.enableTeleport, enableTeleport)) settings.EnableTeleport = enableTeleport;

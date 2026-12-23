@@ -29,7 +29,7 @@ window.addEventListener("bs-loaded", async () => {
 
 ### What stays the world's
 
-These are always set by your page or a Scene Settings object, also in a world whose settings are saved on altvr.app: `SpawnPoint`, `EnableGuests`, `EnableObjectSpawning` and `ObjectSpawningLocked`, `SettingsLocked` and `PhysicsSettingsLocked`, and [Visual Scripting acceleration](#visual-scripting-acceleration). (altvr.app has its own switches for guests and object spawning, which apply as well; see the notes on [guests](#general-settings) and [object spawning](#object-spawning).)
+These are always set by your page or a Scene Settings object, also in a world whose settings are saved on altvr.app: `SpawnPoint`, `AvatarSaturation`, `EnableGuests`, `EnableObjectSpawning` and `ObjectSpawningLocked`, `SettingsLocked` and `PhysicsSettingsLocked`, and [Visual Scripting acceleration](#visual-scripting-acceleration). (altvr.app has its own switches for guests and object spawning, which apply as well; see the notes on [guests](#general-settings) and [object spawning](#object-spawning).)
 
 ## General Settings
 
@@ -52,6 +52,7 @@ These are always set by your page or a Scene Settings object, also in a world wh
 | `EnableNametags` | boolean | true | The name tags over other players. `false` hides them, whatever each player's own Nametags option says. |
 | `EnablePortals` | boolean | true | Players can open portals to other spaces from their menu. `false` stops that, and portals other players open aren't shown. Portals you build into the world yourself still work. |
 | `EnableAvatars` | boolean | true | Other players' avatars. `false` draws nothing of everyone else: their avatars still load, unseen, so their bones keep moving and objects attached to them (an [AttachedObject](../components/vr-interaction.md#attachedobject) on any `BS.AvatarBoneName`) stay where they are. Name tags are hidden too, and custom avatars aren't downloaded. Your own avatar isn't affected. |
+| `AvatarSaturation` | number | 1 | How much colour every avatar keeps, on this player's own screen: `1` full colour, `0` black and white, anything between is partly faded. For film noir, old photos or drawings. To change or fade it on its own, use [`SetAvatarSaturation`](#one-setting-the-spawn-point-the-sky). A `SetSettings` call that leaves it at `1` doesn't undo a Scene Settings object's value. A-Frame pages: `sq-avatarsaturation="0"` on the scene. |
 | `EnableGuests` | boolean | true | `false` turns away players who aren't signed in: their load is stopped with a message asking them to sign in. Signed-in players are never turned away. See the note below. |
 | `RefreshRate` | number | 72 | The display refresh rate, on headsets that let apps change it (Quest). The headset's highest supported rate at or below this is used; elsewhere it's ignored. |
 | `ClippingPlane` | Vector2 | (0.02, 1500) | The player's camera near (`x`) and far (`y`) clipping planes, in metres. |
@@ -161,6 +162,10 @@ await scene.SetSpawnPoint(0, 10, 0, 90);
 await scene.SetSkybox("https://example.com/sky.jpg");
 await scene.SetSkybox("");
 
+// Every avatar this player sees goes black and white over 2 seconds, then back to colour at once
+await scene.SetAvatarSaturation(0, 2);
+await scene.SetAvatarSaturation(1);
+
 // Keep players in the loading cage while the page builds the world they will stand on
 await scene.SetWorldBuilding(true);
 await buildMyWorld();
@@ -170,6 +175,7 @@ await scene.SetWorldBuilding(false);
 - **`SetSomeSettings`** takes setting names from the tables above, each with `true`/`false` or a number. Unlike `SetSettings`, it leaves every setting you don't name alone. The app ignores names it doesn't know, and all of them while `SettingsLocked` is on; settings saved on altvr.app still win.
 - **`SetSpawnPoint`** changes only the spawn point. `SettingsLocked` blocks it, as it does the other settings.
 - **`SetSkybox`** takes the address (http or https) of an equirectangular picture: 360° by 180°, twice as wide as it is high. An empty address puts the app's own sky back, and the world's sky goes when the player leaves the world. If the picture can't be loaded, the sky stays as it was and the log says why. `SettingsLocked` doesn't block it.
+- **`SetAvatarSaturation`** takes how much colour avatars keep, from `1` (full colour) to `0` (black and white), and optionally the seconds to fade there. It changes every avatar in the player's view, custom avatars and mirrors included, on that player's screen only: other players see no change unless their page makes the same call. Call it at any time; it starts again at full colour when a page loads. Held objects, name tags and text on avatars keep their colours, and so does the player's own avatar in the menu. While avatars are less than full colour, a custom avatar with its creator's own shader is drawn with the closest [built-in shader](../safety-levels/shaders.md) instead. `SettingsLocked` doesn't block it.
 - **`SetWorldBuilding(true)`** keeps players in the loading cage once the world has loaded, until the page calls `SetWorldBuilding(false)`. The app waits 30 seconds at most, and a new page starts with it off. `SettingsLocked` doesn't block it.
 
 ## Not working yet

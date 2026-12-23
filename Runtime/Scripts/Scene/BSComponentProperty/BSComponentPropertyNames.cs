@@ -371,5 +371,6 @@ namespace BS
         part,
         key,
         takeFromHand,
+        avatarSaturation,
     }
 }

@@ -78,6 +78,20 @@ namespace BS
         /// or more out is still brought back.</summary>
         private bool _EnableDistanceLimit = true;
         public bool EnableDistanceLimit { get { return _EnableDistanceLimit; } set { _EnableDistanceLimit = value; scene.events.OnEnableDistanceLimitChanged.Invoke(value); } }
+        /// <summary>How much colour players' avatars keep, on this player's screen: 1 full colour (unless the space sets it),
+        /// 0 black and white. Every avatar this player sees, custom ones too; nobody else's screen changes. Stored as given; the
+        /// app clamps it when it applies it.</summary>
+        private float _AvatarSaturation = 1f;
+        public float AvatarSaturation { get { return _AvatarSaturation; } set { SetAvatarSaturation(value); } }
+        /// <summary>Seconds the last change of <see cref="AvatarSaturation"/> takes on screen; 0 for at once.</summary>
+        public float AvatarSaturationSeconds { get; private set; }
+        /// <summary>Sets <see cref="AvatarSaturation"/>, fading there from what is on screen over <paramref name="seconds"/>.</summary>
+        public void SetAvatarSaturation(float saturation, float seconds = 0f)
+        {
+            _AvatarSaturation = saturation;
+            AvatarSaturationSeconds = seconds > 0f && !float.IsInfinity(seconds) ? seconds : 0f;
+            scene.events.OnAvatarSaturationChanged.Invoke(saturation);
+        }
         /// <summary>Players can run (hold Shift on desktop, click the left stick in VR). On unless the space turns it off;
         /// off, everyone moves at the space's walking speed only.</summary>
         private bool _EnableRun = true;
@@ -706,6 +720,7 @@ namespace BS
             EnableSafetyNet = true;
             SafetyNetHeight = -250f;
             EnableDistanceLimit = true;
+            AvatarSaturation = 1f;
             EnableRun = true;
             TeleportMaxRange = 0f;
             EnableBrowserStreaming = true;

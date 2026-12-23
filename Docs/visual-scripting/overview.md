@@ -188,6 +188,7 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Node | Purpose |
 |------|---------|
 | Get Space URL | Get the current space URL |
+| Set Avatar Saturation | Set how much colour every avatar keeps on this player's screen: `Saturation` from 1 (full colour) to 0 (black and white), over `Fade Seconds` (0 for at once). Nobody else's view changes |
 | Set World Option | Set the toggle state of a **BS World Option**. The object input defaults to this object |
 | Get Users | Get the users in the space, as a list of BSUser |
 | Go To URL | Send the local player to another space by its `URL` (http or https only); the server picks the instance. Ignored while a space is loading, this one included, so not straight from On Start; in SDK Play Mode it only logs |
