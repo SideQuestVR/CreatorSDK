@@ -4,16 +4,14 @@ using UnityEngine;
 namespace BS
 {
     /// <summary>
-    /// On the root of a custom avatar: how it walks, runs, turns, crouches and jumps. It starts from one of the app's
-    /// locomotion styles and replaces any of that style's clips with the avatar's own humanoid clips, slot by slot; a slot
-    /// it leaves empty plays the style's clip. The slots are the app's locomotion blend tree. Each own clip carries its travel
-    /// speed (or turn rate), measured by the Avatar Creator on this avatar, so the feet match the ground. The Avatar Creator adds it.
+    /// On the root of a custom avatar: which of the app's locomotion styles it walks, runs, turns, crouches and jumps with.
+    /// Without it the avatar walks as its wearer's usual look does. The Avatar Creator adds it.
     /// </summary>
     [DisallowMultipleComponent]
     [AddComponentMenu("")]
     public sealed class BSAvatarLocomotion : MonoBehaviour
     {
-        /// <summary>The app's locomotion styles: the clips a slot left empty plays.</summary>
+        /// <summary>The app's locomotion styles.</summary>
         public enum Style { Male, Female, Robot, Zombie }
 
         /// <summary>The app's locomotion blend tree, one clip each.</summary>
@@ -44,7 +42,8 @@ namespace BS
         public const float MaxSpeed = 12f, MaxTurnRate = 720f;
 
         public Style style;
-        public Clip[] clips = Array.Empty<Clip>();
+        /// <summary>Not played: avatars made before own clips were taken out still carry them, and still load.</summary>
+        [HideInInspector] public Clip[] clips = Array.Empty<Clip>();
 
         /// <summary>The slot's name in the app's locomotion controller and style set.</summary>
         public static string AppName(Slot slot) => slot switch
@@ -63,24 +62,6 @@ namespace BS
             or Slot.StrafeWalkRight or Slot.StrafeRunLeft or Slot.StrafeRunRight or Slot.CrouchWalk;
 
         public static bool Turns(Slot slot) => slot is Slot.TurnLeft or Slot.TurnRight;
-
-        /// <summary>The avatar's own clip for <paramref name="slot"/>; null: the style's.</summary>
-        public AnimationClip For(Slot slot)
-        {
-            if (clips == null) return null;
-            foreach (var entry in clips)
-                if (entry.slot == slot && entry.clip != null) return entry.clip;
-            return null;
-        }
-
-        /// <summary>The measured speed of the avatar's own clip for <paramref name="slot"/>; 0: none, or the style's.</summary>
-        public float SpeedOf(Slot slot)
-        {
-            if (clips == null) return 0f;
-            foreach (var entry in clips)
-                if (entry.slot == slot && entry.clip != null) return entry.speed;
-            return 0f;
-        }
 
         /// <summary>What keeps this from working, in plain words; null when nothing does. Checked on the prefab and before it loads.</summary>
         public string Problem()
