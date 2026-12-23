@@ -27,9 +27,9 @@ namespace BS.VisualScripting
             {
                 var code = flow.GetValue<string>(jsCode);
                 var returnCode = flow.GetValue<string>(returnId);
-                // BS (perf): with no Return ID nobody listens for the result, so ask for no reply at all
+                // BS (perf): with no Return ID, and no On BS Callback that a blank ID can reach, ask for no reply at all
                 // (SdkPerf.InjectJsNoReplyWithoutId): one bridge crossing instead of two, and no callback dispatch.
-                if (SdkPerf.InjectJsNoReplyWithoutId && string.IsNullOrWhiteSpace(returnCode))
+                if (SdkPerf.InjectJsNoReplyWithoutId && string.IsNullOrWhiteSpace(returnCode) && !OnJsReturnValue.BlankIdCanMatch)
                 {
                     BSScene.Instance().link.pipe.view.EvaluateJS(code, null);
                     return outputTrigger;

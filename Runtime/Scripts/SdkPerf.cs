@@ -24,7 +24,10 @@ namespace BS
         /// </summary>
         public static bool KeyedJsCallbacks = true;
 
-        /// <summary>Inject JS with no Return ID asks for no reply: nothing comes back over the bridge for it.</summary>
+        /// <summary>
+        /// Inject JS with no Return ID asks for no reply: nothing comes back over the bridge for it. Off by itself once a
+        /// loaded graph has an On BS Callback that a blank Return ID can reach (OnJsReturnValue.BlankIdCanMatch).
+        /// </summary>
         public static bool InjectJsNoReplyWithoutId = true;
 
         /// <summary>BSObjectId.SyncProperties returns before allocating when nothing it watches can have changed.</summary>
