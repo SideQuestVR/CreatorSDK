@@ -134,7 +134,9 @@ namespace BS
         {
             internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UnityEngine.Object, UnityIdBox> All =
                 new System.Runtime.CompilerServices.ConditionalWeakTable<UnityEngine.Object, UnityIdBox>();
-            static int last;
+            // Not from 0: a component keeps its two ids side by side, and IL2CPP's garbage collector reads such a pair
+            // in a large object as an address, id x 4 GB. On Android ids 105 to 118 fell in the heap and kept big arrays.
+            static int last = 1024;
             internal readonly int value = Interlocked.Increment(ref last);
         }
 
