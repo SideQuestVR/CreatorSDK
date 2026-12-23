@@ -130,6 +130,14 @@ namespace BS.SDKEditor.BuildChecks
         public static BuildCheckTarget ForAsset(Object asset) =>
             new BuildCheckTarget { Asset = asset, Label = asset != null ? AssetDatabase.GetAssetPath(asset) : "(missing)" };
 
+        /// <param name="note">Shown before the path, e.g. "Rock01, 12.4 MB".</param>
+        public static BuildCheckTarget ForAsset(Object asset, string note)
+        {
+            var target = ForAsset(asset);
+            target.Label = string.IsNullOrEmpty(target.Label) ? note : $"{note}: {target.Label}";
+            return target;
+        }
+
         public static BuildCheckTarget ForObject(GameObject go, string scenePath)
         {
             var siblings = new List<int>();

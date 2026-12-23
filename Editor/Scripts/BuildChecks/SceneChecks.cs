@@ -866,7 +866,15 @@ namespace BS.SDKEditor.BuildChecks
                 "The scene is heavy for Quest: " + SceneQuickStats.FormatSummary(stats),
                 $"A comfortable budget for a whole space on Quest is about {TriangleBudget:N0} triangles and " +
                 $"{TextureMemoryBudget / (1024 * 1024):N0} MB of textures (estimated from the scene's assets). Heavy spaces load slowly " +
-                "and run badly on headsets. ANALYZE BUNDLE shows what takes the space."));
+                "and run badly on headsets. ANALYZE BUNDLE shows what takes the space.")
+                .WithTargets(stats.TriangleCount > TriangleBudget ? HeaviestMeshes(context) : Enumerable.Empty<BuildCheckTarget>()));
         }
+
+        /// <summary>The five meshes with the most triangles, the first ones to simplify or give LODs.</summary>
+        static IEnumerable<BuildCheckTarget> HeaviestMeshes(BuildCheckContext context) =>
+            WorldAssets.Of(context).OfType<Mesh>()
+                .Select(mesh => (mesh, triangles: Enumerable.Range(0, mesh.subMeshCount).Sum(i => (long)mesh.GetIndexCount(i)) / 3))
+                .OrderByDescending(entry => entry.triangles).Take(5)
+                .Select(entry => BuildCheckTarget.ForAsset(entry.mesh, $"{entry.mesh.name}, {entry.triangles:N0} triangles"));
     }
 }
