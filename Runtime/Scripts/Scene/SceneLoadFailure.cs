@@ -25,6 +25,11 @@ namespace BS
         Exception,
         /// <summary>The player cancelled the load.</summary>
         UserCancel,
+        /// <summary>
+        /// Not a failed load: the host closed the world with nowhere to send the player (<see cref="BSScene.LeaveToLoadingScreen"/>:
+        /// kicked, banned, their account joined from another device). The host says why itself.
+        /// </summary>
+        LeftWorld,
     }
 
     /// <summary>

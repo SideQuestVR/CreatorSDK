@@ -206,6 +206,13 @@ namespace BS
             // }
             else if (msg.StartsWith(APICommands.SCENE_READY))
             {
+                // The blank page a closed world was replaced by (BSScene.LeaveToLoadingScreen) is no world: nobody is told
+                // it is ready, or a host would join the room of the world that was left (CurrentUrl is still that world).
+                if (scene.HasLeftWorld)
+                {
+                    LogLine.Do(LogLine.banterColor, LogTag.Banter, "Ignoring scene ready from the blank page of a closed world.");
+                    return;
+                }
                 scene.state = SceneState.SCENE_READY;
                 scene.events.OnSceneReady.Invoke();
                 LogLine.Do(LogLine.banterColor, LogTag.Banter, "Banter Scene Loaded.");

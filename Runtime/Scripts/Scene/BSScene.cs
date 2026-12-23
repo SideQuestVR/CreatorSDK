@@ -3570,8 +3570,9 @@ namespace BS
             }
         }
         /// <summary>
-        /// Optional host hook (the app's Pre-download Worlds): asked for every trip out of an open world, before anything of
-        /// the world being left closes; never for a reload, or a load with the loading screen already up.
+        /// Optional host hook, the gate for a trip (despite its name: the app checks there that the next world will let the
+        /// player in, and waits for a Pre-download Worlds download): asked for every trip out of an open world, before
+        /// anything of the world being left closes; never for a reload, or a load with the loading screen already up.
         /// <list type="bullet">
         /// <item>Null back: the load starts at once, exactly as without the hook.</item>
         /// <item>A task: the world stays open and <see cref="loading"/> stays false (so other joins still go through) until
@@ -3612,7 +3613,8 @@ namespace BS
 
         /// <summary>
         /// <see cref="LoadUrl"/> without asking <see cref="PreDownload"/>: for the host's own redirects (a kick, a ban, the
-        /// AFK world), which must not wait in the world being left. Ends a trip the hook was holding, as any load does.
+        /// way back after a refused join), which must not wait in the world being left. Ends a trip the hook was holding,
+        /// as any load does.
         /// </summary>
         public Task LoadUrlNow(string url, bool isLoadingOpen = false)
         {
@@ -3620,22 +3622,69 @@ namespace BS
             return ObserveLoadFailure(StartLoad(url, isLoadingOpen), url);
         }
 
-        /// <summary>The load as it always started. Not observed here: the caller is.</summary>
-        Task StartLoad(string url, bool isLoadingOpen)
+        /// <summary>
+        /// Closes the open world with nowhere to go: the player is left on the loading screen, which shows
+        /// <paramref name="title"/> and <paramref name="message"/>, as after a failed load (<see cref="BSSceneEvents.OnLoadFailed"/>
+        /// with <see cref="SceneLoadFailureKind.LeftWorld"/>). For a host that must take the player out of a world and has no
+        /// world to send them to (kicked, banned, their account joined from another device). The world goes as it does
+        /// for any load (its user-leaving event first, then a blank page replaces its page, so its room is left and its
+        /// objects are destroyed). <see cref="CurrentUrl"/> stays the world that was left, so a retry goes back in.
+        /// Never waits for <see cref="PreDownload"/>, and ends a trip it was holding, as any load does. Replaced by any
+        /// newer load, as a load is.
+        /// </summary>
+        public Task LeaveToLoadingScreen(string title, string message)
         {
+            EndPreDownloadWait();
+            string url = CurrentUrl;
+            return ObserveLoadFailure(StartLoad(url, isLoadingOpen: false, new LeaveNote(title, message)), url);
+        }
+
+        /// <summary>
+        /// True from the moment <see cref="LeaveToLoadingScreen"/> replaces the world's page with its blank one until the next
+        /// load starts: the player is on the loading screen with no world, and <see cref="CurrentUrl"/> is the world that was
+        /// left. The blank page's scene-ready is not passed on (<see cref="BSSceneEvents.OnSceneReady"/>), so nothing joins
+        /// that world's room again.
+        /// </summary>
+        public bool HasLeftWorld { get; private set; }
+
+        /// <summary>Why <see cref="LeaveToLoadingScreen"/> closed the world, for the loading screen.</summary>
+        sealed class LeaveNote
+        {
+            public readonly string Title;
+            public readonly string Message;
+            public LeaveNote(string title, string message) { Title = title; Message = message ?? ""; }
+        }
+
+        /// <summary>
+        /// The page a world's page is replaced by when <see cref="LeaveToLoadingScreen"/> closes it: an empty document, as a
+        /// data: URL like the missing-world page, with the marker that keeps Ora's error page from replacing it.
+        /// </summary>
+        internal static readonly string LeftWorldPageUrl = MissingWorldPage.DataUrlPrefix +
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
+                "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title></title></head><body></body></html>")) +
+            MissingWorldPage.OraDefaultMarkerFragment;
+
+        /// <summary>The load as it always started. Not observed here: the caller is.</summary>
+        Task StartLoad(string url, bool isLoadingOpen) => StartLoad(url, isLoadingOpen, null);
+
+        /// <param name="leave">Set by <see cref="LeaveToLoadingScreen"/>: no world is loaded, the load ends failed with these words.</param>
+        Task StartLoad(string url, bool isLoadingOpen, LeaveNote leave)
+        {
+            string pageUrl = leave != null ? LeftWorldPageUrl : url;
             // The world being left gets its user-leaving event first, while it can still write to the room. Nothing
             // listening (the usual case): the load starts as it always has, without even working out the reason.
             if (!BSPreLeave.HasListeners)
-                return LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
-            var preLeave = BSPreLeave.RunAsync(this, BSPreLeave.ReasonFor(this, url));
+                return LoadUrlInternal(url, pageUrl, isLoadingOpen, isFallback: false, leave);
+            // Leaving for nowhere is not a reload of the same address, which is what ReasonFor would call it.
+            var preLeave = BSPreLeave.RunAsync(this, leave != null ? BSPreLeave.ReasonSwitch : BSPreLeave.ReasonFor(this, url));
             if (preLeave.IsCompleted)
-                return LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
+                return LoadUrlInternal(url, pageUrl, isLoadingOpen, isFallback: false, leave);
             // Loading from now on, as LoadUrlInternal would have said at once: the guards on `loading` (portals, the
             // page's own LoadUrl, menu joins, rejoins) must refuse while the world leaves, or the leaving world could
             // send the player somewhere else, or back into itself, from its own handler.
             loading = true;
             pendingUrl = url;
-            return LoadAfterPreLeave(preLeave, url, isLoadingOpen);
+            return LoadAfterPreLeave(preLeave, url, isLoadingOpen, leave);
         }
 
         void EndPreDownloadWait()
@@ -3690,7 +3739,7 @@ namespace BS
         /// <summary>The user-leaving hook is running: the world being left is still open, its handlers still running.</summary>
         public bool IsPreLeaving => pendingUrl != null;
 
-        async Task LoadAfterPreLeave(Task preLeave, string url, bool isLoadingOpen)
+        async Task LoadAfterPreLeave(Task preLeave, string url, bool isLoadingOpen, LeaveNote leave = null)
         {
             int load = ++loadsAfterPreLeave;
             pendingUrl = url;
@@ -3700,7 +3749,7 @@ namespace BS
             if (load != loadsAfterPreLeave)
                 throw new OperationCanceledException($"Loading {url} was replaced by a newer load while the world was leaving.");
             pendingUrl = null;
-            await LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
+            await LoadUrlInternal(url, leave != null ? LeftWorldPageUrl : url, isLoadingOpen, isFallback: false, leave);
         }
 
         /// <summary>
@@ -3753,11 +3802,15 @@ namespace BS
         }
 
         /// <param name="displayUrl">What this load is, to everyone outside: CurrentUrl, home checks, the cage, OnUnitySceneLoad.</param>
-        /// <param name="pageUrl">What the space browser actually navigates to. Same as displayUrl except for the fallback page.</param>
-        async Task LoadUrlInternal(string displayUrl, string pageUrl, bool isLoadingOpen, bool isFallback)
+        /// <param name="pageUrl">What the space browser actually navigates to. Same as displayUrl except for the fallback page
+        /// and a leave's blank page.</param>
+        /// <param name="leave">Set by <see cref="LeaveToLoadingScreen"/>: the world goes, nothing is loaded, and the load ends
+        /// failed on the loading screen with these words.</param>
+        async Task LoadUrlInternal(string displayUrl, string pageUrl, bool isLoadingOpen, bool isFallback, LeaveNote leave = null)
         {
             state = SceneState.NONE;
             loading = true;
+            HasLeftWorld = false; // a new load: whatever page comes next is a world again
             // The cage hides long frames: the scheduler spends up to 25 ms a frame on the world's queued creation.
             // Ended by StopLoadingMode, once this load stops waiting (before the cage opens), or by Cancel.
             UnityMainThreadTaskScheduler.Default.SetLoading(true);
@@ -3808,6 +3861,18 @@ namespace BS
                         return;
                     }
                     await ResetScene();
+                    if (leave != null)
+                    {
+                        // Leaving for nowhere. Not over a newer load that started while the cage closed.
+                        if (IsSuperseded(tcs)) return;
+                        // The blank page replaces the world's: its OnLoad tears the old world down and the host leaves its
+                        // room, as for any load. Nothing waits for that page to be ready; the load ends here, failed, and
+                        // the failure holds whatever the blank page reports later (HasLoadFailed until the next load).
+                        HasLeftWorld = true;
+                        await link.LoadUrl(pageUrl, () => true);
+                        CancelFor(tcs, leave.Message, false, SceneLoadFailureKind.LeftWorld, leave.Title);
+                        return;
+                    }
                     if (!isFallback)
                     {
                         // The fallback keeps the original URL as CurrentUrl; asking the API about a
