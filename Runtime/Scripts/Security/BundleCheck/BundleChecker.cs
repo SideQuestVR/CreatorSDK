@@ -1322,6 +1322,9 @@ namespace BS.Security
                         if (script.Candidates.Length == 0) continue; // a missing script: inert
                         script.Class2 = BundleCheckPolicy.Worst(script.Candidates);
                         if (script.Class2 != BundleCheckPolicy.ScriptClass.Denied) continue;
+                        // Player content is judged by its own table, by exact type: JiggleRig is listed there, though worlds may
+                        // not use its assembly.
+                        if (options.ObjectRules && options.Profile.IsAllowedScript(script.Candidates)) continue;
                         var playerInput = true;
                         foreach (var type in script.Candidates) playerInput &= IsPlayerInput(type);
                         if (playerInput && options.NarrowPatterns == BundleSeverity.Warn)

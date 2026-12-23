@@ -56,6 +56,39 @@ namespace BS.SDKEditor.Tests
         [TestCase("BS.SDK.dll", "BS", "BSGrababble")]
         public void AListedScriptPasses(string assembly, string ns, string cls) => AssertPassed(CheckObject(ScriptedObject(assembly, ns, cls)));
 
+        /// <summary>Its assembly is denied to worlds, but the object and avatar tables list it (custom avatars with jiggle were refused).</summary>
+        [Test]
+        public void AJiggleRigPassesInPlayerContentOnly()
+        {
+            const string assembly = "com.gator-dragon-games.jigglephysics.dll", space = "GatorDragonGames.JigglePhysics";
+            var rig = ScriptedObject(assembly, space, "JiggleRig");
+            AssertPassed(CheckObject(rig));
+            AssertPassed(Check(rig, BundleCheckOptions.Avatar()));
+            AssertRefused(Check(rig, BundleCheckOptions.Kit()), BundleRule.DeniedScript);
+            // Nothing else in that assembly.
+            var other = ScriptedObject(assembly, space, "JiggleUpdateExample");
+            AssertRefused(CheckObject(other), BundleRule.DeniedScript);
+            AssertRefused(Check(other, BundleCheckOptions.Avatar()), BundleRule.DeniedScript);
+        }
+
+        /// <summary>The world lists must not refuse what the object and avatar tables allow.</summary>
+        [Test]
+        public void NoListedScriptIsDenied()
+        {
+            foreach (var options in new[] { BundleCheckOptions.Object(), BundleCheckOptions.Avatar() })
+            {
+                foreach (var name in options.Profile.Components.Keys.Concat(options.Profile.Assets))
+                {
+                    foreach (var type in BundleTypeResolver.ResolveTypeName(name) ?? Array.Empty<Type>())
+                    {
+                        if (!typeof(UnityEngine.MonoBehaviour).IsAssignableFrom(type)) continue;
+                        var verdict = Check(ScriptedObject(type.Assembly.GetName().Name + ".dll", type.Namespace, type.Name), options);
+                        Assert.IsFalse(verdict.Reasons.Any(r => r.Rule == BundleRule.DeniedScript), options.KindName + ", " + verdict.Describe(name));
+                    }
+                }
+            }
+        }
+
         [TestCase("BSTeleporter")]
         [TestCase("BSSettings")]
         [TestCase("BSPortal")]

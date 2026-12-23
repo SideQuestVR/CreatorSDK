@@ -23,7 +23,7 @@ namespace BS.Security
     internal static class BundleCheckPolicy
     {
         /// <summary>Bump when a rule changes what gets refused: every cached verdict is judged again.</summary>
-        internal const int CheckerVersion = 3;
+        internal const int CheckerVersion = 4;
 
         // ------------------------------------------------------------------ built-in copies of the guard's lists (fallback)
 
