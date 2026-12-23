@@ -95,8 +95,16 @@ namespace BS
             gltfCache.Clear();
             downloadProgress.Clear();
             // Imports nobody shows go now; the rest go with their last copy.
+            ReleaseUnheldImports();
+        }
+
+        /// <summary>Destroys the imports no living component shows. Also run once a left world's objects are gone.</summary>
+        internal static void ReleaseUnheldImports()
+        {
             foreach (var pair in new List<KeyValuePair<string, SharedImport>>(sharedImports))
             {
+                // One on an object that was never active gets no OnDestroy from Unity, so it never gave its copy back.
+                pair.Value.Users -= pair.Value.Holders.RemoveAll(holder => holder == null);
                 DisposeSharedIfUnused(pair.Key, pair.Value);
             }
         }
@@ -209,6 +217,8 @@ namespace BS
             public readonly HashSet<UnityEngine.Object> Assets = new HashSet<UnityEngine.Object>();
             /// <summary>Components showing a copy.</summary>
             public int Users;
+            /// <summary>The components counted in Users that have adopted their copy.</summary>
+            public readonly List<BSGLTF> Holders = new List<BSGLTF>();
             /// <summary>Components waiting for the import to finish.</summary>
             public int Waiting;
         }
@@ -340,7 +350,8 @@ namespace BS
             var url = sharedUrl;
             sharedEntry = null;
             sharedUrl = null;
-            if (entry == null) return;
+            // Not among the holders: ClearCache has counted this one out already.
+            if (entry == null || !entry.Holders.Remove(this)) return;
             entry.Users--;
             DisposeSharedIfUnused(url, entry);
         }
@@ -536,6 +547,7 @@ namespace BS
                         adoptedHere = true;
                         sharedEntry = entry;
                         sharedUrl = absoluteUrl;
+                        entry.Holders.Add(this);
                         go.transform.SetParent(transform, false);
                         go.transform.name = ModelName(absoluteUrl);
 

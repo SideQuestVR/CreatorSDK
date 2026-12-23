@@ -622,6 +622,24 @@ namespace BS
             LogLine.Do(LogLine.banterColor, LogTag.Banter, "Creating instance: " + instanceId);
         }
         public string instanceId { get; private set; }
+        /// <summary>
+        /// What only a check for destroyed objects can find, a frame later: Destroy takes effect at the end of this one.
+        /// </summary>
+        static async void SweepOnceGone()
+        {
+            try
+            {
+                await new WaitForSecondsRealtime(0.1f);
+                BSGLTF.ReleaseUnheldImports();
+                // Visual Scripting does this when a scene unloads, which leaving a world without a bundle never does.
+                GraphReference.FreeInvalidInterns();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+        }
+
         public void Destroy()
         {
             LogLine.Do(LogLine.banterColor, LogTag.Banter, "Destroying instance: " + instanceId);
@@ -629,6 +647,14 @@ namespace BS
             {
                 return;
             }
+            // The panels that showed these go with the world. Not in the editor: a panel in the creator's own open scene
+            // stays when the page reloads, and its picture with it.
+            if (!Application.isEditor)
+            {
+                BS.UI.Bridge.UIElementBridge.ClearTextureCache();
+                BS.UI.Core.UIElementResolver.ClearCache();
+            }
+            if (Application.isPlaying) SweepOnceGone();
             parentTransform.gameObject.name = "[Destroying] " + parentTransform.gameObject.name;
             GameObject.Destroy(parentTransform.gameObject);
             if (LeftHand != null)
