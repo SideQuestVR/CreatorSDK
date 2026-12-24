@@ -61,6 +61,7 @@ namespace BS
     - `customAvatarScriptingAllowed` - Custom avatars run their scripts here. Off by default.
     - `isCustomAvatarScriptingLocked` - Turns custom avatars' scripts off. Once on it stays on until the space is left or rejoined.
     - `avatarSaturation` - How much colour players' avatars keep, on each player's own screen: 1 (the default) full colour, 0 black and white. Every avatar that player sees, custom ones too.
+    - `playerScale` - How big players are here: 1 (the default) their normal size, 0.5 half of it, 2 double, from 0.25 to 4. Reach, steps, jumps and speed grow or shrink with them, and everyone sees them at that size.
 
     **Code Example**
     ```js
@@ -244,6 +245,13 @@ namespace BS
         [Range(0f, 1f)]
         [See(initial = "1")][SerializeField] internal float avatarSaturation = 1f;
 
+        [Header("Player size")]
+        [Tooltip("How big players are in this space: 1 (the default) is their normal size, 0.5 half of it, 2 double. Their " +
+                 "reach, steps, jumps and speed go with it, and everyone sees them at that size. Scripts can change it in " +
+                 "play, for each player on their own.")]
+        [Range(0.25f, 4f)]
+        [See(initial = "1")][SerializeField] internal float playerScale = 1f;
+
         bool started;
         // The settings object (it is recreated on every page load) that this component locked, if any.
         // Its own locks don't stop it; locks set by anything else do.
@@ -342,6 +350,8 @@ namespace BS
                 if (Has(PropertyName.enableGuests, enableGuests)) settings.EnableGuests = enableGuests;
                 if (Has(PropertyName.refreshRate, refreshRate)) settings.RefreshRate = refreshRate;
                 if (Has(PropertyName.clippingPlane, clippingPlane)) settings.ClippingPlane = clippingPlane;
+                // Applying every value, 1 is where everyone starts and no choice: a script may have sized this player already.
+                if (Has(PropertyName.playerScale, playerScale) && (changed != null || playerScale != 1f)) settings.PlayerScale = playerScale;
             }
             if (!settings.IsPhysicsSettingsLocked || lockedPhysicsSettings == settings)
             {

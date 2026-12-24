@@ -489,7 +489,7 @@ namespace BS.LocalMultiplayer.Attachments
                         new ConstraintSource { sourceTransform = attachTarget, weight = 1 }
                     };
                     _attached.parentConstraint.SetSources(sources);
-                    _attached.parentConstraint.translationOffsets = new Vector3[] { _attached.data.attachmentPosition };
+                    _attached.parentConstraint.translationOffsets = new Vector3[] { _attached.data.attachmentPosition * global::SideQuest.FlexaBody.PlayerScale.Value };
                     _attached.parentConstraint.rotationOffsets = new Vector3[] { _attached.data.attachmentRotation.eulerAngles };
                     _attached.parentConstraint.constraintActive = true;
                     MakeKinematicWhileAttached(_attached);
@@ -591,6 +591,21 @@ namespace BS.LocalMultiplayer.Attachments
             Debug.Log($"[LocalMP][Attachments] Released {gone.Count} held object(s) whose scene unloaded.");
         }
 
+        // An offset is in the holder's own metres, as it is on a body-driven point and on everyone else's screen. A
+        // ParentConstraint takes no notice of its source's scale, so a hand or head point's offset is given at the player's size.
+        float _offsetSize = 1f;
+
+        void SizeConstraintOffsets()
+        {
+            float size = global::SideQuest.FlexaBody.PlayerScale.Value;
+            if (size == _offsetSize) return;
+            _offsetSize = size;
+            foreach (var attachment in _attachments.Values)
+                if (attachment != null && !attachment.isDestroyed && attachment.isAttached && !attachment.bodyDriven && attachment.data != null
+                    && attachment.data.avatarAttachmentType == AvatarAttachmentType.AttachToAvatar && attachment.parentConstraint != null)
+                    attachment.parentConstraint.translationOffsets = new[] { attachment.data.attachmentPosition * size };
+        }
+
         /// <summary>
         /// Poses body-driven local attachments on their target. Runs in onBeforeRender, which is after every
         /// LateUpdate — so after FlexaBody has posed this frame's avatar. Same offset semantics as the remote
@@ -600,6 +615,7 @@ namespace BS.LocalMultiplayer.Attachments
         {
             if (!IsLive)
                 return;
+            SizeConstraintOffsets();
             // OnLocalAvatarChanged: the avatar was bound, swapped or torn down, so every body-driven attachment finds its
             // target again: nothing follows a destroyed bone, or stays on the torso once a posed body exists.
             var avatar = _player != null ? _player.Avatar : null;

@@ -41,6 +41,8 @@ namespace BS
         public const string SafetyNetHeight = "SafetyNetHeight";
         public const string EnableDistanceLimit = "EnableDistanceLimit";
         public const string AvatarSaturation = "AvatarSaturation";
+        public const string PlayerScale = "PlayerScale";
+        public const string PlayerHeight = "PlayerHeight";
         public const string EnableRun = "EnableRun";
         public const string TeleportMaxRange = "TeleportMaxRange";
         public const string EnableBrowserStreaming = "EnableBrowserStreaming";
@@ -4675,6 +4677,16 @@ namespace BS
                                  break;
                              case SettingsMap.EnableRun:
                                  settings.EnableRun = PageAbility(setting[1], settings.EnableRun, SettingsMap.EnableRun, c => c.enableRun);
+                                 break;
+                             // SetSettings sends the size every time, so one meant for something else would undo a BS Settings
+                             // object's value or SetPlayerScale/SetPlayerHeight: only a value SetSettings itself changed counts.
+                             case SettingsMap.PlayerScale:
+                                 if ((named || settings.PageChanged(setting[0], setting[1])) && NumberFormat.TryParse(setting[1], out var playerScale))
+                                     settings.PlayerScale = playerScale;
+                                 break;
+                             // Never in SetSettings: SetPlayerHeight sends it alone.
+                             case SettingsMap.PlayerHeight:
+                                 if (NumberFormat.TryParse(setting[1], out var playerHeight)) settings.PlayerHeight = playerHeight;
                                  break;
                              case SettingsMap.TeleportMaxRange:
                                  settings.TeleportMaxRange = NumberFormat.Parse(setting[1]);

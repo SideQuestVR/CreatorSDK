@@ -2436,6 +2436,7 @@ BS.BSSettings.PhysicsHandSpringiness
 BS.BSSettings.PhysicsJumpStrength
 BS.BSSettings.PhysicsMoveAcceleration
 BS.BSSettings.PhysicsMoveSpeed
+BS.BSSettings.PlayerScale
 BS.BSSettings.ReferenceEquals
 BS.BSSettings.Refresh
 BS.BSSettings.RefreshRate
@@ -5722,6 +5723,7 @@ BS.BanterSettings.PhysicsHandSpringiness
 BS.BanterSettings.PhysicsJumpStrength
 BS.BanterSettings.PhysicsMoveAcceleration
 BS.BanterSettings.PhysicsMoveSpeed
+BS.BanterSettings.PlayerScale
 BS.BanterSettings.ReferenceEquals
 BS.BanterSettings.Refresh
 BS.BanterSettings.RefreshRate
@@ -9138,6 +9140,7 @@ Banter.SDK.BSSettings.PhysicsHandSpringiness
 Banter.SDK.BSSettings.PhysicsJumpStrength
 Banter.SDK.BSSettings.PhysicsMoveAcceleration
 Banter.SDK.BSSettings.PhysicsMoveSpeed
+Banter.SDK.BSSettings.PlayerScale
 Banter.SDK.BSSettings.ReferenceEquals
 Banter.SDK.BSSettings.Refresh
 Banter.SDK.BSSettings.RefreshRate
@@ -12424,6 +12427,7 @@ Banter.SDK.BanterSettings.PhysicsHandSpringiness
 Banter.SDK.BanterSettings.PhysicsJumpStrength
 Banter.SDK.BanterSettings.PhysicsMoveAcceleration
 Banter.SDK.BanterSettings.PhysicsMoveSpeed
+Banter.SDK.BanterSettings.PlayerScale
 Banter.SDK.BanterSettings.ReferenceEquals
 Banter.SDK.BanterSettings.Refresh
 Banter.SDK.BanterSettings.RefreshRate

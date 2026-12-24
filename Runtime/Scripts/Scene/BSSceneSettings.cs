@@ -92,6 +92,52 @@ namespace BS
             AvatarSaturationSeconds = seconds > 0f && !float.IsInfinity(seconds) ? seconds : 0f;
             scene.events.OnAvatarSaturationChanged.Invoke(saturation);
         }
+        /// <summary>How big this player is in the world: 1 their normal size (unless the space sets it), 0.5 half of it, 2
+        /// double. Only the player this client belongs to; everyone sees them at that size. Setting it ends a
+        /// <see cref="PlayerHeight"/>. Stored as given; the app keeps it within 0.25 to 4 and reads it
+        /// every frame.</summary>
+        private float _PlayerScale = 1f;
+        public float PlayerScale { get { return _PlayerScale; } set { _PlayerScale = value; _PlayerHeight = 0f; } }
+        /// <summary>How tall this player is made, head to sole in metres, whatever their own height; 0 while
+        /// <see cref="PlayerScale"/> says their size instead. The last one set counts. Not a height (0 or less): their normal
+        /// size.</summary>
+        private float _PlayerHeight = 0f;
+        public float PlayerHeight
+        {
+            get { return _PlayerHeight; }
+            set
+            {
+                if (!(value > 0f)) { PlayerScale = 1f; return; }
+                _PlayerScale = 1f;
+                _PlayerHeight = value;
+            }
+        }
+        // How much taller a body is, head to sole, than its eyes are high: the built-in avatars' own, 1.75 m with the eyes at
+        // 1.63 m (AvatarPosture.HeightBaseCm, AvatarBodyHeight.StandardEye).
+        const float HeightPerEyeHeight = 1.75f / 1.63f;
+        /// <summary>The size to give a player whose avatar's eyes are <paramref name="eyeHeight"/> metres up at normal size:
+        /// <see cref="PlayerHeight"/> against their own full height while the space asks for a height, or
+        /// <see cref="PlayerScale"/>.</summary>
+        public float PlayerScaleFor(float eyeHeight) =>
+            _PlayerHeight <= 0f ? _PlayerScale : eyeHeight > 0.2f ? _PlayerHeight / (eyeHeight * HeightPerEyeHeight) : 1f;
+        /// <summary>
+        /// The nearest a near clipping plane goes for a tiny player, in metres. Quest's depth is 24-bit fixed point, whose
+        /// steps at a distance grow as the near plane comes in: with 0.005 (0.02 for a player of a quarter size), surfaces
+        /// 1 cm apart flicker from about 30 m, with 0.01 from about 40 m, with 0.02 from about 60 m. PC's is 32-bit floating
+        /// point and reversed, which a small near plane costs nothing.
+        /// </summary>
+        public static float LeastNearClip => Application.isMobilePlatform ? 0.01f : 0.005f;
+        /// <summary>
+        /// The near clipping plane for a player of size <paramref name="playerScale"/>, from the space's own for a normal one:
+        /// their eyes, hands and menu are that much closer together, and a camera's planes are in world metres whatever scale
+        /// it has. A tiny player's stops at <paramref name="least"/>, or at the space's own when that is nearer still; a giant's
+        /// stops well before the far plane. The far plane is not scaled: the space stays its size.
+        /// </summary>
+        public static float NearClipFor(float near, float far, float playerScale, float least)
+        {
+            float scaled = near * playerScale;
+            return playerScale < 1f ? Mathf.Max(scaled, Mathf.Min(near, least)) : Mathf.Min(scaled, Mathf.Max(near, far * 0.5f));
+        }
         /// <summary>Players can run (hold Shift on desktop, click the left stick in VR). On unless the space turns it off;
         /// off, everyone moves at the space's walking speed only.</summary>
         private bool _EnableRun = true;
@@ -721,6 +767,7 @@ namespace BS
             SafetyNetHeight = -250f;
             EnableDistanceLimit = true;
             AvatarSaturation = 1f;
+            PlayerScale = 1f;
             EnableRun = true;
             TeleportMaxRange = 0f;
             EnableBrowserStreaming = true;

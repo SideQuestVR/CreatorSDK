@@ -11,7 +11,7 @@ namespace BS
     /// </summary>
     /// <remarks>
     /// Every setting a page's SetSettings sends is on the site, apart from ones that aren't rules for players: the
-    /// spawn point, how much colour avatars keep, the locks (nothing in the world changes the site's values anyway), the A-Frame pose extras and
+    /// spawn point, how much colour avatars keep, how big a player is, the locks (nothing in the world changes the site's values anyway), the A-Frame pose extras and
     /// Visual Scripting acceleration. Guests, capacity and object spawning are the site's own switches, which the
     /// server checks, so a world's own values for those still apply as well.
     /// </remarks>
@@ -124,7 +124,7 @@ namespace BS
             { SettingsMap.PhysicsGrappleSpringiness, BSSceneSettings.Defaults.PhysicsGrappleSpringiness },
             { SettingsMap.PhysicsGorillaMode, false },
             // Not the site's: here so that a page's SetSettings for something else leaves a BS Settings object's value alone.
-            { SettingsMap.AvatarSaturation, 1f },
+            { SettingsMap.AvatarSaturation, 1f }, { SettingsMap.PlayerScale, 1f },
         };
 
         /// <summary>Whether a value of a BS Settings property (or a parsed SetSettings value) is what everything starts with.</summary>

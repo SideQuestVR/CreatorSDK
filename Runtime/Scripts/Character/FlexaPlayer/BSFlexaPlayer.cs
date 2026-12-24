@@ -242,6 +242,10 @@ namespace BS
             float range = BSFlexaDefaults.EffectiveTeleportRange(world?.TeleportMaxRange ?? 0f);
             if (!Mathf.Approximately(settings.PlayerSettings.TeleportRange, range)) settings.PlayerSettings.TeleportRange = range;
 
+            // How big the space makes the player, read as the app does.
+            PlayerScale.Set(world != null && settings.PlayerProfile != null ? world.PlayerScaleFor(settings.PlayerProfile.Height) : 1f);
+            if (_clipScale != PlayerScale.Value && Camera != null) SetClip(_nearClip, Camera.farClipPlane);
+
             ApplyGrapple(world);
             ApplyBirdFlight();
             ApplyBodyEstimation();

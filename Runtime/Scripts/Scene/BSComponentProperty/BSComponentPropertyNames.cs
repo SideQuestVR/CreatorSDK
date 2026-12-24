@@ -372,5 +372,6 @@ namespace BS
         key,
         takeFromHand,
         avatarSaturation,
+        playerScale,
     }
 }

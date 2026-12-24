@@ -189,6 +189,8 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 |------|---------|
 | Get Space URL | Get the current space URL |
 | Set Avatar Saturation | Set how much colour every avatar keeps on this player's screen: `Saturation` from 1 (full colour) to 0 (black and white), over `Fade Seconds` (0 for at once). Nobody else's view changes |
+| Set Player Scale | Set how big this player is: `Scale` from 0.25 to 4, where 1 is their normal size. Everyone sees them at that size. Does nothing while the settings are locked |
+| Set Player Height | Make this player about `Metres` tall (head to sole), whatever their own height. The last of the two nodes to run counts |
 | Set World Option | Set the toggle state of a **BS World Option**. The object input defaults to this object |
 | Get Users | Get the users in the space, as a list of BSUser |
 | Go To URL | Send the local player to another space by its `URL` (http or https only); the server picks the instance. Ignored while a space is loading, this one included, so not straight from On Start; in SDK Play Mode it only logs |
