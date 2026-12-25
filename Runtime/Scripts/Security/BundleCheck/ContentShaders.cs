@@ -94,6 +94,21 @@ namespace BS.Security
             }
         }
 
+        /// <summary>
+        /// The app's version of a material of <paramref name="renderer"/>, chosen as for a Safe copy, for drawing something the
+        /// creator's own shader can't. The same material back when it is on an app shader already, or there is none to use.
+        /// The copies made are kept in <paramref name="known"/> and added to <paramref name="made"/>, for the caller to destroy.
+        /// </summary>
+        internal static Material AppVersion(Material material, Renderer renderer, BSContentVariants choices, Dictionary<Material, Material> known, List<Material> made)
+        {
+            if (material == null || material.shader == null) return material;
+            if (known.TryGetValue(material, out var before)) return before != null ? before : material;
+            var name = material.shader.name;
+            if (MobileShaders.IsMobile(name) && material.shader == MobileShaders.AppShader(name)) return material;
+            var drawn = SafeVersion(material, choices, HasVertexColours(renderer), known, made);
+            return drawn != null ? drawn : material;
+        }
+
         static Material SafeVersion(Material material, BSContentVariants choices, bool vertexColours, Dictionary<Material, Material> safe, List<Material> made)
         {
             if (material == null) return null;

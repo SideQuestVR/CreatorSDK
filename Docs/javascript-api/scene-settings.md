@@ -25,11 +25,11 @@ window.addEventListener("bs-loaded", async () => {
 - **Locks.** Once `SettingsLocked` is `true`, nothing can change the general settings (the first table) until the player leaves: later `SetSettings` calls and Scene Settings objects are ignored for them. `PhysicsSettingsLocked` does the same for the physics settings. The call that sets a lock still applies its own values first, and a lock can't be undone. A Scene Settings object that set a lock can still change its own values. Locks don't hold against settings saved on altvr.app.
 - **The megaphone lock.** `MegaphoneLocked` works on its own: `true` keeps the megaphone to moderators until the player leaves or rejoins, and nothing can unlock it before then (`false` is ignored). `SettingsLocked` doesn't stop a page setting it. In a world whose settings are saved on altvr.app, those decide instead. See [Megaphone](#megaphone).
 - **The object spawning lock.** `ObjectSpawningLocked` works the same way: `true` keeps object spawning to moderators until the player leaves or rejoins, nothing can unlock it before then (`false` is ignored), and `SettingsLocked` doesn't stop a page setting it. See [Object spawning](#object-spawning). `CustomAvatarsLocked` and `CustomAvatarScriptingLocked` lock the same way, except that they turn custom avatars (or their scripts) off with no exception for moderators. (Whether custom avatars show is each player's choice in the end: the world's setting and lock decide for players who leave it World Controlled. A player who gives a wearer Full Trust runs that wearer's avatar scripts whatever the scripts setting and its lock say.) In a world whose settings are saved on altvr.app, its **Custom avatars** and **Custom avatar scripts** switches decide instead, locks included, unless **Scripts may change physics** is **Any script**.
-- **In SDK Play Mode** only `ClippingPlane` has an effect. Everything else needs the app.
+- **In SDK Play Mode** only `ClippingPlane` and `PlayerScale` have an effect. Everything else needs the app.
 
 ### What stays the world's
 
-These are always set by your page or a Scene Settings object, also in a world whose settings are saved on altvr.app: `SpawnPoint`, `EnableGuests`, `EnableObjectSpawning` and `ObjectSpawningLocked`, `SettingsLocked` and `PhysicsSettingsLocked`, and [Visual Scripting acceleration](#visual-scripting-acceleration). (altvr.app has its own switches for guests and object spawning, which apply as well; see the notes on [guests](#general-settings) and [object spawning](#object-spawning).)
+These are always set by your page or a Scene Settings object, also in a world whose settings are saved on altvr.app: `SpawnPoint`, `AvatarSaturation`, `PlayerScale`, `EnableGuests`, `EnableObjectSpawning` and `ObjectSpawningLocked`, `SettingsLocked` and `PhysicsSettingsLocked`, and [Visual Scripting acceleration](#visual-scripting-acceleration). (altvr.app has its own switches for guests and object spawning, which apply as well; see the notes on [guests](#general-settings) and [object spawning](#object-spawning).)
 
 ## General Settings
 
@@ -52,9 +52,11 @@ These are always set by your page or a Scene Settings object, also in a world wh
 | `EnableNametags` | boolean | true | The name tags over other players. `false` hides them, whatever each player's own Nametags option says. |
 | `EnablePortals` | boolean | true | Players can open portals to other spaces from their menu. `false` stops that, and portals other players open aren't shown. Portals you build into the world yourself still work. |
 | `EnableAvatars` | boolean | true | Other players' avatars. `false` draws nothing of everyone else: their avatars still load, unseen, so their bones keep moving and objects attached to them (an [AttachedObject](../components/vr-interaction.md#attachedobject) on any `BS.AvatarBoneName`) stay where they are. Name tags are hidden too, and custom avatars aren't downloaded. Your own avatar isn't affected. |
+| `AvatarSaturation` | number | 1 | How much colour every avatar keeps, on this player's own screen: `1` full colour, `0` black and white, anything between is partly faded. For film noir, old photos or drawings. To change or fade it on its own, use [`SetAvatarSaturation`](#one-setting-the-spawn-point-the-sky). A `SetSettings` call that leaves it at `1` doesn't undo a Scene Settings object's value. A-Frame pages: `sq-avatarsaturation="0"` on the scene. |
+| `PlayerScale` | number | 1 | How big this player is, from 0.25 to 4: `1` their normal size, `0.5` half of it, `2` double. To change it on its own, or to ask for a height in metres, see [player size](#player-size). A `SetSettings` call that leaves it at `1` doesn't undo a Scene Settings object's value. A-Frame pages: `sq-playerscale="0.5"` on the scene. |
 | `EnableGuests` | boolean | true | `false` turns away players who aren't signed in: their load is stopped with a message asking them to sign in. Signed-in players are never turned away. See the note below. |
 | `RefreshRate` | number | 72 | The display refresh rate, on headsets that let apps change it (Quest). The headset's highest supported rate at or below this is used; elsewhere it's ignored. |
-| `ClippingPlane` | Vector2 | (0.02, 1500) | The player's camera near (`x`) and far (`y`) clipping planes, in metres. |
+| `ClippingPlane` | Vector2 | (0.02, 1500) | The player's camera near (`x`) and far (`y`) clipping planes, in metres. The near one goes by the [player's size](#player-size), but no nearer than 1 cm on Quest and 5 mm on PC unless you set it nearer yourself. |
 | `SpawnPoint` | Vector4 | (0, 0, 0, 1) | Where players arrive: `x`, `y`, `z`, and in `w` the Y rotation in degrees. They're placed here as the loading screen opens, and the menu's **Respawn** brings them back. The default (0, 0, 0, 1) means "none": then a [Spawn](../components/player-setup.md#spawn) in the scene picks the spot, or players start at the origin. A spawn point you set wins over Spawn objects. In a large world it doesn't move with the origin; see [Respawn from the menu](../building-in-unity/large-worlds.md#respawn-from-the-menu). |
 | `EnableMegaphone` | boolean | false | Anyone in the space can turn their own megaphone on from the radial menu, so they're heard across the room. Off by default: only moderators can megaphone people. [Megaphone Volumes](../components/special.md#megaphonevolume) work either way. A-Frame pages: `sq-enablemegaphone` on the scene. |
 | `EnableObjectSpawning` | boolean | true | Players can spawn objects from their inventory in this space. On by default; the space's moderators always can. A-Frame pages: `sq-disableobjectspawning` on the scene. |
@@ -161,6 +163,10 @@ await scene.SetSpawnPoint(0, 10, 0, 90);
 await scene.SetSkybox("https://example.com/sky.jpg");
 await scene.SetSkybox("");
 
+// Every avatar this player sees goes black and white over 2 seconds, then back to colour at once
+await scene.SetAvatarSaturation(0, 2);
+await scene.SetAvatarSaturation(1);
+
 // Keep players in the loading cage while the page builds the world they will stand on
 await scene.SetWorldBuilding(true);
 await buildMyWorld();
@@ -170,7 +176,34 @@ await scene.SetWorldBuilding(false);
 - **`SetSomeSettings`** takes setting names from the tables above, each with `true`/`false` or a number. Unlike `SetSettings`, it leaves every setting you don't name alone. The app ignores names it doesn't know, and all of them while `SettingsLocked` is on; settings saved on altvr.app still win.
 - **`SetSpawnPoint`** changes only the spawn point. `SettingsLocked` blocks it, as it does the other settings.
 - **`SetSkybox`** takes the address (http or https) of an equirectangular picture: 360° by 180°, twice as wide as it is high. An empty address puts the app's own sky back, and the world's sky goes when the player leaves the world. If the picture can't be loaded, the sky stays as it was and the log says why. `SettingsLocked` doesn't block it.
+- **`SetAvatarSaturation`** takes how much colour avatars keep, from `1` (full colour) to `0` (black and white), and optionally the seconds to fade there. It changes every avatar in the player's view, custom avatars and mirrors included, on that player's screen only: other players see no change unless their page makes the same call. Call it at any time; it starts again at full colour when a page loads. Held objects, name tags and text on avatars keep their colours, and so does the player's own avatar in the menu. While avatars are less than full colour, a custom avatar with its creator's own shader is drawn with the closest [built-in shader](../safety-levels/shaders.md) instead. `SettingsLocked` doesn't block it.
 - **`SetWorldBuilding(true)`** keeps players in the loading cage once the world has loaded, until the page calls `SetWorldBuilding(false)`. The app waits 30 seconds at most, and a new page starts with it off. `SettingsLocked` doesn't block it.
+
+## Player size
+
+```js
+// This player becomes half their size
+await scene.SetPlayerScale(0.5);
+
+// Or about 60 cm tall, whatever their own height
+await scene.SetPlayerHeight(0.6);
+
+// Back to their normal size
+await scene.SetPlayerScale(1);
+```
+
+- **`SetPlayerScale`** takes a size from `0.25` to `4`, where `1` is the player's normal size. **`SetPlayerHeight`** takes a height in metres, head to sole, and works out the scale from the player's own avatar height. The result is kept within the same 0.25 to 4. The last call of the two counts.
+- Both change only the player whose page makes the call, so one player can be tiny beside another at normal size. To resize everyone, call it on every player's page, or use `playerScale` on a [Scene Settings](../components/player-setup.md) object.
+- Everyone in the space sees the player at the new size. Players on an older app version still see them at normal size.
+- The world stays as it is. The player's reach, step, jump height and speed go with their size, so a half-size player walks half as fast and jumps half as high. Voices carry as far as before.
+- Objects the player holds, and objects attached to them, keep their own size.
+- When a player grows where there isn't room, such as under a low ceiling, they keep their old size until there is.
+- To animate a change, step the size a few times a second. Other players get at most five changes a second and see them smoothed.
+- Local multiplayer in the Unity editor doesn't show the other player's size yet.
+- The size ends with the world: it is back to `1` when the player leaves, and when a page loads.
+- `SettingsLocked` blocks both, as it does the other player settings.
+
+In Visual Scripting, use **Set Player Scale** and **Set Player Height**.
 
 ## Not working yet
 

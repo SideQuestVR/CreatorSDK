@@ -700,6 +700,121 @@ namespace BS.SDKEditor.Tests
             CollectionAssert.AreEqual(new[] { false, true, false, true }, changes);
         }
 
+        [Test]
+        public void AvatarSaturation_KeepsAComponentsValueUntilThePageChangesIt()
+        {
+            var settings = UseSettings();
+            Assert.AreEqual(1f, settings.AvatarSaturation, "full colour unless the space sets it");
+            var changes = new List<float>();
+            _link.scene.events.OnAvatarSaturationChanged.AddListener(changes.Add);
+
+            var component = _go.AddComponent<BSSettings>();
+            Assert.AreEqual(1f, component.avatarSaturation);
+            component.avatarSaturation = 0f;
+            ApplyComponent(component, PropertyName.avatarSaturation);
+            Assert.AreEqual(0f, settings.AvatarSaturation);
+
+            // SetSettings sends every setting (SettingsLocked among them), so its default 1 is not a choice.
+            string all = P + "SettingsLocked" + S + "0";
+            PageSets("AvatarSaturation" + S + "1" + all);
+            Assert.AreEqual(0f, settings.AvatarSaturation, "a call meant for something else leaves the component's value");
+            PageSets("AvatarSaturation" + S + "0.5" + all);
+            Assert.AreEqual(0.5f, settings.AvatarSaturation);
+            PageSets("AvatarSaturation" + S + "1" + all);
+            Assert.AreEqual(1f, settings.AvatarSaturation, "back to 1 is a change after 0.5");
+
+            // SetSomeSettings names it alone: it is meant, whatever its value.
+            component.avatarSaturation = 0.25f;
+            ApplyComponent(component, PropertyName.avatarSaturation);
+            PageSets("AvatarSaturation" + S + "1");
+            Assert.AreEqual(1f, settings.AvatarSaturation);
+
+            // The world's look, not one of altvr.app's settings.
+            settings.ApplySite(Site());
+            PageSets("AvatarSaturation" + S + "0");
+            Assert.AreEqual(0f, settings.AvatarSaturation, "also in a world whose settings are saved on altvr.app");
+            PageSets("AvatarSaturation" + S + "1" + all);
+            Assert.AreEqual(0f, settings.AvatarSaturation, "SetSettings for something else leaves SetAvatarSaturation's value");
+            Assert.AreEqual(0f, settings.AvatarSaturationSeconds, "at once unless it says how long");
+            settings.IsSettingsLocked = true;
+            PageSets("AvatarSaturation" + S + "0.75,2.5");
+            Assert.AreEqual(0.75f, settings.AvatarSaturation, "how the world looks: the settings lock leaves it alone");
+            Assert.AreEqual(2.5f, settings.AvatarSaturationSeconds);
+            PageSets("AvatarSaturation" + S + "grey");
+            Assert.AreEqual(0.75f, settings.AvatarSaturation, "not a number: nothing changes");
+
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.AreEqual(1f, settings.AvatarSaturation, "leaving the space brings the colours back");
+            CollectionAssert.AreEqual(new[] { 0f, 0.5f, 1f, 0.25f, 1f, 0f, 0.75f, 1f }, changes);
+        }
+
+        [TestCase(0.02f, 1500f, 1f, 0.02f)]
+        [TestCase(0.02f, 1500f, 4f, 0.08f)]
+        [TestCase(0.02f, 1500f, 0.5f, 0.01f)]
+        [TestCase(0.02f, 1500f, 0.25f, 0.01f)]    // no nearer than the least
+        [TestCase(0.2f, 1500f, 0.25f, 0.05f)]
+        [TestCase(0.002f, 1500f, 0.25f, 0.002f)]  // the space's own is nearer still: kept, not raised or brought closer
+        [TestCase(0.002f, 1500f, 4f, 0.008f)]
+        [TestCase(3f, 10f, 4f, 5f)]               // stays before the far plane
+        [TestCase(8f, 10f, 4f, 8f)]
+        public void NearClip_GoesByThePlayersSize_WithinSafeLimits(float near, float far, float size, float expected) =>
+            Assert.AreEqual(expected, BSSceneSettings.NearClipFor(near, far, size, 0.01f), 1e-6f);
+
+        [Test]
+        public void PlayerSize_LastOneSetCounts_AndTheLockKeepsItOut()
+        {
+            var settings = UseSettings();
+            Assert.AreEqual(1f, settings.PlayerScale, "their normal size unless the space sets it");
+            var component = _go.AddComponent<BSSettings>();
+            component.playerScale = 0.5f;
+            ApplyComponent(component, PropertyName.playerScale);
+            Assert.AreEqual(0.5f, settings.PlayerScale);
+
+            // SetSettings sends every setting (SettingsLocked among them), so its default 1 is not a choice.
+            string all = P + "SettingsLocked" + S + "0";
+            PageSets("PlayerScale" + S + "1" + all);
+            Assert.AreEqual(0.5f, settings.PlayerScale, "a call meant for something else leaves the component's value");
+
+            PageSets("PlayerHeight" + S + "0.9");
+            Assert.AreEqual(0.9f, settings.PlayerHeight);
+            Assert.AreEqual(1f, settings.PlayerScale, "a height replaces the scale");
+            PageSets("PlayerScale" + S + "1" + all);
+            Assert.AreEqual(0.9f, settings.PlayerHeight, "and SetSettings for something else leaves it");
+            PageSets("PlayerScale" + S + "2");
+            Assert.AreEqual(2f, settings.PlayerScale);
+            Assert.AreEqual(0f, settings.PlayerHeight, "a scale replaces the height");
+            PageSets("PlayerScale" + S + "big");
+            PageSets("PlayerHeight" + S + "tall");
+            Assert.AreEqual(2f, settings.PlayerScale, "not a number: nothing changes");
+
+            // A size is the world's own, also in a world whose settings are saved on altvr.app; the settings lock keeps it out.
+            settings.ApplySite(Site());
+            PageSets("PlayerScale" + S + "3");
+            Assert.AreEqual(3f, settings.PlayerScale);
+            settings.IsSettingsLocked = true;
+            PageSets("PlayerScale" + S + "0.25");
+            PageSets("PlayerHeight" + S + "0.5");
+            component.playerScale = 0.75f;
+            ApplyComponent(component, PropertyName.playerScale);
+            Assert.AreEqual(3f, settings.PlayerScale);
+            Assert.AreEqual(0f, settings.PlayerHeight);
+
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.AreEqual(1f, settings.PlayerScale, "leaving the space puts them back");
+            settings.PlayerHeight = 1f;
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.AreEqual(0f, settings.PlayerHeight);
+
+            // A height is head to sole; the avatar's own is known by its eyes.
+            Assert.AreEqual(1f, settings.PlayerScaleFor(1.63f));
+            settings.PlayerHeight = 0.875f;
+            Assert.AreEqual(0.5f, settings.PlayerScaleFor(1.63f), 1e-4f);
+            Assert.AreEqual(1f, settings.PlayerScaleFor(1.63f * 0.5f), 1e-4f, "a player whose own height changes keeps the height asked for");
+            Assert.AreEqual(1f, settings.PlayerScaleFor(0f), "their height is not known yet");
+            settings.PlayerScale = 2f;
+            Assert.AreEqual(2f, settings.PlayerScaleFor(1.63f));
+        }
+
         // ------------------------------------------------------------------------------------------------ settings from altvr.app
 
         static Dictionary<string, object> Site(params object[] pairs)
@@ -784,7 +899,7 @@ namespace BS.SDKEditor.Tests
             {
                 "EnableDevTools", "EnableGuests", "EnableObjectSpawning", "EnableQuaternionPose", "EnableControllerExtras", "MaxOccupancy",
                 "SpawnPoint", "Skybox", "WorldBuilding", "VisualScriptingAcceleration", "SettingsLocked", "PhysicsSettingsLocked",
-                "ObjectSpawningLocked",
+                "ObjectSpawningLocked", "AvatarSaturation", "PlayerScale", "PlayerHeight",
             };
             int owned = 0;
             foreach (var field in typeof(SettingsMap).GetFields(BindingFlags.Public | BindingFlags.Static))

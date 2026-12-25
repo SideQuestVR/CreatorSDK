@@ -40,12 +40,8 @@ namespace BS.SDKEditor.Objects
 
         const string BuilderStyleSheetPath = PackageManagerUtility.PACKAGE_DIRECTORY_PATH + "/Editor/Resources/Builder/BuilderWindow.uss";
         const string StyleSheetPath = PackageManagerUtility.PACKAGE_DIRECTORY_PATH + "/Editor/Resources/Objects/ObjectsWindow.uss";
-        // The same site as the API below: a code from one environment doesn't work on the other.
-        const string LinkPageUrl = "https://altvr.app/link";
         const int ThumbnailSize = 128;
         const int ThumbnailsAtOnce = 4;
-
-        public bool isTestEnvironment = false;
 
         // Kept through script reloads, which a build ends with. The slots are in ObjectsView.Slots.cs.
         [SerializeField] string _name = "";
@@ -55,8 +51,10 @@ namespace BS.SDKEditor.Objects
         [SerializeField] string _message = "";
         [SerializeField] bool _messageIsError;
 
+        // The Builder window's own client. The header does the signing in, for every tab: a sign-in code can be collected
+        // once, so a second client polling the same one takes the sign-in away from the header.
         SqEditorAppApi _api;
-        LoginManager _login;
+        long? _accountUserId;
         ObjectAccount _account;
         string _accountError;
         bool _accountLoading;
@@ -116,7 +114,6 @@ namespace BS.SDKEditor.Objects
             EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             Undo.undoRedoPerformed -= OnUndoRedo;
             _accountRequest++;
-            _login?.Dispose();
             if (_api != null) _api.LoggedOut -= OnLoggedOut;
             ClearPictures();
             foreach (var texture in _thumbnails.Values)
@@ -135,16 +132,15 @@ namespace BS.SDKEditor.Objects
         internal void Focus()
         {
             ApplySkin();
-            if (_login == null || _busy) return;
-            var before = _api.User?.UserId;
-            _api.ReloadSession();
-            if (_api.User != null && _api.User.UserId != before)
-            {
-                // Signed in through the Builder's header meanwhile.
-                _login.StopAll();
-                _login.SetLoginState();
-            }
-            _login.OnWindowFocused();
+            if (_api == null || _busy) return;
+            // Signed in through the Builder's header meanwhile.
+            if (_api.User != null && _api.User.UserId != _accountUserId) ReadNewAccount();
+        }
+
+        void ReadNewAccount()
+        {
+            _accountUserId = _api.User.UserId;
+            RefreshAccount();
         }
 
         void ApplySkin()
@@ -154,8 +150,9 @@ namespace BS.SDKEditor.Objects
             _root.EnableInClassList("builder--light", !EditorGUIUtility.isProSkin);
         }
 
-        /// <summary>Builds the view into <paramref name="root"/> (the tab's page) for <paramref name="host"/>.</summary>
-        internal void Build(VisualElement root, EditorWindow host)
+        /// <summary>Builds the view into <paramref name="root"/> (the tab's page) for <paramref name="host"/>, using its
+        /// sign-in (<paramref name="api"/>).</summary>
+        internal void Build(VisualElement root, EditorWindow host, SqEditorAppApi api)
         {
             _root = root;
             _host = host;
@@ -170,13 +167,6 @@ namespace BS.SDKEditor.Objects
             ApplySkin();
 
             var window = Element("builder", root);
-            var signIn = new Button { text = "Sign in", tooltip = "Opens the SideQuest link page with your code already filled in." };
-            var code = Text("Fetching code...", "builder__code");
-            var signedIn = Element("builder__signed-in");
-            var greeting = Text("", "alt-account", signedIn);
-            var signOut = Text("Sign out", "alt-link", signedIn);
-            signOut.AddToClassList("builder__sign-out");
-            BuildHeader(window, signIn, code, signedIn);
             // What the tab is for is the Builder's line above the tabs (BuilderWindow.TabIntro).
 
             var scroll = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
@@ -188,7 +178,7 @@ namespace BS.SDKEditor.Objects
             BuildUploadSection(content);
             BuildMineSection(content);
 
-            StartSession(signIn, code, signedIn, greeting, signOut);
+            StartSession(api);
             _picturesWanted = false;
             _picturedKey = null;
             ReadSetup();
@@ -196,26 +186,6 @@ namespace BS.SDKEditor.Objects
             RefreshAll();
             // Only runs while the window shows. Saving the prefab, or anything it uses, shows up as a new hash.
             root.schedule.Execute(Tick).Every(1000);
-        }
-
-        void BuildHeader(VisualElement window, Button signIn, Label code, VisualElement signedIn)
-        {
-            // The Builder window's own header signs in for every tab: this one only carries the controls this view's
-            // sign-in drives, and stays hidden. The view picks the shared session up in Focus.
-            var header = Element("builder__header", window);
-            header.style.display = DisplayStyle.None;
-            Element("builder__logo", header);
-            var titles = Element("builder__titles", header);
-            Text(W("Inventory", "Avatars"), "builder__title", titles);
-            var version = PackageManagerUtility.currentVersion;
-            Text(string.IsNullOrEmpty(version) ? "" : "Version " + version, "builder__version", titles);
-            var account = Element("builder__account", header);
-            signIn.AddToClassList("builder__primary-button");
-            account.Add(signIn);
-            account.Add(code);
-            account.Add(signedIn);
-            signIn.clicked += () => _login.PrepareSignIn(login =>
-                Application.OpenURL(string.IsNullOrEmpty(login?.Code) ? LinkPageUrl : LinkPageUrl + "?code=" + Uri.EscapeDataString(login.Code)));
         }
 
         void BuildNotice(VisualElement content)
@@ -326,24 +296,18 @@ namespace BS.SDKEditor.Objects
 
         // --------------------------------------------------------------- account
 
-        void StartSession(Button signIn, Label code, VisualElement signedIn, Label greeting, Label signOut)
+        void StartSession(SqEditorAppApi api)
         {
-            _login?.Dispose();
             if (_api != null) _api.LoggedOut -= OnLoggedOut;
-            // The World Builder's own client and saved session: signing in to one signs in the other.
-            _api = new SqEditorAppApi(new SqEditorAppApiConfig(isTestEnvironment ? BuilderWindow.SQ_API_CLIENT_ID_TEST : BuilderWindow.SQ_API_CLIENT_ID,
-                Application.persistentDataPath, isTestEnvironment));
+            _api = api;
             _api.LoggedOut += OnLoggedOut;
-            // It also looks after the World Builder's upload controls, which this window doesn't have.
-            _login = new LoginManager(_api, new Toggle(), code, signIn, signedIn, greeting, new Label(), new VisualElement(), signOut);
-            _login.OnLoginCompleted += () => RefreshAccount();
-            _login.SetLoginState();
-            if (_api.User != null) _login.RefreshUser();
-            else _login.OnWindowFocused();
+            _accountUserId = null;
+            if (_api.User != null) ReadNewAccount();
         }
 
         void OnLoggedOut()
         {
+            _accountUserId = null;
             _accountRequest++;
             _accountLoading = false;
             _account = ObjectAccount.Unknown;

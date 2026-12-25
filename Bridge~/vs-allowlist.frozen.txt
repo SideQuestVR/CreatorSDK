@@ -2380,6 +2380,7 @@ BS.BSSeat.tag
 BS.BSSeat.transform
 BS.BSSeat.transformHandle
 BS.BSSeat.useGUILayout
+BS.BSSettings.AvatarSaturation
 BS.BSSettings.AvatarSyncMode
 BS.BSSettings.ClippingPlane
 BS.BSSettings.CompareTag
@@ -2435,6 +2436,7 @@ BS.BSSettings.PhysicsHandSpringiness
 BS.BSSettings.PhysicsJumpStrength
 BS.BSSettings.PhysicsMoveAcceleration
 BS.BSSettings.PhysicsMoveSpeed
+BS.BSSettings.PlayerScale
 BS.BSSettings.ReferenceEquals
 BS.BSSettings.Refresh
 BS.BSSettings.RefreshRate
@@ -5665,6 +5667,7 @@ BS.BanterSeat.tag
 BS.BanterSeat.transform
 BS.BanterSeat.transformHandle
 BS.BanterSeat.useGUILayout
+BS.BanterSettings.AvatarSaturation
 BS.BanterSettings.AvatarSyncMode
 BS.BanterSettings.ClippingPlane
 BS.BanterSettings.CompareTag
@@ -5720,6 +5723,7 @@ BS.BanterSettings.PhysicsHandSpringiness
 BS.BanterSettings.PhysicsJumpStrength
 BS.BanterSettings.PhysicsMoveAcceleration
 BS.BanterSettings.PhysicsMoveSpeed
+BS.BanterSettings.PlayerScale
 BS.BanterSettings.ReferenceEquals
 BS.BanterSettings.Refresh
 BS.BanterSettings.RefreshRate
@@ -9080,6 +9084,7 @@ Banter.SDK.BSSeat.tag
 Banter.SDK.BSSeat.transform
 Banter.SDK.BSSeat.transformHandle
 Banter.SDK.BSSeat.useGUILayout
+Banter.SDK.BSSettings.AvatarSaturation
 Banter.SDK.BSSettings.AvatarSyncMode
 Banter.SDK.BSSettings.ClippingPlane
 Banter.SDK.BSSettings.CompareTag
@@ -9135,6 +9140,7 @@ Banter.SDK.BSSettings.PhysicsHandSpringiness
 Banter.SDK.BSSettings.PhysicsJumpStrength
 Banter.SDK.BSSettings.PhysicsMoveAcceleration
 Banter.SDK.BSSettings.PhysicsMoveSpeed
+Banter.SDK.BSSettings.PlayerScale
 Banter.SDK.BSSettings.ReferenceEquals
 Banter.SDK.BSSettings.Refresh
 Banter.SDK.BSSettings.RefreshRate
@@ -12365,6 +12371,7 @@ Banter.SDK.BanterSeat.tag
 Banter.SDK.BanterSeat.transform
 Banter.SDK.BanterSeat.transformHandle
 Banter.SDK.BanterSeat.useGUILayout
+Banter.SDK.BanterSettings.AvatarSaturation
 Banter.SDK.BanterSettings.AvatarSyncMode
 Banter.SDK.BanterSettings.ClippingPlane
 Banter.SDK.BanterSettings.CompareTag
@@ -12420,6 +12427,7 @@ Banter.SDK.BanterSettings.PhysicsHandSpringiness
 Banter.SDK.BanterSettings.PhysicsJumpStrength
 Banter.SDK.BanterSettings.PhysicsMoveAcceleration
 Banter.SDK.BanterSettings.PhysicsMoveSpeed
+Banter.SDK.BanterSettings.PlayerScale
 Banter.SDK.BanterSettings.ReferenceEquals
 Banter.SDK.BanterSettings.Refresh
 Banter.SDK.BanterSettings.RefreshRate

@@ -249,7 +249,7 @@ namespace BS
             {
                 new ConstraintSource { sourceTransform = GetAttachmentTransform(held.data), weight = 1 }
             });
-            held.parentConstraint.translationOffsets = new[] { held.data.attachmentPosition };
+            held.parentConstraint.translationOffsets = new[] { held.data.attachmentPosition * global::SideQuest.FlexaBody.PlayerScale.Value };
             held.parentConstraint.rotationOffsets = new[] { held.data.attachmentRotation.eulerAngles };
             held.parentConstraint.constraintActive = true;
             MakeKinematicWhileAttached(held);
@@ -402,11 +402,27 @@ namespace BS
                 forward.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(forward, Vector3.up) : Quaternion.identity);
         }
 
+        // An offset is in the holder's own metres, as it is on a body-driven point and on everyone else's screen. A
+        // ParentConstraint takes no notice of its source's scale, so a hand or head point's offset is given at the player's size.
+        float _offsetSize = 1f;
+
+        void SizeConstraintOffsets()
+        {
+            float size = global::SideQuest.FlexaBody.PlayerScale.Value;
+            if (size == _offsetSize) return;
+            _offsetSize = size;
+            foreach (var held in _attachments.Values)
+                if (held != null && !held.isDestroyed && held.isAttached && !held.bodyDriven && held.data != null
+                    && held.data.avatarAttachmentType == AvatarAttachmentType.AttachToAvatar && held.parentConstraint != null)
+                    held.parentConstraint.translationOffsets = new[] { held.data.attachmentPosition * size };
+        }
+
         // Runs in onBeforeRender, after every LateUpdate, so after FlexaBody has posed this frame's bones. The offset is in
         // the target's local space.
         void DriveBodyAttachments()
         {
             UpdateTorsoAnchor();
+            SizeConstraintOffsets();
             foreach (var held in _attachments.Values)
             {
                 if (held == null || held.isDestroyed || !held.isAttached || !held.bodyDriven || held.gameObject == null)

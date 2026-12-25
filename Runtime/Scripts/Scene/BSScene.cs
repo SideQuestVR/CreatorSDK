@@ -40,6 +40,9 @@ namespace BS
         public const string EnableSafetyNet = "EnableSafetyNet";
         public const string SafetyNetHeight = "SafetyNetHeight";
         public const string EnableDistanceLimit = "EnableDistanceLimit";
+        public const string AvatarSaturation = "AvatarSaturation";
+        public const string PlayerScale = "PlayerScale";
+        public const string PlayerHeight = "PlayerHeight";
         public const string EnableRun = "EnableRun";
         public const string TeleportMaxRange = "TeleportMaxRange";
         public const string EnableBrowserStreaming = "EnableBrowserStreaming";
@@ -134,7 +137,9 @@ namespace BS
         {
             internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UnityEngine.Object, UnityIdBox> All =
                 new System.Runtime.CompilerServices.ConditionalWeakTable<UnityEngine.Object, UnityIdBox>();
-            static int last;
+            // Not from 0: a component keeps its two ids side by side, and IL2CPP's garbage collector reads such a pair
+            // in a large object as an address, id x 4 GB. On Android ids 105 to 118 fell in the heap and kept big arrays.
+            static int last = 1024;
             internal readonly int value = Interlocked.Increment(ref last);
         }
 
@@ -4576,6 +4581,20 @@ namespace BS
                          BSSkybox.Set(address);
                          continue;
                      }
+                     // Not under SettingsLocked either: how the world looks. "saturation" or "saturation,seconds". SetSettings
+                     // sends it every time, so one meant for something else would undo a BS Settings object's value or
+                     // SetAvatarSaturation: only a value SetSettings itself changed counts.
+                     if (setting[0] == SettingsMap.AvatarSaturation)
+                     {
+                         var fade = setting[1].Split(',');
+                         if ((named || settings.PageChanged(setting[0], setting[1])) && NumberFormat.TryParse(fade[0], out var saturation))
+                         {
+                             float seconds = 0f;
+                             if (fade.Length > 1) NumberFormat.TryParse(fade[1], out seconds);
+                             settings.SetAvatarSaturation(saturation, seconds);
+                         }
+                         continue;
+                     }
                      if (setting[0] == SettingsMap.VisualScriptingAcceleration)
                      {
                          if (BSSceneSettings.TryParseVisualScriptingAcceleration(setting[1], out var acceleration))
@@ -4658,6 +4677,16 @@ namespace BS
                                  break;
                              case SettingsMap.EnableRun:
                                  settings.EnableRun = PageAbility(setting[1], settings.EnableRun, SettingsMap.EnableRun, c => c.enableRun);
+                                 break;
+                             // SetSettings sends the size every time, so one meant for something else would undo a BS Settings
+                             // object's value or SetPlayerScale/SetPlayerHeight: only a value SetSettings itself changed counts.
+                             case SettingsMap.PlayerScale:
+                                 if ((named || settings.PageChanged(setting[0], setting[1])) && NumberFormat.TryParse(setting[1], out var playerScale))
+                                     settings.PlayerScale = playerScale;
+                                 break;
+                             // Never in SetSettings: SetPlayerHeight sends it alone.
+                             case SettingsMap.PlayerHeight:
+                                 if (NumberFormat.TryParse(setting[1], out var playerHeight)) settings.PlayerHeight = playerHeight;
                                  break;
                              case SettingsMap.TeleportMaxRange:
                                  settings.TeleportMaxRange = NumberFormat.Parse(setting[1]);
