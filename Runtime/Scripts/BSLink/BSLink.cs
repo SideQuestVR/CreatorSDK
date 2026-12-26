@@ -496,6 +496,10 @@ namespace BS
                 {
                     scene.OpenMenuPage(GetMsgData(msg, APICommands.OPEN_MENU_PAGE));
                 }
+                else if (msg.StartsWith(APICommands.SHOW_GIZMO))
+                {
+                    scene.ShowGizmoFromPage(GetMsgData(msg, APICommands.SHOW_GIZMO));
+                }
                 else if (msg.StartsWith(APICommands.YT_INFO))
                 {
                     scene.YtInfo(GetMsgData(msg, APICommands.YT_INFO), id);
@@ -1476,6 +1480,19 @@ namespace BS
         void SendPointerHit(string command, GameObject obj, Vector3 point, Vector3 normal, HandSide side)
         {
             Send(APICommands.EVENT + command + MessageDelimiters.PRIMARY + BSScene.UnityId(obj) + MessageDelimiters.SECONDARY + NumberFormat.Format(point.x) + MessageDelimiters.SECONDARY + NumberFormat.Format(point.y) + MessageDelimiters.SECONDARY + NumberFormat.Format(point.z) + MessageDelimiters.SECONDARY + NumberFormat.Format(normal.x) + MessageDelimiters.SECONDARY + NumberFormat.Format(normal.y) + MessageDelimiters.SECONDARY + NumberFormat.Format(normal.z) + MessageDelimiters.SECONDARY + (int)side);
+        }
+
+        /// <summary>A gizmo handle was taken hold of or let go: see <see cref="APICommands.GIZMO_DRAG"/>.</summary>
+        public void OnGizmoDrag(GameObject obj, GizmoMode mode, bool dragging)
+        {
+            var s = MessageDelimiters.SECONDARY;
+            var p = obj.transform.localPosition;
+            var r = obj.transform.localRotation;
+            var c = obj.transform.localScale;
+            Send(APICommands.EVENT + APICommands.GIZMO_DRAG + MessageDelimiters.PRIMARY + BSScene.UnityId(obj) + s + (dragging ? "1" : "0") + s + (int)mode
+                + s + NumberFormat.Format(p.x) + s + NumberFormat.Format(p.y) + s + NumberFormat.Format(p.z)
+                + s + NumberFormat.Format(r.x) + s + NumberFormat.Format(r.y) + s + NumberFormat.Format(r.z) + s + NumberFormat.Format(r.w)
+                + s + NumberFormat.Format(c.x) + s + NumberFormat.Format(c.y) + s + NumberFormat.Format(c.z));
         }
 
         /// <summary>A BS Movement Watch report: one JSON object (scene "player-anomaly", BSScene.PlayerAnomaly).</summary>

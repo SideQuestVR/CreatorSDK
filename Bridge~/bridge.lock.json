@@ -741,7 +741,9 @@
     {"name": "WATCH_POINTER", "code": "!wptr!"},
     {"name": "PLAYER_ANOMALY", "code": "pan!"},
     {"name": "SHOW_TOAST", "code": "!toast!"},
-    {"name": "OPEN_MENU_PAGE", "code": "!omp!"}
+    {"name": "OPEN_MENU_PAGE", "code": "!omp!"},
+    {"name": "SHOW_GIZMO", "code": "!gzm!"},
+    {"name": "GIZMO_DRAG", "code": "gzd!"}
   ],
   "uiCommands": [
     {"name": "CREATE_UI_ELEMENT", "code": "!cui!"},

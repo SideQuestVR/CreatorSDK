@@ -794,6 +794,53 @@ namespace BS
 #endif
             UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() => events.OnMenuPageRequested.Invoke(kind, id, eventId), $"{nameof(BSScene)}.Open{kind}"));
         }
+
+        /// <summary>
+        /// Puts the move, rotate or scale handles on <paramref name="target"/> for the local player, one object at a
+        /// time; null takes them away. Only the app draws them (<see cref="BSSceneEvents.OnGizmoRequested"/>).
+        /// </summary>
+        public void ShowGizmo(GameObject target, GizmoMode mode = GizmoMode.Move, GizmoSpace space = GizmoSpace.World, GizmoPivot pivot = GizmoPivot.Pivot)
+        {
+#if UNITY_EDITOR && !GREENFIELD_PROJECT
+            if (target != null) Debug.Log("[BS] In the client, ShowGizmo puts transform handles on " + target.name + ". SDK Play Mode has none.");
+#endif
+            UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() => events.OnGizmoRequested.Invoke(target, mode, space, pivot), $"{nameof(BSScene)}.{nameof(ShowGizmo)}"));
+        }
+
+        /// <summary>Takes the handles of <see cref="ShowGizmo(GameObject, GizmoMode, GizmoSpace, GizmoPivot)"/> away.</summary>
+        public void HideGizmo() => ShowGizmo(null);
+
+        /// <summary>The page's SHOW_GIZMO: "oid¶mode¶space¶pivot", oid 0 to take the handles away. Unanswered.</summary>
+        internal void ShowGizmoFromPage(string msg)
+        {
+            var parts = msg.Split(MessageDelimiters.PRIMARY);
+            if (parts.Length != 4
+                || !int.TryParse(parts[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var oid)
+                || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var mode) || mode > (int)GizmoMode.Scale
+                || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var space) || space > (int)GizmoSpace.Local
+                || !int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var pivot) || pivot > (int)GizmoPivot.Center)
+            {
+                Debug.LogWarning("[BS] A ShowGizmo message is malformed.");
+                return;
+            }
+            var target = oid == 0 ? null : GetGameObject(oid);
+            if (oid != 0 && target == null)
+            {
+                Debug.LogWarning("[BS] ShowGizmo: the object is not in the scene.");
+                return;
+            }
+            ShowGizmo(target, (GizmoMode)mode, (GizmoSpace)space, (GizmoPivot)pivot);
+        }
+
+        /// <summary>
+        /// The app: the local player took hold of a handle on <paramref name="target"/>, or let go. The object's
+        /// "gizmo-drag-start" and "gizmo-drag-end" on the page.
+        /// </summary>
+        public void GizmoDragged(GameObject target, GizmoMode mode, bool dragging)
+        {
+            if (target != null && link != null) link.OnGizmoDrag(target, mode, dragging);
+        }
+
         public void StartTTS(string msg, int reqId)
         {
             if (RejectUnsupported(APICommands.START_TTS, reqId)) return;

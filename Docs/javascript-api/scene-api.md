@@ -356,6 +356,40 @@ player's page, for example from a [one-shot](scene-events.md#one-shot-events), a
 one-shot never comes back to its sender. The Promise resolves once the request is sent. Nothing shows in SDK Play Mode.
 An app from before it was added has no `scene.ShowToast`, so check `if (scene.ShowToast)` before calling it.
 
+## Transform Handles (Gizmo)
+
+```js
+// Handles the local player can drag to move the object, with the mouse or a VR pointer
+await scene.ShowGizmo(obj);
+
+// mode: "move", "rotate" or "scale". space: "world" or "local". pivot: "pivot" or "center"
+await scene.ShowGizmo(obj, { mode: "rotate", space: "local", pivot: "center" });
+
+obj.On("gizmo-drag-end", (e) => {
+    console.log("Now at", e.detail.localPosition, e.detail.localRotation, e.detail.localScale);
+});
+
+await scene.HideGizmo();
+```
+
+One object has the handles at a time. Call `ShowGizmo` again to move them to another object or to change the options;
+options you leave out go back to `"move"`, `"world"` and `"pivot"`. New options wait for a drag under way to end. `"pivot"` puts the handles at the object's origin,
+`"center"` in the middle of what is drawn of it and its children. Scaling is always along the object's own axes.
+
+The object gets `gizmo-drag-start` and `gizmo-drag-end`, with the `mode` and its local position, rotation and scale. To
+follow it during a drag, use [`WatchTransform`](gameobject-api.md#transform-methods).
+
+- Only the player whose page calls it sees the handles, and only this player's copy of the object moves. For everyone to
+  see it, give the object a **BS Synced Object**: a drag takes ownership if **Take Ownership On Grab** is ticked. It
+  doesn't sync scale, so send that yourself, for example from `gizmo-drag-end`.
+- An object with a Rigidbody is held still while a handle is dragged, then behaves as before.
+- A press on a handle doesn't click the object behind it.
+- The handles go when the object is destroyed or the player leaves. They hide while the player points at a menu in
+  front of the object, and while the world is being edited in the app.
+
+Nothing shows in SDK Play Mode. An app from before it was added has no `scene.ShowGizmo`, so check
+`if (scene.ShowGizmo)` before calling it.
+
 ## Deep Links
 
 ```js

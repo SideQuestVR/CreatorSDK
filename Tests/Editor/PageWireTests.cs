@@ -419,6 +419,35 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void ShowGizmo_RaisesOnGizmoRequestedAndADragGoesBackToTheObject()
+        {
+            var pad = new GameObject("pad");
+            _created.Add(pad);
+            var oid = BSScene.UnityId(pad);
+            var objects = new ConcurrentDictionary<int, UnityAndBanterObject>();
+            objects[oid] = new UnityAndBanterObject { gameObject = pad };
+            typeof(BSScene).GetField("objects", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_link.scene, objects);
+            var got = new List<string>();
+            _link.scene.events.OnGizmoRequested.AddListener((target, mode, space, pivot) =>
+                got.Add((target != null ? target.name : "none") + "=" + mode + "," + space + "," + pivot));
+
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_GIZMO, oid + P + "1" + P + "1" + P + "1"));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_GIZMO, "0" + P + "0" + P + "0" + P + "0"));
+            LogAssert.Expect(LogType.Warning, new Regex("ShowGizmo message is malformed"));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_GIZMO, oid + P + "3" + P + "0" + P + "0"));
+            LogAssert.Expect(LogType.Warning, new Regex("not in the scene"));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_GIZMO, "12345" + P + "0" + P + "0" + P + "0"));
+            RunQueued();
+            CollectionAssert.AreEqual(new[] { "pad=Rotate,Local,Center", "none=Move,World,Pivot" }, got);
+
+            pad.transform.localPosition = new Vector3(1.5f, 2, -3);
+            pad.transform.localScale = new Vector3(2, 3, 4);
+            _sent.Clear();
+            _link.scene.GizmoDragged(pad, GizmoMode.Scale, false);
+            CollectionAssert.Contains(_sent, "!e!gzd!" + P + oid + S + "0" + S + "2" + S + "1.5" + S + "2" + S + "-3" + S + "0" + S + "0" + S + "0" + S + "1" + S + "2" + S + "3" + S + "4");
+        }
+
+        [Test]
         public void OpenMenuPage_RaisesOnMenuPageRequestedWithTheKindIdAndDecodedEventId()
         {
             var got = new List<string>();

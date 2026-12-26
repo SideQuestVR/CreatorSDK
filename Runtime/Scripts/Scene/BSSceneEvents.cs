@@ -99,6 +99,11 @@ public class BSSceneEvents
     /// for an event), the event's id or null. The app decides whether it shows.
     /// </summary>
     public UnityEvent<MenuPageKind, long, string> OnMenuPageRequested = new UnityEvent<MenuPageKind, long, string>();
+    /// <summary>
+    /// The world put the transform handles on an object for the local player (scene.ShowGizmo), or took them away
+    /// (null). The app draws them and reports drags to <see cref="BSScene.GizmoDragged"/>.
+    /// </summary>
+    public UnityEvent<GameObject, GizmoMode, GizmoSpace, GizmoPivot> OnGizmoRequested = new UnityEvent<GameObject, GizmoMode, GizmoSpace, GizmoPivot>();
 
     #region Physics Settings
     public UnityEvent<float> OnPhysicsMoveSpeedChanged = new UnityEvent<float>();
@@ -262,6 +267,7 @@ public class BSSceneEvents
         OnVisualScriptingAccelerationChanged.RemoveAllListeners();
         OnPageOpened.RemoveAllListeners();
         OnMenuPageRequested.RemoveAllListeners();
+        OnGizmoRequested.RemoveAllListeners();
         OnOneShot.RemoveAllListeners();
         OnPublicSpaceStateChanged.RemoveAllListeners();
         OnProtectedSpaceStateChanged.RemoveAllListeners();

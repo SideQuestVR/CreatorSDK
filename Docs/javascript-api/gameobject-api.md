@@ -212,6 +212,14 @@ obj.On("drop", (e) => {
     console.log("Dropped by:", e.detail.side);
 });
 
+// The player took hold of a handle from scene.ShowGizmo, or let go
+obj.On("gizmo-drag-start", (e) => {
+    console.log("Started:", e.detail.mode); // "move", "rotate" or "scale"
+});
+obj.On("gizmo-drag-end", (e) => {
+    console.log("Now at:", e.detail.localPosition, e.detail.localRotation, e.detail.localScale);
+});
+
 // Collision events (requires ColliderEvents component)
 obj.On("collision-enter", (e) => {
     console.log("Collided with:", e.detail.name);
