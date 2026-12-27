@@ -94,7 +94,8 @@
     {"id": 89, "name": "MovementWatch"},
     {"id": 90, "name": "ContentPack", "retired": true},
     {"id": 91, "name": "StreamingSplat", "retired": true},
-    {"id": 92, "name": "Splat"}
+    {"id": 92, "name": "Splat"},
+    {"id": 93, "name": "LowEndRefreshRate"}
   ],
   "propertyNames": [
     {"id": 0, "name": "hasUnity"},
@@ -3580,6 +3581,16 @@
       ],
       "methods": [],
       "tsConstructor": ["url: String | any = new String()"]
+    },
+    {
+      "name": "LowEndRefreshRate",
+      "cs": "BS.BSLowEndRefreshRate",
+      "base": "BS.BSComponentBase",
+      "fields": [
+        {"name": "refreshRate", "attr": "See", "type": "System.Single", "wire": "Float", "propId": 263, "initial": "72"}
+      ],
+      "methods": [],
+      "tsConstructor": ["refreshRate: number | any = 72"]
     }
   ],
   "jsAliases": [

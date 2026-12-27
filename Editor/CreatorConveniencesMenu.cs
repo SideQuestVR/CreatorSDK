@@ -96,6 +96,9 @@ internal static class CreatorConveniencesMenu
     [MenuItem(Root + "Player/Movement Watch", false, 17)]
     private static void CreateMovementWatch(MenuCommand command) => CreateComponentObject<BSMovementWatch>("Movement Watch", command);
 
+    [MenuItem(Root + "Player/Low End Refresh Rate", false, 18)]
+    private static void CreateLowEndRefreshRate(MenuCommand command) => CreateComponentObject<BSLowEndRefreshRate>("Low End Refresh Rate", command);
+
     // ------------------------------------------------------------------ Grab
     // Each preset is one grab type, set up the way the SDK samples are: a rigidbody root with
     // BSWorldObject (and BSSyncedObject, so everyone sees it move), and a Grabbable-layer (20) collider

@@ -249,7 +249,9 @@ namespace BS
         private int _MaxOccupancy = 20;
         public int MaxOccupancy { get { return _MaxOccupancy; } set { _MaxOccupancy = value; scene.events.OnMaxOccupancyChanged.Invoke(value); } }
         private float _RefreshRate = 72.0f;
-        public float RefreshRate { get { return _RefreshRate; } set { _RefreshRate = value; scene.events.OnRefreshRateChanged.Invoke(value); } }
+        public float RefreshRate { get { return _RefreshRate; } set { _RefreshRate = value; RaiseRefreshRate(); } }
+        /// <summary>Asks for the rate this headset should run at: the world's, or a <see cref="BSLowEndRefreshRate"/>'s in its place.</summary>
+        internal void RaiseRefreshRate() => scene.events.OnRefreshRateChanged.Invoke(BSLowEndRefreshRate.For(_RefreshRate));
         /// <summary>The world's request for the app's Visual Scripting acceleration; Default (no preference) unless the
         /// page sets it (SetSettings key "VisualScriptingAcceleration", see <see cref="TryParseVisualScriptingAcceleration"/>).
         /// The SDK only stores it and raises OnVisualScriptingAccelerationChanged: the app decides what is in force (the

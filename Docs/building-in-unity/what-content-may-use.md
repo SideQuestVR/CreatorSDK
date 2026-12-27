@@ -157,6 +157,7 @@ Nothing may carry these, at any level: they are the world owner's, or they load 
 | BSSettingsZone | BS.BSSettingsZone |
 | BSPlayerPhysics | BS.BSPlayerPhysics |
 | BSMovementWatch | BS.BSMovementWatch |
+| BSLowEndRefreshRate | BS.BSLowEndRefreshRate |
 | BSTeleporter | BS.BSTeleporter |
 | BSPortal | BS.BSPortal |
 | BSInstanceJoin | BS.BSInstanceJoin |

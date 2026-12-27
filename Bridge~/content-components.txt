@@ -140,6 +140,7 @@ component   BS.BSSettings                                                -      
 component   BS.BSSettingsZone                                            -         -
 component   BS.BSPlayerPhysics                                           -         -
 component   BS.BSMovementWatch                                           -         -
+component   BS.BSLowEndRefreshRate                                       -         -
 component   BS.BSTeleporter                                              -         -
 component   BS.BSPortal                                                  -         -
 component   BS.BSInstanceJoin                                            -         -

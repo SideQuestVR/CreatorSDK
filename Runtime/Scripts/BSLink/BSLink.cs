@@ -779,7 +779,7 @@ namespace BS
                 else if (msg.StartsWith(APICommands.LEGACY_SET_REFRESH_RATE))
                 {
                     float rate = NumberFormat.Parse(GetMsgData(msg, APICommands.LEGACY_SET_REFRESH_RATE));
-                    if (scene.settings == null) scene.events.OnRefreshRateChanged.Invoke(rate);
+                    if (scene.settings == null) scene.events.OnRefreshRateChanged.Invoke(BSLowEndRefreshRate.For(rate));
                     else if (!scene.settings.IsSiteControlled || scene.settings.ScriptsMayChangePhysics)
                     {
                         // The world's own choice: with "Any script" the site's value doesn't replace it at the join.
