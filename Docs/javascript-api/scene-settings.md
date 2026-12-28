@@ -29,7 +29,7 @@ window.addEventListener("bs-loaded", async () => {
 
 ### What stays the world's
 
-These are always set by your page or a Scene Settings object, also in a world whose settings are saved on altvr.app: `SpawnPoint`, `AvatarSaturation`, `PlayerScale`, `EnableGuests`, `EnableObjectSpawning` and `ObjectSpawningLocked`, `SettingsLocked` and `PhysicsSettingsLocked`, and [Visual Scripting acceleration](#visual-scripting-acceleration). (altvr.app has its own switches for guests and object spawning, which apply as well; see the notes on [guests](#general-settings) and [object spawning](#object-spawning).)
+These are always set by your page or a Scene Settings object, also in a world whose settings are saved on altvr.app: `SpawnPoint`, `AvatarSaturation`, `EnableGuests`, `EnableObjectSpawning` and `ObjectSpawningLocked`, `SettingsLocked` and `PhysicsSettingsLocked`, and [Visual Scripting acceleration](#visual-scripting-acceleration). (altvr.app has its own switches for guests and object spawning, which apply as well; see the notes on [guests](#general-settings) and [object spawning](#object-spawning).)
 
 ## General Settings
 
@@ -53,7 +53,7 @@ These are always set by your page or a Scene Settings object, also in a world wh
 | `EnablePortals` | boolean | true | Players can open portals to other spaces from their menu. `false` stops that, and portals other players open aren't shown. Portals you build into the world yourself still work. |
 | `EnableAvatars` | boolean | true | Other players' avatars. `false` draws nothing of everyone else: their avatars still load, unseen, so their bones keep moving and objects attached to them (an [AttachedObject](../components/vr-interaction.md#attachedobject) on any `BS.AvatarBoneName`) stay where they are. Name tags are hidden too, and custom avatars aren't downloaded. Your own avatar isn't affected. |
 | `AvatarSaturation` | number | 1 | How much colour every avatar keeps, on this player's own screen: `1` full colour, `0` black and white, anything between is partly faded. For film noir, old photos or drawings. To change or fade it on its own, use [`SetAvatarSaturation`](#one-setting-the-spawn-point-the-sky). A `SetSettings` call that leaves it at `1` doesn't undo a Scene Settings object's value. A-Frame pages: `sq-avatarsaturation="0"` on the scene. |
-| `PlayerScale` | number | 1 | How big this player is, from 0.25 to 4: `1` their normal size, `0.5` half of it, `2` double. To change it on its own, or to ask for a height in metres, see [player size](#player-size). A `SetSettings` call that leaves it at `1` doesn't undo a Scene Settings object's value. A-Frame pages: `sq-playerscale="0.5"` on the scene. |
+| `PlayerScale` | number | 1 | How big this player is, from 0.25 to 4: `1` their normal size, `0.5` half of it, `2` double. See [player size](#player-size). A `SetSettings` call that leaves it at `1` doesn't undo a Scene Settings object's value. A-Frame pages: `sq-playerscale="0.5"` on the scene. On altvr.app it is **Player size**. |
 | `EnableGuests` | boolean | true | `false` turns away players who aren't signed in: their load is stopped with a message asking them to sign in. Signed-in players are never turned away. See the note below. |
 | `RefreshRate` | number | 72 | The display refresh rate, on headsets that let apps change it (Quest). The headset's highest supported rate at or below this is used; elsewhere it's ignored. For another rate on Quest 2 and Quest Pro, see [LowEndRefreshRate](../components/player-setup.md#lowendrefreshrate). |
 | `ClippingPlane` | Vector2 | (0.02, 1500) | The player's camera near (`x`) and far (`y`) clipping planes, in metres. The near one goes by the [player's size](#player-size), but no nearer than 1 cm on Quest and 5 mm on PC unless you set it nearer yourself. |
@@ -181,19 +181,20 @@ await scene.SetWorldBuilding(false);
 
 ## Player size
 
+A player's size is the `PlayerScale` setting, and that is the only way to set it:
+
 ```js
 // This player becomes half their size
-await scene.SetPlayerScale(0.5);
-
-// Or about 60 cm tall, whatever their own height
-await scene.SetPlayerHeight(0.6);
+await scene.SetSomeSettings({ PlayerScale: 0.5 });
 
 // Back to their normal size
-await scene.SetPlayerScale(1);
+await scene.SetSomeSettings({ PlayerScale: 1 });
 ```
 
-- **`SetPlayerScale`** takes a size from `0.25` to `4`, where `1` is the player's normal size. **`SetPlayerHeight`** takes a height in metres, head to sole, and works out the scale from the player's own avatar height. The result is kept within the same 0.25 to 4. The last call of the two counts.
-- Both change only the player whose page makes the call, so one player can be tiny beside another at normal size. To resize everyone, call it on every player's page, or use `playerScale` on a [Scene Settings](../components/player-setup.md) object.
+- **`PlayerScale`** takes a size from `0.25` to `4`, where `1` is the player's normal size. Set it with `SetSomeSettings` as above, in the `BS.SceneSettings` you pass to `SetSettings`, or as `playerScale` on a [Scene Settings](../components/player-setup.md) object, which a script or a graph can change in play.
+- **On altvr.app it is Player size**, on your world's **Edit world** page with the other settings. Once your world's settings are saved there, players are the size set there, and nothing in the world changes it unless **Scripts may change physics** is **Any script**. See [World Settings](../settings/overview.md).
+- **`scene.SetPlayerScale` and `scene.SetPlayerHeight` are deprecated and do nothing**, and so do the **Set Player Scale** and **Set Player Height** nodes. They log a warning once. There is no size by height in metres any more. Replace `SetPlayerScale(x)` with `SetSomeSettings({ PlayerScale: x })`.
+- A change made on a player's page, or by a graph, sizes that player only, so one player can be tiny beside another at normal size. To resize everyone, make it on every player's page, or set it on the Scene Settings object in the scene.
 - Everyone in the space sees the player at the new size. Players on an older app version still see them at normal size.
 - The world stays as it is. The player's reach, step, jump height and speed go with their size, so a half-size player walks half as fast and jumps half as high. Voices carry as far as before.
 - Objects the player holds, and objects attached to them, keep their own size.
@@ -201,9 +202,9 @@ await scene.SetPlayerScale(1);
 - To animate a change, step the size a few times a second. Other players get at most five changes a second and see them smoothed.
 - Local multiplayer in the Unity editor doesn't show the other player's size yet.
 - The size ends with the world: it is back to `1` when the player leaves, and when a page loads.
-- `SettingsLocked` blocks both, as it does the other player settings.
+- `SettingsLocked` blocks it, as it does the other player settings.
 
-In Visual Scripting, use **Set Player Scale** and **Set Player Height**.
+In Visual Scripting, set **Player Scale** on the Scene Settings object with that component's own node (**BS Settings: Set Player Scale**, which takes the Scene Settings object as its target). The older **Set Player Scale** and **Set Player Height** nodes under BS > Player do nothing.
 
 ## Not working yet
 

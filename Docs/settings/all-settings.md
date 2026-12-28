@@ -60,6 +60,7 @@ Set on altvr.app only.
 | Gesture Effects: players' hand gestures (clap, heart, finger gun, the Altspace logo, fireworks, blown kiss) play effects everyone sees. Off, none play here | `enable_gesture_effects` | on |
 | Custom avatars: players' own uploaded avatars show here, for players who leave their Custom Avatars setting World Controlled. Off, they wear their usual look | `allow_custom_avatars` | on |
 | Custom avatar scripts: custom avatars run their scripts here. Each player still chooses how much of other players' avatars runs for them, and Full Trust runs them even where this is off | `allow_custom_avatar_scripting` | off |
+| Player size: how big players are here. 0.5 is half their normal size, 2 is double. With **Scripts may change physics** at Never or Signed, nothing in the world changes it | `player_scale` | 1 (0.25 to 4) |
 | Voice distance | `voice_distance_multiplier` | 1 (0.1 to 10) |
 | Megaphone | `megaphone` | `volumes` (`moderators`, `volumes` or `everyone`) |
 | Megaphone distance | `megaphone_distance_multiplier` | 0, which follows the voice distance (or 0.1 to 100) |

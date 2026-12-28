@@ -61,7 +61,7 @@ namespace BS
     - `customAvatarScriptingAllowed` - Custom avatars run their scripts here. Off by default.
     - `isCustomAvatarScriptingLocked` - Turns custom avatars' scripts off. Once on it stays on until the space is left or rejoined.
     - `avatarSaturation` - How much colour players' avatars keep, on each player's own screen: 1 (the default) full colour, 0 black and white. Every avatar that player sees, custom ones too.
-    - `playerScale` - How big players are here: 1 (the default) their normal size, 0.5 half of it, 2 double, from 0.25 to 4. Reach, steps, jumps and speed grow or shrink with them, and everyone sees them at that size.
+    - `playerScale` - How big players are here: 1 (the default) their normal size, 0.5 half of it, 2 double, from 0.25 to 4. Reach, steps, jumps and speed grow or shrink with them, and everyone sees them at that size. This setting is the one way to size a player (`scene.SetPlayerScale`, `scene.SetPlayerHeight` and their Visual Scripting nodes are deprecated and do nothing); a script that changes it sizes the player it runs for. Like the other settings, the world's owner can set it on altvr.app (Player size), and then nothing in the world changes it unless they allow scripts to.
 
     **Code Example**
     ```js
@@ -248,11 +248,15 @@ namespace BS
         [Header("Player size")]
         [Tooltip("How big players are in this space: 1 (the default) is their normal size, 0.5 half of it, 2 double. Their " +
                  "reach, steps, jumps and speed go with it, and everyone sees them at that size. Scripts can change it in " +
-                 "play, for each player on their own.")]
+                 "play, for each player on their own, unless the world's owner keeps it on altvr.app (Player size).")]
         [Range(0.25f, 4f)]
         [See(initial = "1")][SerializeField] internal float playerScale = 1f;
 
         bool started;
+        // The space this component is part of is being left (SpaceLeaving).
+        bool leftBehind;
+        internal bool LeftBehind => leftBehind;
+        static readonly List<BSSettings> Started = new List<BSSettings>();
         // The settings object (it is recreated on every page load) that this component locked, if any.
         // Its own locks don't stop it; locks set by anything else do.
         BSSceneSettings lockedSettings;
@@ -264,10 +268,34 @@ namespace BS
         internal override void StartStuff()
         {
             started = true;
+            Started.Add(this);
             scene.events.OnLoad.AddListener(ApplyAll);
             ApplyAll();
             SetLoadedIfNot();
         }
+
+        /// <summary>
+        /// A BS Settings component sets the settings of the space it is part of. Called on a change of space, with the
+        /// settings being left, before the next ones are made: the components that go with that space apply nothing
+        /// more. One that stays (the creator's own scene in the SDK's Play mode, over a page reload) applies again.
+        /// </summary>
+        internal static void SpaceLeaving(BSSceneSettings leaving)
+        {
+            if (leaving == null) return;
+            for (int i = Started.Count - 1; i >= 0; i--)
+            {
+                var component = Started[i];
+                if (component == null) Started.RemoveAt(i);
+                else if (component.GoesWith(leaving)) component.leftBehind = true;
+            }
+        }
+
+        // Under the space's own root (what its page made, and kit items), or in the scene its world bundle loaded,
+        // which is unloaded with the space. By reference: a bundle component already destroyed still has its scene.
+        // In the SDK's Play mode the bundle loads no scene, so the creator's own scene is not one that goes.
+        bool GoesWith(BSSceneSettings leaving) =>
+            (leaving.parentTransform != null && transform.IsChildOf(leaving.parentTransform))
+            || (!ReferenceEquals(leaving.SceneAssetBundle, null) && leaving.SceneAssetBundle.IsWorldScene(gameObject.scene));
 
         internal override void UpdateStuff()
         {
@@ -276,6 +304,7 @@ namespace BS
 
         internal override void DestroyStuff()
         {
+            Started.Remove(this);
             scene.events.OnLoad.RemoveListener(ApplyAll);
         }
 
@@ -301,6 +330,8 @@ namespace BS
                 // Not loaded yet; OnLoad applies them.
                 return;
             }
+            // Its own space's settings only (SpaceLeaving).
+            if (leftBehind) return;
             // The settings on the world's page on altvr.app are not this component's to change, unless the owner chose
             // "Scripts may change physics: Any script". Then, as before the site had them, it changes the ones it sets
             // (all of them that differ from where everything starts, or the ones a script just changed).
@@ -350,7 +381,8 @@ namespace BS
                 if (Has(PropertyName.enableGuests, enableGuests)) settings.EnableGuests = enableGuests;
                 if (Has(PropertyName.refreshRate, refreshRate)) settings.RefreshRate = refreshRate;
                 if (Has(PropertyName.clippingPlane, clippingPlane)) settings.ClippingPlane = clippingPlane;
-                // Applying every value, 1 is where everyone starts and no choice: a script may have sized this player already.
+                // Applying every value, 1 is where everyone starts and no choice: the page's settings may have sized this
+                // player already.
                 if (Has(PropertyName.playerScale, playerScale) && (changed != null || playerScale != 1f)) settings.PlayerScale = playerScale;
             }
             if (!settings.IsPhysicsSettingsLocked || lockedPhysicsSettings == settings)

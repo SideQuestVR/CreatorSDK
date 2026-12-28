@@ -93,14 +93,18 @@ namespace BS
             scene.events.OnAvatarSaturationChanged.Invoke(saturation);
         }
         /// <summary>How big this player is in the world: 1 their normal size (unless the space sets it), 0.5 half of it, 2
-        /// double. Only the player this client belongs to; everyone sees them at that size. Setting it ends a
-        /// <see cref="PlayerHeight"/>. Stored as given; the app keeps it within 0.25 to 4 and reads it
-        /// every frame.</summary>
+        /// double. Only the player this client belongs to; everyone sees them at that size. One of the space's settings,
+        /// and the one way to size a player: Player Scale on a BS Settings component or in a page's SetSettings, and
+        /// Player size on the world's page on altvr.app (<see cref="ApplySite"/>), which nothing in the world changes
+        /// unless its owner lets scripts. SetPlayerScale, SetPlayerHeight and their Visual Scripting nodes are switched
+        /// off. Setting it ends a <see cref="PlayerHeight"/>. Stored as given; the app keeps it within 0.25 to 4 and
+        /// reads it every frame.</summary>
         private float _PlayerScale = 1f;
         public float PlayerScale { get { return _PlayerScale; } set { _PlayerScale = value; _PlayerHeight = 0f; } }
         /// <summary>How tall this player is made, head to sole in metres, whatever their own height; 0 while
         /// <see cref="PlayerScale"/> says their size instead. The last one set counts. Not a height (0 or less): their normal
-        /// size.</summary>
+        /// size. Nothing a world can reach sets it any more: SetPlayerHeight and its node are switched off
+        /// (<see cref="WarnPlayerSizeCall"/>), so that a player's size is a setting its owner can keep.</summary>
         private float _PlayerHeight = 0f;
         public float PlayerHeight
         {
@@ -504,7 +508,9 @@ namespace BS
             bool changed = named || (_pageSent.TryGetValue(setting, out var before)
                 ? before != raw
                 : !BSSiteSettings.IsDefault(setting, BSSiteSettings.ReadPageValue(setting, raw)));
-            _pageSent[setting] = raw;
+            // A size named alone is not what SetSettings sent: a later SetSettings meant for something else, carrying
+            // the size its own object still has, does not undo it (as it never undid SetPlayerScale).
+            if (!(named && setting == SettingsMap.PlayerScale)) _pageSent[setting] = raw;
             // A latch's "0" does nothing (they only ever lock), so it is no change and no choice of the world's.
             if (IsLatch(setting) && raw != "1") return false;
             // A value a lock kept out never became the world's.
@@ -528,7 +534,19 @@ namespace BS
             if (key != null) _scriptSet.Add(key);
         }
 
-        bool _warnedSiteOwned;
+        bool _warnedSiteOwned, _warnedSizeCall;
+
+        /// <summary>
+        /// Once a load: the world's page used a way of sizing the player that is switched off (SetPlayerHeight; the page
+        /// side of SetPlayerScale says so itself). Player Scale in the space's settings is the one way.
+        /// </summary>
+        internal void WarnPlayerSizeCall(string what)
+        {
+            if (_warnedSizeCall) return;
+            _warnedSizeCall = true;
+            Debug.LogWarning($"[SceneSettings] {what} is deprecated and does nothing. Set Player Scale in the world's settings " +
+                             "instead: on a BS Settings component, or with SetSettings or SetSomeSettings on the page.");
+        }
 
         /// <summary>Once a load: the world tried to change a setting the site decides, and why it didn't.</summary>
         internal void WarnSiteOwned(string setting, string by)
@@ -644,6 +662,13 @@ namespace BS
             if (Site("physics_grapple_reel_speed")) Change(_physicsGrappleReelSpeed, from.Number("physics_grapple_reel_speed", Defaults.PhysicsGrappleReelSpeed, 0f, physicsMax), v => PhysicsGrappleReelSpeed = v);
             if (Site("physics_grapple_springiness")) Change(_physicsGrappleSpringiness, from.Number("physics_grapple_springiness", Defaults.PhysicsGrappleSpringiness, 0.01f, physicsMax), v => PhysicsGrappleSpringiness = v);
             if (Site("physics_gorilla_mode")) Change(_physicsGorillaMode, from.On("physics_gorilla_mode", false), v => PhysicsGorillaMode = v);
+
+            // The site's size ends a height too (nothing a world can reach sets one any more).
+            if (Site("player_scale"))
+            {
+                float size = from.Number("player_scale", 1f, 0.25f, 4f);
+                if (_PlayerScale != size || _PlayerHeight > 0f) PlayerScale = size;
+            }
         }
 
         static void Change<T>(T now, T wanted, Action<T> set)
@@ -756,6 +781,7 @@ namespace BS
             _scriptSet.Clear();
             _pageSent.Clear();
             _warnedSiteOwned = false;
+            _warnedSizeCall = false;
 
             EnableDevTools = true;
             EnableTeleport = true;

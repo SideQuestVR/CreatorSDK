@@ -4137,6 +4137,8 @@ namespace BS
              {
                  if (settings != null)
                  {
+                     // Its BS Settings components are told first: they are part of this space.
+                     BSSettings.SpaceLeaving(settings);
                      // Its assets stop being found now, and are released once Reset has left its scene and unloaded its bundles.
                      BSAssetRegistry.WorldChanging(settings.Reset());
                      settings.Destroy();
@@ -4576,8 +4578,8 @@ namespace BS
                 return on;      // checked already this load (warned, or nothing had it off then)
             foreach (var component in FindObjects.All<BSSettings>())
             {
-                // A disabled one never applied its values.
-                if (!component.isActiveAndEnabled || componentHasIt(component))
+                // A disabled one never applied its values, and one of the space just left is not this world's.
+                if (!component.isActiveAndEnabled || component.LeftBehind || componentHasIt(component))
                     continue;
                 Debug.LogWarning($"[SceneSettings] A page SetSettings turned {key} back on; this world's BS Settings " +
                                  $"(\"{component.name}\") has it off. Whichever runs last wins, and that can differ between " +
@@ -4650,10 +4652,12 @@ namespace BS
                          }
                          continue;
                      }
+                     // Whether the page meant this one: named alone, or changed since it last sent it.
+                     bool pageChanged = named;
                      if (BSSiteSettings.Owns(setting[0]))
                      {
                          // What the page changed, against what it sent last time (it sends every setting each time).
-                         bool changed = settings.PageChanged(setting[0], setting[1], named);
+                         bool changed = pageChanged = settings.PageChanged(setting[0], setting[1], named);
                          if (settings.IsSiteControlled)
                          {
                              // The world's settings come from altvr.app. Its page may still change them with "Scripts may
@@ -4726,14 +4730,16 @@ namespace BS
                                  settings.EnableRun = PageAbility(setting[1], settings.EnableRun, SettingsMap.EnableRun, c => c.enableRun);
                                  break;
                              // SetSettings sends the size every time, so one meant for something else would undo a BS Settings
-                             // object's value or SetPlayerScale/SetPlayerHeight: only a value SetSettings itself changed counts.
+                             // object's value: only a value the page itself changed counts. One of the site's settings
+                             // (see above), so a world whose settings are on altvr.app keeps its owner's.
                              case SettingsMap.PlayerScale:
-                                 if ((named || settings.PageChanged(setting[0], setting[1])) && NumberFormat.TryParse(setting[1], out var playerScale))
+                                 if (pageChanged && NumberFormat.TryParse(setting[1], out var playerScale))
                                      settings.PlayerScale = playerScale;
                                  break;
-                             // Never in SetSettings: SetPlayerHeight sends it alone.
+                             // Only an older page's SetPlayerHeight sends it. Switched off: a player's size is Player Scale,
+                             // a setting, and nothing else.
                              case SettingsMap.PlayerHeight:
-                                 if (NumberFormat.TryParse(setting[1], out var playerHeight)) settings.PlayerHeight = playerHeight;
+                                 settings.WarnPlayerSizeCall("SetPlayerHeight");
                                  break;
                              case SettingsMap.TeleportMaxRange:
                                  settings.TeleportMaxRange = NumberFormat.Parse(setting[1]);

@@ -11,7 +11,7 @@ namespace BS
     /// </summary>
     /// <remarks>
     /// Every setting a page's SetSettings sends is on the site, apart from ones that aren't rules for players: the
-    /// spawn point, how much colour avatars keep, how big a player is, the locks (nothing in the world changes the site's values anyway), the A-Frame pose extras and
+    /// spawn point, how much colour avatars keep, the locks (nothing in the world changes the site's values anyway), the A-Frame pose extras and
     /// Visual Scripting acceleration. Guests, capacity and object spawning are the site's own switches, which the
     /// server checks, so a world's own values for those still apply as well.
     /// </remarks>
@@ -40,6 +40,7 @@ namespace BS
             SettingsMap.PhysicsHandPositionStrength, SettingsMap.PhysicsHandRotationStrength,
             SettingsMap.PhysicsHandSpringiness, SettingsMap.PhysicsGrappleRange, SettingsMap.PhysicsGrappleReelSpeed,
             SettingsMap.PhysicsGrappleSpringiness, SettingsMap.PhysicsGorillaMode,
+            SettingsMap.PlayerScale,
         };
 
         /// <summary>
@@ -88,6 +89,7 @@ namespace BS
             { SettingsMap.PhysicsHandSpringiness, "physics_hand_springiness" }, { SettingsMap.PhysicsGrappleRange, "physics_grapple_range" },
             { SettingsMap.PhysicsGrappleReelSpeed, "physics_grapple_reel_speed" },
             { SettingsMap.PhysicsGrappleSpringiness, "physics_grapple_springiness" }, { SettingsMap.PhysicsGorillaMode, "physics_gorilla_mode" },
+            { SettingsMap.PlayerScale, "player_scale" },
         };
 
         /// <summary>The site key a SetSettings name or BS Settings property is kept under, or null.</summary>
@@ -122,9 +124,9 @@ namespace BS
             { SettingsMap.PhysicsGrappleRange, BSSceneSettings.Defaults.PhysicsGrappleRange },
             { SettingsMap.PhysicsGrappleReelSpeed, BSSceneSettings.Defaults.PhysicsGrappleReelSpeed },
             { SettingsMap.PhysicsGrappleSpringiness, BSSceneSettings.Defaults.PhysicsGrappleSpringiness },
-            { SettingsMap.PhysicsGorillaMode, false },
+            { SettingsMap.PhysicsGorillaMode, false }, { SettingsMap.PlayerScale, 1f },
             // Not the site's: here so that a page's SetSettings for something else leaves a BS Settings object's value alone.
-            { SettingsMap.AvatarSaturation, 1f }, { SettingsMap.PlayerScale, 1f },
+            { SettingsMap.AvatarSaturation, 1f },
         };
 
         /// <summary>Whether a value of a BS Settings property (or a parsed SetSettings value) is what everything starts with.</summary>
