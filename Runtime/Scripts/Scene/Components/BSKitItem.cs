@@ -154,7 +154,9 @@ namespace BS
                     asset.transform.localRotation = Quaternion.identity;
                 }
                 BSRandomContainerGuard.WatchPrefab(asset);
+                long checkMs = loadTimer.ElapsedMilliseconds;
                 item = Instantiate(asset, transform, false);
+                long instantiateMs = loadTimer.ElapsedMilliseconds - checkMs;
                 BSUnityEventGuard.SanitizeInstance(item, loadPath); // what only a live copy shows (legacy Animation states)
                 scene.kitItems.Add(item);
 
@@ -183,8 +185,7 @@ namespace BS
                     }
                 }
 
-                if (loadMs + loadTimer.ElapsedMilliseconds > 250)
-                    Debug.Log($"[BSKitItem] '{loadPath}': asset load {loadMs} ms (off the main thread), instantiate {loadTimer.ElapsedMilliseconds} ms.");
+                _ = ReportCost(loadPath, loadMs, checkMs, instantiateMs, loadTimer.ElapsedMilliseconds - checkMs - instantiateMs);
                 SetLoadedIfNot();
             }
             catch (Exception e)
@@ -192,6 +193,29 @@ namespace BS
                 SetLoadedIfNot(false, e.Message);
             }
         }
+
+        /// <summary>
+        /// One log line when placing an item held the main thread, or its asset was slow to load, saying which part took the time.
+        /// A first draw's cost (shader compiles, uploads) lands in the frames after the item is placed, so the longest of the next
+        /// three is given too; other work in those frames counts in it as well, so a slow frame alone is logged for one item only.
+        /// </summary>
+        static async Task ReportCost(string path, long loadMs, long checkMs, long instantiateMs, long copyMs)
+        {
+            long longestFrameMs = 0;
+            for (var i = 0; i < 3; i++)
+            {
+                var frame = System.Diagnostics.Stopwatch.StartNew();
+                await Awaitable.NextFrameAsync();
+                longestFrameMs = Math.Max(longestFrameMs, frame.ElapsedMilliseconds);
+            }
+            bool slowFrame = longestFrameMs >= 50 && Time.frameCount - slowFrameLogged > 3;
+            if (!slowFrame && checkMs + instantiateMs + copyMs < 50 && loadMs <= 250) return;
+            if (longestFrameMs >= 50) slowFrameLogged = Time.frameCount;
+            Debug.Log($"[BSKitItem] '{path}': asset load {loadMs} ms (off the main thread), prefab check {checkMs} ms, instantiate {instantiateMs} ms, "
+                + $"pass over the copy {copyMs} ms, longest of the next 3 frames {longestFrameMs} ms.");
+        }
+
+        static int slowFrameLogged = -10; // the frame of the last line that gave a slow frame
 
         internal override void DestroyStuff()
         {
