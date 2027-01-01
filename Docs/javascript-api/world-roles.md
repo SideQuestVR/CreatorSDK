@@ -69,7 +69,7 @@ Check every token for all of these:
 3. It hasn't expired (`exp`).
 4. If you sent a nonce, `nonce` is one you issued and haven't seen before.
 
-Then use `role` (and `staff`, if you treat staff specially) and `sub`, the player's id: the same value your page reads as their `user.uid`.
+Then use `role` (and `staff`, if you treat staff specially), `sub`, the player's SideQuest account id, and `uid`, the same value your page reads as their `user.uid`.
 
 ### The simple way: ask altvr.app
 
@@ -85,7 +85,7 @@ async function verifyRoleToken(token) {
     const claims = await res.json();
     if (claims.aud !== "sq-world:" + MY_WORLD_ID) return null;
     if (!useNonceOnce(claims.nonce)) return null;    // your own single-use check
-    return claims;                                   // claims.role, claims.staff, claims.sub
+    return claims;                                   // claims.role, claims.staff, claims.sub, claims.uid
 }
 ```
 
@@ -126,7 +126,8 @@ A token is a JWT signed with ES256. Its header is `{"alg": "ES256", "typ": "sq-w
 |---|---|
 | `iss` | `https://altvr.app` |
 | `aud` | `sq-world:<world id>` |
-| `sub` | The player's id: the same value as their [`user.uid`](user-multiplayer.md#userdata), the key of `scene.users`. It isn't their SideQuest account number, which a token never holds |
+| `sub` | The player's SideQuest account id, as a string. It isn't the same as `user.uid`: that is the `uid` claim |
+| `uid` | The player's id in worlds: the same value as their [`user.uid`](user-multiplayer.md#userdata), the key of `scene.users` |
 | `worlds_id` | The world's id, as a number |
 | `slug` | The world's address name (`my-world` in `my-world.worldspace.host`), or `null` when it has none |
 | `role` | `owner`, `moderator`, `staff` or `visitor` |
@@ -135,17 +136,15 @@ A token is a JWT signed with ES256. Its header is `{"alg": "ES256", "typ": "sq-w
 | `iat`, `exp` | When it was made and when it expires (Unix seconds, 5 minutes apart) |
 | `jti` | A unique id for this token |
 
-!> `sub` used to be the player's SideQuest account number. If your server saved players under that value, those records no longer match, because `sub` is now their `user.uid`. `role` and `staff` are unchanged.
-
 ## Knowing which player a token belongs to
 
-A token's `sub` is the player's `user.uid`, so a verified token tells your server which player sent it. A `uid` that a page sends on its own proves nothing: a modified app can send anyone's.
+A token's `uid` claim is the player's `user.uid`, so a verified token tells your server which player sent it. A `uid` that a page sends on its own proves nothing: a modified app can send anyone's.
 
 That lets players take part in something together without codes or a sign-in of your own:
 
 1. Each player's page gets a role token and sends it to your server.
-2. Your server verifies each token and keeps its `sub`. It now knows which player that page belongs to.
-3. When a page names another player by the `uid` it reads from `scene.users`, your server looks for a verified token with that `sub`.
+2. Your server verifies each token and keeps its `uid` claim. It now knows which player that page belongs to.
+3. When a page names another player by the `uid` it reads from `scene.users`, your server looks for a verified token with that `uid`.
 
 ```js
 // On each player's page: who I am (the token) and who I want to play with (their uid)
@@ -161,15 +160,15 @@ await fetch("https://my-server.example/pair", {
 // On your server
 const claims = await verifyRoleToken(token);        // see above; null when it fails
 if (!claims) return refuse();
-const me = claims.sub;                               // proven: this player's uid
+const me = claims.uid;                               // proven: this player's uid
 wants.set(me, partner);                              // forget these after a few minutes
 if (wants.get(partner) !== me) return wait();        // the partner's own page hasn't asked for me yet
 pair(me, partner);
 ```
 
-Only `sub` is proof. Take the partner's `uid` as a request, and pair two players only when each one's own token has named the other: every `uid` in the room can be read from `scene.users`, so one player naming another says nothing about what the other wants.
+Only the `uid` inside a verified token is proof. Take the partner's `uid` from the page as a request, and pair two players only when each one's own token has named the other: every `uid` in the room can be read from `scene.users`, so one player naming another says nothing about what the other wants.
 
-A token shows who a player is, not that they are in the room at that moment. A player's `sub` is the same on every visit. Guests have no token, so they can't be matched this way.
+A token shows who a player is, not that they are in the room at that moment. A player's `uid` and `sub` are the same on every visit. Guests have no token, so they can't be matched this way.
 
 ## Rules
 
