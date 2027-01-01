@@ -81,7 +81,7 @@ One is in force at a time. It ends at `exp`, when a newer one is taken, or when 
 **A server that signs whatever the page asks for is as open as *Any script*.** Decide by your own rules:
 
 - **Best: a referee bot.** A bot made with [altspace.js](https://altvr.app/bots) joins the room like a player. It sees everyone's session and movement, so it can see the checkpoint, the pickup or the start line itself and sign without asking anyone's page.
-- **Who is playing?** A page can send any session number. That doesn't matter for the change (it only works in the session it names), but it does for progress and scores. Check a [world role token](../javascript-api/world-roles.md), which says which account it is.
+- **Who is playing?** A page can send any session number. That doesn't matter for the change (it only works in the session it names), but it does for progress and scores. Check a [world role token](../javascript-api/world-roles.md), which says which player it is: its `sub` is their `user.uid`. That is not the `peer.userId` a bot sees.
 - **Grants give abilities and never take them away.** An `enable_` setting in a grant has to be `true`; one with `false` is refused whole. The numbers can go either way within their limits, but a player's page delivers the change, so a player can always throw one away. Set the world's own settings on altvr.app to the slowest a player should be, and let signed changes give them more. A change that slows someone who doesn't want it will not hold.
 - **Ten keys at most.** If your bot client IDs have more than ten signing keys, the app knows the ten set most recently.
 - **Keep them short.** `exp` is the only end a player can't avoid.
