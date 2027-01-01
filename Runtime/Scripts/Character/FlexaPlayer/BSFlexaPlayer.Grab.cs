@@ -1,5 +1,5 @@
 // <mirror source="Assets/Systems/Networking/GrabNetworkBridge.cs" sha256="4fc9fa832cfbde6785c2481b67783ece21bf94c1f253ac2d1fce34938f2f8397" mode="port" />
-// <mirror source="Assets/Systems/SceneEvents/GripHologramBridge.cs" sha256="7d9acef463da5a7f8ac182b0f1a85a831688fcc392c9e474efc1356a776a52a4" mode="port" />
+// <mirror source="Assets/Systems/SceneEvents/GripHologramBridge.cs" sha256="727bf3e038b5d44330d75e7f193bbc88f5cd3a3a43dd7480eede6e2c651f2de0" mode="port" />
 // GrabNetworkBridge's local half on the SDK's FlexaBody player: both hands' grabs and releases raise the SDK's grab and
 // release events, a spawner grabbed hands over a copy, and a script lets go through the hands (ReleaseFromScript, the
 // SDK's DataBridge.ReleaseGrab through SdkGrabRelease). Its networking (ownership, held objects, the distance-grab
@@ -158,11 +158,11 @@ namespace BS
                     // with its palm on the aimed point.
                     Quaternion turn = ScreenGrabSystem.PreviewClimbRotation(index, out Quaternion palm) ? palm : rb.rotation;
                     wrist = handle.GrabType == GrabType.Point
-                        ? BSGripHologram.GetWristPose(handle, hand.PhysicsHand, hand.GrabPoint)
-                        : new Pose(point - turn * hand.GrabPoint, turn);
+                        ? BSGripHologram.GetWristPose(handle, hand.PhysicsHand, hand.GrabPoint, PlayerScale.Value)
+                        : new Pose(point - turn * (hand.GrabPoint * PlayerScale.Value), turn);
                 }
             }
-            hologram.UpdateAt(handle, wrist, index == 0, Time.unscaledDeltaTime, showAlways: true);
+            hologram.UpdateAt(handle, wrist, index == 0, Time.unscaledDeltaTime, showAlways: true, PlayerScale.Value);
         }
 
         static void UpdateHand(BSGripHologram hologram, GrabHand hand, bool blocked)
@@ -175,7 +175,7 @@ namespace BS
             }
             var candidate = hand.FindGrabCandidate();
             var handle = candidate != null ? candidate.GetComponent<GrabHandle>() : null;
-            hologram.Update(handle, hand.PhysicsHand, hand.GrabPoint, Time.unscaledDeltaTime);
+            hologram.Update(handle, hand.PhysicsHand, hand.GrabPoint, Time.unscaledDeltaTime, PlayerScale.Value);
         }
     }
 }

@@ -35,6 +35,27 @@ namespace BS.SDKEditor.Tests
             }
         }
 
+        /// <summary>A world can make the player tiny or huge. Their hand over something as much smaller or bigger closes round
+        /// it in the same way, and the mesh comes out the same: BSGripHologram draws it at the player's size.</summary>
+        [TestCase(.25f, false)]
+        [TestCase(.25f, true)]
+        [TestCase(4f, false)]
+        public void AHandOfAnotherSize_FitsASurfaceOfThatSizeTheSame(float size, bool left)
+        {
+            using (var pose = new GripHandPose())
+            {
+                var collider = Target(true, .03f, left);
+                var normal = pose.Fit(Pose.identity, left, collider, false).vertices;
+                collider.transform.position *= size;
+                collider.transform.localScale = Vector3.one * size;
+                Physics.SyncTransforms();
+                var scaled = pose.Fit(Pose.identity, left, collider, false, null, size).vertices;
+                Assert.That(MaxDistance(normal, scaled), Is.LessThan(.0005f));
+                var wrongSize = pose.Fit(Pose.identity, left, collider, false).vertices;
+                Assert.That(MaxDistance(normal, wrongSize), Is.GreaterThan(.001f), "a normal hand there closes otherwise");
+            }
+        }
+
         [Test]
         public void MirroredWorldSurface_ProducesTheSameCanonicalFitForTheLeftHand()
         {

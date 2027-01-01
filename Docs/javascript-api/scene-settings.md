@@ -197,6 +197,7 @@ await scene.SetSomeSettings({ PlayerScale: 1 });
 - A change made on a player's page, or by a graph, sizes that player only, so one player can be tiny beside another at normal size. To resize everyone, make it on every player's page, or set it on the Scene Settings object in the scene.
 - Everyone in the space sees the player at the new size. Players on an older app version still see them at normal size.
 - The world stays as it is. The player's reach, step, jump height and speed go with their size, so a half-size player walks half as fast and jumps half as high. Voices carry as far as before.
+- Flying is different for small players: they fly as fast through the world as a player at normal size does. Players bigger than normal fly faster with their size.
 - Objects the player holds, and objects attached to them, keep their own size.
 - When a player grows where there isn't room, such as under a low ceiling, they keep their old size until there is.
 - To animate a change, step the size a few times a second. Other players get at most five changes a second and see them smoothed.

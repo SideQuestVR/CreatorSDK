@@ -70,6 +70,35 @@ namespace BS.SDKEditor.Tests
             Assert.That(trigger.GetValue(hologram), Is.True);
         }
 
+        /// <summary>A player a world made tiny or huge: their hint is as much smaller or bigger, with its palm on the same
+        /// place, and follows a change of size while it shows.</summary>
+        [TestCase(HandID.Left)]
+        [TestCase(HandID.Right)]
+        public void TheHintIsThePlayersSize_WithItsPalmWhereItWas(HandID id)
+        {
+            SetHand(id, hand.RB);
+            bool left = id == HandID.Left;
+            var palm = EditorGrabPosePreview.PalmOffset(left);
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            Matrix4x4 Drawn() => BSGripHologram.Matrix((Pose)typeof(BSGripHologram).GetField("wrist", fields).GetValue(hologram),
+                left, (float)typeof(BSGripHologram).GetField("size", fields).GetValue(hologram));
+            // The palm in the drawn hand: its mesh is a right hand's, mirrored for the left.
+            var inHand = new Vector3(left ? -palm.x : palm.x, palm.y, palm.z);
+
+            hologram.Update(handle, hand, palm, 1f);
+            var normal = Drawn();
+            Assert.That(normal.GetColumn(2).magnitude, Is.EqualTo(1f).Within(1e-4f));
+            foreach (float size in new[] { .25f, 4f })
+            {
+                hologram.Update(handle, hand, palm, 1f, size);
+                var drawn = Drawn();
+                for (int axis = 0; axis < 3; axis++)
+                    Assert.That(((Vector3)drawn.GetColumn(axis)).magnitude, Is.EqualTo(size).Within(1e-3f * size));
+                Assert.That(Vector3.Distance(drawn.MultiplyPoint3x4(inHand), normal.MultiplyPoint3x4(inHand)), Is.LessThan(.002f));
+                Assert.That(typeof(BSGripHologram).GetField("fittedSize", fields).GetValue(hologram), Is.EqualTo(size), "fitted again");
+            }
+        }
+
         [Test]
         public void EnterLeaveAndClear_FadeOnlyTheLocalInstance_WithoutMutatingTargets()
         {
