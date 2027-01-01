@@ -31,12 +31,14 @@ Both **Android** and **Windows** Build Support have to be installed (see [Instal
 | Physics | Rigidbody, and box, sphere, capsule and mesh colliders |
 | Constraints | Position, Rotation, Scale, Parent, Aim and Look At |
 | Jiggle bones | Jiggle Rigs, up to 24 bones in all (fewer at Safe and Balanced: see [Safety Levels](../safety-levels/overview.md)) |
-| BS components | Text, Billboard, Light, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Held Events, Geometry, Object Id, and Attached Object (see [Your copy](#your-copy-and-everyone-else39s)) |
+| BS components | Text, Billboard, Light, Rigidbody, Physic Material, the four colliders, Grababble, Grab Handle, Held Events, Geometry and Object Id |
 | Visual Scripting graphs | **One Script Machine at most, on the prefab's root.** Made of the nodes on the object list. Scripts in objects are not switched on for everyone yet: until they are, they stay off |
 
 The one-Animator, one-Script-Machine rule holds in every version and at every safety level. The Builder won't upload a version with two of either, or one on a child, and the app won't show one.
 
 Joints, seats, cameras that draw to a texture, video, browsers and mirrors are allowed too, but other players only run them at some [safety levels](../safety-levels/overview.md): seats from Balanced, and cameras, video, browsers and mirrors only at Full Trust. Anything else is refused: canvases, portals, teleporters, settings, page scripts, events set in the Inspector, and any script that isn't in the list. The checklist names the component and where it is. [What Each Level May Use](what-content-may-use.md) lists every component and node, by level.
+
+**An object can't attach to a player**, you included, so it can't be worn: the Builder refuses a BS Attached Object, and the app takes it off objects made before this rule. A seat keeps its own, which puts the player on the object. To change how you look, use the avatar creator or, from level 50, a [custom avatar](custom-avatars.md).
 
 Nothing in an object can load an address, so an object can never tell anyone's device to fetch something from your server.
 
@@ -61,10 +63,9 @@ Each player picks how much of other players' objects runs on their device: **Off
 
 ## Your Copy and Everyone Else's
 
-Everyone in the room has their own copy of your object. **Your copy** is the one on your device, as the player who spawned it; it stays yours when someone else picks it up. A few things only work there:
+Everyone in the room has their own copy of your object. **Your copy** is the one on your device, as the player who spawned it; it stays yours when someone else picks it up. Some nodes only work there:
 
-- **Attached Object** attaches the object to you (never to anyone else): on the bone you choose, without physics. Everyone sees it on you. On other copies the component is taken off.
-- **Attach To Player, Detach From Player, Send Haptic Impulse** and **Set Synced Value** run on your copy, and on other players' Full Trust copies. On Balanced copies they do nothing and end that script's flow: there, "the player" would be them.
+- **Send Haptic Impulse** and **Set Synced Value** run on your copy, and on other players' Full Trust copies. On Balanced copies they do nothing and end that script's flow: there, "the player" would be them.
 
 To show everyone what your copy's scripts decide, use **synced values**: **Set Synced Value** (on your copy) sets a named value, and **Get Synced Value** and **On Synced Value Changed** read it on every copy, yours included. They take true/false, numbers, text up to 256 characters, Vectors, Quaternions and Colors; an object may have 32 of them, set up to 10 times a second. **Is Owner** says whether a script runs on your copy.
 

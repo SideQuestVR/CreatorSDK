@@ -13,7 +13,7 @@ what their safety level allows:
 - **Balanced:** the Safe and Balanced parts, and scripts. Nodes marked Full Trust only do nothing there and stop the script.
 - **Full Trust:** everything your own copy has.
 
-That is how an object can attach itself to you, but never to someone else: on their copy, "the player" would be them.
+An object never attaches to a player, you included: a BS Attached Object is taken off every copy, and the Builder refuses it. Only a seat keeps its own, which puts the player on the object.
 
 ## Components
 

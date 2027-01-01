@@ -431,6 +431,31 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void AttachmentProblems_NameWhatAttachesToPlayers_ButNotASeat()
+        {
+            var root = new GameObject("Suit");
+            try
+            {
+                new GameObject("Chair").transform.SetParent(root.transform);
+                root.transform.Find("Chair").gameObject.AddComponent<BSSeat>();
+                Assert.IsEmpty(ObjectUploadLogic.AttachmentProblems(root));
+
+                foreach (var name in new[] { "Head", "Hips" })
+                {
+                    var part = new GameObject(name);
+                    part.transform.SetParent(root.transform);
+                    part.AddComponent<BSAttachedObject>();
+                }
+                CollectionAssert.AreEqual(new[] { "Objects can't attach to players. Remove the Attached Object on \"Head\" and 1 more." },
+                    ObjectUploadLogic.AttachmentProblems(root));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void ScriptProblems_AreListedUpToAFew()
         {
             Assert.IsEmpty(ObjectUploadLogic.ScriptProblems(new string[0]));

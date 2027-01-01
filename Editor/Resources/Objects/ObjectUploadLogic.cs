@@ -109,6 +109,19 @@ namespace BS.SDKEditor.Objects
             if (uses.Count > MaxScriptProblems) yield return "Its scripts use " + (uses.Count - MaxScriptProblems).ToString("N0", CultureInfo.InvariantCulture) + " more things objects can't.";
         }
 
+        /// <summary>
+        /// An object that attaches to players, as a problem. The app takes the component off every copy, so it would only lie there.
+        /// Asked here and not in BundleObjectRules.Problems, which the app runs too: objects made before this still load. A seat's
+        /// own Attached Object is fine: it puts the player on the object.
+        /// </summary>
+        internal static IEnumerable<string> AttachmentProblems(GameObject prefab)
+        {
+            var on = prefab.GetComponentsInChildren<BSAttachedObject>(true).Where(a => a.GetComponent<BSSeat>() == null).Select(a => a.name).ToList();
+            if (on.Count == 0) yield break;
+            yield return "Objects can't attach to players. Remove the Attached Object on \"" + on[0] + "\""
+                + (on.Count > 1 ? " and " + (on.Count - 1).ToString("N0", CultureInfo.InvariantCulture) + " more." : ".");
+        }
+
         /// <summary>What to tell the creator before building, the worst first.</summary>
         internal static List<ObjectCheck> Checks(IEnumerable<string> problems, IEnumerable<string> warnings, BundleObjectRules.Summary summary,
             bool hasRenderers, bool unsavedPrefab)
