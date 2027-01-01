@@ -2,7 +2,7 @@
 
 Who a player is in your world (its owner, a moderator, SideQuest staff or a visitor), in a form your own server can trust.
 
-`user.isSpaceAdmin` and anything else your page reads about a player come from the player's own app, and a modified app can change them. They're fine for deciding what to show. To unlock something that matters on your own server, such as an owner's settings, a licence or a private catalogue, ask for a **role token**: a short-lived token signed by SideQuest that says what the player is in your world. Your server checks the signature, so a modified app can't fake it.
+`user.isSpaceAdmin` and anything else your page reads about a player come from the player's own app, and a modified app can change them. They're fine for deciding what to show. To unlock something that matters on your own server, such as an owner's settings, a licence or a private catalogue, ask for a **role token**: a short-lived token signed by SideQuest that says what the player is in your world, and [which player they are](#knowing-which-player-a-token-belongs-to). Your server checks the signature, so a modified app can't fake it.
 
 !> Don't treat "this player can save [world files](saving-data.md#world-files)" as proof that they own the world. SideQuest staff can save too.
 
@@ -69,7 +69,7 @@ Check every token for all of these:
 3. It hasn't expired (`exp`).
 4. If you sent a nonce, `nonce` is one you issued and haven't seen before.
 
-Then use `role` (and `staff`, if you treat staff specially) and `sub`, the player's SideQuest account id.
+Then use `role` (and `staff`, if you treat staff specially) and `sub`, the player's id: the same value your page reads as their `user.uid`.
 
 ### The simple way: ask altvr.app
 
@@ -126,7 +126,7 @@ A token is a JWT signed with ES256. Its header is `{"alg": "ES256", "typ": "sq-w
 |---|---|
 | `iss` | `https://altvr.app` |
 | `aud` | `sq-world:<world id>` |
-| `sub` | The player's SideQuest account id, as a string. It isn't the same as `user.uid` |
+| `sub` | The player's id: the same value as their [`user.uid`](user-multiplayer.md#userdata), the key of `scene.users`. It isn't their SideQuest account number, which a token never holds |
 | `worlds_id` | The world's id, as a number |
 | `slug` | The world's address name (`my-world` in `my-world.worldspace.host`), or `null` when it has none |
 | `role` | `owner`, `moderator`, `staff` or `visitor` |
@@ -134,6 +134,40 @@ A token is a JWT signed with ES256. Its header is `{"alg": "ES256", "typ": "sq-w
 | `nonce` | The nonce the page passed, when it passed one |
 | `iat`, `exp` | When it was made and when it expires (Unix seconds, 5 minutes apart) |
 | `jti` | A unique id for this token |
+
+!> `sub` used to be the player's SideQuest account number. If your server saved players under that value, those records no longer match, because `sub` is now their `user.uid`. `role` and `staff` are unchanged.
+
+## Knowing which player a token belongs to
+
+A token's `sub` is the player's `user.uid`, so a verified token tells your server which player in the room sent it. A `uid` that a page sends on its own proves nothing: a modified app can send anyone's.
+
+That lets players take part in something together without codes or a sign-in of your own:
+
+1. Each player's page gets a role token and sends it to your server.
+2. Your server verifies each token and keeps its `sub`. It now knows that player is really in your world.
+3. When a page names another player by the `uid` it reads from `scene.users`, your server looks for a verified token with that `sub`.
+
+```js
+// On each player's page: who I am (the token) and who I want to play with (their uid)
+const { token } = await scene.GetRoleToken(nonce);
+await fetch("https://my-server.example/pair", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, partner: partnerUser.uid })
+});
+```
+
+```js
+// On your server
+const claims = await verifyRoleToken(token);        // see above; null when it fails
+if (!claims) return refuse();
+const me = claims.sub;                               // proven: this player's uid
+verifiedPlayers.add(me);
+if (!verifiedPlayers.has(partner)) return wait();    // their own page hasn't proved itself yet
+pair(me, partner);
+```
+
+Only `sub` is proof. Take the partner's `uid` as a request, and act on it once that player's own token has arrived. A player's `sub` is the same on every visit. Guests have no token, so they can't be matched this way.
 
 ## Rules
 
