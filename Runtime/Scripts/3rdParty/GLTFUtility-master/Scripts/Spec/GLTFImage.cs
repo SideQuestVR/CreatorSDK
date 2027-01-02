@@ -108,9 +108,11 @@ namespace Siccity.GLTFUtility {
 							}
 						} else if (images[i].bufferView.HasValue && !string.IsNullOrEmpty(images[i].mimeType)) {
 							GLTFBufferView.ImportResult view = bufferViewTask.Result[images[i].bufferView.Value];
-							byte[] bytes = new byte[view.byteLength];
+							// BS: a damaged file can list a picture as any length. No more than the file holds is read.
+							int length = (int) Math.Max(0, Math.Min(view.byteLength, view.stream.Length - view.byteOffset));
+							byte[] bytes = new byte[length];
 							view.stream.Position = view.byteOffset;
-							view.stream.Read(bytes, 0, view.byteLength);
+							view.stream.Read(bytes, 0, length);
 							Result[i] = new ImportResult(bytes);
 						} else {
 							Debug.Log("Couldn't find texture at " + fullUri);

@@ -410,8 +410,24 @@ namespace BS.AvatarCreator
             slotTime += dt * rate;
             bool once = slot == Slot.JumpStart || slot == Slot.Land;
             float time = once ? Mathf.Min(slotTime, clip.length) : Mathf.Repeat(slotTime, Mathf.Max(0.01f, clip.length));
-            SampleSlot(clip, time, dt, () => Legs(p => p, r => r, facing * Vector3.forward));
+            // The clip plays at the play space's centre, but the hips hang under the head: its feet go under FlexaBody's hips
+            // (last frame's pose), as in the app, or a head 50 cm to the side swings both legs out 50 cm.
+            var legsAt = UpperLegs();
+            SampleSlot(clip, time, dt, () =>
+            {
+                var shift = legsAt - UpperLegs();
+                shift.y = 0f;
+                Legs(p => p + shift, r => r, facing * Vector3.forward);
+            });
             return true;
+        }
+
+        /// <summary>The middle of the two hip joints, in the world.</summary>
+        Vector3 UpperLegs()
+        {
+            var left = animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            var right = animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            return left != null && right != null ? (left.position + right.position) * 0.5f : Vector3.zero;
         }
 
         float jumpHeld, offGround;

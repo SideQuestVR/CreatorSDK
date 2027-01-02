@@ -194,9 +194,11 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 | `enableHandHold` | boolean | true | `EnableHandHold`: players can hold hands |
 | `enableRadar` | boolean | true | `EnableRadar`: the radar is shown |
 | `enableNametags` | boolean | true | `EnableNametags`: name tags show above players |
+| `avatarSaturation` | number | 1 | `AvatarSaturation`: how much colour players' avatars keep, from 1 (full colour) to 0 (black and white). A slider under **Look** in the Inspector. Only the player whose page or graph sets it sees the change |
+| `playerScale` | number | 1 | `PlayerScale`: how big players are here, from 0.25 to 4: 1 is their normal size, 0.5 half of it. Under **Player size** in the Inspector. Everyone sees them at that size. The one way to size a player; a script or graph that changes it sizes the player it runs for. On altvr.app it is **Player size**. See [player size](../javascript-api/scene-settings.md#player-size) |
 | `enablePortals` | boolean | true | `EnablePortals`: players can open portals to other spaces from their menu, and see the ones others open. Portals you build into the world still work |
 | `enableGuests` | boolean | true | `EnableGuests`: `false` turns away players who aren't signed in as the space loads |
-| `refreshRate` | number | 72 | `RefreshRate`: the display refresh rate on Quest, e.g. 72, 90 or 120 |
+| `refreshRate` | number | 72 | `RefreshRate`: the display refresh rate on Quest, e.g. 72, 90 or 120. For another rate on Quest 2 and Quest Pro, add [LowEndRefreshRate](#lowendrefreshrate) |
 | `clippingPlane` | Vector2 | (0.02, 1500) | `ClippingPlane`: the camera's near (`x`) and far (`y`) clipping planes, in metres |
 
 **Player physics**
@@ -234,5 +236,29 @@ When it starts, it applies all of its values, so anything you don't set goes bac
 Locks only ever lock: setting one back to `false` doesn't unlock the settings. A lock someone else set first also stops this component: it leaves those settings alone.
 
 `scene.SetSettings(...)` sends every setting, so a call that runs after this component started replaces all of its values, unless they're locked. [Settings saved on altvr.app](../javascript-api/scene-settings.md#how-settings-are-applied) win over both.
+
+It has no methods.
+
+## LowEndRefreshRate
+
+The display refresh rate for **Quest 2 and Quest Pro**, apart from Quest 3 and newer. Add it once, anywhere in the world (**GameObject > BS > Player > Low End Refresh Rate**), or from a script:
+
+```js
+const rates = new BS.GameObject("RefreshRates");
+await rates.AddComponent(new BS.Settings({ refreshRate: 90 }));                             // everyone
+const older = await rates.AddComponent(new BS.LowEndRefreshRate({ refreshRate: 72 }));      // Quest 2 and Quest Pro
+
+older.refreshRate = 80;   // change it while the world runs
+```
+
+| Property | Type | Default | What it does |
+|---|---|---|---|
+| `refreshRate` | number | 72 | The rate in Hz, e.g. 72, 80, 90 or 120. A headset that lacks it uses its highest rate below it. 0 leaves the world's own rate |
+
+- **Where it counts:** Quest 2, Quest Pro and every other headset that `scene.IsLowEndMobile` is true on: Quest 1, Pico 4, and headsets the app doesn't recognise. Quest 3, Quest 3S and PC keep the world's own refresh rate.
+- **What it replaces there:** the refresh rate from Settings above, `scene.SetSettings` and the world's settings on altvr.app, whichever set it. It works whatever *Scripts may change physics* says.
+- **Turning it off:** disable or remove it and the world's own rate is back. With several, the one enabled last wins.
+- **In Visual Scripting:** type `BSLowEndRefreshRate` in the fuzzy finder for its **Set Refresh Rate** node.
+- The app may still run a crowded room at 72 Hz while the headset can't hold the rate asked for.
 
 It has no methods.

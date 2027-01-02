@@ -23,6 +23,7 @@ namespace BS
         readonly float[] fittedAngles = new float[15];
         readonly Vector3[] customHinges = new Vector3[15];
         bool authoringFit, anatomicalCurl;
+        float fingerRadius = FingerRadius;
         Func<Vector3, float, bool> authoringSurface;
         readonly Matrix4x4 sourceToCanonical, meshToCanonical;
         readonly Mesh mesh;
@@ -112,12 +113,16 @@ namespace BS
             mesh.MarkDynamic();
         }
 
-        internal Mesh Fit(Pose wristPose, bool left, Collider collider, bool triggerReady, BSPointHandPose customPose = null)
+        /// <param name="size">How big the player is in the world: the hand is drawn at this size, so its fingers are fitted
+        /// at it too. The mesh itself always comes out at normal size.</param>
+        internal Mesh Fit(Pose wristPose, bool left, Collider collider, bool triggerReady, BSPointHandPose customPose = null,
+            float size = 1f)
         {
             if (rig == null || renderer == null || mesh == null) return null;
+            fingerRadius = FingerRadius * size;
             anatomicalCurl = customPose != null || authoringFit;
             for (var i = 0; i < joints.Length; i++) joints[i].localRotation = rest[i];
-            var toWorld = Matrix4x4.TRS(wristPose.position, wristPose.rotation, new Vector3(left ? -1f : 1f, 1f, 1f)) * sourceToCanonical;
+            var toWorld = Matrix4x4.TRS(wristPose.position, wristPose.rotation, new Vector3(left ? -size : size, size, size)) * sourceToCanonical;
             if (customPose != null)
             {
                 for (var finger = 0; finger < 5; finger++)
@@ -253,12 +258,12 @@ namespace BS
                     var point = toWorld.MultiplyPoint3x4(Vector3.Lerp(from, to, sample / 3f));
                     if (authoringSurface != null)
                     {
-                        if (authoringSurface(point, FingerRadius)) return true;
+                        if (authoringSurface(point, fingerRadius)) return true;
                         continue;
                     }
                     // shortcut: Concave colliders use bounds; add triangle sampling if precise concave hints are needed.
                     var closest = nativeClosestPoint ? collider.ClosestPoint(point) : collider.bounds.ClosestPoint(point);
-                    if ((point - closest).sqrMagnitude <= FingerRadius * FingerRadius) return true;
+                    if ((point - closest).sqrMagnitude <= fingerRadius * fingerRadius) return true;
                 }
             }
             return false;

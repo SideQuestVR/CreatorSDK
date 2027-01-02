@@ -837,7 +837,7 @@ namespace BS.AvatarCreator
                 if (Showing == PreviewShows.Locomotion)
                 {
                     VrControls();
-                    Group("Locomotion", LocomotionStyle.ToString(), LocomotionControls);
+                    Group("Locomotion", pickedStyle?.ToString() ?? "Automatic", LocomotionControls);
                 }
                 else if (Showing == PreviewShows.Posing) PoseControls();
                 else HandControls();

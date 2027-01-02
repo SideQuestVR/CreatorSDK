@@ -437,6 +437,7 @@ namespace BS.SDKEditor.Objects
             else
             {
                 problems = BundleObjectRules.Problems(prefab, out summary, warnings);
+                problems.AddRange(ObjectUploadLogic.AttachmentProblems(prefab));
                 problems.AddRange(ObjectUploadLogic.ScriptProblems(ValidateVisualScripting.CollectDisallowedInObject(prefab)));
             }
             return problems;

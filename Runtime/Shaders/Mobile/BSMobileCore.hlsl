@@ -59,6 +59,17 @@ half BSAlphaTest(half alpha)
 #endif
 }
 
+// How grey the world shows avatars (its AvatarSaturation, set by the app): 0 full colour, also when nobody has set it.
+half _AvatarGrey;
+
+// Greys a custom avatar with the world: a renderer on rendering layer 8 (set by the app on custom avatars only), unless it
+// is also on layer 7 (the menu's copy of your own avatar, which keeps its colours). Anything else is never changed.
+half3 BSAvatarGrey(half3 color)
+{
+    half grey = (asuint(unity_RenderingLayer.x) & 0x180u) == 0x100u ? _AvatarGrey : half(0.0);
+    return lerp(color, dot(color, half3(0.2126729, 0.7151522, 0.0721750)).xxx, grey);
+}
+
 // Fog, alpha and premultiplication for every render mode. Blended modes output premultiplied colour, so one set of
 // blend factors per mode works: transparent One/OneMinusSrcAlpha, additive One/One, multiply DstColor/OneMinusSrcAlpha.
 // Opaque and cutout write alpha 1 (alpha-to-coverage alpha for cutout), so the framebuffer alpha stays solid.
@@ -69,7 +80,7 @@ half4 BSOutput(half3 color, half alpha, half fogFactor)
 
     // Additive fades to black in fog, multiply to white, the rest to the fog colour.
     half3 fogColor = mode > half(3.5) ? half3(1.0, 1.0, 1.0) : (mode > half(2.5) ? half3(0.0, 0.0, 0.0) : half3(unity_FogColor.rgb));
-    color = MixFogColor(color, fogColor, fogFactor);
+    color = MixFogColor(BSAvatarGrey(color), fogColor, fogFactor);
 
 #if defined(_ALPHATEST_ON) && !defined(BS_FIXED_RENDER_MODE)
     half solidAlpha = IsAlphaToMaskAvailable() ? alpha : half(1.0);

@@ -19,6 +19,8 @@ namespace BS
     {
         Teleporter _teleporter;
         float _defaultNearClip, _defaultFarClip;
+        float _nearClip;       // at the player's normal size, as the space last set it
+        float _clipScale = 1f; // the player's size the camera's near plane was last set for
         SceneState _lastState;
 
         // The world's teleport switch and its legacy player lock, as ActionsSystem.HeldActions bits.
@@ -33,7 +35,7 @@ namespace BS
         {
             if (Camera != null)
             {
-                _defaultNearClip = Camera.nearClipPlane;
+                _defaultNearClip = _nearClip = Camera.nearClipPlane;
                 _defaultFarClip = Camera.farClipPlane;
             }
             _teleporter = GetComponentInChildren<Teleporter>(true);
@@ -138,8 +140,16 @@ namespace BS
         {
             if (Camera == null)
                 return;
-            Camera.nearClipPlane = clip.x;
-            Camera.farClipPlane = clip.y;
+            SetClip(clip.x, clip.y);
+        }
+
+        // As the app does: the near plane goes by the player's size, the far one stays the space's.
+        void SetClip(float near, float far)
+        {
+            _nearClip = near;
+            _clipScale = PlayerScale.Value;
+            Camera.farClipPlane = far;
+            Camera.nearClipPlane = BSSceneSettings.NearClipFor(near, far, _clipScale, BSSceneSettings.LeastNearClip);
         }
 
         // Switching the Teleporter object off would also stop its Update, which runs the fall safety net and the distance
@@ -183,10 +193,7 @@ namespace BS
         void OnSceneReset()
         {
             if (Camera != null)
-            {
-                Camera.nearClipPlane = _defaultNearClip;
-                Camera.farClipPlane = _defaultFarClip;
-            }
+                SetClip(_defaultNearClip, _defaultFarClip);
             // A world's teleport switch and legacy player lock end with the world. Released before the reset below.
             OnEnableTeleportChanged(true);
             OnLegacyPlayerLockChanged(false);

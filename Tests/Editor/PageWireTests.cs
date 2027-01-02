@@ -419,6 +419,35 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void ShowGizmo_RaisesOnGizmoRequestedAndADragGoesBackToTheObject()
+        {
+            var pad = new GameObject("pad");
+            _created.Add(pad);
+            var oid = BSScene.UnityId(pad);
+            var objects = new ConcurrentDictionary<int, UnityAndBanterObject>();
+            objects[oid] = new UnityAndBanterObject { gameObject = pad };
+            typeof(BSScene).GetField("objects", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_link.scene, objects);
+            var got = new List<string>();
+            _link.scene.events.OnGizmoRequested.AddListener((target, mode, space, pivot) =>
+                got.Add((target != null ? target.name : "none") + "=" + mode + "," + space + "," + pivot));
+
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_GIZMO, oid + P + "1" + P + "1" + P + "1"));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_GIZMO, "0" + P + "0" + P + "0" + P + "0"));
+            LogAssert.Expect(LogType.Warning, new Regex("ShowGizmo message is malformed"));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_GIZMO, oid + P + "3" + P + "0" + P + "0"));
+            LogAssert.Expect(LogType.Warning, new Regex("not in the scene"));
+            Handle(Request(BSLink.NoReplyRequestId, APICommands.SHOW_GIZMO, "12345" + P + "0" + P + "0" + P + "0"));
+            RunQueued();
+            CollectionAssert.AreEqual(new[] { "pad=Rotate,Local,Center", "none=Move,World,Pivot" }, got);
+
+            pad.transform.localPosition = new Vector3(1.5f, 2, -3);
+            pad.transform.localScale = new Vector3(2, 3, 4);
+            _sent.Clear();
+            _link.scene.GizmoDragged(pad, GizmoMode.Scale, false);
+            CollectionAssert.Contains(_sent, "!e!gzd!" + P + oid + S + "0" + S + "2" + S + "1.5" + S + "2" + S + "-3" + S + "0" + S + "0" + S + "0" + S + "1" + S + "2" + S + "3" + S + "4");
+        }
+
+        [Test]
         public void OpenMenuPage_RaisesOnMenuPageRequestedWithTheKindIdAndDecodedEventId()
         {
             var got = new List<string>();
@@ -700,6 +729,241 @@ namespace BS.SDKEditor.Tests
             CollectionAssert.AreEqual(new[] { false, true, false, true }, changes);
         }
 
+        [Test]
+        public void AvatarSaturation_KeepsAComponentsValueUntilThePageChangesIt()
+        {
+            var settings = UseSettings();
+            Assert.AreEqual(1f, settings.AvatarSaturation, "full colour unless the space sets it");
+            var changes = new List<float>();
+            _link.scene.events.OnAvatarSaturationChanged.AddListener(changes.Add);
+
+            var component = _go.AddComponent<BSSettings>();
+            Assert.AreEqual(1f, component.avatarSaturation);
+            component.avatarSaturation = 0f;
+            ApplyComponent(component, PropertyName.avatarSaturation);
+            Assert.AreEqual(0f, settings.AvatarSaturation);
+
+            // SetSettings sends every setting (SettingsLocked among them), so its default 1 is not a choice.
+            string all = P + "SettingsLocked" + S + "0";
+            PageSets("AvatarSaturation" + S + "1" + all);
+            Assert.AreEqual(0f, settings.AvatarSaturation, "a call meant for something else leaves the component's value");
+            PageSets("AvatarSaturation" + S + "0.5" + all);
+            Assert.AreEqual(0.5f, settings.AvatarSaturation);
+            PageSets("AvatarSaturation" + S + "1" + all);
+            Assert.AreEqual(1f, settings.AvatarSaturation, "back to 1 is a change after 0.5");
+
+            // SetSomeSettings names it alone: it is meant, whatever its value.
+            component.avatarSaturation = 0.25f;
+            ApplyComponent(component, PropertyName.avatarSaturation);
+            PageSets("AvatarSaturation" + S + "1");
+            Assert.AreEqual(1f, settings.AvatarSaturation);
+
+            // The world's look, not one of altvr.app's settings.
+            settings.ApplySite(Site());
+            PageSets("AvatarSaturation" + S + "0");
+            Assert.AreEqual(0f, settings.AvatarSaturation, "also in a world whose settings are saved on altvr.app");
+            PageSets("AvatarSaturation" + S + "1" + all);
+            Assert.AreEqual(0f, settings.AvatarSaturation, "SetSettings for something else leaves SetAvatarSaturation's value");
+            Assert.AreEqual(0f, settings.AvatarSaturationSeconds, "at once unless it says how long");
+            settings.IsSettingsLocked = true;
+            PageSets("AvatarSaturation" + S + "0.75,2.5");
+            Assert.AreEqual(0.75f, settings.AvatarSaturation, "how the world looks: the settings lock leaves it alone");
+            Assert.AreEqual(2.5f, settings.AvatarSaturationSeconds);
+            PageSets("AvatarSaturation" + S + "grey");
+            Assert.AreEqual(0.75f, settings.AvatarSaturation, "not a number: nothing changes");
+
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.AreEqual(1f, settings.AvatarSaturation, "leaving the space brings the colours back");
+            CollectionAssert.AreEqual(new[] { 0f, 0.5f, 1f, 0.25f, 1f, 0f, 0.75f, 1f }, changes);
+        }
+
+        [TestCase(0.02f, 1500f, 1f, 0.02f)]
+        [TestCase(0.02f, 1500f, 4f, 0.08f)]
+        [TestCase(0.02f, 1500f, 0.5f, 0.01f)]
+        [TestCase(0.02f, 1500f, 0.25f, 0.01f)]    // no nearer than the least
+        [TestCase(0.2f, 1500f, 0.25f, 0.05f)]
+        [TestCase(0.002f, 1500f, 0.25f, 0.002f)]  // the space's own is nearer still: kept, not raised or brought closer
+        [TestCase(0.002f, 1500f, 4f, 0.008f)]
+        [TestCase(3f, 10f, 4f, 5f)]               // stays before the far plane
+        [TestCase(8f, 10f, 4f, 8f)]
+        public void NearClip_GoesByThePlayersSize_WithinSafeLimits(float near, float far, float size, float expected) =>
+            Assert.AreEqual(expected, BSSceneSettings.NearClipFor(near, far, size, 0.01f), 1e-6f);
+
+        [Test]
+        public void PlayerSize_IsASetting_AndTheCallsOfItsOwnDoNothing()
+        {
+            var settings = UseSettings();
+            Assert.AreEqual(1f, settings.PlayerScale, "their normal size unless the space sets it");
+            var component = _go.AddComponent<BSSettings>();
+            component.playerScale = 0.5f;
+            ApplyComponent(component, PropertyName.playerScale);
+            Assert.AreEqual(0.5f, settings.PlayerScale);
+
+            // SetSettings sends every setting (SettingsLocked among them), so its default 1 is not a choice.
+            string all = P + "SettingsLocked" + S + "0";
+            PageSets("PlayerScale" + S + "1" + all);
+            Assert.AreEqual(0.5f, settings.PlayerScale, "a call meant for something else leaves the component's value");
+            PageSets("PlayerScale" + S + "2" + all);
+            Assert.AreEqual(2f, settings.PlayerScale, "SetSettings with a size of its own");
+            PageSets("PlayerScale" + S + "2" + all);
+            component.playerScale = 0.75f;
+            ApplyComponent(component, PropertyName.playerScale);
+            PageSets("PlayerScale" + S + "2" + all);
+            Assert.AreEqual(0.75f, settings.PlayerScale, "the same size sent again is no new choice");
+            PageSets("PlayerScale" + S + "3");
+            Assert.AreEqual(3f, settings.PlayerScale, "SetSomeSettings names it: meant, whatever its value");
+            PageSets("PlayerScale" + S + "2" + all);
+            Assert.AreEqual(3f, settings.PlayerScale, "a SetSettings meant for something else leaves a size named alone");
+            PageSets("PlayerScale" + S + "4" + all);
+            Assert.AreEqual(4f, settings.PlayerScale, "and one with a new size of its own sets it");
+            PageSets("PlayerScale" + S + "3");
+            PageSets("PlayerScale" + S + "big");
+            Assert.AreEqual(3f, settings.PlayerScale, "not a number: nothing changes");
+
+            // SetPlayerHeight is switched off: what an older page still sends does nothing, and says so once a load.
+            LogAssert.Expect(LogType.Warning, new Regex("SetPlayerHeight is deprecated"));
+            PageSets("PlayerHeight" + S + "0.9");
+            PageSets("PlayerHeight" + S + "1.2");
+            Assert.AreEqual(0f, settings.PlayerHeight);
+            Assert.AreEqual(3f, settings.PlayerScale);
+
+            // A rule for players: the settings lock keeps it out.
+            settings.IsSettingsLocked = true;
+            PageSets("PlayerScale" + S + "0.25");
+            component.playerScale = 0.6f;
+            ApplyComponent(component, PropertyName.playerScale);
+            Assert.AreEqual(3f, settings.PlayerScale);
+
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.AreEqual(1f, settings.PlayerScale, "leaving the space puts them back");
+            settings.PlayerHeight = 1f;
+            settings.Reset().GetAwaiter().GetResult();
+            Assert.AreEqual(0f, settings.PlayerHeight);
+
+            // The app's side of a height, which nothing in a world reaches any more: head to sole, known by the eyes.
+            Assert.AreEqual(1f, settings.PlayerScaleFor(1.63f));
+            settings.PlayerHeight = 0.875f;
+            Assert.AreEqual(0.5f, settings.PlayerScaleFor(1.63f), 1e-4f);
+            Assert.AreEqual(1f, settings.PlayerScaleFor(1.63f * 0.5f), 1e-4f, "a player whose own height changes keeps the height asked for");
+            Assert.AreEqual(1f, settings.PlayerScaleFor(0f), "their height is not known yet");
+            settings.PlayerScale = 2f;
+            Assert.AreEqual(2f, settings.PlayerScaleFor(1.63f));
+        }
+
+        [Test]
+        public void PlayerSize_IsTheOwnersOnAltvrApp_UnlessScriptsMay()
+        {
+            // Scripts may change physics: Never. The owner's size, whatever the world's page or its BS Settings ask for.
+            var settings = UseSettings();
+            var component = _go.AddComponent<BSSettings>();
+            component.playerScale = 0.5f;
+            ApplyComponent(component);
+            Assert.AreEqual(0.5f, settings.PlayerScale, "the world's own, before the join");
+            settings.ApplySite(Site("script_physics", "off", "player_scale", 2.0));
+            Assert.AreEqual(2f, settings.PlayerScale);
+            LogAssert.Expect(LogType.Warning, new Regex("can't change PlayerScale"));
+            PageSets("PlayerScale" + S + "4");
+            ApplyComponent(component, PropertyName.playerScale);
+            ApplyComponent(component);
+            Assert.AreEqual(2f, settings.PlayerScale, "nothing in the world changes it");
+
+            settings = UseSettings();
+            ApplyComponent(component);
+            Assert.AreEqual(0.5f, settings.PlayerScale);
+            settings.ApplySite(Site("script_physics", "signed"));
+            Assert.AreEqual(1f, settings.PlayerScale, "no size on the site: their normal size");
+            settings = UseSettings();
+            settings.PlayerHeight = 0.9f;
+            settings.ApplySite(Site("script_physics", "signed"));
+            Assert.AreEqual(0f, settings.PlayerHeight, "and no height");
+            Assert.AreEqual(1f, settings.PlayerScaleFor(1.63f));
+
+            // Any script (what a site without the choice means): the world's own choice stays, and its scripts change it in play.
+            settings = UseSettings();
+            ApplyComponent(component);
+            settings.ApplySite(Site("player_scale", 2.0));
+            Assert.AreEqual(0.5f, settings.PlayerScale, "what the world chose before the join");
+            PageSets("PlayerScale" + S + "3");
+            Assert.AreEqual(3f, settings.PlayerScale, "the page, in play");
+            component.playerScale = 0.25f;
+            ApplyComponent(component, PropertyName.playerScale);
+            Assert.AreEqual(0.25f, settings.PlayerScale, "a script on the component, in play");
+
+            settings = UseSettings();
+            settings.ApplySite(Site("player_scale", 2.0));
+            Assert.AreEqual(2f, settings.PlayerScale, "the owner's, where the world chose none");
+            settings = UseSettings();
+            settings.ApplySite(Site("player_scale", 0.25));
+            Assert.AreEqual(0.25f, settings.PlayerScale, "the smallest");
+            settings = UseSettings();
+            settings.ApplySite(Site("player_scale", 4.5));
+            Assert.AreEqual(1f, settings.PlayerScale, "out of range: the default");
+        }
+
+        [Test]
+        public void ASettingsComponent_SetsItsOwnSpacesSettings()
+        {
+            var settings = UseSettings();
+            var root = new GameObject("PageWireTests world root");
+            root.SetActive(false); // no Awake/Start
+            _created.Add(root);
+            settings.parentTransform = root.transform;
+            var madeGo = new GameObject("made by the page");
+            madeGo.transform.SetParent(root.transform);
+            var made = madeGo.AddComponent<BSSettings>();
+            made.playerScale = 0.5f;
+            made.enableTeleport = false;
+            var stays = _go.AddComponent<BSSettings>();
+            stays.enableRun = false;
+            try
+            {
+                // Outside a site-controlled world a component writes all its values, so the last one started counts.
+                stays.StartStuff();
+                made.StartStuff();
+                Assert.AreEqual(0.5f, settings.PlayerScale);
+                Assert.IsFalse(settings.EnableTeleport);
+
+                // A change of space: the components of the one being left are told, then the next one's settings exist
+                // and OnLoad fires.
+                BSSettings.SpaceLeaving(settings);
+                var next = UseSettings();
+                _link.scene.events.OnLoad.Invoke();
+                Assert.AreEqual(1f, next.PlayerScale);
+                Assert.IsTrue(next.EnableTeleport);
+                Assert.IsFalse(next.EnableRun, "one that stays (the creator's own scene, over a page reload) applies again");
+
+                // A script that sets one of its values afterwards.
+                made.PlayerScale = 0.25f;
+                Assert.AreEqual(1f, next.PlayerScale);
+                stays.PlayerScale = 2f;
+                Assert.AreEqual(2f, next.PlayerScale, "the one that stays still sets its own");
+
+                // The SDK's Play mode: the page's world bundle is there and loads no scene. The creator's open scene is
+                // the world, and its component applies again after a page reload.
+                var bundle = _go.AddComponent<BSAssetBundle>();
+                next.SceneAssetBundle = bundle;
+                BSSettings.SpaceLeaving(next);
+                var reloaded = UseSettings();
+                _link.scene.events.OnLoad.Invoke();
+                Assert.IsFalse(reloaded.EnableRun, "the creator's own scene, where the bundle loaded none");
+                Assert.AreEqual(2f, reloaded.PlayerScale);
+
+                // The app: the bundle loaded the world's scene, and what is in that scene goes with the world.
+                typeof(BSAssetBundle).GetField("worldScene", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(bundle, _go.scene);
+                reloaded.SceneAssetBundle = bundle;
+                BSSettings.SpaceLeaving(reloaded);
+                var last = UseSettings();
+                _link.scene.events.OnLoad.Invoke();
+                Assert.IsTrue(last.EnableRun);
+                Assert.AreEqual(1f, last.PlayerScale);
+            }
+            finally
+            {
+                made.DestroyStuff();
+                stays.DestroyStuff();
+            }
+        }
+
         // ------------------------------------------------------------------------------------------------ settings from altvr.app
 
         static Dictionary<string, object> Site(params object[] pairs)
@@ -737,7 +1001,7 @@ namespace BS.SDKEditor.Tests
             "PhysicsHandSpringiness" + S + "9" + P + "PhysicsGrappleRange" + S + "9" + P + "PhysicsGrappleReelSpeed" + S + "9" + P +
             "PhysicsGrappleSpringiness" + S + "9" + P + "PhysicsGorillaMode" + S + "1" + P + "EnablePortals" + S + "0" + P +
             "CustomAvatarsAllowed" + S + "0" + P + "CustomAvatarsLocked" + S + "1" + P + "CustomAvatarScriptingAllowed" + S + "1" + P +
-            "CustomAvatarScriptingLocked" + S + "1" + P + "PhysicsFreeFallAngularDrag" + S + "9";
+            "CustomAvatarScriptingLocked" + S + "1" + P + "PhysicsFreeFallAngularDrag" + S + "9" + P + "PlayerScale" + S + "2";
 
         BSSettings ComponentAwayFromDefaults()
         {
@@ -758,6 +1022,7 @@ namespace BS.SDKEditor.Tests
             component.enablePortals = component.customAvatarsAllowed = false;
             component.isCustomAvatarsLocked = component.customAvatarScriptingAllowed = component.isCustomAvatarScriptingLocked = true;
             component.physicsFreeFallAngularDrag = 8f;
+            component.playerScale = 3f;
             return component;
         }
 
@@ -784,7 +1049,7 @@ namespace BS.SDKEditor.Tests
             {
                 "EnableDevTools", "EnableGuests", "EnableObjectSpawning", "EnableQuaternionPose", "EnableControllerExtras", "MaxOccupancy",
                 "SpawnPoint", "Skybox", "WorldBuilding", "VisualScriptingAcceleration", "SettingsLocked", "PhysicsSettingsLocked",
-                "ObjectSpawningLocked",
+                "ObjectSpawningLocked", "AvatarSaturation", "PlayerHeight",
             };
             int owned = 0;
             foreach (var field in typeof(SettingsMap).GetFields(BindingFlags.Public | BindingFlags.Static))
@@ -793,7 +1058,7 @@ namespace BS.SDKEditor.Tests
                 Assert.AreNotEqual(worlds.Contains(key), BSSiteSettings.Owns(key), key);
                 if (BSSiteSettings.Owns(key)) owned++;
             }
-            Assert.AreEqual(41, owned);
+            Assert.AreEqual(42, owned);
             Assert.IsTrue(BSSiteSettings.Owns(nameof(PropertyName.enableTeleport)), "the component's names too");
         }
 
@@ -802,7 +1067,7 @@ namespace BS.SDKEditor.Tests
         {
             var settings = UseSettings();
             var before = Values(settings);
-            Assert.AreEqual(41, before.Count);
+            Assert.AreEqual(42, before.Count);
             int raised = 0;
             foreach (var field in typeof(BSSceneEvents).GetFields(BindingFlags.Instance | BindingFlags.Public))
             {
@@ -877,9 +1142,10 @@ namespace BS.SDKEditor.Tests
                 "physics_hand_rotation_strength", 8.0, "physics_hand_springiness", 0.01, "physics_grapple_range", 9.0,
                 "physics_grapple_reel_speed", 11.0, "physics_grapple_springiness", 12.0, "physics_gorilla_mode", true,
                 "enable_portals", false, "allow_custom_avatars", false, "allow_custom_avatar_scripting", true,
-                "physics_free_fall_angular_drag", 2.5));
+                "physics_free_fall_angular_drag", 2.5, "player_scale", 0.5));
             CollectionAssert.AreEquivalent(new Dictionary<string, object>
             {
+                ["PlayerScale"] = 0.5f,
                 ["EnablePortals"] = false,
                 ["CustomAvatarsAllowed"] = false,
                 ["IsCustomAvatarsLocked"] = false,
@@ -932,7 +1198,8 @@ namespace BS.SDKEditor.Tests
             settings.ApplySite(Site("enable_teleport", "false", "enable_run", 0L, "teleport_max_range", -1.0, "voice_distance_multiplier", 11.0,
                 "megaphone", "nobody", "megaphone_distance_multiplier", 0.01, "safety_net_height", double.NaN, "refresh_rate", 1000.0,
                 "clipping_far", double.PositiveInfinity, "avatar_sync_mode", 1L, "physics_move_speed", "9", "physics_move_acceleration", 1.0,
-                "physics_drag", -1.0, "physics_hand_springiness", 0.0, "physics_grapple_range", null, "physics_gorilla_mode", "true", "not_a_setting", 1.0));
+                "physics_drag", -1.0, "physics_hand_springiness", 0.0, "physics_grapple_range", null, "physics_gorilla_mode", "true", "not_a_setting", 1.0,
+                "player_scale", 0.2));
             CollectionAssert.AreEquivalent(defaults, Values(settings));
             settings.ApplySite(Site("clipping_near", 5.0, "clipping_far", 4.0));
             Assert.AreEqual(new Vector2(0.02f, 1500f), settings.ClippingPlane, "near beyond far");

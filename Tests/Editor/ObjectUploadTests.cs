@@ -431,6 +431,33 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
+        public void AttachmentProblems_AreAboutMoreThanThree_NotCountingASeat()
+        {
+            var root = new GameObject("Outfit");
+            try
+            {
+                void Part(string name)
+                {
+                    var part = new GameObject(name);
+                    part.transform.SetParent(root.transform);
+                    part.AddComponent<BSAttachedObject>();
+                }
+                var chair = new GameObject("Chair");
+                chair.transform.SetParent(root.transform);
+                chair.AddComponent<BSSeat>();
+                foreach (var name in new[] { "Hat", "Left glove", "Right glove" }) Part(name);
+                Assert.IsEmpty(ObjectUploadLogic.AttachmentProblems(root));
+
+                Part("Belt");
+                CollectionAssert.AreEqual(new[] { "It has 4 Attached Objects; objects may have up to 3." }, ObjectUploadLogic.AttachmentProblems(root));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        [Test]
         public void ScriptProblems_AreListedUpToAFew()
         {
             Assert.IsEmpty(ObjectUploadLogic.ScriptProblems(new string[0]));

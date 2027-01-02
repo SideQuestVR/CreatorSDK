@@ -78,6 +78,70 @@ namespace BS
         /// or more out is still brought back.</summary>
         private bool _EnableDistanceLimit = true;
         public bool EnableDistanceLimit { get { return _EnableDistanceLimit; } set { _EnableDistanceLimit = value; scene.events.OnEnableDistanceLimitChanged.Invoke(value); } }
+        /// <summary>How much colour players' avatars keep, on this player's screen: 1 full colour (unless the space sets it),
+        /// 0 black and white. Every avatar this player sees, custom ones too; nobody else's screen changes. Stored as given; the
+        /// app clamps it when it applies it.</summary>
+        private float _AvatarSaturation = 1f;
+        public float AvatarSaturation { get { return _AvatarSaturation; } set { SetAvatarSaturation(value); } }
+        /// <summary>Seconds the last change of <see cref="AvatarSaturation"/> takes on screen; 0 for at once.</summary>
+        public float AvatarSaturationSeconds { get; private set; }
+        /// <summary>Sets <see cref="AvatarSaturation"/>, fading there from what is on screen over <paramref name="seconds"/>.</summary>
+        public void SetAvatarSaturation(float saturation, float seconds = 0f)
+        {
+            _AvatarSaturation = saturation;
+            AvatarSaturationSeconds = seconds > 0f && !float.IsInfinity(seconds) ? seconds : 0f;
+            scene.events.OnAvatarSaturationChanged.Invoke(saturation);
+        }
+        /// <summary>How big this player is in the world: 1 their normal size (unless the space sets it), 0.5 half of it, 2
+        /// double. Only the player this client belongs to; everyone sees them at that size. One of the space's settings,
+        /// and the one way to size a player: Player Scale on a BS Settings component or in a page's SetSettings, and
+        /// Player size on the world's page on altvr.app (<see cref="ApplySite"/>), which nothing in the world changes
+        /// unless its owner lets scripts. SetPlayerScale, SetPlayerHeight and their Visual Scripting nodes are switched
+        /// off. Setting it ends a <see cref="PlayerHeight"/>. Stored as given; the app keeps it within 0.25 to 4 and
+        /// reads it every frame.</summary>
+        private float _PlayerScale = 1f;
+        public float PlayerScale { get { return _PlayerScale; } set { _PlayerScale = value; _PlayerHeight = 0f; } }
+        /// <summary>How tall this player is made, head to sole in metres, whatever their own height; 0 while
+        /// <see cref="PlayerScale"/> says their size instead. The last one set counts. Not a height (0 or less): their normal
+        /// size. Nothing a world can reach sets it any more: SetPlayerHeight and its node are switched off
+        /// (<see cref="WarnPlayerSizeCall"/>), so that a player's size is a setting its owner can keep.</summary>
+        private float _PlayerHeight = 0f;
+        public float PlayerHeight
+        {
+            get { return _PlayerHeight; }
+            set
+            {
+                if (!(value > 0f)) { PlayerScale = 1f; return; }
+                _PlayerScale = 1f;
+                _PlayerHeight = value;
+            }
+        }
+        // How much taller a body is, head to sole, than its eyes are high: the built-in avatars' own, 1.75 m with the eyes at
+        // 1.63 m (AvatarPosture.HeightBaseCm, AvatarBodyHeight.StandardEye).
+        const float HeightPerEyeHeight = 1.75f / 1.63f;
+        /// <summary>The size to give a player whose avatar's eyes are <paramref name="eyeHeight"/> metres up at normal size:
+        /// <see cref="PlayerHeight"/> against their own full height while the space asks for a height, or
+        /// <see cref="PlayerScale"/>.</summary>
+        public float PlayerScaleFor(float eyeHeight) =>
+            _PlayerHeight <= 0f ? _PlayerScale : eyeHeight > 0.2f ? _PlayerHeight / (eyeHeight * HeightPerEyeHeight) : 1f;
+        /// <summary>
+        /// The nearest a near clipping plane goes for a tiny player, in metres. Quest's depth is 24-bit fixed point, whose
+        /// steps at a distance grow as the near plane comes in: with 0.005 (0.02 for a player of a quarter size), surfaces
+        /// 1 cm apart flicker from about 30 m, with 0.01 from about 40 m, with 0.02 from about 60 m. PC's is 32-bit floating
+        /// point and reversed, which a small near plane costs nothing.
+        /// </summary>
+        public static float LeastNearClip => Application.isMobilePlatform ? 0.01f : 0.005f;
+        /// <summary>
+        /// The near clipping plane for a player of size <paramref name="playerScale"/>, from the space's own for a normal one:
+        /// their eyes, hands and menu are that much closer together, and a camera's planes are in world metres whatever scale
+        /// it has. A tiny player's stops at <paramref name="least"/>, or at the space's own when that is nearer still; a giant's
+        /// stops well before the far plane. The far plane is not scaled: the space stays its size.
+        /// </summary>
+        public static float NearClipFor(float near, float far, float playerScale, float least)
+        {
+            float scaled = near * playerScale;
+            return playerScale < 1f ? Mathf.Max(scaled, Mathf.Min(near, least)) : Mathf.Min(scaled, Mathf.Max(near, far * 0.5f));
+        }
         /// <summary>Players can run (hold Shift on desktop, click the left stick in VR). On unless the space turns it off;
         /// off, everyone moves at the space's walking speed only.</summary>
         private bool _EnableRun = true;
@@ -189,7 +253,9 @@ namespace BS
         private int _MaxOccupancy = 20;
         public int MaxOccupancy { get { return _MaxOccupancy; } set { _MaxOccupancy = value; scene.events.OnMaxOccupancyChanged.Invoke(value); } }
         private float _RefreshRate = 72.0f;
-        public float RefreshRate { get { return _RefreshRate; } set { _RefreshRate = value; scene.events.OnRefreshRateChanged.Invoke(value); } }
+        public float RefreshRate { get { return _RefreshRate; } set { _RefreshRate = value; RaiseRefreshRate(); } }
+        /// <summary>Asks for the rate this headset should run at: the world's, or a <see cref="BSLowEndRefreshRate"/>'s in its place.</summary>
+        internal void RaiseRefreshRate() => scene.events.OnRefreshRateChanged.Invoke(BSLowEndRefreshRate.For(_RefreshRate));
         /// <summary>The world's request for the app's Visual Scripting acceleration; Default (no preference) unless the
         /// page sets it (SetSettings key "VisualScriptingAcceleration", see <see cref="TryParseVisualScriptingAcceleration"/>).
         /// The SDK only stores it and raises OnVisualScriptingAccelerationChanged: the app decides what is in force (the
@@ -442,7 +508,9 @@ namespace BS
             bool changed = named || (_pageSent.TryGetValue(setting, out var before)
                 ? before != raw
                 : !BSSiteSettings.IsDefault(setting, BSSiteSettings.ReadPageValue(setting, raw)));
-            _pageSent[setting] = raw;
+            // A size named alone is not what SetSettings sent: a later SetSettings meant for something else, carrying
+            // the size its own object still has, does not undo it (as it never undid SetPlayerScale).
+            if (!(named && setting == SettingsMap.PlayerScale)) _pageSent[setting] = raw;
             // A latch's "0" does nothing (they only ever lock), so it is no change and no choice of the world's.
             if (IsLatch(setting) && raw != "1") return false;
             // A value a lock kept out never became the world's.
@@ -466,7 +534,19 @@ namespace BS
             if (key != null) _scriptSet.Add(key);
         }
 
-        bool _warnedSiteOwned;
+        bool _warnedSiteOwned, _warnedSizeCall;
+
+        /// <summary>
+        /// Once a load: the world's page used a way of sizing the player that is switched off (SetPlayerHeight; the page
+        /// side of SetPlayerScale says so itself). Player Scale in the space's settings is the one way.
+        /// </summary>
+        internal void WarnPlayerSizeCall(string what)
+        {
+            if (_warnedSizeCall) return;
+            _warnedSizeCall = true;
+            Debug.LogWarning($"[SceneSettings] {what} is deprecated and does nothing. Set Player Scale in the world's settings " +
+                             "instead: on a BS Settings component, or with SetSettings or SetSomeSettings on the page.");
+        }
 
         /// <summary>Once a load: the world tried to change a setting the site decides, and why it didn't.</summary>
         internal void WarnSiteOwned(string setting, string by)
@@ -582,6 +662,13 @@ namespace BS
             if (Site("physics_grapple_reel_speed")) Change(_physicsGrappleReelSpeed, from.Number("physics_grapple_reel_speed", Defaults.PhysicsGrappleReelSpeed, 0f, physicsMax), v => PhysicsGrappleReelSpeed = v);
             if (Site("physics_grapple_springiness")) Change(_physicsGrappleSpringiness, from.Number("physics_grapple_springiness", Defaults.PhysicsGrappleSpringiness, 0.01f, physicsMax), v => PhysicsGrappleSpringiness = v);
             if (Site("physics_gorilla_mode")) Change(_physicsGorillaMode, from.On("physics_gorilla_mode", false), v => PhysicsGorillaMode = v);
+
+            // The site's size ends a height too (nothing a world can reach sets one any more).
+            if (Site("player_scale"))
+            {
+                float size = from.Number("player_scale", 1f, 0.25f, 4f);
+                if (_PlayerScale != size || _PlayerHeight > 0f) PlayerScale = size;
+            }
         }
 
         static void Change<T>(T now, T wanted, Action<T> set)
@@ -622,6 +709,24 @@ namespace BS
             LogLine.Do(LogLine.banterColor, LogTag.Banter, "Creating instance: " + instanceId);
         }
         public string instanceId { get; private set; }
+        /// <summary>
+        /// What only a check for destroyed objects can find, a frame later: Destroy takes effect at the end of this one.
+        /// </summary>
+        static async void SweepOnceGone()
+        {
+            try
+            {
+                await new WaitForSecondsRealtime(0.1f);
+                BSGLTF.ReleaseUnheldImports();
+                // Visual Scripting does this when a scene unloads, which leaving a world without a bundle never does.
+                GraphReference.FreeInvalidInterns();
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+        }
+
         public void Destroy()
         {
             LogLine.Do(LogLine.banterColor, LogTag.Banter, "Destroying instance: " + instanceId);
@@ -629,6 +734,14 @@ namespace BS
             {
                 return;
             }
+            // The panels that showed these go with the world. Not in the editor: a panel in the creator's own open scene
+            // stays when the page reloads, and its picture with it.
+            if (!Application.isEditor)
+            {
+                BS.UI.Bridge.UIElementBridge.ClearTextureCache();
+                BS.UI.Core.UIElementResolver.ClearCache();
+            }
+            if (Application.isPlaying) SweepOnceGone();
             parentTransform.gameObject.name = "[Destroying] " + parentTransform.gameObject.name;
             GameObject.Destroy(parentTransform.gameObject);
             if (LeftHand != null)
@@ -668,6 +781,7 @@ namespace BS
             _scriptSet.Clear();
             _pageSent.Clear();
             _warnedSiteOwned = false;
+            _warnedSizeCall = false;
 
             EnableDevTools = true;
             EnableTeleport = true;
@@ -680,6 +794,8 @@ namespace BS
             EnableSafetyNet = true;
             SafetyNetHeight = -250f;
             EnableDistanceLimit = true;
+            AvatarSaturation = 1f;
+            PlayerScale = 1f;
             EnableRun = true;
             TeleportMaxRange = 0f;
             EnableBrowserStreaming = true;

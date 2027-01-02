@@ -40,6 +40,7 @@ namespace BS.SDKEditor.Tests
         [TestCase("BS.BSSettingsZone")]
         [TestCase("BS.BSPlayerPhysics")]
         [TestCase("BS.BSMovementWatch")]
+        [TestCase("BS.BSLowEndRefreshRate")]
         [TestCase("BS.BSTeleporter")]
         [TestCase("BS.BSPortal")]
         [TestCase("BS.BSInstanceJoin")]

@@ -17,8 +17,9 @@ namespace BS.Security
     {
         /// <summary>Stamped into an object when it is built. Raise it when a list or limit here changes.</summary>
         /// <remarks>3: the safety levels (roles by level, joints, seats, Full Trust components, jiggle bones not rigs).
-        /// 4: BS.BSBakedLighting (Balanced on objects). 5: one Script Machine and one Animator at most, each on the root.</remarks>
-        internal const int Version = 5;
+        /// 4: BS.BSBakedLighting (Balanced on objects). 5: one Script Machine and one Animator at most, each on the root.
+        /// 6: <see cref="MaxAttachments"/>.</remarks>
+        internal const int Version = 6;
 
         internal const int MaxGameObjects = 1000;
         internal const int MaxTriangles = 500000;
@@ -31,6 +32,12 @@ namespace BS.Security
         /// <summary>The whole object moves as one.</summary>
         internal const int MaxRigidbodies = 1;
         internal const int MaxColliders = 64;
+        /// <summary>
+        /// Parts an object may attach to its owner, and parts one player has attached at once over all their objects. Not one of
+        /// <see cref="Problems"/>, which the app runs too: an object made with more still loads, and attaches
+        /// none. The Builder refuses it (ObjectUploadLogic.AttachmentProblems).
+        /// </summary>
+        internal const int MaxAttachments = 3;
         /// <summary>Metres along the longest side.</summary>
         internal const float MaxSize = 30f;
         internal const float MaxLightRange = 15f;

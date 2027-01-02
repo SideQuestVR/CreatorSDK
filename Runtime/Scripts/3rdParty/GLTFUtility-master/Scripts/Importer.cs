@@ -121,6 +121,13 @@ namespace Siccity.GLTFUtility {
 			// 8-[chunkLength+8] - chunkData = json data.
 			stream.Read(buffer, 0, 8);
 			uint chunkLength = System.BitConverter.ToUInt32(buffer, 0);
+			// BS: a damaged file can claim any length, and the buffers below are made that long before anything is read.
+			if (chunkLength > stream.Length - stream.Position) {
+				Debug.LogWarning("GLTFUtility: the .glb is damaged: its header says it is longer than the file");
+				binChunkStart = 0;
+				stream.Close();
+				return null;
+			}
 			TextReader reader = new StreamReader(stream);
 			char[] jsonChars = new char[chunkLength];
 			reader.Read(jsonChars, 0, (int) chunkLength);
@@ -173,6 +180,8 @@ namespace Siccity.GLTFUtility {
 			public readonly ImportTask[] waitFor;
 			public bool IsReady { get { return waitFor.All(x => x.IsCompleted); } }
 			public bool IsCompleted { get; protected set; }
+			/// <summary> What stopped this task (BS): it never completes then, and the import ends without a model. </summary>
+			public Exception Failure;
 
 			/// <summary> Constructor. Sets waitFor which ensures ImportTasks are completed before running. </summary>
 			public ImportTask(params ImportTask[] waitFor) {
@@ -286,6 +295,10 @@ namespace Siccity.GLTFUtility {
 			Task<GLTFObject> deserializeTask = new Task<GLTFObject>(() => JsonConvert.DeserializeObject<GLTFObject>(json));
 			deserializeTask.Start();
 			while (!deserializeTask.IsCompleted) yield return null;
+			if (deserializeTask.IsFaulted || deserializeTask.Result == null) {
+				ImportFailed(deserializeTask.Exception, null, null, onFinished);
+				yield break;
+			}
 			GLTFObject gltfObject = deserializeTask.Result;
 			CheckExtensions(gltfObject);
 
@@ -318,18 +331,42 @@ namespace Siccity.GLTFUtility {
 
 			// Ignite
 			for (int i = 0; i < importTasks.Count; i++) {
-				TaskSupervisor(importTasks[i], onProgress).RunCoroutine();
+				TaskSupervisor(importTasks[i], importTasks, onProgress).RunCoroutine();
 			}
 
-			// Wait for all tasks to finish
-			while (!importTasks.All(x => x.IsCompleted)) yield return null;
+			// Wait for all tasks to finish, or for one to fail (BS: that waited for ever, holding the file)
+			while (!importTasks.All(x => x.IsCompleted)) {
+				ImportTask failed = importTasks.Find(x => x.Failure != null);
+				if (failed != null) {
+					ImportFailed(failed.Failure, nodeTask.Result, bufferTask.Result, onFinished);
+					yield break;
+				}
+				yield return null;
+			}
 
 			// Fire onFinished when all tasks have completed
-			// GameObject root = nodeTask.Result.GetRoot();
-			GLTFAnimation.ImportResult[] animationResult = gltfObject.animations.Import(accessorTask.Result, nodeTask.Result, importSettings);
+			// BS: the nodes are in the scene already, active and under no parent. An exception from here to onFinished left the
+			// model standing there, owned by nobody, through every world until one with a Unity scene was loaded. Animations
+			// that can't be read cost only the animations; without a root the nodes go.
 			AnimationClip[] animations = new AnimationClip[0];
-			if (animationResult != null) animations = animationResult.Select(x => x.clip).ToArray();
-			if (onFinished != null) onFinished(nodeTask.Result.GetRoot(), animations);
+			try {
+				GLTFAnimation.ImportResult[] animationResult = gltfObject.animations.Import(accessorTask.Result, nodeTask.Result, importSettings);
+				if (animationResult != null) animations = animationResult.Select(x => x.clip).ToArray();
+			} catch (Exception e) {
+				Debug.LogWarning("GLTFUtility: the model's animations couldn't be imported, so it has none: " + e);
+			}
+			GameObject root = null;
+			Exception rootFailure = null;
+			try {
+				root = nodeTask.Result.GetRoot();
+			} catch (Exception e) {
+				rootFailure = e;
+			}
+			if (root == null) {
+				ImportFailed(rootFailure, nodeTask.Result, bufferTask.Result, onFinished);
+				yield break;
+			}
+			if (onFinished != null) onFinished(root, animations);
 
 			// Close file streams
 			foreach (var item in bufferTask.Result) {
@@ -337,10 +374,44 @@ namespace Siccity.GLTFUtility {
 			}
 		}
 
+		/// <summary> BS: ends an import that can't finish: what it put in the scene goes, and onFinished gets no model. </summary>
+		private static void ImportFailed(Exception failure, GLTFNode.ImportResult[] nodes, GLTFBuffer.ImportResult[] buffers, Action<GameObject, AnimationClip[]> onFinished) {
+			Debug.LogWarning("GLTFUtility: the model couldn't be imported: " + failure);
+			if (nodes != null) {
+				foreach (GLTFNode.ImportResult node in nodes) {
+					// A child may have gone with its parent already.
+					if (node != null && node.transform != null) UnityEngine.Object.Destroy(node.transform.gameObject);
+				}
+			}
+			if (buffers != null) {
+				foreach (GLTFBuffer.ImportResult buffer in buffers) {
+					if (buffer != null) buffer.Dispose();
+				}
+			}
+			if (onFinished != null) onFinished(null, null);
+		}
+
+		/// <summary> BS: runs a task's main thread part, and records an exception on the task instead of losing it. </summary>
+		private static IEnumerator RunCatching(ImportTask importTask, Action<float> onProgress) {
+			IEnumerator steps = importTask.OnCoroutine(onProgress);
+			while (true) {
+				try {
+					if (!steps.MoveNext()) yield break;
+				} catch (Exception e) {
+					importTask.Failure = e;
+					yield break;
+				}
+				yield return steps.Current;
+			}
+		}
+
 		/// <summary> Keeps track of which threads to start when </summary>
-		private static IEnumerator TaskSupervisor(ImportTask importTask, Action<float> onProgress = null) {
+		private static IEnumerator TaskSupervisor(ImportTask importTask, List<ImportTask> all, Action<float> onProgress = null) {
 			// Wait for required results to complete before starting
-			while (!importTask.IsReady) yield return null;
+			while (!importTask.IsReady) {
+				if (all.Exists(x => x.Failure != null)) yield break;
+				yield return null;
+			}
 			// Prevent asynchronous data disorder
 			yield return null;
 			if(importTask.task != null)
@@ -349,13 +420,18 @@ namespace Siccity.GLTFUtility {
 				importTask.task.Start();
 				// Wait for task to complete
 				while (!importTask.task.IsCompleted) yield return null;
+				// BS: said, but not the end: a model whose textures can't be read still shows, without them.
+				if (importTask.task.IsFaulted) Debug.LogWarning("GLTFUtility: " + importTask.GetType().DeclaringType?.Name + " couldn't be read: " + importTask.task.Exception);
 				// Prevent asynchronous data disorder
 				yield return new WaitForSeconds(0.1f);
 			}
 			// Run additional unity code on main thread
-			importTask.OnCoroutine(onProgress).RunCoroutine();
+			RunCatching(importTask, onProgress).RunCoroutine();
 			//Wait for additional coroutines to complete
-			while (!importTask.IsCompleted) { yield return null; }
+			while (!importTask.IsCompleted) {
+				if (importTask.Failure != null) yield break;
+				yield return null;
+			}
 			// Prevent asynchronous data disorder
 			yield return new WaitForSeconds(0.1f);
 		}

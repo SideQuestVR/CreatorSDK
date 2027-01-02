@@ -206,6 +206,13 @@ namespace BS
             // }
             else if (msg.StartsWith(APICommands.SCENE_READY))
             {
+                // The blank page a closed world was replaced by (BSScene.LeaveToLoadingScreen) is no world: nobody is told
+                // it is ready, or a host would join the room of the world that was left (CurrentUrl is still that world).
+                if (scene.HasLeftWorld)
+                {
+                    LogLine.Do(LogLine.banterColor, LogTag.Banter, "Ignoring scene ready from the blank page of a closed world.");
+                    return;
+                }
                 scene.state = SceneState.SCENE_READY;
                 scene.events.OnSceneReady.Invoke();
                 LogLine.Do(LogLine.banterColor, LogTag.Banter, "Banter Scene Loaded.");
@@ -489,6 +496,10 @@ namespace BS
                 {
                     scene.OpenMenuPage(GetMsgData(msg, APICommands.OPEN_MENU_PAGE));
                 }
+                else if (msg.StartsWith(APICommands.SHOW_GIZMO))
+                {
+                    scene.ShowGizmoFromPage(GetMsgData(msg, APICommands.SHOW_GIZMO));
+                }
                 else if (msg.StartsWith(APICommands.YT_INFO))
                 {
                     scene.YtInfo(GetMsgData(msg, APICommands.YT_INFO), id);
@@ -768,7 +779,7 @@ namespace BS
                 else if (msg.StartsWith(APICommands.LEGACY_SET_REFRESH_RATE))
                 {
                     float rate = NumberFormat.Parse(GetMsgData(msg, APICommands.LEGACY_SET_REFRESH_RATE));
-                    if (scene.settings == null) scene.events.OnRefreshRateChanged.Invoke(rate);
+                    if (scene.settings == null) scene.events.OnRefreshRateChanged.Invoke(BSLowEndRefreshRate.For(rate));
                     else if (!scene.settings.IsSiteControlled || scene.settings.ScriptsMayChangePhysics)
                     {
                         // The world's own choice: with "Any script" the site's value doesn't replace it at the join.
@@ -1469,6 +1480,19 @@ namespace BS
         void SendPointerHit(string command, GameObject obj, Vector3 point, Vector3 normal, HandSide side)
         {
             Send(APICommands.EVENT + command + MessageDelimiters.PRIMARY + BSScene.UnityId(obj) + MessageDelimiters.SECONDARY + NumberFormat.Format(point.x) + MessageDelimiters.SECONDARY + NumberFormat.Format(point.y) + MessageDelimiters.SECONDARY + NumberFormat.Format(point.z) + MessageDelimiters.SECONDARY + NumberFormat.Format(normal.x) + MessageDelimiters.SECONDARY + NumberFormat.Format(normal.y) + MessageDelimiters.SECONDARY + NumberFormat.Format(normal.z) + MessageDelimiters.SECONDARY + (int)side);
+        }
+
+        /// <summary>A gizmo handle was taken hold of or let go: see <see cref="APICommands.GIZMO_DRAG"/>.</summary>
+        public void OnGizmoDrag(GameObject obj, GizmoMode mode, bool dragging)
+        {
+            var s = MessageDelimiters.SECONDARY;
+            var p = obj.transform.localPosition;
+            var r = obj.transform.localRotation;
+            var c = obj.transform.localScale;
+            Send(APICommands.EVENT + APICommands.GIZMO_DRAG + MessageDelimiters.PRIMARY + BSScene.UnityId(obj) + s + (dragging ? "1" : "0") + s + (int)mode
+                + s + NumberFormat.Format(p.x) + s + NumberFormat.Format(p.y) + s + NumberFormat.Format(p.z)
+                + s + NumberFormat.Format(r.x) + s + NumberFormat.Format(r.y) + s + NumberFormat.Format(r.z) + s + NumberFormat.Format(r.w)
+                + s + NumberFormat.Format(c.x) + s + NumberFormat.Format(c.y) + s + NumberFormat.Format(c.z));
         }
 
         /// <summary>A BS Movement Watch report: one JSON object (scene "player-anomaly", BSScene.PlayerAnomaly).</summary>

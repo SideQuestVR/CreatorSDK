@@ -188,6 +188,9 @@ The action-side BS nodes, grouped as they appear in the fuzzy finder.
 | Node | Purpose |
 |------|---------|
 | Get Space URL | Get the current space URL |
+| Set Avatar Saturation | Set how much colour every avatar keeps on this player's screen: `Saturation` from 1 (full colour) to 0 (black and white), over `Fade Seconds` (0 for at once). Nobody else's view changes |
+| Set Player Scale (deprecated) | Does nothing. Set **Player Scale** on the world's Scene Settings object instead: a player's size is one of the world's settings, which its owner can also set on altvr.app |
+| Set Player Height (deprecated) | Does nothing. There is no size by height any more; use **Player Scale** on the Scene Settings object |
 | Set World Option | Set the toggle state of a **BS World Option**. The object input defaults to this object |
 | Get Users | Get the users in the space, as a list of BSUser |
 | Go To URL | Send the local player to another space by its `URL` (http or https only); the server picks the instance. Ignored while a space is loading, this one included, so not straight from On Start; in SDK Play Mode it only logs |

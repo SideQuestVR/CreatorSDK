@@ -274,4 +274,17 @@ public class APICommands
     /// Raises BSSceneEvents.OnMenuPageRequested, as the Open Group, World and Event Page nodes do.
     /// </summary>
     public const string OPEN_MENU_PAGE = "!omp!";
+
+    /// <summary>
+    /// Page -> Unity, no reply (scene.ShowGizmo, scene.HideGizmo): put the move, rotate and scale handles on an object
+    /// for the local player, or take them away. Payload: oid¶mode¶space¶pivot, the last three as GizmoMode, GizmoSpace
+    /// and GizmoPivot numbers; oid 0 takes them away. Raises BSSceneEvents.OnGizmoRequested.
+    /// </summary>
+    public const string SHOW_GIZMO = "!gzm!";
+
+    /// <summary>
+    /// Unity -> page: the local player took hold of a gizmo handle, or let go: oid§dragging (1/0)§mode§the object's
+    /// local position (x§y§z), local rotation (x§y§z§w) and local scale (x§y§z). Sent to the object.
+    /// </summary>
+    public const string GIZMO_DRAG = "gzd!";
 }

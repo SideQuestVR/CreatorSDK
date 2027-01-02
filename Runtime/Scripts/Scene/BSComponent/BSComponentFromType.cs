@@ -183,6 +183,8 @@ namespace BS
                     return gameObject.AddComponent<BSMovementWatch>();
                 case ComponentType.Splat:
                     return gameObject.AddComponent<BSSplat>();
+                case ComponentType.LowEndRefreshRate:
+                    return gameObject.AddComponent<BSLowEndRefreshRate>();
                 default:
                     return null;
             }

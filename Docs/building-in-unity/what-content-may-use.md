@@ -13,7 +13,7 @@ what their safety level allows:
 - **Balanced:** the Safe and Balanced parts, and scripts. Nodes marked Full Trust only do nothing there and stop the script.
 - **Full Trust:** everything your own copy has.
 
-That is how an object can attach itself to you, but never to someone else: on their copy, "the player" would be them.
+That is how an object can attach up to 3 parts to you, but never to someone else: on their copy, "the player" would be them. An object with more than 3 BS Attached Objects attaches none of them, and the Builder refuses it. A seat's own doesn't count, as it puts the player on the object.
 
 ## Components
 
@@ -157,6 +157,7 @@ Nothing may carry these, at any level: they are the world owner's, or they load 
 | BSSettingsZone | BS.BSSettingsZone |
 | BSPlayerPhysics | BS.BSPlayerPhysics |
 | BSMovementWatch | BS.BSMovementWatch |
+| BSLowEndRefreshRate | BS.BSLowEndRefreshRate |
 | BSTeleporter | BS.BSTeleporter |
 | BSPortal | BS.BSPortal |
 | BSInstanceJoin | BS.BSInstanceJoin |

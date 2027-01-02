@@ -40,6 +40,9 @@ namespace BS
         public const string EnableSafetyNet = "EnableSafetyNet";
         public const string SafetyNetHeight = "SafetyNetHeight";
         public const string EnableDistanceLimit = "EnableDistanceLimit";
+        public const string AvatarSaturation = "AvatarSaturation";
+        public const string PlayerScale = "PlayerScale";
+        public const string PlayerHeight = "PlayerHeight";
         public const string EnableRun = "EnableRun";
         public const string TeleportMaxRange = "TeleportMaxRange";
         public const string EnableBrowserStreaming = "EnableBrowserStreaming";
@@ -134,7 +137,9 @@ namespace BS
         {
             internal static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UnityEngine.Object, UnityIdBox> All =
                 new System.Runtime.CompilerServices.ConditionalWeakTable<UnityEngine.Object, UnityIdBox>();
-            static int last;
+            // Not from 0: a component keeps its two ids side by side, and IL2CPP's garbage collector reads such a pair
+            // in a large object as an address, id x 4 GB. On Android ids 105 to 118 fell in the heap and kept big arrays.
+            static int last = 1024;
             internal readonly int value = Interlocked.Increment(ref last);
         }
 
@@ -789,6 +794,53 @@ namespace BS
 #endif
             UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() => events.OnMenuPageRequested.Invoke(kind, id, eventId), $"{nameof(BSScene)}.Open{kind}"));
         }
+
+        /// <summary>
+        /// Puts the move, rotate or scale handles on <paramref name="target"/> for the local player, one object at a
+        /// time; null takes them away. Only the app draws them (<see cref="BSSceneEvents.OnGizmoRequested"/>).
+        /// </summary>
+        public void ShowGizmo(GameObject target, GizmoMode mode = GizmoMode.Move, GizmoSpace space = GizmoSpace.World, GizmoPivot pivot = GizmoPivot.Pivot)
+        {
+#if UNITY_EDITOR && !GREENFIELD_PROJECT
+            if (target != null) Debug.Log("[BS] In the client, ShowGizmo puts transform handles on " + target.name + ". SDK Play Mode has none.");
+#endif
+            UnityMainThreadTaskScheduler.Default.Enqueue(TaskRunner.Track(() => events.OnGizmoRequested.Invoke(target, mode, space, pivot), $"{nameof(BSScene)}.{nameof(ShowGizmo)}"));
+        }
+
+        /// <summary>Takes the handles of <see cref="ShowGizmo(GameObject, GizmoMode, GizmoSpace, GizmoPivot)"/> away.</summary>
+        public void HideGizmo() => ShowGizmo(null);
+
+        /// <summary>The page's SHOW_GIZMO: "oid¶mode¶space¶pivot", oid 0 to take the handles away. Unanswered.</summary>
+        internal void ShowGizmoFromPage(string msg)
+        {
+            var parts = msg.Split(MessageDelimiters.PRIMARY);
+            if (parts.Length != 4
+                || !int.TryParse(parts[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var oid)
+                || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var mode) || mode > (int)GizmoMode.Scale
+                || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var space) || space > (int)GizmoSpace.Local
+                || !int.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var pivot) || pivot > (int)GizmoPivot.Center)
+            {
+                Debug.LogWarning("[BS] A ShowGizmo message is malformed.");
+                return;
+            }
+            var target = oid == 0 ? null : GetGameObject(oid);
+            if (oid != 0 && target == null)
+            {
+                Debug.LogWarning("[BS] ShowGizmo: the object is not in the scene.");
+                return;
+            }
+            ShowGizmo(target, (GizmoMode)mode, (GizmoSpace)space, (GizmoPivot)pivot);
+        }
+
+        /// <summary>
+        /// The app: the local player took hold of a handle on <paramref name="target"/>, or let go. The object's
+        /// "gizmo-drag-start" and "gizmo-drag-end" on the page.
+        /// </summary>
+        public void GizmoDragged(GameObject target, GizmoMode mode, bool dragging)
+        {
+            if (target != null && link != null) link.OnGizmoDrag(target, mode, dragging);
+        }
+
         public void StartTTS(string msg, int reqId)
         {
             if (RejectUnsupported(APICommands.START_TTS, reqId)) return;
@@ -3570,8 +3622,9 @@ namespace BS
             }
         }
         /// <summary>
-        /// Optional host hook (the app's Pre-download Worlds): asked for every trip out of an open world, before anything of
-        /// the world being left closes; never for a reload, or a load with the loading screen already up.
+        /// Optional host hook, the gate for a trip (despite its name: the app checks there that the next world will let the
+        /// player in, and waits for a Pre-download Worlds download): asked for every trip out of an open world, before
+        /// anything of the world being left closes; never for a reload, or a load with the loading screen already up.
         /// <list type="bullet">
         /// <item>Null back: the load starts at once, exactly as without the hook.</item>
         /// <item>A task: the world stays open and <see cref="loading"/> stays false (so other joins still go through) until
@@ -3612,7 +3665,8 @@ namespace BS
 
         /// <summary>
         /// <see cref="LoadUrl"/> without asking <see cref="PreDownload"/>: for the host's own redirects (a kick, a ban, the
-        /// AFK world), which must not wait in the world being left. Ends a trip the hook was holding, as any load does.
+        /// way back after a refused join), which must not wait in the world being left. Ends a trip the hook was holding,
+        /// as any load does.
         /// </summary>
         public Task LoadUrlNow(string url, bool isLoadingOpen = false)
         {
@@ -3620,22 +3674,69 @@ namespace BS
             return ObserveLoadFailure(StartLoad(url, isLoadingOpen), url);
         }
 
-        /// <summary>The load as it always started. Not observed here: the caller is.</summary>
-        Task StartLoad(string url, bool isLoadingOpen)
+        /// <summary>
+        /// Closes the open world with nowhere to go: the player is left on the loading screen, which shows
+        /// <paramref name="title"/> and <paramref name="message"/>, as after a failed load (<see cref="BSSceneEvents.OnLoadFailed"/>
+        /// with <see cref="SceneLoadFailureKind.LeftWorld"/>). For a host that must take the player out of a world and has no
+        /// world to send them to (kicked, banned, their account joined from another device). The world goes as it does
+        /// for any load (its user-leaving event first, then a blank page replaces its page, so its room is left and its
+        /// objects are destroyed). <see cref="CurrentUrl"/> stays the world that was left, so a retry goes back in.
+        /// Never waits for <see cref="PreDownload"/>, and ends a trip it was holding, as any load does. Replaced by any
+        /// newer load, as a load is.
+        /// </summary>
+        public Task LeaveToLoadingScreen(string title, string message)
         {
+            EndPreDownloadWait();
+            string url = CurrentUrl;
+            return ObserveLoadFailure(StartLoad(url, isLoadingOpen: false, new LeaveNote(title, message)), url);
+        }
+
+        /// <summary>
+        /// True from the moment <see cref="LeaveToLoadingScreen"/> replaces the world's page with its blank one until the next
+        /// load starts: the player is on the loading screen with no world, and <see cref="CurrentUrl"/> is the world that was
+        /// left. The blank page's scene-ready is not passed on (<see cref="BSSceneEvents.OnSceneReady"/>), so nothing joins
+        /// that world's room again.
+        /// </summary>
+        public bool HasLeftWorld { get; private set; }
+
+        /// <summary>Why <see cref="LeaveToLoadingScreen"/> closed the world, for the loading screen.</summary>
+        sealed class LeaveNote
+        {
+            public readonly string Title;
+            public readonly string Message;
+            public LeaveNote(string title, string message) { Title = title; Message = message ?? ""; }
+        }
+
+        /// <summary>
+        /// The page a world's page is replaced by when <see cref="LeaveToLoadingScreen"/> closes it: an empty document, as a
+        /// data: URL like the missing-world page, with the marker that keeps Ora's error page from replacing it.
+        /// </summary>
+        internal static readonly string LeftWorldPageUrl = MissingWorldPage.DataUrlPrefix +
+            Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
+                "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title></title></head><body></body></html>")) +
+            MissingWorldPage.OraDefaultMarkerFragment;
+
+        /// <summary>The load as it always started. Not observed here: the caller is.</summary>
+        Task StartLoad(string url, bool isLoadingOpen) => StartLoad(url, isLoadingOpen, null);
+
+        /// <param name="leave">Set by <see cref="LeaveToLoadingScreen"/>: no world is loaded, the load ends failed with these words.</param>
+        Task StartLoad(string url, bool isLoadingOpen, LeaveNote leave)
+        {
+            string pageUrl = leave != null ? LeftWorldPageUrl : url;
             // The world being left gets its user-leaving event first, while it can still write to the room. Nothing
             // listening (the usual case): the load starts as it always has, without even working out the reason.
             if (!BSPreLeave.HasListeners)
-                return LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
-            var preLeave = BSPreLeave.RunAsync(this, BSPreLeave.ReasonFor(this, url));
+                return LoadUrlInternal(url, pageUrl, isLoadingOpen, isFallback: false, leave);
+            // Leaving for nowhere is not a reload of the same address, which is what ReasonFor would call it.
+            var preLeave = BSPreLeave.RunAsync(this, leave != null ? BSPreLeave.ReasonSwitch : BSPreLeave.ReasonFor(this, url));
             if (preLeave.IsCompleted)
-                return LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
+                return LoadUrlInternal(url, pageUrl, isLoadingOpen, isFallback: false, leave);
             // Loading from now on, as LoadUrlInternal would have said at once: the guards on `loading` (portals, the
             // page's own LoadUrl, menu joins, rejoins) must refuse while the world leaves, or the leaving world could
             // send the player somewhere else, or back into itself, from its own handler.
             loading = true;
             pendingUrl = url;
-            return LoadAfterPreLeave(preLeave, url, isLoadingOpen);
+            return LoadAfterPreLeave(preLeave, url, isLoadingOpen, leave);
         }
 
         void EndPreDownloadWait()
@@ -3690,7 +3791,7 @@ namespace BS
         /// <summary>The user-leaving hook is running: the world being left is still open, its handlers still running.</summary>
         public bool IsPreLeaving => pendingUrl != null;
 
-        async Task LoadAfterPreLeave(Task preLeave, string url, bool isLoadingOpen)
+        async Task LoadAfterPreLeave(Task preLeave, string url, bool isLoadingOpen, LeaveNote leave = null)
         {
             int load = ++loadsAfterPreLeave;
             pendingUrl = url;
@@ -3700,7 +3801,7 @@ namespace BS
             if (load != loadsAfterPreLeave)
                 throw new OperationCanceledException($"Loading {url} was replaced by a newer load while the world was leaving.");
             pendingUrl = null;
-            await LoadUrlInternal(url, url, isLoadingOpen, isFallback: false);
+            await LoadUrlInternal(url, leave != null ? LeftWorldPageUrl : url, isLoadingOpen, isFallback: false, leave);
         }
 
         /// <summary>
@@ -3753,11 +3854,15 @@ namespace BS
         }
 
         /// <param name="displayUrl">What this load is, to everyone outside: CurrentUrl, home checks, the cage, OnUnitySceneLoad.</param>
-        /// <param name="pageUrl">What the space browser actually navigates to. Same as displayUrl except for the fallback page.</param>
-        async Task LoadUrlInternal(string displayUrl, string pageUrl, bool isLoadingOpen, bool isFallback)
+        /// <param name="pageUrl">What the space browser actually navigates to. Same as displayUrl except for the fallback page
+        /// and a leave's blank page.</param>
+        /// <param name="leave">Set by <see cref="LeaveToLoadingScreen"/>: the world goes, nothing is loaded, and the load ends
+        /// failed on the loading screen with these words.</param>
+        async Task LoadUrlInternal(string displayUrl, string pageUrl, bool isLoadingOpen, bool isFallback, LeaveNote leave = null)
         {
             state = SceneState.NONE;
             loading = true;
+            HasLeftWorld = false; // a new load: whatever page comes next is a world again
             // The cage hides long frames: the scheduler spends up to 25 ms a frame on the world's queued creation.
             // Ended by StopLoadingMode, once this load stops waiting (before the cage opens), or by Cancel.
             UnityMainThreadTaskScheduler.Default.SetLoading(true);
@@ -3808,6 +3913,18 @@ namespace BS
                         return;
                     }
                     await ResetScene();
+                    if (leave != null)
+                    {
+                        // Leaving for nowhere. Not over a newer load that started while the cage closed.
+                        if (IsSuperseded(tcs)) return;
+                        // The blank page replaces the world's: its OnLoad tears the old world down and the host leaves its
+                        // room, as for any load. Nothing waits for that page to be ready; the load ends here, failed, and
+                        // the failure holds whatever the blank page reports later (HasLoadFailed until the next load).
+                        HasLeftWorld = true;
+                        await link.LoadUrl(pageUrl, () => true);
+                        CancelFor(tcs, leave.Message, false, SceneLoadFailureKind.LeftWorld, leave.Title);
+                        return;
+                    }
                     if (!isFallback)
                     {
                         // The fallback keeps the original URL as CurrentUrl; asking the API about a
@@ -4020,6 +4137,8 @@ namespace BS
              {
                  if (settings != null)
                  {
+                     // Its BS Settings components are told first: they are part of this space.
+                     BSSettings.SpaceLeaving(settings);
                      // Its assets stop being found now, and are released once Reset has left its scene and unloaded its bundles.
                      BSAssetRegistry.WorldChanging(settings.Reset());
                      settings.Destroy();
@@ -4459,8 +4578,8 @@ namespace BS
                 return on;      // checked already this load (warned, or nothing had it off then)
             foreach (var component in FindObjects.All<BSSettings>())
             {
-                // A disabled one never applied its values.
-                if (!component.isActiveAndEnabled || componentHasIt(component))
+                // A disabled one never applied its values, and one of the space just left is not this world's.
+                if (!component.isActiveAndEnabled || component.LeftBehind || componentHasIt(component))
                     continue;
                 Debug.LogWarning($"[SceneSettings] A page SetSettings turned {key} back on; this world's BS Settings " +
                                  $"(\"{component.name}\") has it off. Whichever runs last wins, and that can differ between " +
@@ -4511,6 +4630,20 @@ namespace BS
                          BSSkybox.Set(address);
                          continue;
                      }
+                     // Not under SettingsLocked either: how the world looks. "saturation" or "saturation,seconds". SetSettings
+                     // sends it every time, so one meant for something else would undo a BS Settings object's value or
+                     // SetAvatarSaturation: only a value SetSettings itself changed counts.
+                     if (setting[0] == SettingsMap.AvatarSaturation)
+                     {
+                         var fade = setting[1].Split(',');
+                         if ((named || settings.PageChanged(setting[0], setting[1])) && NumberFormat.TryParse(fade[0], out var saturation))
+                         {
+                             float seconds = 0f;
+                             if (fade.Length > 1) NumberFormat.TryParse(fade[1], out seconds);
+                             settings.SetAvatarSaturation(saturation, seconds);
+                         }
+                         continue;
+                     }
                      if (setting[0] == SettingsMap.VisualScriptingAcceleration)
                      {
                          if (BSSceneSettings.TryParseVisualScriptingAcceleration(setting[1], out var acceleration))
@@ -4519,10 +4652,12 @@ namespace BS
                          }
                          continue;
                      }
+                     // Whether the page meant this one: named alone, or changed since it last sent it.
+                     bool pageChanged = named;
                      if (BSSiteSettings.Owns(setting[0]))
                      {
                          // What the page changed, against what it sent last time (it sends every setting each time).
-                         bool changed = settings.PageChanged(setting[0], setting[1], named);
+                         bool changed = pageChanged = settings.PageChanged(setting[0], setting[1], named);
                          if (settings.IsSiteControlled)
                          {
                              // The world's settings come from altvr.app. Its page may still change them with "Scripts may
@@ -4593,6 +4728,18 @@ namespace BS
                                  break;
                              case SettingsMap.EnableRun:
                                  settings.EnableRun = PageAbility(setting[1], settings.EnableRun, SettingsMap.EnableRun, c => c.enableRun);
+                                 break;
+                             // SetSettings sends the size every time, so one meant for something else would undo a BS Settings
+                             // object's value: only a value the page itself changed counts. One of the site's settings
+                             // (see above), so a world whose settings are on altvr.app keeps its owner's.
+                             case SettingsMap.PlayerScale:
+                                 if (pageChanged && NumberFormat.TryParse(setting[1], out var playerScale))
+                                     settings.PlayerScale = playerScale;
+                                 break;
+                             // Only an older page's SetPlayerHeight sends it. Switched off: a player's size is Player Scale,
+                             // a setting, and nothing else.
+                             case SettingsMap.PlayerHeight:
+                                 settings.WarnPlayerSizeCall("SetPlayerHeight");
                                  break;
                              case SettingsMap.TeleportMaxRange:
                                  settings.TeleportMaxRange = NumberFormat.Parse(setting[1]);

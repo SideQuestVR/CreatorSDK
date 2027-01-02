@@ -145,7 +145,10 @@ namespace BS.Security
             };
         }
 
-        /// <summary>Every concrete MonoBehaviour and ScriptableObject type a world may hold (the content lists, plus the allowed ScriptableObjects).</summary>
+        /// <summary>
+        /// Every concrete MonoBehaviour and ScriptableObject type content may hold: the world-facing lists, the allowed
+        /// ScriptableObjects, and what the object and avatar tables name (JiggleRig is in no world-facing list).
+        /// </summary>
         internal static List<Type> ContentScriptTypes()
         {
             var player = PlayerAssemblies();
@@ -153,7 +156,9 @@ namespace BS.Security
             foreach (var type in TypeCache.GetTypesDerivedFrom<MonoBehaviour>().Concat(TypeCache.GetTypesDerivedFrom<ScriptableObject>()))
             {
                 if (type.IsAbstract || type.IsGenericType || type.ContainsGenericParameters || !player(type.Assembly)) continue;
-                if (BundleCheckPolicy.Classify(type) == BundleCheckPolicy.ScriptClass.Content || BundleCheckPolicy.IsAllowedScriptableObject(type)) result.Add(type);
+                var named = new[] { type };
+                if (BundleCheckPolicy.Classify(type) == BundleCheckPolicy.ScriptClass.Content || BundleCheckPolicy.IsAllowedScriptableObject(type)
+                    || BundleObjectRules.Profile.IsAllowedScript(named) || BundleAvatarRules.Profile.IsAllowedScript(named)) result.Add(type);
             }
             result.Sort((a, b) => string.CompareOrdinal(BundleScriptLayouts.KeyOf(a), BundleScriptLayouts.KeyOf(b)));
             return result;

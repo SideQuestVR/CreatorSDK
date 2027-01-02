@@ -359,11 +359,27 @@ namespace BS.SDKEditor
         }
 
         /// <summary>
-        /// True when a short code login is in progress and the code is past the expiry the server gave us.
-        /// The server keeps an approved code redeemable for a while after this, so callers should still
+        /// True when a short code login is in progress and the server's lifetime for a code has passed since this one
+        /// arrived. The server keeps an approved code redeemable for a while after this, so callers should still
         /// ask it once before treating the code as dead (see CheckLoginCodeComplete).
         /// </summary>
-        public bool IsLoginCodeExpired => Data?.LoginCode != null && DateTimeOffset.Now > Data.LoginCode.ExpiresAt;
+        /// <remarks>Never compared with expires_at, which is the server's clock: a computer running 15 minutes fast
+        /// would call every code expired as it arrived. A negative age means this clock was set back meanwhile.</remarks>
+        public bool IsLoginCodeExpired
+        {
+            get
+            {
+                if (Data?.LoginCode == null) return false;
+                var age = UtcNow() - Data.LoginCode.ReceivedAt;
+                return age < TimeSpan.Zero || age > LoginCodeLifetime;
+            }
+        }
+
+        // How long the server keeps a code open for approval.
+        private static readonly TimeSpan LoginCodeLifetime = TimeSpan.FromMinutes(15);
+
+        /// <summary>Test seam: this computer's clock.</summary>
+        internal Func<DateTimeOffset> UtcNow = () => DateTimeOffset.UtcNow;
 
         /// <summary>
         /// The configuration being used
@@ -444,6 +460,7 @@ namespace BS.SDKEditor
                 scopes = scopes.ToArray()
             }, (c) =>
             {
+                if (c != null) c.ReceivedAt = UtcNow();
                 Data.LoginCode = c;
                 SaveData();
                 OnCompleted?.Invoke(c);
@@ -474,9 +491,11 @@ namespace BS.SDKEditor
                 OnCompleted?.Invoke(false, null);
                 yield break;
             }
-            SqEditorTokenInfo tok = null;
+            // The server hands the tokens out once. If the profile failed to load after that (or scripts reloaded), they
+            // are already here: finish with them rather than asking about a code that is gone.
+            SqEditorTokenInfo tok = Data.User == null ? Data.Token : null;
             Exception ex = null;
-            yield return JsonPost<SqEditorTokenInfo>("/v2/oauth/checkshortcode", new { code = Data.LoginCode.Code, device_id = Data.LoginCode.DeviceId },
+            if (tok == null) yield return JsonPost<SqEditorTokenInfo>("/v2/oauth/checkshortcode", new { code = Data.LoginCode.Code, device_id = Data.LoginCode.DeviceId },
                 (t) =>
                 {
                     tok = t;
@@ -501,6 +520,7 @@ namespace BS.SDKEditor
                 }
                 Data.User = null;
                 Data.Token = tok;
+                SaveData();
                 ex = null;
                 yield return GetUserProfile((u) =>
                 {
@@ -517,17 +537,19 @@ namespace BS.SDKEditor
                 else
                 {
                     Data.LoginCode = null;
+                    SaveData();
 
                     if (Data?.Token?.GrantedScopes?.Contains(SqEditorAuthScopes.ReadAppAchievements) ?? false)
                     {
+                        // Signed in either way: achievements that fail to load must not undo it.
                         yield return RefreshUserAchievements(c => { }, e => ex = e);
-                        if (ex != null)
+                        if (Data.User == null)
                         {
-                            OnError?.Invoke(new SqEditorApiException("Unable to refresh achievements", ex));
+                            // The server rejected the new session meanwhile, which signed it out.
+                            OnError?.Invoke(ex);
                             yield break;
                         }
                     }
-                    SaveData();
                     OnCompleted?.Invoke(true, Data.User);
                 }
             }
@@ -1323,20 +1345,6 @@ namespace BS.SDKEditor
 
 
         private DateTime _lastLoginPoll = DateTime.MinValue;
-
-
-        /// <summary>
-        /// Reads the saved session again, so one window picks up a sign-in or sign-out made in another
-        /// </summary>
-        internal void ReloadSession()
-        {
-            var wasSignedIn = Data?.Token != null;
-            LoadData();
-            if (wasSignedIn && Data?.Token == null)
-            {
-                LoggedOut?.Invoke();
-            }
-        }
 
         private void LoadData()
         {

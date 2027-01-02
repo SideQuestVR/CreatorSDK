@@ -96,12 +96,11 @@ component, the app still finds shapes named after Oculus or VRChat visemes.
 
 ## Walking, Running and Jumping
 
-In the Avatar Creator's **Move** step, **Locomotion** picks the app's walk style for your avatar (Male, Female, Robot or
-Zombie) and lets you put your own humanoid clip in any of its 16 slots: idle, walk, jog, run, walking back, strafing,
-turning, crouching, and the jump's start, fall and landing. A slot you leave as it is plays the style's clip. The Creator
-measures how fast each of your clips travels on your avatar, so its feet keep to the ground. Your own clips have the same
-rules as emotes: humanoid, up to 30 s, moving only the body. In the VR (FlexaBody) preview, click the view and walk with
-W A S D (Shift runs), turn with Q and E, crouch with C and jump with Space.
+In the Avatar Creator's **Move** step, **Locomotion** picks the app's walk style for your avatar: Male, Female, Robot or
+Zombie. It covers standing, walking, running, strafing, turning, crouching and jumping. **Automatic** walks as the wearer's
+usual look does. Your own walk clips aren't supported: an avatar that has some still loads, and walks with its style. For
+your own animations, use emotes. In the VR (FlexaBody) preview, click the view and walk with W A S D (Shift runs), turn with
+Q and E, crouch with C and jump with Space.
 
 ## What Other Players See
 
@@ -109,7 +108,7 @@ Each player picks a [safety level](../safety-levels/overview.md) for other playe
 
 You always see yourself in your most trusting version, with everything in it running.
 
-At Safe, other players see your avatar drawn with the [15 built-in shaders](../safety-levels/shaders.md), as you picked them in the Builder. At Balanced and Full Trust they see your own shaders.
+At Safe, other players see your avatar drawn with the [15 built-in shaders](../safety-levels/shaders.md), as you picked them in the Builder. At Balanced and Full Trust they see your own shaders, except in a world that turns [avatars grey](../javascript-api/scene-settings.md#one-setting-the-spawn-point-the-sky): there the built-in shaders draw it, on your own screen too, until the colours are back.
 
 Your avatar is only ever loaded from SideQuest, after SideQuest has checked that it is yours. At Safe and Balanced nothing in it can load an address, so it can never make anyone's device fetch something from your server. Only players who give you Full Trust run its web and media parts.
 

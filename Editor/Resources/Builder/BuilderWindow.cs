@@ -272,7 +272,7 @@ public class BuilderWindow : EditorWindow
 
     private void OnFocus()
     {
-        // The Inventory and Avatars tabs pick up a sign-in or sign-out made here, or in another window.
+        // The Inventory and Avatars tabs pick up a sign-in made in the header.
         objectsView?.Focus();
         avatarsView?.Focus();
         if (activeTab == BuilderTab.Avatars) BS.SDKEditor.AvatarBuilderView.CreatorFocused?.Invoke();
@@ -928,7 +928,7 @@ public class BuilderWindow : EditorWindow
         }
 
         objectsView.Enable();
-        objectsView.Build(tabPages[BuilderTab.Inventory], this);
+        objectsView.Build(tabPages[BuilderTab.Inventory], this, sq);
         snippetBundlesView.Build(tabPages[BuilderTab.SnippetBundles]);
         // Avatars: build and upload the custom avatar in the account's one slot (not the inventory); below it, the local build of a file (for avatars that ship with the app).
         var avatarsPage = tabPages[BuilderTab.Avatars];
@@ -981,7 +981,7 @@ public class BuilderWindow : EditorWindow
         avatarsUpload.Add(upload);
         if (avatarsView == null || !avatarsView.IsAvatars) avatarsView = BS.SDKEditor.Objects.ObjectsView.ForAvatars();
         avatarsView.Enable();
-        avatarsView.Build(upload, this);
+        avatarsView.Build(upload, this, sq);
         var fileOnly = new Foldout { text = "Build a file only (no checks, no upload: for avatars that ship with the app)", value = false };
         fileOnly.style.flexShrink = 0;
         avatarsUpload.Add(fileOnly);

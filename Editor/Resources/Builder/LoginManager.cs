@@ -145,6 +145,12 @@ public class LoginManager
         {
             isFetchingCode = false;
             consecutiveErrors = 0;
+            if (sq.User != null)
+            {
+                // The code before this one was approved while this one was on its way.
+                pendingSignIn = null;
+                return;
+            }
             //When a code has been retrieved, the Code and the VerificationUrl returned from the API should
             //  be shown to the user
             codeText.text = $"Code: {code.Code}";

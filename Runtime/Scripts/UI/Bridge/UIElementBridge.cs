@@ -1838,11 +1838,12 @@ namespace BS.UI.Bridge
         /// </summary>
         public static void ClearTextureCache()
         {
-            foreach (var texture in _textureCache.Values)
+            foreach (var pair in _textureCache)
             {
-                if (texture != null)
+                // Only what was decoded here: a downloaded one is Get's, which destroys it itself.
+                if (pair.Value != null && pair.Key.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
                 {
-                    UnityEngine.Object.Destroy(texture);
+                    UnityEngine.Object.Destroy(pair.Value);
                 }
             }
             _textureCache.Clear();

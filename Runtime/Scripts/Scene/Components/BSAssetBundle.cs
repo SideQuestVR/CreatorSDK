@@ -112,6 +112,9 @@ namespace BS
         bool unloadRequested;
         // The world scene this bundle loaded. Unload leaves it (for Void) before it releases the bundle's assets.
         Scene worldScene;
+        /// <summary>The scene this world bundle loaded, if it loaded one. In the SDK's Play mode it loads none: the
+        /// creator's open scene is the world, and stays over a page reload.</summary>
+        internal bool IsWorldScene(Scene candidate) => worldScene.IsValid() && candidate == worldScene;
         // StartStuff reported a placed bundle with no URL for this platform as loaded with nothing to load.
         bool reportedWithoutUrl;
 
@@ -860,6 +863,7 @@ namespace BS
                           + walkClock.Elapsed.TotalMilliseconds.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)
                           + " ms (frame " + walkFrame + ").");
 #endif
+                BSRandomContainerGuard.WatchLoaded();
             }
         }
 

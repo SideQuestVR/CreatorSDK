@@ -109,6 +109,19 @@ namespace BS.SDKEditor.Objects
             if (uses.Count > MaxScriptProblems) yield return "Its scripts use " + (uses.Count - MaxScriptProblems).ToString("N0", CultureInfo.InvariantCulture) + " more things objects can't.";
         }
 
+        /// <summary>
+        /// More attached parts than an object may have, as a problem: the app then attaches none of them. Asked here and not in
+        /// BundleObjectRules.Problems, which the app runs too: objects made before this limit still load. A seat's own Attached
+        /// Object doesn't count: it puts the player on the object.
+        /// </summary>
+        internal static List<string> AttachmentProblems(GameObject prefab)
+        {
+            var problems = new List<string>();
+            var count = prefab.GetComponentsInChildren<BSAttachedObject>(true).Count(a => a.GetComponent<BSSeat>() == null);
+            BundleObjectRules.Limit(problems, count, BundleObjectRules.MaxAttachments, "Attached Objects", "objects");
+            return problems;
+        }
+
         /// <summary>What to tell the creator before building, the worst first.</summary>
         internal static List<ObjectCheck> Checks(IEnumerable<string> problems, IEnumerable<string> warnings, BundleObjectRules.Summary summary,
             bool hasRenderers, bool unsavedPrefab)

@@ -160,10 +160,16 @@ namespace BS.SDKEditor
         public string DeviceId { get; set; }
 
         /// <summary>
-        /// Timestamp of when the short code will expire and no longer be useable
+        /// Timestamp of when the short code will expire, on the server's clock: don't compare it with this computer's
         /// </summary>
         [JsonProperty("expires_at")]
         public DateTimeOffset ExpiresAt { get; set; }
+
+        /// <summary>
+        /// When this computer received the code, on this computer's clock (set here, not by the server)
+        /// </summary>
+        [JsonProperty("received_at")]
+        public DateTimeOffset ReceivedAt { get; set; }
 
         /// <summary>
         /// The interval (in seconds) that the API should be polled to check the status of a short code

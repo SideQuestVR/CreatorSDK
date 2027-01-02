@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Slot = BS.BSAvatarLocomotion.Slot;
@@ -70,28 +69,23 @@ namespace BS.AvatarCreator
             return path != null ? ClipIn(path) : null;
         }
 
-        [SerializeField] int locomotionStyle;
-        /// <summary>The avatar's own clips, by slot, as read from the saved prefab.</summary>
-        readonly Dictionary<Slot, AnimationClip> ownSlots = new Dictionary<Slot, AnimationClip>();
-        string locomotionNote;
+        /// <summary>The saved prefab's style; null: automatic, as the wearer's usual look walks.</summary>
+        Style? pickedStyle;
+        /// <summary>The prefab still carries own clips from an earlier version, which the app doesn't play.</summary>
+        bool unusedClips;
 
-        Style LocomotionStyle => (Style)Mathf.Clamp(locomotionStyle, 0, Enum.GetValues(typeof(Style)).Length - 1);
+        /// <summary>The style the preview plays.</summary>
+        Style LocomotionStyle => pickedStyle ?? Style.Male;
 
-        /// <summary>The clip a slot plays: the avatar's own, or its style's.</summary>
-        AnimationClip SlotClip(Slot slot) => ownSlots.TryGetValue(slot, out var own) && own != null ? own : StyleClip(LocomotionStyle, slot);
+        AnimationClip SlotClip(Slot slot) => StyleClip(LocomotionStyle, slot);
 
         void ReadLocomotion(GameObject prefab)
         {
-            ownSlots.Clear();
-            if (prefab == null) return;
-            if (!prefab.TryGetComponent<BSAvatarLocomotion>(out var locomotion))
-            {
-                locomotionStyle = 0;
-                return;
-            }
-            locomotionStyle = (int)locomotion.style;
-            foreach (var entry in locomotion.clips ?? Array.Empty<BSAvatarLocomotion.Clip>())
-                if (entry.clip != null) ownSlots[entry.slot] = entry.clip;
+            pickedStyle = null;
+            unusedClips = false;
+            if (prefab == null || !prefab.TryGetComponent<BSAvatarLocomotion>(out var locomotion)) return;
+            if (Enum.IsDefined(typeof(Style), locomotion.style)) pickedStyle = locomotion.style;
+            unusedClips = locomotion.clips != null && locomotion.clips.Length > 0;
         }
 
         void LocomotionControls()
@@ -101,49 +95,32 @@ namespace BS.AvatarCreator
             stage.SlotClip = SlotClip;
 
             Heading("Locomotion");
-            Help("How it walks, runs, turns, crouches and jumps. Pick a style; any slot can take your own humanoid clip instead. " +
+            Help("The app's walk style your avatar walks, runs, turns, crouches and jumps with. " +
                  "In VR (FlexaBody): click the view, then W A S D walk (Shift runs), Q and E turn, C crouches, Space jumps, Home goes back.");
-            var styles = Enum.GetNames(typeof(Style)).ToList();
-            var style = new PopupField<string>("Style", styles, (int)LocomotionStyle)
+            var styles = new List<string> { "Automatic" };
+            styles.AddRange(Enum.GetNames(typeof(Style)));
+            var style = new PopupField<string>("Style", styles, pickedStyle is Style picked ? (int)picked + 1 : 0)
             {
-                tooltip = "The app's clips every slot you leave as is plays.",
+                tooltip = "Automatic: it walks as the wearer's usual look does (the preview shows Male).",
             };
             style.RegisterValueChangedCallback(e =>
             {
-                locomotionStyle = styles.IndexOf(e.newValue);
-                SaveLocomotion(prefab);
+                int index = styles.IndexOf(e.newValue);
+                SaveLocomotion(prefab, index > 0 ? (Style)(index - 1) : (Style?)null);
             });
             style.SetEnabled(prefab != null);
             page.Add(style);
-            if (prefab == null) Text("Save the avatar to pick a style or your own clips.");
+            if (prefab == null) Text("Save the avatar to pick a style.");
+            if (unusedClips)
+                page.Add(RowElement(new CheckRow(Severity.Differs, "This avatar has its own walk clips. The app doesn't play them: it walks with the style above.")
+                    { Fix = () => SaveLocomotion(prefab, pickedStyle), FixLabel = "Remove them" }));
 
             var card = MenuCard();
             foreach (var slot in AllSlots)
             {
                 var s = slot;
-                bool own = ownSlots.ContainsKey(s);
-                var styleClip = StyleClip(LocomotionStyle, s);
                 var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
-                var field = new ObjectField(SlotLabel(s))
-                {
-                    objectType = typeof(AnimationClip),
-                    allowSceneObjects = false,
-                    value = own ? ownSlots[s] : styleClip,
-                    tooltip = own ? "Your clip. ↺ puts the style's back." : "The style's clip. Drop your own humanoid clip here to replace it.",
-                    style = { flexGrow = 1, flexShrink = 1 },
-                };
-                field.labelElement.style.minWidth = 112;
-                field.labelElement.style.width = 112;
-                if (own) field.labelElement.style.unityFontStyleAndWeight = FontStyle.Bold;
-                field.SetEnabled(prefab != null);
-                field.RegisterValueChangedCallback(e =>
-                {
-                    var picked = e.newValue as AnimationClip;
-                    if (picked == null || picked == StyleClip(LocomotionStyle, s)) ownSlots.Remove(s);
-                    else ownSlots[s] = picked;
-                    SaveLocomotion(prefab);
-                });
-                row.Add(field);
+                row.Add(new Label(SlotLabel(s)) { style = { flexGrow = 1 } });
                 bool showing = stage.Mode == AvatarPreviewStage.PreviewMode.VR && stage.ShowSlot == s;
                 row.Add(new Button(() =>
                 {
@@ -151,16 +128,9 @@ namespace BS.AvatarCreator
                     stage.ShowSlotClip(showing ? (Slot?)null : s);
                     Refresh();
                 }) { text = showing ? "■" : "▶", tooltip = showing ? "Stop" : "Show it on the moving avatar (FlexaBody)", style = { width = 24 } });
-                var reset = new Button(() => { ownSlots.Remove(s); SaveLocomotion(prefab); }) { text = "↺", tooltip = "Back to the style's clip", style = { width = 24 } };
-                reset.SetEnabled(own && prefab != null);
-                row.Add(reset);
                 card.Add(row);
-                var picked = own ? ownSlots[s] : null;
-                if (picked != null && !picked.humanMotion) card.Add(Warning($"\"{picked.name}\" isn't humanoid: set its model's Rig to Humanoid."));
-                else if (picked != null && picked.length > BSAvatarLocomotion.MaxSeconds) card.Add(Warning($"\"{picked.name}\" is longer than {BSAvatarLocomotion.MaxSeconds:0} s."));
             }
             page.Add(card);
-            if (!string.IsNullOrEmpty(locomotionNote)) page.Add(RowElement(new CheckRow(Severity.Blocks, locomotionNote)));
         }
 
         static string SlotLabel(Slot slot)
@@ -169,28 +139,23 @@ namespace BS.AvatarCreator
             return char.ToUpperInvariant(name[0]) + name.Substring(1);
         }
 
-        /// <summary>Writes the style and the own clips (with their speeds, measured on this avatar) to the prefab's root.</summary>
-        void SaveLocomotion(GameObject prefab)
+        /// <summary>Writes the style to the prefab's root (null: automatic, no component), without any own clips it had.</summary>
+        void SaveLocomotion(GameObject prefab, Style? style)
         {
             if (prefab == null) return;
-            var style = LocomotionStyle;
-            var clips = ownSlots.Where(kv => kv.Value != null)
-                .Select(kv => new BSAvatarLocomotion.Clip { slot = kv.Key, clip = kv.Value, speed = stage.SpeedOf(kv.Value, kv.Key) })
-                .OrderBy(c => c.slot).ToArray();
             Later(() =>
             {
                 JiggleSetup.EditPrefab(prefab, root =>
                 {
                     var locomotion = root.GetComponent<BSAvatarLocomotion>();
-                    if (style == Style.Male && clips.Length == 0)
+                    if (style == null)
                     {
                         if (locomotion != null) DestroyImmediate(locomotion, true);
                         return;
                     }
                     if (locomotion == null) locomotion = root.AddComponent<BSAvatarLocomotion>();
-                    locomotion.style = style;
-                    locomotion.clips = clips;
-                    locomotionNote = locomotion.Problem();
+                    locomotion.style = style.Value;
+                    locomotion.clips = Array.Empty<BSAvatarLocomotion.Clip>();
                 });
                 Refresh();
             });
