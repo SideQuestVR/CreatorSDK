@@ -110,16 +110,16 @@ namespace BS.SDKEditor.Objects
         }
 
         /// <summary>
-        /// An object that attaches to players, as a problem. The app takes the component off every copy, so it would only lie there.
-        /// Asked here and not in BundleObjectRules.Problems, which the app runs too: objects made before this still load. A seat's
-        /// own Attached Object is fine: it puts the player on the object.
+        /// More attached parts than an object may have, as a problem: the app then attaches none of them. Asked here and not in
+        /// BundleObjectRules.Problems, which the app runs too: objects made before this limit still load. A seat's own Attached
+        /// Object doesn't count: it puts the player on the object.
         /// </summary>
-        internal static IEnumerable<string> AttachmentProblems(GameObject prefab)
+        internal static List<string> AttachmentProblems(GameObject prefab)
         {
-            var on = prefab.GetComponentsInChildren<BSAttachedObject>(true).Where(a => a.GetComponent<BSSeat>() == null).Select(a => a.name).ToList();
-            if (on.Count == 0) yield break;
-            yield return "Objects can't attach to players. Remove the Attached Object on \"" + on[0] + "\""
-                + (on.Count > 1 ? " and " + (on.Count - 1).ToString("N0", CultureInfo.InvariantCulture) + " more." : ".");
+            var problems = new List<string>();
+            var count = prefab.GetComponentsInChildren<BSAttachedObject>(true).Count(a => a.GetComponent<BSSeat>() == null);
+            BundleObjectRules.Limit(problems, count, BundleObjectRules.MaxAttachments, "Attached Objects", "objects");
+            return problems;
         }
 
         /// <summary>What to tell the creator before building, the worst first.</summary>

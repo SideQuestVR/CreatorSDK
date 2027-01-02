@@ -431,23 +431,25 @@ namespace BS.SDKEditor.Tests
         }
 
         [Test]
-        public void AttachmentProblems_NameWhatAttachesToPlayers_ButNotASeat()
+        public void AttachmentProblems_AreAboutMoreThanThree_NotCountingASeat()
         {
-            var root = new GameObject("Suit");
+            var root = new GameObject("Outfit");
             try
             {
-                new GameObject("Chair").transform.SetParent(root.transform);
-                root.transform.Find("Chair").gameObject.AddComponent<BSSeat>();
-                Assert.IsEmpty(ObjectUploadLogic.AttachmentProblems(root));
-
-                foreach (var name in new[] { "Head", "Hips" })
+                void Part(string name)
                 {
                     var part = new GameObject(name);
                     part.transform.SetParent(root.transform);
                     part.AddComponent<BSAttachedObject>();
                 }
-                CollectionAssert.AreEqual(new[] { "Objects can't attach to players. Remove the Attached Object on \"Head\" and 1 more." },
-                    ObjectUploadLogic.AttachmentProblems(root));
+                var chair = new GameObject("Chair");
+                chair.transform.SetParent(root.transform);
+                chair.AddComponent<BSSeat>();
+                foreach (var name in new[] { "Hat", "Left glove", "Right glove" }) Part(name);
+                Assert.IsEmpty(ObjectUploadLogic.AttachmentProblems(root));
+
+                Part("Belt");
+                CollectionAssert.AreEqual(new[] { "It has 4 Attached Objects; objects may have up to 3." }, ObjectUploadLogic.AttachmentProblems(root));
             }
             finally
             {

@@ -102,8 +102,8 @@ component   UnityEngine.Playables.PlayableDirector                       balance
 component   BS.BSLight                                                   balanced  -
 component   BS.BSHeldEvents                                              balanced  -
 # A seat (Shane, 12-08: seats at Balanced) and what it requires. Its BSAttachedObject is forced into seat mode (no auto-attach):
-# it takes only whoever presses to sit, on their own device. Every copy, the owner's too, loses a BSAttachedObject that isn't a
-# seat's (Shane, 2027-01-02: objects don't attach to players; ObjectBuilder.RemoveAttachments), and the Builder refuses one.
+# it takes only whoever presses to sit, on their own device. Other players' copies lose a BSAttachedObject that isn't a seat's;
+# the owner's keeps up to BundleObjectRules.MaxAttachments (Shane, 2027-01-02; ObjectBuilder.LimitAttachments), and loses all of more.
 component   BS.BSSeat                                                    balanced  -
 component   BS.BSPointerRange                                            balanced  -
 component   BS.BSAttachedObject                                          balanced  -
